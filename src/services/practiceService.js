@@ -10,8 +10,9 @@ export const practiceService = {
   // =========================================================================
 
   /**
-   * Nộp bài thi khảo sát chẩn đoán năng lực ban đầu
-   * @param {Object} submission - { examId, studentId, responses: [{ questionId, selectedOptionId, responseTimeSeconds }] }
+   * Nộp bài thi chẩn đoán để Practice Service chấm bằng đáp án máy chủ, lưu bài nộp
+   * và trả kết quả điểm, kỹ năng yếu, IRT/BKT, phân lớp cùng chi tiết từng câu.
+   * @param {Object} submission - { examId, studentId, startedAt, answers: [{ questionId, selectedOption, timeSpentSeconds }] }
    */
   async submitDiagnosticTest(submission) {
     return (await apiClient.post('/api/v1/practice/diagnostic-submissions', submission)).data;

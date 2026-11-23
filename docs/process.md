@@ -69,7 +69,7 @@
 | 15 | **Tích Hợp System-Repo & Runner** | `docker-compose.yml`, `run_local.bat` | 🟢 Hoàn thành | 100% | Đồng bộ khởi chạy local cổng 5173 và Docker compose |
 | 16 | **Kết Nối Real API Gateway YARP** | `src/services/` | 🟢 Hoàn thành | 100% | Hoàn thành `apiClient.js`, `authService.js`, `contentService.js`, `practiceService.js` |
 | 17 | **Móc Nối Đầy Đủ 14+ API AI Engine** | `src/services/aiService.js` | 🟢 Hoàn thành | 100% | Tích hợp OCR đề thi, nạp SGK 250MB, sinh đề AI Bloom, chẩn đoán IRT/BKT, SSE Streaming |
-| 18 | **Trang Khảo Sát 30 Câu Thật Với AI** | `src/components/diagnostic/DiagnosticAssessmentPage.jsx` | 🟢 Hoàn thành | 100% | Trang làm bài 30 câu fetch từ AI Engine/Content Service, đồng hồ, điều hướng, Radar Chart, AI Tutor Drawer |
+| 18 | **Flow 1: Thi Chẩn Đoán, Chấm Điểm & Trả Kết Quả** | `src/components/diagnostic/DiagnosticAssessmentPage.jsx`, `src/services/contentService.js`, `src/services/practiceService.js` | 🟡 Đã đấu nối, chờ kiểm thử submit có tài khoản | 90% | Lấy đề chính thức qua `GET /api/content/diagnostic-test`; gửi `examId`, `studentId`, đáp án và thời gian lên `POST /api/v1/practice/diagnostic-submissions`. UI hiển thị điểm, đáp án, IRT/BKT, radar và phân lớp từ phản hồi máy chủ; chưa chạy POST E2E vì endpoint lưu bài và có thể ghi danh lớp thật. |
 | 19 | **Động Cơ Render Toán Học KaTeX** | `src/components/common/MathText.jsx` | 🟢 Hoàn thành | 100% | Phân tích và render công thức LaTeX, phân số, số mũ, căn thức, khoảng vô cực cho câu hỏi, đáp án, gia sư AI |
 | 20 | **Luồng Đăng Nhập, Đăng Ký & Kích Hoạt OTP Thực Tế** | `src/components/auth/WebLoginPage.jsx`, `src/services/authService.js`, `src/App.jsx` | 🟢 Hoàn thành | 100% | Móc nối trực tiếp Identity Service qua Gateway: Đăng nhập JWT/Refresh Token, Đăng ký học sinh chuẩn FluentValidation, Xác thực OTP 6 số kích hoạt tài khoản, Quên/Đặt lại mật khẩu, Header xác thực trang chủ |
 | 21 | **Móc Nối Lộ Trình Học Cá Nhân Hóa Dashboard** | `src/components/dashboard/MilestoneCard.jsx` | 🟢 Hoàn thành | 100% | Gọi `practiceService.getMyRoadmap()`, hiển thị chặng học thực tế từ PostgreSQL, tự động điều hướng sang Khảo sát 30 câu khi chưa có lộ trình |
@@ -137,3 +137,28 @@
 | 83 | **Tinh Gọn Modal Sửa Nhanh (Metadata-Only Quick Edit) & Icon Cây Bút Tinh Tế** | `CurriculumExplorerView.jsx` | 🟢 Hoàn thành | 100% | Thay nút chữ "Sửa nhanh" bằng icon button `<Pencil className="w-4 h-4" />`; tái cấu trúc modal chỉ cho phép chỉnh sửa siêu dữ liệu (Tên/tiêu đề, Chương trực thuộc, Khối lớp 10-12, Mức độ Bloom, Trọng số %), loại bỏ 4 tab nội dung chuyên sâu và hướng dẫn mở Studio Sư Phạm |
 | 84 | **Tự Động Nạp Dạng Bài Khi Mở Chương & Khắc Phục KaTeX Strict Mode Unicode "Đ"** | `CurriculumExplorerView.jsx`, `MathText.jsx` | 🟢 Hoàn thành | 100% | Bổ sung `strict: 'ignore'` trong `renderKatexHtml` triệt tiêu lỗi ký tự Unicode "Đ" trong math mode; tự động chọn dạng bài đầu tiên khi nhấp vào Chương/Bài học giúp khung bên phải luôn nạp dữ liệu tức thì |
 
+
+
+## [17/11/2026] - Luồng OTP đăng ký
+
+| Hạng mục | Trạng thái | Ghi chú |
+| --- | --- | --- |
+| Đóng modal sau OTP thành công | Hoàn tất | Chuyển giao diện về chế độ đăng nhập trong `WebLoginPage`. |
+
+## [19/11/2026] - Forgot password email validation
+
+| Hạng mục | Trạng thái | Ghi chú |
+| --- | --- | --- |
+| Validate email trước khi gửi OTP | Hoàn tất | Chặn email rỗng/sai định dạng; hiển thị lỗi email không tồn tại. |
+
+### [21/11/2026] - Legacy frontend documentation conflict resolution
+Preserved upstream and stashed documentation and removed conflict markers. No application code changes; existing staged source and untracked files were preserved. Validation: documentation conflict-marker scan.
+
+
+## [23/11/2026] - Checkpoint status
+
+| Component | Status | Detail |
+| --- | --- | --- |
+| Existing local implementation | Saved for review | Checkpoint existing diagnostic API integration, content/practice service changes and account settings files. |
+| Verification | Recorded | Build attempted: blocked by unresolved installed jsxgraph dependency. No dependency or application changes made for this checkpoint. |
+| Next remote integration | Pending | User will pull after this local checkpoint. |

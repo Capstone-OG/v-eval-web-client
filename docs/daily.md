@@ -858,3 +858,70 @@
   - `src/services/aiService.js`: Kết nối AI Engine (`/api/ai-engine`) phục vụ tải lên đề thi PDF phân tích bằng Gemini OCR, theo dõi tiến trình nền và khung chat gia sư AI Socratic Tutor.
   - `src/services/index.js`: Tập hợp và tái xuất (re-export) toàn bộ dịch vụ, sẵn sàng cho các component trong UI sử dụng trực tiếp.
 
+## [22/10/2026] - Đấu Nối API Chấm Bài Thật Cho Flow 1
+
+- Tải đề chẩn đoán chính thức từ Content Service qua Gateway; kiểm tra mã đề, đủ 30 câu và mã câu hỏi GUID duy nhất.
+- Nộp lựa chọn và thời gian làm từng câu tới Practice Service; kết quả giao diện lấy từ phản hồi chấm/lưu phía máy chủ, không tự chấm hoặc dùng dữ liệu giả khi API lỗi.
+- Sửa đường dẫn lấy đề sang Gateway route `/api/content/diagnostic-test`; API trả HTTP 200 và 30 mã câu hỏi duy nhất trong kiểm tra cục bộ.
+- Chạy `npm run build` thành công; Vite còn cảnh báo bundle JavaScript lớn. Oxlint mục tiêu hoàn tất không lỗi, còn các cảnh báo có sẵn trong source.
+- Chưa gửi bài POST kiểm thử vì endpoint sẽ ghi bài thi và có thể tự động ghi danh lớp cho học sinh thật.
+
+---
+
+## [17/11/2026] - Fix đăng nhập sau khi xác thực OTP đăng ký
+
+- Khi đóng màn hình OTP sau khi xác thực tài khoản thành công (bước 4), giao diện chuyển từ chế độ đăng ký sang đăng nhập.
+- Trước đây modal chỉ đóng nên `WebLoginPage` vẫn giữ `mode = register`, khiến người dùng thấy lại form đăng ký.
+
+## [19/11/2026] - Validate email khi yêu cầu OTP quên mật khẩu
+
+- Thêm kiểm tra email rỗng, định dạng và giới hạn 150 ký tự trước khi gọi API.
+- Chuẩn hóa email trước khi gửi; hiển thị thông báo riêng khi backend trả `Auth.UserNotFound`.
+
+## Historical UPDATE content retained during conflict resolution
+
+# NHẬT KÝ CẬP NHẬT (UPDATE LOG) - WEB CLIENT
+
+## [22/10/2026] - Hộp Thoại Xác Nhận Xóa In-App, Tinh Gọn Modal Sửa Nhanh (Icon Cây Bút), Tự Động Nạp Dạng Bài Khi Mở Chương & Hệ Thống Toast Toàn Cục
+
+- **Hộp Thoại Xác Nhận Xóa In-App Hiện Đại (Zero Native Browser Confirm / Alert)**:
+  - Loại bỏ hoàn toàn hộp thoại chặn luồng `window.confirm()` của trình duyệt khi xóa Chương, Bài học hoặc Dạng bài trong [`CurriculumExplorerView.jsx`](./src/components/curriculum/CurriculumExplorerView.jsx).
+  - Triển khai modal xác nhận in-app `confirmDeleteDialog` đồng bộ ngôn ngữ thiết kế Glassmorphism, hiển thị cảnh báo đỏ (`rose-500`), icon `<AlertTriangle />`, chi tiết các nội dung con bị xóa cascade và nút "Xác Nhận Xóa" chuyên nghiệp.
+  - Trong [`CurriculumStudioEditor.jsx`](./src/components/curriculum/CurriculumStudioEditor.jsx), cơ chế xóa câu hỏi được thay thế bằng xác nhận 2 chạm (Two-Tap Confirmation) đếm ngược 3 giây an toàn.
+
+- **Tinh Gọn Modal Sửa Nhanh (Metadata-Only) & Chuyển Nút Sửa Nhanh Sang Icon Cây Bút**:
+  - Chuyển đổi nút bấm văn bản "Sửa nhanh" trên thanh công cụ thành icon button `<Pencil className="w-4 h-4" />` tinh gọn kèm tooltip "Sửa thông tin nhanh".
+  - Tái cấu trúc modal `isEditModalOpen`:
+    - Chỉ cho phép chỉnh sửa siêu dữ liệu định danh: Tên Dạng bài / Tiêu đề, Chương học trực thuộc, Khối lớp (Lớp 10, 11, 12), Mức độ nhận thức chuẩn Bloom (Nhận biết, Thông hiểu, Vận dụng, Vận dụng cao), và Trọng số năng lực (%).
+    - Loại bỏ toàn bộ 4 tab biên soạn nội dung bên trong (lý thuyết, phương pháp, video, câu hỏi mẫu) để tránh trùng lặp tính năng.
+    - Bổ sung banner điều hướng trực quan: "Cần chỉnh sửa nội dung bài học chuyên sâu? Mở Studio Biên Soạn Sư Phạm".
+
+- **Tự Động Nạp & Mở Dạng Bài Đầu Tiên Khi Chọn Chương / Bài Học**:
+  - Cập nhật `toggleChapter` và `toggleLesson` trong [`CurriculumExplorerView.jsx`](./src/components/curriculum/CurriculumExplorerView.jsx): Khi người dùng nhấp vào tiêu đề Chương hoặc Bài học, hệ thống tự động tìm và chọn dạng bài đầu tiên (`selectedPattern`), đảm bảo khung bài học bên phải luôn hiển thị nội dung tức thì.
+
+- **Khắc Phục Cảnh Báo KaTeX Strict Mode Đối Với Ký Tự Tiếng Việt (`MathText.jsx`)**:
+  - Bổ sung cấu hình `strict: 'ignore'` trong trình dựng `renderKatexHtml` của [`MathText.jsx`](./src/components/common/MathText.jsx), triệt tiêu hoàn toàn cảnh báo `LaTeX-incompatible input Unicode text character "Đ" used in math mode`.
+
+- **Hệ Thống Thông Báo Toàn Cục (Global Toast Notification System)**:
+  - Triển khai `ToastContext.jsx` & `GlobalToastContainer.jsx` thay thế triệt để `window.alert()`.
+  - Hỗ trợ 4 nhóm trạng thái (Success, Error, Warning, Info), thanh đếm ngược tự động dừng khi rê chuột, và cơ chế bọc tự động chặn `window.alert()` toàn hệ thống.
+
+- **Kiểm Thử Vận Hành (Build Verification)**:
+  - `npm run build` hoàn thành 100% (**0 Error, 0 Warning**, hoàn tất trong 940ms trên Vite 8 và React 19).
+
+## [22/10/2026] - Đấu Nối API Chấm Bài Thật Cho Flow 1
+
+- Flow 1 nạp đề chính thức qua `GET /api/content/diagnostic-test` và xác thực đủ 30 câu với mã câu hỏi duy nhất.
+- Bài làm được gửi tới `POST /api/v1/practice/diagnostic-submissions`; điểm số, đáp án, IRT/BKT, phân lớp và radar hiển thị từ kết quả Practice Service.
+- Gỡ bỏ chấm điểm cục bộ, đáp án mặc định và fallback tạo kết quả giả; lỗi API được báo cho người dùng.
+- Kiểm tra: `npm run build` thành công; targeted Oxlint không có lỗi nhưng còn cảnh báo hiện hữu. API GET đề qua Gateway trả 200 và 30 câu; chưa POST bài thật do có tác dụng ghi dữ liệu.
+
+
+### [21/11/2026] - Legacy frontend documentation conflict resolution
+Preserved upstream and stashed documentation and removed conflict markers. No application code changes; existing staged source and untracked files were preserved. Validation: documentation conflict-marker scan.
+
+
+## [23/11/2026] - Local checkpoint before pull
+
+- Checkpoint existing diagnostic API integration, content/practice service changes and account settings files.
+- Verification: Build attempted: blocked by unresolved installed jsxgraph dependency. No dependency or application changes made for this checkpoint.

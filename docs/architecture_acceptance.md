@@ -58,11 +58,15 @@ V-Eval-Web_Client/
 
 ### 4.1. Flow 1: Diagnostic Assessment (IRT 2PL Model & 30-Question Real Test Page)
 - Implemented in `DiagnosticAssessmentPage.jsx` and quick modal `DiagnosticTestModal.jsx`.
-- Fetches real 30-question diagnostic exam from AI Engine (`generate-exam` with Gemini Cloud or Calibrated Bank) and Content Service.
+- Fetches the official 30-question exam from `GET /api/content/diagnostic-test` through the Gateway. The client validates the exam GUID and 30 unique question GUIDs; answer keys are not exposed by Content Service.
+- Submits authenticated student ID, exam ID, start time, selected options, and per-question time to `POST /api/v1/practice/diagnostic-submissions`.
+- Uses Practice Service's response as the sole source for score, correct answers, skill/domain breakdown, IRT placement, radar chart, and commentary. Failed submissions do not fall back to locally generated results.
+- AI-generated exams are not offered in this official flow until generated questions are persisted in Content Service and can be graded against the server-side answer key.
 - Features in-exam question navigator, 45-minute timer, flagging, and embedded AI Socratic Tutor guidance.
 - Evaluates student ability across 5 core evaluation domains (Mathematics, Logic Reasoning, Language Arts, Natural Sciences, Social Sciences).
 - Employs 2-Parameter Logistic (IRT 2PL) probability scoring and Bayesian Knowledge Tracing initial mastery estimation `P(L_0)`.
 - Generates 5-axis Recharts Radar Chart and pedagogically calibrated Socratic AI Commentary.
+- The target score is read by Practice Service from the saved student profile; the test page does not pretend to persist a temporary target selection.
 
 ### 4.2. Flow 2: Dynamic Learning Roadmap (Kahn Topo & FSM)
 - Visualized in `HeroBanner.jsx` and `MilestoneCard.jsx`.
@@ -81,6 +85,7 @@ V-Eval-Web_Client/
 - Centralized Axios client (`apiClient.js`) routing all traffic through V-Eval YARP API Gateway (`http://localhost:5212`).
 - JWT authentication management with automatic request decoration and silent refresh handling via `X-Token-Refresh-Required` Gateway response header.
 - Clean separation of microservice concerns: `authService.js` (Identity), `contentService.js` (Content), `practiceService.js` (Practice), and `aiService.js` (AI Engine).
+- Diagnostic Content requests use the Gateway's `/api/content/...` route, matching the Content Service controller route. Diagnostic submissions use the versioned Practice route, which the Practice controller exposes directly.
 - **AI Engine Multi-Platform Integration (`aiService.js`)**:
   - Exam OCR & Background Jobs: `uploadPdfExam()`, `getExamJobStatus()`, `getViewExamUrl()`.
   - Textbook Ingestion & Vector Chunks (250MB): `uploadTextbookPdf()`, `getActiveTextbookJob()`, `getTextbookCheckpoint()`, `getTextbookChunks()`, `saveTextbookChunksToDb()`, `pingVisionModels()`.
@@ -706,3 +711,38 @@ V-Eval-Web_Client/
 3. **Docker Multi-Stage Validation**: `docker compose config` passes with 0 syntax errors across the entire 6-service microservices constellation.
 4. **Repository Sync Automation**: Standalone `Scripts/push.bat` and root `Scripts/` correctly recognize `V-Eval-Web_Client` as a first-class project service.
 5. **API Gateway Connectivity**: Full client suite structured and verified to consume all microservices endpoints via API Gateway (`:5212`) entry point.
+
+1. **Clean Production Build**: `npm run build` succeeds with no syntax or bundle errors. Vite reports the existing large JavaScript chunk warning.
+2. **Linter & Code Health**: Targeted Oxlint completes without errors; existing unused-variable and hook warnings remain in the diagnostic page and project files.
+3. **Docker Multi-Stage Validation**: `docker compose config` passes with 0 syntax errors across the entire 6-service microservices constellation.
+4. **Repository Sync Automation**: Standalone `Scripts/push.bat` and root `Scripts/` correctly recognize `V-Eval-Web_Client` as a first-class project service.
+5. **Diagnostic API Gateway Connectivity**: Local `GET /api/content/diagnostic-test` returns HTTP 200 with 30 unique question IDs; a GET to the POST-only Practice submission route returns HTTP 405 through the Gateway. A real submission was not sent because it would persist student data and may enroll the student.
+
+## 6. FLOW 1 REMAINING WORK
+
+- Perform an authorized end-to-end POST and verify the persisted submission, AI result, and enrollment side effects with a designated test student.
+- Add target school/major and preference 1-3, parent support/learning environment, and prior academic record to the persisted student profile and diagnostic context.
+- Add the reviewed `Pattern` taxonomy and Pattern-level result breakdown; the current response is organized by skill and difficulty.
+- Add explicit mentor ownership/review and score prediction confidence intervals.
+- Select a different eligible exam on retakes; the current backend rejects a second completed submission for the same exam.
+
+
+## 12. Registration OTP Completion Navigation
+
+After successful account activation, closing the OTP modal switches `WebLoginPage` to login mode. This prevents the registration form from remaining visible after the user selects the login action.
+
+## 13. Forgot Password Email Validation
+
+The forgot-password form validates a trimmed email before making the API request. Backend `Auth.UserNotFound` responses now produce a direct account-not-found message rather than a generic error.
+
+### [21/11/2026] - Legacy frontend documentation conflict resolution
+Preserved upstream and stashed documentation and removed conflict markers. No application code changes; existing staged source and untracked files were preserved. Validation: documentation conflict-marker scan.
+
+
+## [23/11/2026] - Local checkpoint acceptance
+
+Checkpoint existing diagnostic API integration, content/practice service changes and account settings files.
+
+Verification: Build attempted: blocked by unresolved installed jsxgraph dependency. No dependency or application changes made for this checkpoint.
+
+This checkpoint preserves the existing implementation before further remote integration; it does not claim live API or browser acceptance.

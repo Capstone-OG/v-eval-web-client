@@ -11,8 +11,8 @@ export const contentService = {
    */
   async getDiagnosticTest(excludeExamId = null) {
     const endpoint = excludeExamId 
-      ? `/api/v1/content/diagnostic-test?excludeExamId=${encodeURIComponent(excludeExamId)}`
-      : '/api/v1/content/diagnostic-test';
+      ? `/api/content/diagnostic-test?excludeExamId=${encodeURIComponent(excludeExamId)}`
+      : '/api/content/diagnostic-test';
     return (await apiClient.get(endpoint)).data;
   },
 

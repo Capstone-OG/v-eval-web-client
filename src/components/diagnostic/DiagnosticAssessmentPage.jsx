@@ -100,12 +100,11 @@ export default function DiagnosticAssessmentPage({ onNavigateDashboard, onNaviga
   const [stage, setStage] = useState('setup');
   
   // Setup options
-  const [generatorMode, setGeneratorMode] = useState('content_service'); // 'content_service' | 'gemini'
-  const [targetScore, setTargetScore] = useState(900);
-  const [customPrompt, setCustomPrompt] = useState('Đề thi khảo sát năng lực chuẩn hóa V-ACT 5 lĩnh vực (30 câu)');
-  
+  const generatorMode = 'content_service';
+
   // Exam states
   const [examData, setExamData] = useState(null);
+  const [startedAt, setStartedAt] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({}); // { [qId]: 'A' | 'B' | 'C' | 'D' }
@@ -134,7 +133,7 @@ export default function DiagnosticAssessmentPage({ onNavigateDashboard, onNaviga
         setTimeRemaining((prev) => {
           if (prev <= 1) {
             clearInterval(timer);
-            handleSubmitExam();
+            handleSubmitExam(true);
             return 0;
           }
           return prev - 1;
@@ -160,14 +159,10 @@ export default function DiagnosticAssessmentPage({ onNavigateDashboard, onNaviga
     return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
   };
 
-  // 1. Fetch / Generate 30 Questions
+  // 1. Fetch the official 30-question diagnostic exam
   const handleStartAssessment = async () => {
     setIsLoading(true);
-    setLoadingMsg(
-      generatorMode === 'content_service'
-        ? 'Đang nạp 30 câu hỏi chuẩn hóa từ Ngân hàng Đề thi Content Service của trường...'
-        : 'Mô hình Google Gemini đang khởi tạo và cân bằng ma trận 30 câu hỏi theo 5 lĩnh vực V-ACT...'
-    );
+    setLoadingMsg('Đang nạp đề chẩn đoán chính thức từ Ngân hàng Đề thi của trường...');
 
     try {
       let data = null;
@@ -175,10 +170,10 @@ export default function DiagnosticAssessmentPage({ onNavigateDashboard, onNaviga
       // NGUỒN 1: CONTENT SERVICE (Đề thi có sẵn trong Database)
       if (generatorMode === 'content_service') {
         try {
-          // Lấy chi tiết đề thi chẩn đoán (bao gồm cả bảng đáp án và giải thích)
-          const contentRes = await contentService.getExamDetail('11111111-1111-1111-1111-111111111111');
+          // Lấy đề chẩn đoán chính thức; Content Service không gửi đáp án ra client.
+          const contentRes = await contentService.getDiagnosticTest();
           
-          if (contentRes && (contentRes.passages?.length > 0 || contentRes.single_questions?.length > 0)) {
+          if (contentRes && (contentRes.passages?.length > 0 || contentRes.singleQuestions?.length > 0)) {
             const rawList = [];
             
             // Xử lý bài đọc hiểu (Passages)
@@ -193,8 +188,8 @@ export default function DiagnosticAssessmentPage({ onNavigateDashboard, onNaviga
                   const domain = mapSkillToDomain(skillName, rawList.length);
 
                   rawList.push({
-                    id: String(q.question_id || q.questionId || `cs_q_${rawList.length + 1}`),
-                    question_number: rawList.length + 1,
+                    id: String(q.questionId || ''),
+                    question_number: q.questionNumber || rawList.length + 1,
                     passage_content: p.content || '',
                     passage_title: `Bài đọc hiểu ${pIdx + 1} (Câu ${p.start_question || 1} - ${p.end_question || 5})`,
                     content: q.content || q.text,
@@ -204,15 +199,13 @@ export default function DiagnosticAssessmentPage({ onNavigateDashboard, onNaviga
                     domain_id: domain.id,
                     domain_name: domain.name,
                     bloom: q.difficulty_level || q.difficultyLevel || 2,
-                    correct: (q.correct_option || q.correctOption || 'A').trim().toUpperCase(),
-                    explanation: q.explanation || `Phân tích chi tiết: Đáp án chính xác là phương án ${(q.correct_option || q.correctOption || 'A').toUpperCase()} dựa trên các luận cứ logic và ngữ liệu trong bài đọc.`
                   });
                 });
               }
             });
 
             // Xử lý câu hỏi đơn (Single Questions)
-            (contentRes.single_questions || []).forEach((q) => {
+            (contentRes.singleQuestions || []).forEach((q) => {
               const optionsArr = q.options && typeof q.options === 'object' && !Array.isArray(q.options)
                 ? [q.options.A || '', q.options.B || '', q.options.C || '', q.options.D || '']
                 : (q.options || []);
@@ -221,8 +214,8 @@ export default function DiagnosticAssessmentPage({ onNavigateDashboard, onNaviga
               const domain = mapSkillToDomain(skillName, rawList.length);
 
               rawList.push({
-                id: String(q.question_id || q.questionId || `cs_q_${rawList.length + 1}`),
-                question_number: rawList.length + 1,
+                id: String(q.questionId || ''),
+                question_number: q.questionNumber || rawList.length + 1,
                 passage_content: '',
                 content: q.content || q.text,
                 options: optionsArr,
@@ -231,19 +224,18 @@ export default function DiagnosticAssessmentPage({ onNavigateDashboard, onNaviga
                 domain_id: domain.id,
                 domain_name: domain.name,
                 bloom: q.difficulty_level || q.difficultyLevel || 2,
-                correct: (q.correct_option || q.correctOption || 'A').trim().toUpperCase(),
-                explanation: q.explanation || `Phân tích chi tiết: Câu hỏi thuộc kỹ năng "${skillName}". Áp dụng phương pháp suy luận chuẩn để chọn đáp án đúng.`
               });
             });
 
             data = {
+              examId: String(contentRes.examId || ''),
               title: contentRes.title || 'Bài Khảo Sát Đánh Giá Năng Lực Đầu Vào (30 Câu Chẩn Đoán)',
               questions: rawList.slice(0, 30),
               engine_used: 'content_service'
             };
           }
         } catch (csErr) {
-          console.warn('Lỗi gọi Content Service exams detail, thử fallback getDiagnosticTest:', csErr);
+          console.warn('Lỗi tải đề chẩn đoán chính thức, thử tải lại:', csErr);
           const fallbackRes = await contentService.getDiagnosticTest();
           if (fallbackRes && fallbackRes.passages) {
             const rawList = [];
@@ -255,8 +247,8 @@ export default function DiagnosticAssessmentPage({ onNavigateDashboard, onNaviga
                 const skillName = q.suggestedSkillName || 'Kỹ năng ĐGNL';
                 const domain = mapSkillToDomain(skillName, rawList.length);
                 rawList.push({
-                  id: String(q.questionId || `q_${rawList.length + 1}`),
-                  question_number: rawList.length + 1,
+                  id: String(q.questionId || ''),
+                  question_number: q.questionNumber || rawList.length + 1,
                   passage_content: p.content || '',
                   passage_title: `Bài đọc hiểu ${pIdx + 1}`,
                   content: q.content,
@@ -266,12 +258,11 @@ export default function DiagnosticAssessmentPage({ onNavigateDashboard, onNaviga
                   domain_id: domain.id,
                   domain_name: domain.name,
                   bloom: q.difficultyLevel || 2,
-                  correct: 'A',
-                  explanation: 'Đáp án được đối chiếu từ bảng đáp án mã đề gốc Content Service.'
                 });
               });
             });
             data = {
+              examId: String(fallbackRes.examId || ''),
               title: fallbackRes.title || 'Bài Khảo Sát Đánh Giá Năng Lực Đầu Vào (30 Câu Chẩn Đoán)',
               questions: rawList.slice(0, 30),
               engine_used: 'content_service'
@@ -280,40 +271,20 @@ export default function DiagnosticAssessmentPage({ onNavigateDashboard, onNaviga
         }
       }
 
-      // NGUỒN 2: GOOGLE GEMINI CLOUD AI
-      if (!data && generatorMode === 'gemini') {
-        const aiExam = await aiService.generateExam({
-          prompt: customPrompt,
-          domainId: 'ALL',
-          questionCount: 30,
-          generatorMode: 'gemini'
-        });
-
-        if (aiExam && aiExam.questions && aiExam.questions.length > 0) {
-          data = {
-            title: aiExam.title || 'Đề Thi Khảo Sát Google Gemini AI (30 Câu)',
-            questions: aiExam.questions.map((q, idx) => ({
-              id: String(q.id || `q_${idx + 1}`),
-              question_number: idx + 1,
-              passage_content: q.passage || '',
-              content: q.content || q.text,
-              options: q.options || [],
-              skill_id: String(q.skill_id || q.skillId || `sk_default`),
-              skill_name: q.skill_name || q.skillName || 'Kỹ năng chuyên môn',
-              domain_id: q.domain_id || q.domainId || 'dom_math',
-              domain_name: q.domain_name || q.domainName || (DOMAINS[q.domain_id]?.name || 'Toán học & Phân tích số liệu'),
-              bloom: q.bloom || q.difficulty || 2,
-              correct: (q.correct || q.correctAnswer || 'A').trim().toUpperCase(),
-              explanation: q.explanation || 'Lời giải chi tiết được tạo tự động bởi mô hình Gemini Reasoning AI.'
-            })),
-            engine_used: aiExam.engine_used || generatorMode
-          };
-        }
+      const isGuid = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+      if (!data || !isGuid(data.examId)) {
+        throw new Error('Content Service không trả về mã đề GUID hợp lệ.');
       }
-
-      if (!data || !data.questions || data.questions.length === 0) {
-        throw new Error('Không thể tải hoặc sinh bộ 30 câu hỏi. Vui lòng kiểm tra lại dịch vụ Backend.');
+      if (!Array.isArray(data.questions) || data.questions.length !== 30) {
+        throw new Error(`Đề chẩn đoán chính thức cần có đúng 30 câu. Dịch vụ hiện trả về ${data?.questions?.length || 0} câu.`);
       }
+      if (data.questions.some((question) => !isGuid(question.id))) {
+        throw new Error('Đề có câu hỏi thiếu QuestionId GUID hợp lệ; không thể nộp và đối chiếu đáp án ở máy chủ.');
+      }
+      if (new Set(data.questions.map((question) => question.id)).size !== data.questions.length) {
+        throw new Error('Đề chẩn đoán có QuestionId bị trùng; vui lòng báo quản trị nội dung.');
+      }
+      data.questions.sort((left, right) => left.question_number - right.question_number);
 
       setExamData(data);
       setQuestions(data.questions);
@@ -322,6 +293,7 @@ export default function DiagnosticAssessmentPage({ onNavigateDashboard, onNaviga
       setFlagged({});
       setTimeSpentPerQ({});
       setTimeRemaining(45 * 60);
+      setStartedAt(new Date().toISOString());
       setStage('testing');
     } catch (err) {
       console.error('Error starting assessment:', err);
@@ -349,9 +321,9 @@ export default function DiagnosticAssessmentPage({ onNavigateDashboard, onNaviga
   };
 
   // 4. Submit & Psychometrics Analysis
-  const handleSubmitExam = async () => {
+  const handleSubmitExam = async (isTimeout = false) => {
     const answeredCount = Object.keys(answers).length;
-    if (answeredCount < questions.length && timeRemaining > 0) {
+    if (!isTimeout && answeredCount < questions.length && timeRemaining > 0) {
       const confirmSubmit = window.confirm(
         `Bạn mới hoàn thành ${answeredCount}/${questions.length} câu. Bạn có chắc chắn muốn nộp bài sớm không?`
       );
@@ -364,128 +336,100 @@ export default function DiagnosticAssessmentPage({ onNavigateDashboard, onNaviga
 
     try {
       const user = tokenStorage.getUser();
-      const studentId = user?.userId || '00000000-0000-0000-0000-000000000001';
-      const submissionId = `sub_${Date.now()}`;
+      const studentId = user?.userId;
+      if (!studentId) {
+        throw new Error('Không tìm thấy tài khoản học sinh đang đăng nhập. Vui lòng đăng nhập lại trước khi nộp bài.');
+      }
+      if (!examData?.examId) {
+        throw new Error('Không tìm thấy mã đề chính thức. Vui lòng tải lại đề trước khi nộp bài.');
+      }
 
-      // 1. Thống kê số câu đúng / sai thực tế và thời gian từng câu
-      let totalCorrect = 0;
-      let totalTimeSpent = 0;
-
-      const domainStats = {};
-      Object.keys(DOMAINS).forEach((k) => {
-        domainStats[k] = { domain_id: k, domain_name: DOMAINS[k].name, total: 0, correct: 0 };
+      const submission = await practiceService.submitDiagnosticTest({
+        studentId,
+        examId: examData.examId,
+        startedAt,
+        answers: questions.map((question) => ({
+          questionId: question.id,
+          selectedOption: answers[question.id] || null,
+          timeSpentSeconds: Math.max(0, parseInt(timeSpentPerQ[question.id], 10) || 0)
+        }))
       });
 
-      const reviewedQuestionsList = questions.map((q, idx) => {
-        const studentChoice = answers[q.id] ? answers[q.id].trim().toUpperCase() : '';
-        const correctChoice = (q.correct || 'A').trim().toUpperCase();
-        const isCorrect = studentChoice === correctChoice;
-        const timeSpent = Math.max(1, parseInt(timeSpentPerQ[q.id], 10) || 25);
+      if (!submission?.submissionId || !Array.isArray(submission.questions) || submission.questions.length === 0) {
+        throw new Error('Practice Service không trả về kết quả bài chẩn đoán hợp lệ.');
+      }
 
-        totalTimeSpent += timeSpent;
-        if (isCorrect) totalCorrect += 1;
+      const questionResultsById = new Map(
+        submission.questions.map((question) => [String(question.questionId), question])
+      );
+      const serverReviewedQuestions = questions.map((question, index) => {
+        const result = questionResultsById.get(String(question.id));
+        if (!result) {
+          throw new Error(`Không tìm thấy kết quả chấm cho câu ${index + 1}.`);
+        }
 
-        // Thống kê theo domain
-        const dId = q.domain_id && domainStats[q.domain_id] ? q.domain_id : 'dom_math';
-        domainStats[dId].total += 1;
-        if (isCorrect) domainStats[dId].correct += 1;
-
-        // Phân loại tốc độ
-        let speedCategory = 'normal'; // 25s - 90s
-        if (timeSpent < 25) speedCategory = 'fast';
-        else if (timeSpent > 90) speedCategory = 'slow';
-
+        const timeSpent = Number(result.timeSpentSeconds) || 0;
         return {
-          ...q,
-          question_number: idx + 1,
-          studentChoice,
-          correctChoice,
-          isCorrect,
+          ...question,
+          question_number: result.questionOrder || index + 1,
+          skill_id: result.skillId,
+          skill_name: result.skillName || question.skill_name,
+          domain_id: result.domainId || question.domain_id,
+          domain_name: result.domainName || question.domain_name,
+          bloom: result.difficultyLevel || question.bloom,
+          studentChoice: result.selectedOption || '',
+          correctChoice: result.correctOption || '',
+          isCorrect: Boolean(result.isCorrect),
           timeSpent,
-          isFlagged: Boolean(flagged[q.id]),
-          speedCategory
+          isFlagged: Boolean(flagged[question.id]),
+          speedCategory: timeSpent < 25 ? 'fast' : timeSpent > 90 ? 'slow' : 'normal'
         };
       });
 
-      // 2. Tính toán điểm phần trăm 5 lĩnh vực thực tế (không bịa)
-      const domainScoresCalculated = Object.values(domainStats).map((d) => ({
-        domain_id: d.domain_id,
-        domain_name: d.domain_name,
-        total_questions: d.total,
-        correct_count: d.correct,
-        accuracy_pct: d.total > 0 ? Math.round((d.correct / d.total) * 100) : 0
+      const totalCorrect = Number(submission.totalCorrect) || 0;
+      const totalQuestions = Number(submission.totalQuestions) || serverReviewedQuestions.length;
+      const totalTimeSpent = Number(submission.totalTimeSpentSeconds) || 0;
+      const serverDomainStats = new Map();
+      submission.questions.forEach((question) => {
+        if (!question.domainId) return;
+        const domain = serverDomainStats.get(question.domainId) || {
+          domain_id: question.domainId,
+          domain_name: question.domainName || question.domainId,
+          total_questions: 0,
+          correct_count: 0
+        };
+        domain.total_questions += 1;
+        if (question.isCorrect) domain.correct_count += 1;
+        serverDomainStats.set(question.domainId, domain);
+      });
+
+      const domainScores = Array.from(serverDomainStats.values()).map((domain) => ({
+        ...domain,
+        accuracy_pct: Math.round((domain.correct_count / domain.total_questions) * 100)
       }));
-
-      // Radar chart 5 trục so sánh với chuẩn 900+
-      const radarChartCalculated = domainScoresCalculated.map((d) => ({
-        domain_id: d.domain_id,
-        domain_name: d.domain_name,
-        student_pct: d.accuracy_pct,
-        benchmark_pct: d.domain_id === 'dom_math' ? 85 : d.domain_id === 'dom_logic' ? 80 : 75
+      const radarChart = (submission.radarChart || []).map((axis) => ({
+        domain_id: axis.domainId,
+        domain_name: axis.domainName,
+        student_pct: axis.studentPct,
+        benchmark_pct: axis.benchmarkPct
       }));
+      const fastCount = serverReviewedQuestions.filter((question) => question.speedCategory === 'fast').length;
+      const normalCount = serverReviewedQuestions.filter((question) => question.speedCategory === 'normal').length;
+      const slowCount = serverReviewedQuestions.filter((question) => question.speedCategory === 'slow').length;
+      const flaggedCount = Object.values(flagged).filter(Boolean).length;
 
-      // Tính năng lực IRT theta_0 chuẩn hóa từ độ chính xác thực tế
-      const overallAcc = totalCorrect / (questions.length || 30);
-      const clampedP = Math.max(0.04, Math.min(0.96, overallAcc));
-      const theta0Calculated = Math.round(Math.log(clampedP / (1 - clampedP)) * 100) / 100;
-      const placementClassCalculated = theta0Calculated >= 0.5 ? 'BREAKTHROUGH' : theta0Calculated >= -0.5 ? 'ACCELERATION' : 'FOUNDATION';
-
-      // Pacing Metrics
-      const avgTimePerQ = Math.round(totalTimeSpent / (questions.length || 1));
-      const fastCount = reviewedQuestionsList.filter((q) => q.speedCategory === 'fast').length;
-      const normalCount = reviewedQuestionsList.filter((q) => q.speedCategory === 'normal').length;
-      const slowCount = reviewedQuestionsList.filter((q) => q.speedCategory === 'slow').length;
-      const flaggedCount = Object.keys(flagged).filter((k) => flagged[k]).length;
-
-      // Nhận xét chiến thuật tự động
-      const sortedByAcc = [...domainScoresCalculated].sort((a, b) => b.accuracy_pct - a.accuracy_pct);
-      const bestDomain = sortedByAcc[0];
-      const worstDomain = sortedByAcc[sortedByAcc.length - 1];
-
-      let pedagogicalCommentary = `Dựa trên kết quả hoàn thành ${totalCorrect}/${questions.length} câu, năng lực ước tính của bạn đạt theta = ${theta0Calculated > 0 ? '+' : ''}${theta0Calculated.toFixed(2)}. Thế mạnh nổi bật là "${bestDomain?.domain_name}" (${bestDomain?.accuracy_pct}%). Bạn cần ưu tiên rèn luyện thêm ở "${worstDomain?.domain_name}" (${worstDomain?.accuracy_pct}%) để bứt phá mục tiêu điểm số.`;
-
-      // 3. Gửi phân tích sang Backend AI Engine / Gateway
-      let backendAnalysis = null;
-      try {
-        const answerPayload = reviewedQuestionsList.map((q) => ({
-          question_id: String(q.id),
-          skill_id: String(q.skill_id || 'sk_default'),
-          domain_id: String(q.domain_id || ''),
-          difficulty_level: Math.max(1, Math.min(6, parseInt(q.bloom, 10) || 2)),
-          is_correct: Boolean(q.isCorrect),
-          time_spent_seconds: q.timeSpent
-        }));
-
-        const domainNamesPayload = Object.keys(DOMAINS).map((k) => ({
-          domain_id: k,
-          domain_name: DOMAINS[k].name
-        }));
-
-        backendAnalysis = await aiService.analyzeDiagnosticSubmission({
-          studentId,
-          submissionId,
-          answers: answerPayload,
-          domainNames: domainNamesPayload,
-          targetScore: parseInt(targetScore, 10) || 900,
-          allSkillIds: {}
-        });
-      } catch (errApi) {
-        console.warn('Backend AI analysis endpoint warning, using deterministic psychometrics:', errApi.message);
-      }
-
-      // Kết hợp dữ liệu chuẩn xác
       const finalResult = {
-        theta_0: backendAnalysis?.theta_0 != null ? backendAnalysis.theta_0 : theta0Calculated,
-        placement_class: backendAnalysis?.placement_class || placementClassCalculated,
-        domain_scores: backendAnalysis?.domain_scores?.length ? backendAnalysis.domain_scores : domainScoresCalculated,
-        radar_chart: backendAnalysis?.radar_chart?.length ? backendAnalysis.radar_chart : radarChartCalculated,
-        ai_commentary: backendAnalysis?.ai_commentary || pedagogicalCommentary,
-        reviewedQuestions: reviewedQuestionsList,
+        theta_0: Number(submission.theta0) || 0,
+        placement_class: submission.placementClass,
+        domain_scores: domainScores,
+        radar_chart: radarChart,
+        ai_commentary: submission.aiCommentary,
+        reviewedQuestions: serverReviewedQuestions,
         pacing: {
           totalCorrect,
-          totalQuestions: questions.length,
+          totalQuestions,
           totalTimeSpent,
-          avgTimePerQ,
+          avgTimePerQ: totalQuestions > 0 ? Math.round(totalTimeSpent / totalQuestions) : 0,
           fastCount,
           normalCount,
           slowCount,
@@ -647,8 +591,9 @@ Hãy đóng vai Gia sư AI Socratic: KHÔNG TIẾT LỘ ĐÁP ÁN TRỰC TIẾP,
             </div>
             <button
               type="button"
-              onClick={handleSubmitExam}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-slate-950 font-black text-xs hover:opacity-90 active:scale-95 transition-all shadow-md shadow-emerald-500/20"
+              onClick={() => handleSubmitExam()}
+              disabled={isLoading}
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-slate-950 font-black text-xs hover:opacity-90 active:scale-95 transition-all shadow-md shadow-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Nộp Bài
             </button>
@@ -688,24 +633,8 @@ Hãy đóng vai Gia sư AI Socratic: KHÔNG TIẾT LỘ ĐÁP ÁN TRỰC TIẾP,
               ))}
             </div>
 
-            {/* Generator Mode Selector (2 Authentic Options) */}
             <div className="space-y-3 pt-2">
-              <div className="text-xs font-black uppercase text-slate-400 tracking-wider">
-                Chọn Nguồn Đề Thi Khảo Sát
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                
-                {/* 1. Content Service */}
-                <button
-                  type="button"
-                  onClick={() => setGeneratorMode('content_service')}
-                  className={`p-5 rounded-2xl text-left border transition-all flex flex-col justify-between gap-3 ${
-                    generatorMode === 'content_service'
-                      ? 'bg-blue-600/15 border-blue-500 text-white shadow-lg shadow-blue-500/10'
-                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
-                  }`}
-                >
+              <div className="p-5 rounded-2xl border bg-blue-600/15 border-blue-500 text-white shadow-lg shadow-blue-500/10">
                   <div className="flex items-center justify-between w-full">
                     <div className="p-2.5 rounded-xl bg-blue-500/20 text-blue-400">
                       <Building2 className="w-5 h-5" />
@@ -715,58 +644,13 @@ Hãy đóng vai Gia sư AI Socratic: KHÔNG TIẾT LỘ ĐÁP ÁN TRỰC TIẾP,
                   <div>
                     <div className="text-sm font-black text-white">Đề Có Sẵn (Content Service)</div>
                     <div className="text-xs text-slate-400 mt-1 leading-relaxed">
-                      Lấy trực tiếp 30 câu hỏi chuẩn hóa từ Ngân hàng Đề thi Content Service của trường (bao gồm đầy đủ các bài đọc hiểu và đáp án chuẩn).
+                      Lấy đề đã lưu trong ngân hàng trường. Đáp án được giữ phía máy chủ và Practice Service dùng để chấm, lưu kết quả.
                     </div>
                   </div>
-                </button>
-
-                {/* 2. Google Gemini AI Cloud */}
-                <button
-                  type="button"
-                  onClick={() => setGeneratorMode('gemini')}
-                  className={`p-5 rounded-2xl text-left border transition-all flex flex-col justify-between gap-3 ${
-                    generatorMode === 'gemini'
-                      ? 'bg-purple-600/15 border-purple-500 text-white shadow-lg shadow-purple-500/10'
-                      : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full">
-                    <div className="p-2.5 rounded-xl bg-purple-500/20 text-purple-400">
-                      <Brain className="w-5 h-5" />
-                    </div>
-                    <span className="px-2 py-0.5 rounded text-[10px] bg-cyan-400/20 text-cyan-300 font-black">Gemini AI Live</span>
-                  </div>
-                  <div>
-                    <div className="text-sm font-black text-white">Sinh Đề AI Cloud (Google Gemini)</div>
-                    <div className="text-xs text-slate-400 mt-1 leading-relaxed">
-                      Mô hình Gemini 3.6 Flash phân tích và sinh 30 câu hỏi mới 100%, chuẩn ma trận Bloom 6 cấp độ và công thức Toán KaTeX.
-                    </div>
-                  </div>
-                </button>
               </div>
-
-              {/* Target score input */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3">
-                <label className="text-xs font-bold text-slate-300 flex items-center gap-2">
-                  <Target className="w-4 h-4 text-cyan-400" />
-                  Điểm mục tiêu của thí sinh (thang 1200):
-                </label>
-                <div className="flex items-center gap-2">
-                  {[750, 900, 1050].map((score) => (
-                    <button
-                      key={score}
-                      type="button"
-                      onClick={() => setTargetScore(score)}
-                      className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all border ${
-                        targetScore === score
-                          ? 'bg-cyan-500 text-slate-950 border-cyan-400 font-black shadow-md'
-                          : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
-                      }`}
-                    >
-                      {score}+
-                    </button>
-                  ))}
-                </div>
+              <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-xs text-slate-400">
+                <Target className="h-4 w-4 shrink-0 text-cyan-400" />
+                Điểm mục tiêu được lấy từ hồ sơ học sinh đã lưu trong Identity Service.
               </div>
             </div>
 
