@@ -10,7 +10,14 @@ export const contentService = {
    * @param {string} [excludeExamId] - ID đề thi muốn bỏ qua khi làm lại đề mới
    */
   async getDiagnosticTest(excludeExamId = null) {
-    const endpoint = excludeExamId 
+    if (Array.isArray(excludeExamId)) {
+      const cleaned = excludeExamId.filter(Boolean);
+      const endpoint = cleaned.length > 0
+        ? `/api/content/diagnostic-test?excludeExamIds=${encodeURIComponent(cleaned.join(','))}`
+        : '/api/content/diagnostic-test';
+      return (await apiClient.get(endpoint)).data;
+    }
+    const endpoint = excludeExamId
       ? `/api/content/diagnostic-test?excludeExamId=${encodeURIComponent(excludeExamId)}`
       : '/api/content/diagnostic-test';
     return (await apiClient.get(endpoint)).data;
@@ -20,7 +27,15 @@ export const contentService = {
    * Core Flow 2 - Lấy toàn bộ cây kỹ năng DAG kèm trọng số (12 kỹ năng chuẩn ĐGNL)
    */
   async getSkillsTree() {
-    return (await apiClient.get('/api/v1/content/skills-tree')).data;
+    return (await apiClient.get('/api/content/curriculum')).data;
+  },
+
+  /**
+   * Core Flow 2 - Lấy học liệu và video của một kỹ năng trong roadmap.
+   * @param {string} skillId
+   */
+  async getMaterialsBySkill(skillId) {
+    return (await apiClient.get(`/api/content/materials/by-skill/${encodeURIComponent(skillId)}`)).data;
   },
 
   /**
@@ -29,7 +44,7 @@ export const contentService = {
    */
   async getMockExams(params = {}) {
     const query = new URLSearchParams(params).toString();
-    const endpoint = query ? `/api/v1/content/exams?${query}` : '/api/v1/content/exams';
+    const endpoint = query ? `/api/content/exams?${query}` : '/api/content/exams';
     return (await apiClient.get(endpoint)).data;
   },
 
@@ -38,7 +53,68 @@ export const contentService = {
    * @param {string} examId
    */
   async getExamDetail(examId) {
-    return (await apiClient.get(`/api/v1/content/exams/${examId}`)).data;
+    return (await apiClient.get(`/api/content/exams/${encodeURIComponent(examId)}`)).data;
+  },
+
+  /**
+   * Import dữ liệu đề thi đã bóc tách từ AI Engine hoặc soạn thủ công vào Supabase PostgreSQL
+   * @param {Object} payload - Khớp với ImportMockExamCommand DTO
+   */
+  async importExam(payload) {
+    const sanitizeQuestion = (q) => ({
+      questionNumber: Number(q.questionNumber ?? q.question_number) || 1,
+      pageNumber: Number(q.pageNumber ?? q.page_number) || 1,
+      content: (q.content ?? '').toString(),
+      options: {
+        A: (q.options?.A ?? q.options?.a ?? '').toString(),
+        B: (q.options?.B ?? q.options?.b ?? '').toString(),
+        C: (q.options?.C ?? q.options?.c ?? '').toString(),
+        D: (q.options?.D ?? q.options?.d ?? '').toString()
+      },
+      correctOption: normalizeCorrectOption(q.correctOption ?? q.correct_option),
+      explanation: (q.explanation ?? '').toString(),
+      difficultyLevel: Number(q.difficultyLevel ?? q.difficulty_level) || 2,
+      suggestedSkillName: (q.suggestedSkillName ?? q.suggested_skill_name ?? 'Trắc nghiệm tổng hợp').toString(),
+      imageUrl: q.imageUrl ?? q.image_url ?? null,
+      skillId: q.skillId ?? q.skill_id ?? null,
+      domainName: q.domainName ?? q.domain_name ?? null,
+      chapterName: q.chapterName ?? q.chapter_name ?? null,
+      lessonName: q.lessonName ?? q.lesson_name ?? null
+    });
+
+    const cleanPayload = {
+      title: (payload.title || 'Đề thi trắc nghiệm').trim(),
+      durationMinutes: Number(payload.durationMinutes ?? payload.duration_minutes) || 150,
+      examCategory: payload.examCategory || payload.exam_category || 'FULL_MOCK',
+      subjectCode: payload.subjectCode || payload.subject_code || 'MATH',
+      difficultyLevel: Number(payload.difficultyLevel ?? payload.difficulty_level) || 2,
+      passages: (payload.passages || []).map((p) => ({
+        startQuestion: Number(p.startQuestion ?? p.start_question) || 1,
+        endQuestion: Number(p.endQuestion ?? p.end_question) || 1,
+        content: (p.content ?? '').toString(),
+        imageUrl: p.imageUrl ?? p.image_url ?? null,
+        questions: (p.questions || []).map(sanitizeQuestion)
+      })),
+      singleQuestions: (payload.singleQuestions || payload.single_questions || []).map(sanitizeQuestion)
+    };
+
+    return (await apiClient.post('/api/content/exams/import', cleanPayload)).data;
+  },
+
+  /**
+   * Phê duyệt và xuất bản đề thi trong kho đề (Chuyển trạng thái sang Đã xuất bản)
+   * @param {string} examId
+   */
+  async publishExam(examId) {
+    return (await apiClient.patch(`/api/content/exams/${encodeURIComponent(examId)}/publish`)).data;
+  },
+
+  /**
+   * Xóa đề thi khỏi cơ sở dữ liệu Supabase
+   * @param {string} examId
+   */
+  async deleteExam(examId) {
+    return (await apiClient.delete(`/api/content/exams/${encodeURIComponent(examId)}`)).data;
   },
 
   /**
@@ -47,7 +123,7 @@ export const contentService = {
    */
   async getQuestions(params = {}) {
     const query = new URLSearchParams(params).toString();
-    const endpoint = query ? `/api/v1/content/questions?${query}` : '/api/v1/content/questions';
+    const endpoint = query ? `/api/content/questions?${query}` : '/api/content/questions';
     return (await apiClient.get(endpoint)).data;
   },
 
@@ -57,6 +133,14 @@ export const contentService = {
    */
   async createAdaptiveQuiz(payload) {
     return (await apiClient.post('/api/content/exams/quiz', payload)).data;
+  },
+
+  /**
+   * Lấy chi tiết 1 câu hỏi theo Question ID từ Content Service
+   * @param {string} questionId
+   */
+  async getQuestionById(questionId) {
+    return (await apiClient.get(`/api/content/questions/${encodeURIComponent(questionId)}`)).data;
   },
 
   /**

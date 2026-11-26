@@ -1,959 +1,1682 @@
-import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react';
-import { flushSync } from 'react-dom';
-import { 
-  Calculator, 
-  FlaskConical, 
-  Sparkles, 
-  Check, 
-  X, 
-  Trash2, 
-  Zap, 
-  BookOpen,
-  FileEdit,
-  AlertTriangle,
-  Lightbulb
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useImperativeHandle,
+  forwardRef,
+  useCallback
+} from 'react';
+import {
+  Check,
+  Trash2,
+  Zap,
+  Plus,
+  Minus,
+  SlidersHorizontal
 } from 'lucide-react';
-import { renderKatexHtml, unescapeLiteralNewlines } from '../common/MathText';
+import {
+  renderKatexHtml,
+  normalizeMathString,
+  unescapeLiteralNewlines
+} from '../common/MathText';
+import VariationTable, { parseVariationTableString } from '../common/VariationTable';
+import InteractiveMathRenderer from '../common/InteractiveMathRenderer';
+import AcademicChartBlock, {
+  parseDataChartString,
+  serializeDataChart
+} from '../common/AcademicChartBlock';
 
-/**
- * Helper to safely evaluate simple arithmetic strings (e.g. "12/4", "0.2/0.5")
- */
-function safeCalcDivision(numStr, denStr) {
-  const num = parseFloat(numStr);
-  const den = parseFloat(denStr);
-  if (!isNaN(num) && !isNaN(den) && den !== 0) {
-    const val = num / den;
-    return Number.isInteger(val) ? `${val}` : `${val.toFixed(2).replace(/\.00$/, '')}`;
-  }
-  return '';
-}
+/* ============================================================================
+ * 1. VISUAL FORMULA STRUCTURE PARSING & NATURAL UNICODE CONVERSION (0% RAW CODE)
+ * ============================================================================ */
 
-/**
- * Sanitize a single line of text by stripping any accidental trailing backslashes
- * (e.g. text\ or text\\ or text\ ) that cause ugly '\' or '/' at the line ends
- */
-export function sanitizeLineText(text) {
-  if (!text) return '';
-  return String(text).replace(/\\+\s*$/, '').trimEnd();
-}
-
-/**
- * Parse an equation string into known editable structures
- */
-export function parseEquationStructure(latex) {
-  if (!latex) return { type: 'GENERIC', raw: '' };
+export function autoCalculateEquation(latex) {
+  if (!latex || typeof latex !== 'string') return latex;
   const str = latex.trim();
 
-  // 1. Chemistry CM: C_M = \frac{n}{V} = \frac{0.2}{0.5} = 0.4\text{ M}
-  const chemCmMatch = str.match(/C_M\s*=\s*(?:\\frac\{n\}\{V\}\s*=\s*)?\\frac\{([^}]+)\}\{([^}]+)\}(?:\s*=\s*([^\\$\s]+)\\text\{\s*M\})?/);
-  if (chemCmMatch) {
-    return {
-      type: 'CHEM_CM',
-      num: chemCmMatch[1] || '0.2',
-      den: chemCmMatch[2] || '0.5',
-      result: chemCmMatch[3] || safeCalcDivision(chemCmMatch[1] || '0.2', chemCmMatch[2] || '0.5'),
-      raw: str
-    };
+  const chemCm = str.match(/C_M\s*=\s*(?:\\frac\{n\}\{V\}\s*=\s*)?\\frac\{([^}]+)\}\{([^}]+)\}(?:\s*=\s*[^\\$]+)?/);
+  if (chemCm) {
+    const num = parseFloat(chemCm[1]);
+    const den = parseFloat(chemCm[2]);
+    if (!Number.isNaN(num) && !Number.isNaN(den) && den !== 0) {
+      const val = num / den;
+      const fmt = Number.isInteger(val) ? `${val}` : val.toFixed(2).replace(/\.00$/, '');
+      return `C_M = \\frac{${chemCm[1]}}{${chemCm[2]}} = ${fmt}\\text{ M}`;
+    }
   }
 
-  // 2. Chemistry C%: C\% = \frac{m_{ct}}{m_{dd}} \times 100\% = 10\%
-  const chemCpMatch = str.match(/C\\%\s*=\s*(?:\\frac\{m_\{ct\}\}\{m_\{dd\}\}\s*\\times\s*100\\%\s*=\s*)?\\frac\{([^}]+)\}\{([^}]+)\}\s*\\times\s*100\\%(?:\s*=\s*([^%\\$\s]+)\s*\\%)?/);
-  if (chemCpMatch) {
-    const n = parseFloat(chemCpMatch[1]) || 20;
-    const d = parseFloat(chemCpMatch[2]) || 200;
-    const calc = d !== 0 ? ((n / d) * 100).toFixed(1).replace(/\.0$/, '') : '10';
-    return {
-      type: 'CHEM_CPERCENT',
-      mct: chemCpMatch[1] || '20',
-      mdd: chemCpMatch[2] || '200',
-      result: chemCpMatch[3] || calc,
-      raw: str
-    };
+  const chemCp = str.match(/C\\%\s*=\s*(?:\\frac\{m_\{ct\}\}\{m_\{dd\}\}\s*\\times\s*100\\%\s*=\s*)?\\frac\{([^}]+)\}\{([^}]+)\}\s*\\times\s*100\\%(?:\s*=\s*[^%\\$]+\\%)?/);
+  if (chemCp) {
+    const num = parseFloat(chemCp[1]);
+    const den = parseFloat(chemCp[2]);
+    if (!Number.isNaN(num) && !Number.isNaN(den) && den !== 0) {
+      const val = (num / den) * 100;
+      const fmt = Number.isInteger(val) ? `${val}` : val.toFixed(1).replace(/\.0$/, '');
+      return `C\\% = \\frac{${chemCp[1]}}{${chemCp[2]}} \\times 100\\% = ${fmt}\\%`;
+    }
   }
 
-  // 3. Fraction: \frac{A}{B} = C or \frac{A}{B}
-  const fracMatch = str.match(/^\\frac\{([^}]+)\}\{([^}]+)\}(?:\s*=\s*([^\s$]+))?$/);
+  const fracMatch = str.match(/^([\s\S]*?)\\frac\{([0-9.]+)\}\{([0-9.]+)\}(?:\s*=\s*([0-9.]+))?$/);
   if (fracMatch) {
-    return {
-      type: 'FRACTION',
-      num: fracMatch[1],
-      den: fracMatch[2],
-      hasEqual: !!fracMatch[3],
-      result: fracMatch[3] || '',
-      raw: str
-    };
+    const num = parseFloat(fracMatch[2]);
+    const den = parseFloat(fracMatch[3]);
+    if (!Number.isNaN(num) && !Number.isNaN(den) && den !== 0) {
+      const val = num / den;
+      const fmt = Number.isInteger(val) ? `${val}` : val.toFixed(2).replace(/\.00$/, '');
+      return `${fracMatch[1] || ''}\\frac{${fracMatch[2]}}{${fracMatch[3]}} = ${fmt}`;
+    }
   }
 
-  // 4. Power: A^{B} or A^B
-  const powMatch = str.match(/^([a-zA-Z0-9\(\)]+)\^\{?([a-zA-Z0-9+-]+)\}?$/);
-  if (powMatch) {
-    return {
-      type: 'POWER',
-      base: powMatch[1],
-      exp: powMatch[2],
-      raw: str
-    };
-  }
-
-  // 5. Square Root: \sqrt{A} or \sqrt[n]{A}
-  const sqrtMatch = str.match(/^\\sqrt(?:\[([^\]]+)\])?\{([^}]+)\}$/);
+  const sqrtMatch = str.match(/^([\s\S]*?)\\sqrt(?:\[([0-9.]+)\])?\{([0-9.]+)\}(?:\s*=\s*([0-9.]+))?$/);
   if (sqrtMatch) {
-    return {
-      type: 'SQRT',
-      deg: sqrtMatch[1] || '2',
-      expr: sqrtMatch[2],
-      raw: str
-    };
+    const deg = parseFloat(sqrtMatch[2]) || 2;
+    const val = parseFloat(sqrtMatch[3]);
+    if (!Number.isNaN(val) && val >= 0) {
+      const res = deg === 2 ? Math.sqrt(val) : Math.pow(val, 1 / deg);
+      const fmt = Number.isInteger(res) ? `${res}` : res.toFixed(2).replace(/\.00$/, '');
+      return deg === 2
+        ? `${sqrtMatch[1] || ''}\\sqrt{${sqrtMatch[3]}} = ${fmt}`
+        : `${sqrtMatch[1] || ''}\\sqrt[${deg}]{${sqrtMatch[3]}} = ${fmt}`;
+    }
   }
 
-  return { type: 'GENERIC', raw: str };
+  let exprToEval = str;
+  if (str.includes('=')) {
+    exprToEval = str.slice(0, str.lastIndexOf('=')).trim();
+  }
+  const sanitized = exprToEval
+    .replace(/\\times/g, '*')
+    .replace(/\\cdot/g, '*')
+    .replace(/\\div/g, '/')
+    .replace(/×/g, '*')
+    .replace(/·/g, '*')
+    .replace(/\^\{?([0-9]+)\}?/g, '**$1')
+    .trim();
+
+  if (/^[0-9.\s+\-*/()]+$/.test(sanitized)) {
+    try {
+      const res = Function(`"use strict"; return (${sanitized})`)();
+      if (typeof res === 'number' && !Number.isNaN(res) && Number.isFinite(res)) {
+        const fmt = Number.isInteger(res) ? `${res}` : res.toFixed(2).replace(/\.00$/, '');
+        return `${exprToEval} = ${fmt}`;
+      }
+    } catch {
+      // ignore invalid math expression
+    }
+  }
+  return str;
 }
 
-/**
- * Assemble back to LaTeX string from parsed structure
- */
+export function parseEquationStructure(latex) {
+  if (!latex || typeof latex !== 'string') return { type: 'GENERAL', raw: '' };
+  const s = latex.trim();
+
+  const cmMatch = s.match(/^C_M\s*=\s*(?:\\frac\{n\}\{V\}\s*=\s*)?\\frac\{([^{}]+)\}\{([^{}]+)\}(?:\s*=\s*([0-9.,]+))?(?:\s*\\text\{\s*M\s*\})?$/);
+  if (cmMatch) {
+    return { type: 'CHEM_CM', num: cmMatch[1], den: cmMatch[2], result: cmMatch[3] || '' };
+  }
+
+  const cpMatch = s.match(/^C\\%\s*=\s*(?:\\frac\{m_\{ct\}\}\{m_\{dd\}\}\s*\\times\s*100\\%\s*=\s*)?\\frac\{([^{}]+)\}\{([^{}]+)\}\s*\\times\s*100\\%(?:\s*=\s*([0-9.,]+)\\%?)?$/);
+  if (cpMatch) {
+    return { type: 'CHEM_CPERCENT', num: cpMatch[1], den: cpMatch[2], result: cpMatch[3] || '' };
+  }
+
+  const intMatch = s.match(/^\\int_\{([^{}]+)\}\^\{([^{}]+)\}\s*([\s\S]+?)(?:\\,|\s*)dx$/);
+  if (intMatch) {
+    return { type: 'INTEGRAL', lower: intMatch[1], upper: intMatch[2], expr: intMatch[3].trim() };
+  }
+
+  const limMatch = s.match(/^\\lim_\{([^\s\\]+)\s*\\to\s*([^{}]+)\}\s*([\s\S]+)$/);
+  if (limMatch) {
+    return { type: 'LIMIT', variable: limMatch[1].trim(), target: limMatch[2].trim(), expr: limMatch[3].trim() };
+  }
+
+  const fracMatch = s.match(/^\\frac\{([^{}]+)\}\{([^{}]+)\}(?:\s*=\s*([^\\]+))?$/);
+  if (fracMatch) {
+    return { type: 'FRACTION', num: fracMatch[1], den: fracMatch[2], result: (fracMatch[3] || '').trim() };
+  }
+
+  const sqrtMatch = s.match(/^\\sqrt(?:\[([0-9a-zA-Z]+)\])?\{([^{}]+)\}(?:\s*=\s*([^\\]+))?$/);
+  if (sqrtMatch) {
+    return { type: 'SQRT', deg: sqrtMatch[1] || '2', expr: sqrtMatch[2], result: (sqrtMatch[3] || '').trim() };
+  }
+
+  const powMatch = s.match(/^([a-zA-Z0-9()]+)\^\{?([^{}]+)\}?$/);
+  if (powMatch) {
+    return { type: 'POWER', base: powMatch[1], exp: powMatch[2] };
+  }
+
+  const subMatch = s.match(/^([a-zA-Z0-9]+)_\{?([^{}]+)\}?$/);
+  if (subMatch) {
+    return { type: 'SUBSCRIPT', base: subMatch[1], sub: subMatch[2] };
+  }
+
+  return { type: 'GENERAL', raw: s };
+}
+
 export function buildLatexFromStructure(struct) {
   if (!struct) return '';
   switch (struct.type) {
-    case 'CHEM_CM': {
-      const num = struct.num || '0';
-      const den = struct.den || '1';
-      const res = struct.result || safeCalcDivision(num, den);
-      return `C_M = \\frac{n}{V} = \\frac{${num}}{${den}} = ${res}\\text{ M}`;
-    }
-    case 'CHEM_CPERCENT': {
-      const mct = struct.mct || '0';
-      const mdd = struct.mdd || '1';
-      const res = struct.result || '0';
-      return `C\\% = \\frac{m_{ct}}{m_{dd}} \\times 100\\% = \\frac{${mct}}{${mdd}} \\times 100\\% = ${res}\\%`;
-    }
-    case 'FRACTION': {
-      const num = struct.num || '1';
-      const den = struct.den || '1';
-      if (struct.hasEqual && struct.result) {
-        return `\\frac{${num}}{${den}} = ${struct.result}`;
-      }
-      return `\\frac{${num}}{${den}}`;
-    }
-    case 'POWER': {
-      const b = struct.base || 'x';
-      const e = struct.exp || '2';
-      return `${b}^{${e}}`;
-    }
-    case 'SQRT': {
-      const expr = struct.expr || 'x';
-      const deg = struct.deg?.trim();
-      return deg && deg !== '2' ? `\\sqrt[${deg}]{${expr}}` : `\\sqrt{${expr}}`;
-    }
+    case 'CHEM_CM':
+      return `C_M = \\frac{${struct.num || 'n'}}{${struct.den || 'V'}}${struct.result ? ` = ${struct.result}\\text{ M}` : ''}`;
+    case 'CHEM_CPERCENT':
+      return `C\\% = \\frac{${struct.num || 'm_{ct}'}}{${struct.den || 'm_{dd}'}} \\times 100\\%${struct.result ? ` = ${struct.result}\\%` : ''}`;
+    case 'INTEGRAL':
+      return `\\int_{${struct.lower || 'a'}}^{${struct.upper || 'b'}} ${struct.expr || 'f(x)'}\\,dx`;
+    case 'LIMIT':
+      return `\\lim_{${struct.variable || 'x'} \\to ${struct.target || 'x_0'}} ${struct.expr || 'f(x)'}`;
+    case 'FRACTION':
+      return `\\frac{${struct.num || 'a'}}{${struct.den || 'b'}}${struct.result ? ` = ${struct.result}` : ''}`;
+    case 'SQRT':
+      return `${struct.deg && struct.deg !== '2' ? `\\sqrt[${struct.deg}]` : '\\sqrt'}{${struct.expr || 'x'}}${struct.result ? ` = ${struct.result}` : ''}`;
+    case 'POWER':
+      return `${struct.base || 'x'}^{${struct.exp || 'n'}}`;
+    case 'SUBSCRIPT':
+      return `${struct.base || 'x'}_{${struct.sub || '0'}}`;
     default:
       return struct.raw || '';
   }
 }
 
 /**
- * Tokenize a single line of text into plain text chunks and explicit $...$ / $$...$$ formula tokens
+ * Convert internal LaTeX into readable natural academic typography (NEVER showing raw \frac or ///)
  */
-function tokenizeLine(lineText, lineIdx) {
-  const cleanLine = sanitizeLineText(lineText);
-  if (cleanLine === '' || cleanLine === undefined) {
-    return [{
-      id: `line-${lineIdx}-tok-0`,
-      isFormula: false,
-      text: ''
-    }];
+export function latexToNaturalMath(latex) {
+  if (!latex || typeof latex !== 'string') return '';
+  let out = latex.trim();
+
+  // Strip \text{...} wrapper cleanly
+  out = out.replace(/\\text\{([^{}]*)\}/g, '$1');
+  out = out.replace(/\\mathbb\{R\}/g, 'ℝ');
+
+  // Iteratively unwrap innermost braced constructs (\sqrt, \vec, ^, _, \frac) from inside out
+  for (let i = 0; i < 6; i++) {
+    out = out
+      .replace(/\\sqrt\[([^\]]+)\]\{([^{}]+)\}/g, 'căn[$1]($2)')
+      .replace(/\\sqrt\{([^{}]+)\}/g, '√($1)')
+      .replace(/\\vec\{([^{}]+)\}/g, '$1⃗')
+      .replace(/\^\{2\}/g, '²')
+      .replace(/\^\{3\}/g, '³')
+      .replace(/\^\{([^{}]+)\}/g, '^($1)')
+      .replace(/_\{([^{}]+)\}/g, '_$1')
+      .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, (_, a, b) => {
+        const ca = a.trim();
+        const cb = b.trim();
+        const left = /[\s+\-±∓]/.test(ca) ? `(${ca})` : ca;
+        const right = /[\s+\-±∓]/.test(cb) ? `(${cb})` : cb;
+        return `${left}/${right}`;
+      });
   }
-  const regex = /(\$\$[\s\S]*?\$\$|\$[^\$\n]+?\$)/g;
-  const parts = cleanLine.split(regex);
-  const tokens = [];
 
-  parts.forEach((part, partIdx) => {
-    if (!part) return;
-    const uniqueId = `line-${lineIdx}-tok-${partIdx}`;
-    if (part.startsWith('$$') && part.endsWith('$$')) {
-      const latex = part.slice(2, -2).trim();
-      tokens.push({
-        id: uniqueId,
-        isFormula: true,
-        displayMode: true,
-        latex,
-        structure: parseEquationStructure(latex)
-      });
-    } else if (part.startsWith('$') && part.endsWith('$')) {
-      const latex = part.slice(1, -1).trim();
-      tokens.push({
-        id: uniqueId,
-        isFormula: true,
-        displayMode: false,
-        latex,
-        structure: parseEquationStructure(latex)
-      });
-    } else {
-      tokens.push({
-        id: uniqueId,
-        isFormula: false,
-        text: part
-      });
-    }
-  });
+  out = out
+    .replace(/\\rightleftharpoons/g, '⇌')
+    .replace(/\\Leftrightarrow/g, '⇔')
+    .replace(/\\Rightarrow/g, '⇒')
+    .replace(/\\rightarrow|\\to/g, '→')
+    .replace(/\\uparrow/g, '↑')
+    .replace(/\\downarrow/g, '↓')
+    .replace(/\\times/g, '×')
+    .replace(/\\cdot/g, '·')
+    .replace(/\\div/g, '÷')
+    .replace(/\\pm/g, '±')
+    .replace(/\\mp/g, '∓')
+    .replace(/\\neq/g, '≠')
+    .replace(/\\le/g, '≤')
+    .replace(/\\ge/g, '≥')
+    .replace(/\\approx/g, '≈')
+    .replace(/\\infty/g, '∞')
+    .replace(/\\Delta/g, 'Δ')
+    .replace(/\\alpha/g, 'α')
+    .replace(/\\beta/g, 'β')
+    .replace(/\\gamma/g, 'γ')
+    .replace(/\\theta/g, 'θ')
+    .replace(/\\lambda/g, 'λ')
+    .replace(/\\omega/g, 'ω')
+    .replace(/\\Omega/g, 'Ω')
+    .replace(/\\varphi|\\phi/g, 'φ')
+    .replace(/\\Phi/g, 'Φ')
+    .replace(/\\pi/g, 'π')
+    .replace(/\\mu/g, 'μ')
+    .replace(/\\rho/g, 'ρ')
+    .replace(/\\eta/g, 'η')
+    .replace(/\\perp/g, '⊥')
+    .replace(/\\parallel/g, '∥')
+    .replace(/\\angle/g, '∠')
+    .replace(/\\in\b/g, '∈')
+    .replace(/\\notin\b/g, '∉')
+    .replace(/\\subset\b/g, '⊂')
+    .replace(/\\cup\b/g, '∪')
+    .replace(/\\cap\b/g, '∩')
+    .replace(/\\forall\b/g, '∀')
+    .replace(/\\exists\b/g, '∃')
+    .replace(/\\emptyset/g, '∅')
+    .replace(/\\sum/g, '∑')
+    .replace(/\\int/g, '∫')
+    .replace(/\\lim/g, 'lim')
+    .replace(/\\%/g, '%')
+    .replace(/\\,/g, ' ')
+    .replace(/\\;/g, ' ')
+    .replace(/\\left|\\right/g, '')
+    .replace(/\\vec\{([^{}]+)\}/g, '$1⃗')
+    .replace(/\^\{2\}/g, '²')
+    .replace(/\^2\b/g, '²')
+    .replace(/\^\{3\}/g, '³')
+    .replace(/\^3\b/g, '³')
+    .replace(/\^\{([^{}]+)\}/g, '^($1)')
+    .replace(/_\{([^{}]+)\}/g, '_$1')
+    .replace(/\{\,\}/g, ',')
+    .replace(/\s+/g, ' ')
+    .trim();
 
-  return tokens.length > 0 ? tokens : [{ id: `line-${lineIdx}-tok-0`, isFormula: false, text: '' }];
+  return out;
 }
 
 /**
- * Parse full document into Lines, each containing its tokens
+ * Convert readable natural academic typography back into valid KaTeX LaTeX
  */
-function parseDocumentLines(rawText) {
-  if (!rawText) return [];
-  const normalized = unescapeLiteralNewlines(String(rawText));
-  const rawLines = normalized.split('\n');
+export function naturalMathToLatex(natural) {
+  if (!natural || typeof natural !== 'string') return '';
+  let s = natural.trim();
+  if (!s) return '';
 
-  return rawLines.map((line, lineIdx) => {
-    const clean = sanitizeLineText(line);
-    const isHeading = clean.trim().startsWith('###') || clean.trim().startsWith('##') || clean.trim().startsWith('#');
-    const isBullet = clean.trim().startsWith('- ') || clean.trim().startsWith('* ') || clean.trim().startsWith('• ');
-    return {
-      id: `line-${lineIdx}`,
-      lineIdx,
-      raw: clean,
-      isHeading,
-      isBullet,
-      tokens: tokenizeLine(clean, lineIdx)
+  s = s
+    .replace(/²/g, '^2')
+    .replace(/³/g, '^3')
+    .replace(/ℝ/g, '\\mathbb{R}')
+    .replace(/⇌/g, ' \\rightleftharpoons ')
+    .replace(/⇔/g, ' \\Leftrightarrow ')
+    .replace(/⇒/g, ' \\Rightarrow ')
+    .replace(/→/g, ' \\rightarrow ')
+    .replace(/↑/g, '\\uparrow ')
+    .replace(/↓/g, '\\downarrow ')
+    .replace(/×/g, ' \\times ')
+    .replace(/·/g, ' \\cdot ')
+    .replace(/÷/g, ' \\div ')
+    .replace(/±/g, ' \\pm ')
+    .replace(/∓/g, ' \\mp ')
+    .replace(/≠/g, ' \\neq ')
+    .replace(/≤/g, ' \\le ')
+    .replace(/≥/g, ' \\ge ')
+    .replace(/≈/g, ' \\approx ')
+    .replace(/∞/g, '\\infty')
+    .replace(/Δ/g, '\\Delta ')
+    .replace(/α/g, '\\alpha ')
+    .replace(/β/g, '\\beta ')
+    .replace(/γ/g, '\\gamma ')
+    .replace(/θ/g, '\\theta ')
+    .replace(/λ/g, '\\lambda ')
+    .replace(/ω/g, '\\omega ')
+    .replace(/Ω/g, '\\Omega ')
+    .replace(/φ/g, '\\varphi ')
+    .replace(/Φ/g, '\\Phi ')
+    .replace(/π/g, '\\pi ')
+    .replace(/μ/g, '\\mu ')
+    .replace(/ρ/g, '\\rho ')
+    .replace(/η/g, '\\eta ')
+    .replace(/⊥/g, ' \\perp ')
+    .replace(/∥/g, ' \\parallel ')
+    .replace(/∠/g, '\\angle ')
+    .replace(/∈/g, ' \\in ')
+    .replace(/∉/g, ' \\notin ')
+    .replace(/⊂/g, ' \\subset ')
+    .replace(/∪/g, ' \\cup ')
+    .replace(/∩/g, ' \\cap ')
+    .replace(/∀/g, '\\forall ')
+    .replace(/∃/g, '\\exists ')
+    .replace(/∅/g, '\\emptyset')
+    .replace(/∑/g, '\\sum ')
+    .replace(/∫/g, '\\int ')
+    .replace(/căn\[([^\]]+)\]\(([^)]+)\)/gi, '\\sqrt[$1]{$2}')
+    .replace(/(?:căn|sqrt|√)\(([^)]+)\)/gi, '\\sqrt{$1}')
+    .replace(/\^\(([^)]+)\)/g, '^{$1}')
+    .replace(/([A-Za-z0-9])_([A-Za-z0-9đĐ]{2,})/g, '$1_{$2}')
+    .replace(/([^\\])%/g, '$1\\%');
+
+  // Convert clean fractions like (a+b)/(c+d) or 12/4 into \frac{...}{...}
+  s = s.replace(/\(([^()]+)\)\s*\/\s*\(([^()]+)\)/g, '\\frac{$1}{$2}');
+  s = s.replace(/([A-Za-z0-9_{}^.]+)\s*\/\s*([A-Za-z0-9_{}^.]+)/g, '\\frac{$1}{$2}');
+
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+/* ============================================================================
+ * 2. MARKDOWN <-> RICH DOCUMENT BLOCK CONVERTERS (WORD + EXCEL + KATEX)
+ * ============================================================================ */
+
+let blockUidSeq = 1;
+const nextUid = (prefix = 'blk') => `${prefix}-${Date.now()}-${blockUidSeq++}`;
+
+function escapeHtml(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function buildFormulaChipHtml(latex, displayMode = false) {
+  const safeLatex = (latex || '').trim();
+  const rendered = renderKatexHtml(safeLatex || '\\square', Boolean(displayMode));
+  const encoded = encodeURIComponent(safeLatex);
+  return `<span class="veval-formula-chip" contenteditable="false" data-latex="${encoded}" data-display="${displayMode ? '1' : '0'}">${rendered}</span>`;
+}
+
+function inlineMarkdownToHtml(rawLine) {
+  if (!rawLine) return '';
+  // Normalize math safely so bare formulas never leak raw \frac into the editor
+  let prepared = rawLine;
+  if (/\\(?:frac|sqrt|sum|int|lim|vec|Delta|alpha|beta|pi|rightarrow|rightleftharpoons)\b/.test(prepared) && !prepared.includes('$')) {
+    prepared = normalizeMathString(prepared);
+  }
+
+  // 1. Extract explicit $...$ and $$...$$ formulas into placeholders first
+  const formulas = [];
+  const withPlaceholders = prepared.replace(/(\$\$[\s\S]*?\$\$|\$[^$\r\n]+?\$)/g, (match) => {
+    const isDisplay = match.startsWith('$$') && match.endsWith('$$');
+    const latex = (isDisplay ? match.slice(2, -2) : match.slice(1, -1)).trim();
+    const idx = formulas.length;
+    formulas.push({ latex, isDisplay });
+    return `@@VF${idx}@@`;
+  });
+
+  // 2. Preserve <u>...</u> tags across HTML escaping
+  const underlines = [];
+  const withUnderlineTokens = withPlaceholders.replace(/<u>([\s\S]*?)<\/u>/gi, (_, inner) => {
+    const idx = underlines.length;
+    underlines.push(inner);
+    return `@@VU${idx}@@`;
+  });
+
+  // 3. Escape raw HTML
+  let html = escapeHtml(withUnderlineTokens);
+
+  // 4. Apply inline Markdown styling cleanly
+  html = html
+    .replace(/\*\*\*([^*\n]+?)\*\*\*/g, '<strong><em>$1</em></strong>')
+    .replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[\s(])\*([^*\n]+?)\*(?=$|[\s.,;:!?)])/g, '$1<em>$2</em>')
+    .replace(/~~([^~\n]+?)~~/g, '<s>$1</s>');
+
+  // 5. Restore <u>...</u>
+  html = html.replace(/@@VU(\d+)@@/g, (_, idxStr) => {
+    const rawInner = underlines[Number(idxStr)] || '';
+    const innerHtml = escapeHtml(rawInner)
+      .replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*\n]+?)\*/g, '<em>$1</em>');
+    return `<u>${innerHtml}</u>`;
+  });
+
+  // 6. Restore KaTeX visual formula chips
+  html = html.replace(/@@VF(\d+)@@/g, (_, idxStr) => {
+    const f = formulas[Number(idxStr)];
+    return f ? buildFormulaChipHtml(f.latex, f.isDisplay) : '';
+  });
+
+  return html;
+}
+
+function markdownTextToRichHtml(mdText, singleLine = false) {
+  if (!mdText || !String(mdText).trim()) return '';
+  const lines = String(mdText).split(/\r?\n/);
+
+  if (singleLine) {
+    return inlineMarkdownToHtml(lines.join(' ').trim());
+  }
+
+  const out = [];
+  let inUl = false;
+  let inOl = false;
+
+  const closeLists = () => {
+    if (inUl) { out.push('</ul>'); inUl = false; }
+    if (inOl) { out.push('</ol>'); inOl = false; }
+  };
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      closeLists();
+      continue;
+    }
+
+    // Headings
+    const h2Match = trimmed.match(/^#{1,2}\s+(.*)$/);
+    if (h2Match) {
+      closeLists();
+      out.push(`<h2>${inlineMarkdownToHtml(h2Match[1])}</h2>`);
+      continue;
+    }
+    const h3Match = trimmed.match(/^#{3,6}\s+(.*)$/);
+    if (h3Match) {
+      closeLists();
+      out.push(`<h3>${inlineMarkdownToHtml(h3Match[1])}</h3>`);
+      continue;
+    }
+
+    // Bullet list
+    const ulMatch = trimmed.match(/^[-*•]\s+(.*)$/);
+    if (ulMatch) {
+      if (inOl) { out.push('</ol>'); inOl = false; }
+      if (!inUl) { out.push('<ul>'); inUl = true; }
+      out.push(`<li>${inlineMarkdownToHtml(ulMatch[1])}</li>`);
+      continue;
+    }
+
+    // Numbered list
+    const olMatch = trimmed.match(/^\d+[.)]\s+(.*)$/);
+    if (olMatch) {
+      if (inUl) { out.push('</ul>'); inUl = false; }
+      if (!inOl) { out.push('<ol>'); inOl = true; }
+      out.push(`<li>${inlineMarkdownToHtml(olMatch[1])}</li>`);
+      continue;
+    }
+
+    closeLists();
+    out.push(`<p>${inlineMarkdownToHtml(trimmed)}</p>`);
+  }
+
+  closeLists();
+  return out.join('');
+}
+
+function parseTableBlockLines(tableLines) {
+  const splitRow = (line) => {
+    let raw = line.trim();
+    if (raw.startsWith('|')) raw = raw.slice(1);
+    if (raw.endsWith('|')) raw = raw.slice(0, -1);
+    return raw.split('|').map(c => c.trim());
+  };
+  const headers = splitRow(tableLines[0]);
+  const colCount = Math.max(1, headers.length);
+  const rows = tableLines.slice(2).map(line => {
+    const cells = splitRow(line);
+    while (cells.length < colCount) cells.push('');
+    return cells.slice(0, colCount);
+  });
+  return {
+    headers,
+    rows: rows.length > 0 ? rows : [Array(colCount).fill('')]
+  };
+}
+
+function serializeTableBlock(tableData) {
+  const headers = (tableData.headers || ['Cột 1', 'Cột 2']).map(h => String(h || '').replace(/\|/g, '/').trim() || ' ');
+  const sep = headers.map(() => '---');
+  const rows = (tableData.rows || []).map(row =>
+    headers.map((_, cIdx) => String(row[cIdx] ?? '').replace(/\|/g, '/').replace(/\r?\n/g, ' ').trim())
+  );
+  return [
+    `| ${headers.join(' | ')} |`,
+    `| ${sep.join(' | ')} |`,
+    ...rows.map(r => `| ${r.join(' | ')} |`)
+  ].join('\n');
+}
+
+function parseMarkdownToBlocks(rawText, singleLine = false) {
+  if (!rawText || !String(rawText).trim()) {
+    return [{ id: nextUid('rich'), type: 'rich', html: '' }];
+  }
+
+  const normalized = unescapeLiteralNewlines(String(rawText)).replace(/\\+\s*$/gm, '');
+  if (singleLine) {
+    return [{ id: nextUid('rich'), type: 'rich', html: markdownTextToRichHtml(normalized, true) }];
+  }
+
+  const specialBlockRegex = /(\[DATA_CHART\][\s\S]*?\[\/DATA_CHART\]|\[VARIATION_TABLE\][\s\S]*?\[\/VARIATION_TABLE\]|\[MATH_GRAPH_3D\][\s\S]*?\[\/MATH_GRAPH_3D\]|\[MATH_GEOMETRY_2D\][\s\S]*?\[\/MATH_GEOMETRY_2D\]|\[MATH_GRAPH\][\s\S]*?\[\/MATH_GRAPH\]|!\[[^\]]*\]\([^\)]+\))/gi;
+  const segments = normalized.split(specialBlockRegex);
+  const blocks = [];
+
+  const pushTextWithTables = (textChunk) => {
+    const lines = textChunk.split(/\r?\n/);
+    let textBuf = [];
+    let i = 0;
+
+    const flushText = () => {
+      const joined = textBuf.join('\n').trim();
+      textBuf = [];
+      if (!joined) return;
+      blocks.push({
+        id: nextUid('rich'),
+        type: 'rich',
+        html: markdownTextToRichHtml(joined, false)
+      });
     };
-  });
-}
 
-/**
- * Reassemble document lines back to raw Markdown/LaTeX
- */
-function serializeDocumentLines(lines) {
-  return lines.map(line => {
-    const assembled = line.tokens.map(t => {
-      if (!t.isFormula) return t.text;
-      const latex = t.structure ? buildLatexFromStructure(t.structure) : t.latex;
-      return t.displayMode ? `$$${latex}$$` : `$${latex}$`;
-    }).join('');
-    return sanitizeLineText(assembled);
-  }).join('\n');
-}
+    while (i < lines.length) {
+      const cur = lines[i].trim();
+      const next = i + 1 < lines.length ? lines[i + 1].trim() : '';
+      const isTableStart =
+        cur.startsWith('|') &&
+        cur.includes('|') &&
+        /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?$/.test(next);
 
-/**
- * Compact Quick Math Symbols for Floating Bubble
- */
-export const HIERARCHICAL_BUBBLE_INSERTER = {
-  structures: {
-    name: '📐 Cấu trúc',
-    items: [
-      { label: 'a/b', code: '\\frac{a}{b}', title: 'Phân số a/b' },
-      { label: '√x', code: '\\sqrt{x}', title: 'Căn bậc hai' },
-      { label: 'ⁿ√x', code: '\\sqrt[n]{x}', title: 'Căn bậc n' },
-      { label: 'x²', code: '^2', title: 'Bình phương' },
-      { label: 'xⁿ', code: '^{n}', title: 'Số mũ tổng quát' },
-      { label: 'x₀', code: '_0', title: 'Chỉ số dưới' },
-      { label: '|x|', code: '|x|', title: 'Trị tuyệt đối' },
-      { label: 'y\'', code: 'y\'', title: 'Đạo hàm' },
-      { label: '∫', code: '\\int', title: 'Tích phân' },
-      { label: 'lim', code: '\\lim_{x \\to x_0}', title: 'Giới hạn' },
-      { label: '∑', code: '\\sum', title: 'Tổng' },
-      { label: 'v⃗', code: '\\vec{v}', title: 'Vectơ' }
-    ]
-  },
-  math_adv: {
-    name: '📐 Oxyz & XSTK',
-    items: [
-      { label: 'u⃗·v⃗', code: '\\vec{u} \\cdot \\vec{v}', title: 'Tích vô hướng' },
-      { label: '[u⃗,v⃗]', code: '[\\vec{u}, \\vec{v}]', title: 'Tích có hướng' },
-      { label: '(P) mp', code: '(P): Ax + By + Cz + D = 0', title: 'Mặt phẳng Oxyz' },
-      { label: 'd(M,(P))', code: 'd(M, (P)) = \\frac{|Ax_0 + By_0 + Cz_0 + D|}{\\sqrt{A^2 + B^2 + C^2}}', title: 'Khoảng cách điểm đến mp' },
-      { label: 'C_n^k', code: 'C_n^k = \\frac{n!}{k!(n-k)!}', title: 'Tổ hợp C_n^k' },
-      { label: 'A_n^k', code: 'A_n^k = \\frac{n!}{(n-k)!}', title: 'Chỉnh hợp A_n^k' },
-      { label: 'P(A|B)', code: 'P(A|B) = \\frac{P(AB)}{P(B)}', title: 'Xác suất có điều kiện' },
-      { label: 'E(X)', code: 'E(X) = \\sum x_i p_i', title: 'Kỳ vọng toán' },
-      { label: 'σ(X)', code: '\\sigma(X) = \\sqrt{V(X)}', title: 'Độ lệch chuẩn' }
-    ]
-  },
-  physics: {
-    name: '⚛️ Vật lý',
-    items: [
-      { label: 'x(t)', code: 'x = A\\cos(\\omega t + \\varphi)', title: 'DĐ điều hòa' },
-      { label: 'v(t)', code: 'v = -\\omega A\\sin(\\omega t + \\varphi)', title: 'Vận tốc' },
-      { label: 'a(t)', code: 'a = -\\omega^2 x', title: 'Gia tốc' },
-      { label: 'T lò xo', code: 'T = 2\\pi \\sqrt{\\frac{m}{k}}', title: 'Chu kỳ lò xo' },
-      { label: 'λ = v/f', code: '\\lambda = \\frac{v}{f}', title: 'Bước sóng' },
-      { label: 'Z mạch', code: 'Z = \\sqrt{R^2 + (Z_L - Z_C)^2}', title: 'Tổng trở RLC' },
-      { label: 'Khoảng vân', code: 'i = \\frac{\\lambda D}{a}', title: 'Khoảng vân Y-âng' },
-      { label: 'E = mc²', code: 'E = mc^2', title: 'Năng lượng Einstein' }
-    ]
-  },
-  chem: {
-    name: '🧪 Hóa học',
-    items: [
-      { label: 'CM', code: 'C_M = \\frac{n}{V}', title: 'Nồng độ CM' },
-      { label: 'C%', code: 'C\\%', title: 'Nồng độ C%' },
-      { label: 'H₂SO₄', code: 'H_2SO_4', title: 'Axit H2SO4' },
-      { label: 'HCl', code: 'HCl', title: 'Axit Clohidric' },
-      { label: 'HNO₃', code: 'HNO_3', title: 'Axit Nitric' },
-      { label: 'NaOH', code: 'NaOH', title: 'Natri Hidroxit' },
-      { label: 'SO₄²⁻', code: 'SO_4^{2-}', title: 'Ion Sunfat' },
-      { label: 'OH⁻', code: 'OH^-', title: 'Ion Hidroxit' },
-      { label: 'Fe³⁺', code: 'Fe^{3+}', title: 'Ion Sắt III' },
-      { label: '0', code: '0', title: 'Số oxi hóa 0' },
-      { label: '+1', code: '+1', title: 'Số oxi hóa +1' },
-      { label: '+2', code: '+2', title: 'Số oxi hóa +2' },
-      { label: '+6', code: '+6', title: 'Số oxi hóa +6' },
-      { label: '-2', code: '-2', title: 'Số oxi hóa -2' },
-      { label: '→', code: '\\rightarrow ', title: 'Phản ứng 1 chiều' },
-      { label: '⇌', code: '\\rightleftharpoons ', title: 'Thuận nghịch' },
-      { label: '↑', code: '\\uparrow ', title: 'Khí thoát' },
-      { label: '↓', code: '\\downarrow ', title: 'Kết tủa' }
-    ]
-  },
-  biology: {
-    name: '🧬 Sinh học',
-    items: [
-      { label: 'N = 2A+2G', code: 'N = 2A + 2G', title: 'Tổng số nucleotit gen' },
-      { label: 'Chiều dài L', code: 'L = \\frac{N}{2} \\times 3.4\\text{ \\AA}', title: 'Chiều dài ADN' },
-      { label: 'Liên kết H', code: 'H = 2A + 3G', title: 'Số liên kết hidro' },
-      { label: 'Chu kỳ C', code: 'C = \\frac{N}{20}', title: 'Chu kỳ xoắn ADN' },
-      { label: '2^k tế bào', code: '2^k', title: 'Số tế bào nguyên phân' },
-      { label: 'F2 3:1', code: '3 : 1 \\quad (1AA:2Aa:1aa)', title: 'Menđen 1 cặp tính trạng' },
-      { label: 'F2 9:3:3:1', code: '9 : 3 : 3 : 1', title: 'Menđen phân ly độc lập' },
-      { label: 'Hardy-Weinberg', code: 'p^2 AA + 2pq Aa + q^2 aa = 1', title: 'Cân bằng di truyền' }
-    ]
-  },
-  literature: {
-    name: '📖 Ngữ văn',
-    items: [
-      { label: 'So sánh', code: '\\text{So sánh}', title: 'Biện pháp so sánh' },
-      { label: 'Ẩn dụ', code: '\\text{Ẩn dụ}', title: 'Ẩn dụ chuyển đổi cảm giác' },
-      { label: 'Hoán dụ', code: '\\text{Hoán dụ}', title: 'Hoán dụ tương cận' },
-      { label: 'Nhân hóa', code: '\\text{Nhân hóa}', title: 'Biện pháp nhân hóa' },
-      { label: 'Điệp ngữ', code: '\\text{Điệp từ/ngữ}', title: 'Điệp từ điệp cấu trúc' },
-      { label: 'Nói quá', code: '\\text{Nói quá}', title: 'Phóng đại cường điệu' },
-      { label: 'Nói giảm', code: '\\text{Nói giảm nói tránh}', title: 'Diễn đạt tế nhị' },
-      { label: 'Lục bát', code: '\\text{Thể thơ Lục bát (6-8)}', title: 'Thể thơ lục bát' },
-      { label: 'Song thất LB', code: '\\text{Song thất lục bát (7-7-6-8)}', title: 'Song thất lục bát' },
-      { label: 'Diễn dịch', code: '\\text{Đoạn Diễn dịch}', title: 'Mở đầu câu chủ đề' },
-      { label: 'Quy nạp', code: '\\text{Đoạn Quy nạp}', title: 'Đúc kết cuối đoạn' },
-      { label: 'Tổng-Phân-Hợp', code: '\\text{Đoạn Tổng - Phân - Hợp}', title: 'Tổng phân hợp' }
-    ]
-  },
-  geography: {
-    name: '🌍 Địa lý',
-    items: [
-      { label: 'Mật độ DS', code: '\\text{MĐDS} = \\frac{\\text{Dân số}}{\\text{Diện tích}}', title: 'Mật độ dân số (người/km2)' },
-      { label: 'Gia tăng TN', code: 'T_g = S - T', title: 'Gia tăng tự nhiên (%)' },
-      { label: 'Biên độ nhiệt', code: 'A_T = T_{\\max} - T_{\\min}', title: 'Biên độ nhiệt độ (°C)' },
-      { label: 'Nhiệt độ TB', code: '\\bar{T} = \\frac{\\sum T_i}{12}', title: 'Nhiệt độ trung bình năm' },
-      { label: 'Cán cân XNK', code: '\\text{Cán cân} = \\text{XK} - \\text{NK}', title: 'Cán cân xuất nhập khẩu' },
-      { label: 'Cơ cấu %', code: '\\%_i = \\frac{X_i}{\\text{Tổng}} \\times 100\\%', title: 'Tỉ trọng cơ cấu kinh tế' },
-      { label: 'Tốc độ TT', code: '\\text{TĐTT} = \\frac{Y_n}{Y_0} \\times 100\\%', title: 'Tốc độ tăng trưởng năm gốc' },
-      { label: 'Năng suất', code: '\\text{Năng suất} = \\frac{\\text{Sản lượng}}{\\text{Diện tích}}', title: 'Năng suất cây trồng' },
-      { label: 'Bán kính R', code: 'R_n = R_1 \\sqrt{\\frac{S_n}{S_1}}', title: 'Bán kính biểu đồ tròn' }
-    ]
-  },
-  symbols: {
-    name: '🔣 Ký hiệu',
-    items: [
-      { label: '±', code: '\\pm ', title: 'Cộng trừ' },
-      { label: '×', code: '\\times ', title: 'Dấu nhân' },
-      { label: '÷', code: '\\div ', title: 'Dấu chia' },
-      { label: '≠', code: '\\neq ', title: 'Khác' },
-      { label: '≈', code: '\\approx ', title: 'Xấp xỉ' },
-      { label: '≤', code: '\\le ', title: 'Nhỏ hơn bằng' },
-      { label: '≥', code: '\\ge ', title: 'Lớn hơn bằng' },
-      { label: '∞', code: '\\infty ', title: 'Vô cực' },
-      { label: '·', code: '\\cdot ', title: 'Chấm nhân' },
-      { label: 'π', code: '\\pi ', title: 'Số Pi' },
-      { label: 'Δ', code: '\\Delta ', title: 'Delta' },
-      { label: 'α', code: '\\alpha ', title: 'Alpha' },
-      { label: 'β', code: '\\beta ', title: 'Beta' },
-      { label: 'θ', code: '\\theta ', title: 'Theta' },
-      { label: 'λ', code: '\\lambda ', title: 'Lambda' },
-      { label: 'Ω', code: '\\Omega ', title: 'Omega' }
-    ]
-  },
-  brackets: {
-    name: '🧱 Ngoặc & Logic',
-    items: [
-      { label: '( )', code: '(x)', title: 'Ngoặc tròn' },
-      { label: '[ ]', code: '[x]', title: 'Ngoặc vuông' },
-      { label: '{ }', code: '\\{x\\}', title: 'Ngoặc nhọn' },
-      { label: '⇒', code: '\\Rightarrow ', title: 'Suy ra' },
-      { label: '⇔', code: '\\Leftrightarrow ', title: 'Tương đương' },
-      { label: '∈', code: '\\in ', title: 'Thuộc' },
-      { label: '∉', code: '\\notin ', title: 'Không thuộc' },
-      { label: '∀', code: '\\forall ', title: 'Với mọi' },
-      { label: '∃', code: '\\exists ', title: 'Tồn tại' },
-      { label: 'ℝ', code: '\\mathbb{R}', title: 'Tập số thực' }
-    ]
-  }
-};
-
-const WordStyleFormulaCanvas = forwardRef(function WordStyleFormulaCanvas({
-  content,
-  onChange,
-  placeholder = "Nhập nội dung bài giảng tại đây...",
-  accentColor = "cyan"
-}, ref) {
-  const [docLines, setDocLines] = useState(() => parseDocumentLines(content || ''));
-  const [activeFormulaId, setActiveFormulaId] = useState(null);
-  const [bubblePos, setBubblePos] = useState({ top: 0, left: 0 });
-  const [bubbleTab, setBubbleTab] = useState('structures');
-  
-  const activeFormulaRef = useRef(null);
-  const containerRef = useRef(null);
-  const lineRefs = useRef({});
-
-  // Active cursor tracking for precise insertion at cursor location
-  const activePositionRef = useRef({
-    lineId: null,
-    tokenId: null,
-    offset: 0
-  });
-
-  // Sync incoming content if changed externally
-  useEffect(() => {
-    const currentSerialized = serializeDocumentLines(docLines);
-    if (content !== currentSerialized) {
-      setDocLines(parseDocumentLines(content || ''));
+      if (isTableStart) {
+        flushText();
+        const tableLines = [lines[i], lines[i + 1]];
+        i += 2;
+        while (i < lines.length && lines[i].trim().startsWith('|')) {
+          tableLines.push(lines[i]);
+          i++;
+        }
+        blocks.push({
+          id: nextUid('table'),
+          type: 'table',
+          ...parseTableBlockLines(tableLines)
+        });
+      } else {
+        textBuf.push(lines[i]);
+        i++;
+      }
     }
-  }, [content]);
-
-  // Update floating bubble position relative to active formula element
-  useEffect(() => {
-    if (activeFormulaId && activeFormulaRef.current && containerRef.current) {
-      const formulaRect = activeFormulaRef.current.getBoundingClientRect();
-      const containerRect = containerRef.current.getBoundingClientRect();
-      setBubblePos({
-        top: formulaRect.top - containerRect.top - 42,
-        left: Math.max(8, formulaRect.left - containerRect.left + (formulaRect.width / 2) - 130)
-      });
-    }
-  }, [activeFormulaId]);
-
-  // Propagate changes upstream
-  const commitDocLines = (newLines) => {
-    setDocLines(newLines);
-    const serialized = serializeDocumentLines(newLines);
-    if (onChange) onChange(serialized);
+    flushText();
   };
 
-  // Record active caret position inside an editable span
-  const updateActiveCaret = (lineId, tokenId) => {
-    const sel = window.getSelection();
-    if (sel && sel.rangeCount > 0) {
-      const range = sel.getRangeAt(0);
-      activePositionRef.current = {
-        lineId,
-        tokenId,
-        offset: range.startOffset
-      };
-    } else {
-      activePositionRef.current = {
-        lineId,
-        tokenId,
-        offset: 0
-      };
-    }
-  };
+  segments.forEach((seg) => {
+    if (!seg) return;
+    const trimmed = seg.trim();
+    if (!trimmed) return;
+    const upper = trimmed.toUpperCase();
 
-  /**
-   * REQUIREMENT 4: Click on line whitespace automatically places cursor at end of line
-   */
-  const handleLineRowClick = (e, lineId) => {
-    // If the user clicked directly on an editable span, an input, or a formula button, let natural focus happen
-    if (e.target.closest('[contenteditable="true"]') || e.target.closest('input') || e.target.closest('button')) {
+    if (upper.startsWith('[DATA_CHART]') && upper.endsWith('[/DATA_CHART]')) {
+      blocks.push({ id: nextUid('chart'), type: 'chart', data: parseDataChartString(trimmed) });
+      return;
+    }
+    if (upper.startsWith('[VARIATION_TABLE]') && upper.endsWith('[/VARIATION_TABLE]')) {
+      blocks.push({ id: nextUid('var'), type: 'variation', rawBlock: trimmed });
+      return;
+    }
+    if (
+      (upper.startsWith('[MATH_GRAPH_3D]') && upper.endsWith('[/MATH_GRAPH_3D]')) ||
+      (upper.startsWith('[MATH_GEOMETRY_2D]') && upper.endsWith('[/MATH_GEOMETRY_2D]')) ||
+      (upper.startsWith('[MATH_GRAPH]') && upper.endsWith('[/MATH_GRAPH]'))
+    ) {
+      const blockType = upper.startsWith('[MATH_GRAPH_3D]')
+        ? 'MATH_GRAPH_3D'
+        : upper.startsWith('[MATH_GEOMETRY_2D]')
+        ? 'MATH_GEOMETRY_2D'
+        : 'MATH_GRAPH';
+      blocks.push({ id: nextUid('graph'), type: 'graph', blockType, rawBlock: trimmed });
+      return;
+    }
+    const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^\)]+)\)$/);
+    if (imgMatch) {
+      blocks.push({ id: nextUid('img'), type: 'image', alt: imgMatch[1] || 'Hình minh họa', url: imgMatch[2] });
       return;
     }
 
-    // User clicked the whitespace/empty margin of the line
-    const lineEl = lineRefs.current[lineId];
-    if (!lineEl) return;
+    pushTextWithTables(seg);
+  });
 
-    const editableSpans = lineEl.querySelectorAll('[contenteditable="true"]');
-    if (editableSpans.length > 0) {
-      const lastSpan = editableSpans[editableSpans.length - 1];
-      lastSpan.focus();
+  if (blocks.length === 0) {
+    return [{ id: nextUid('rich'), type: 'rich', html: '' }];
+  }
+  return blocks;
+}
 
-      // Place caret at the very end of the text
-      const sel = window.getSelection();
-      if (sel) {
-        const range = document.createRange();
-        range.selectNodeContents(lastSpan);
-        range.collapse(false); // false = collapse to end
-        sel.removeAllRanges();
-        sel.addRange(range);
+function domNodeToMarkdown(node) {
+  if (!node) return '';
+  if (node.nodeType === 3) {
+    return (node.nodeValue || '').replace(/\u00A0/g, ' ');
+  }
+  if (node.nodeType !== 1) return '';
+
+  const el = node;
+  if (el.classList?.contains('veval-formula-chip')) {
+    const latex = decodeURIComponent(el.getAttribute('data-latex') || '').trim();
+    if (!latex) return '';
+    const isDisplay = el.getAttribute('data-display') === '1';
+    return isDisplay ? `$$${latex}$$` : `$${latex}$`;
+  }
+
+  const tag = el.tagName.toUpperCase();
+  const childrenMd = () => Array.from(el.childNodes).map(domNodeToMarkdown).join('');
+
+  switch (tag) {
+    case 'BR':
+      return '\n';
+    case 'STRONG':
+    case 'B': {
+      const inner = childrenMd().trim();
+      return inner ? `**${inner}**` : '';
+    }
+    case 'EM':
+    case 'I': {
+      const inner = childrenMd().trim();
+      return inner ? `*${inner}*` : '';
+    }
+    case 'U': {
+      const inner = childrenMd().trim();
+      return inner ? `<u>${inner}</u>` : '';
+    }
+    case 'S':
+    case 'STRIKE':
+    case 'DEL': {
+      const inner = childrenMd().trim();
+      return inner ? `~~${inner}~~` : '';
+    }
+    case 'H1':
+    case 'H2': {
+      const inner = childrenMd().trim();
+      return inner ? `## ${inner}\n` : '';
+    }
+    case 'H3':
+    case 'H4': {
+      const inner = childrenMd().trim();
+      return inner ? `### ${inner}\n` : '';
+    }
+    case 'UL': {
+      const items = Array.from(el.children)
+        .filter(c => c.tagName.toUpperCase() === 'LI')
+        .map(li => {
+          const t = Array.from(li.childNodes).map(domNodeToMarkdown).join('').trim();
+          return t ? `- ${t}` : '';
+        })
+        .filter(Boolean);
+      return items.length > 0 ? `${items.join('\n')}\n` : '';
+    }
+    case 'OL': {
+      const items = Array.from(el.children)
+        .filter(c => c.tagName.toUpperCase() === 'LI')
+        .map((li, idx) => {
+          const t = Array.from(li.childNodes).map(domNodeToMarkdown).join('').trim();
+          return t ? `${idx + 1}. ${t}` : '';
+        })
+        .filter(Boolean);
+      return items.length > 0 ? `${items.join('\n')}\n` : '';
+    }
+    case 'LI': {
+      const inner = childrenMd().trim();
+      return inner ? `- ${inner}\n` : '';
+    }
+    case 'P':
+    case 'DIV': {
+      const inner = childrenMd().replace(/\n+$/g, '').trim();
+      return inner ? `${inner}\n` : '\n';
+    }
+    default:
+      return childrenMd();
+  }
+}
+
+function richHtmlToMarkdown(html, singleLine = false) {
+  if (!html || typeof document === 'undefined') return '';
+  const container = document.createElement('div');
+  container.innerHTML = html;
+  const raw = Array.from(container.childNodes).map(domNodeToMarkdown).join('');
+  if (singleLine) {
+    return raw.replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  return raw.replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function serializeBlocksToMarkdown(blocks, singleLine = false) {
+  const parts = [];
+  blocks.forEach((blk) => {
+    if (blk.type === 'rich') {
+      const md = richHtmlToMarkdown(blk.html, singleLine);
+      if (md) parts.push(md);
+    } else if (blk.type === 'table') {
+      parts.push(serializeTableBlock(blk));
+    } else if (blk.type === 'chart') {
+      parts.push(serializeDataChart(blk.data));
+    } else if (blk.type === 'variation') {
+      parts.push(blk.rawBlock);
+    } else if (blk.type === 'graph') {
+      parts.push(blk.rawBlock);
+    } else if (blk.type === 'image') {
+      parts.push(`![${blk.alt || 'Hình minh họa'}](${blk.url})`);
+    }
+  });
+  return singleLine ? parts.join(' ').trim() : parts.join('\n\n').trim();
+}
+
+/* ============================================================================
+ * 3. EXCEL-LIKE INLINE EDITABLE TABLE BLOCK
+ * ============================================================================ */
+
+function EditableTableBlock({ block, onChange, onDelete }) {
+  const [editingCell, setEditingCell] = useState(null); // { section: 'head'|'body', r, c }
+  const cellInputRefs = useRef({});
+
+  const colCount = block.headers.length;
+  const rowCount = block.rows.length;
+
+  const focusCell = (section, r, c) => {
+    setEditingCell({ section, r, c });
+    setTimeout(() => {
+      const el = cellInputRefs.current[`${section}-${r}-${c}`];
+      if (el) {
+        el.focus();
+        el.select?.();
       }
+    }, 0);
+  };
 
-      // Update active position
-      const targetLine = docLines.find(l => l.id === lineId);
-      if (targetLine && targetLine.tokens.length > 0) {
-        for (let i = targetLine.tokens.length - 1; i >= 0; i--) {
-          if (!targetLine.tokens[i].isFormula) {
-            activePositionRef.current = {
-              lineId,
-              tokenId: targetLine.tokens[i].id,
-              offset: (targetLine.tokens[i].text || '').length
-            };
-            break;
-          }
-        }
+  const handleHeaderChange = (cIdx, val) => {
+    const nextHeaders = block.headers.map((h, i) => (i === cIdx ? val : h));
+    onChange({ ...block, headers: nextHeaders });
+  };
+
+  const handleCellChange = (rIdx, cIdx, val) => {
+    const nextRows = block.rows.map((row, r) =>
+      r === rIdx ? row.map((cell, c) => (c === cIdx ? val : cell)) : row
+    );
+    onChange({ ...block, rows: nextRows });
+  };
+
+  const addRow = () => {
+    const nextRows = [...block.rows, Array(colCount).fill('')];
+    onChange({ ...block, rows: nextRows });
+    focusCell('body', nextRows.length - 1, 0);
+  };
+
+  const removeLastRow = () => {
+    if (rowCount <= 1) return;
+    onChange({ ...block, rows: block.rows.slice(0, -1) });
+  };
+
+  const addCol = () => {
+    const nextHeaders = [...block.headers, `Cột ${colCount + 1}`];
+    const nextRows = block.rows.map(r => [...r, '']);
+    onChange({ ...block, headers: nextHeaders, rows: nextRows });
+  };
+
+  const removeLastCol = () => {
+    if (colCount <= 1) return;
+    onChange({
+      ...block,
+      headers: block.headers.slice(0, -1),
+      rows: block.rows.map(r => r.slice(0, -1))
+    });
+  };
+
+  const handleCellKeyDown = (e, section, r, c) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      if (e.shiftKey) {
+        if (c > 0) focusCell(section, r, c - 1);
+        else if (section === 'body' && r > 0) focusCell('body', r - 1, colCount - 1);
+        else if (section === 'body' && r === 0) focusCell('head', 0, colCount - 1);
+      } else {
+        if (c + 1 < colCount) focusCell(section, r, c + 1);
+        else if (section === 'head') focusCell('body', 0, 0);
+        else if (r + 1 < rowCount) focusCell('body', r + 1, 0);
+        else addRow();
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (section === 'head') focusCell('body', 0, c);
+      else if (r + 1 < rowCount) focusCell('body', r + 1, c);
+      else addRow();
+    } else if (e.key === 'Escape') {
+      setEditingCell(null);
+    }
+  };
+
+  const renderCellDisplay = (text) => {
+    if (!text || !String(text).trim()) {
+      return <span className="text-slate-300 select-none">—</span>;
+    }
+    return (
+      <span
+        className="inline-block leading-snug"
+        dangerouslySetInnerHTML={{ __html: inlineMarkdownToHtml(String(text)) }}
+      />
+    );
+  };
+
+  return (
+    <div className="my-3 rounded-xl border border-[#E5E3DC] bg-white overflow-hidden shadow-[0_1px_4px_rgba(15,23,42,0.03)] group">
+      {/* Subtle Excel Toolbar */}
+      <div className="px-3 py-1.5 bg-[#F7F6F2] border-b border-[#ECEAE4] flex items-center justify-between gap-2 text-[11px]">
+        <span className="font-semibold text-slate-500">
+          Bảng ({rowCount + 1} × {colCount})
+        </span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={addRow}
+            className="px-2 py-0.5 rounded-md bg-white hover:bg-[#EEF2F7] text-slate-600 hover:text-[#1E3A5F] border border-[#E5E3DC] font-medium flex items-center gap-0.5 cursor-pointer"
+          >
+            <Plus className="w-3 h-3" /> Hàng
+          </button>
+          <button
+            type="button"
+            onClick={addCol}
+            className="px-2 py-0.5 rounded-md bg-white hover:bg-[#EEF2F7] text-slate-600 hover:text-[#1E3A5F] border border-[#E5E3DC] font-medium flex items-center gap-0.5 cursor-pointer"
+          >
+            <Plus className="w-3 h-3" /> Cột
+          </button>
+          <button
+            type="button"
+            disabled={rowCount <= 1}
+            onClick={removeLastRow}
+            className="px-1.5 py-0.5 rounded-md bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-[#E5E3DC] disabled:opacity-35 cursor-pointer"
+            title="Xóa hàng cuối"
+          >
+            <Minus className="w-3 h-3" />
+          </button>
+          <button
+            type="button"
+            disabled={colCount <= 1}
+            onClick={removeLastCol}
+            className="px-1.5 py-0.5 rounded-md bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-[#E5E3DC] disabled:opacity-35 cursor-pointer"
+            title="Xóa cột cuối"
+          >
+            <span className="text-[10px] font-bold">−C</span>
+          </button>
+          <button
+            type="button"
+            onClick={onDelete}
+            className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer ml-1"
+            title="Xóa bảng"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Spreadsheet Grid */}
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-xs">
+          <thead>
+            <tr className="bg-[#FAF9F6] border-b border-[#E5E3DC]">
+              {block.headers.map((header, cIdx) => {
+                const isEd = editingCell?.section === 'head' && editingCell?.c === cIdx;
+                return (
+                  <th
+                    key={cIdx}
+                    onClick={() => focusCell('head', 0, cIdx)}
+                    className={`p-0 border-r last:border-r-0 border-[#ECEAE4] text-left font-semibold text-slate-800 cursor-text min-w-[110px] ${
+                      isEd ? 'ring-2 ring-inset ring-[#2C4C7E]/50 bg-white' : ''
+                    }`}
+                  >
+                    {isEd ? (
+                      <input
+                        ref={el => (cellInputRefs.current[`head-0-${cIdx}`] = el)}
+                        type="text"
+                        value={header}
+                        onChange={(e) => handleHeaderChange(cIdx, e.target.value)}
+                        onBlur={() => setEditingCell(null)}
+                        onKeyDown={(e) => handleCellKeyDown(e, 'head', 0, cIdx)}
+                        className="w-full px-3 py-2 text-xs font-semibold text-slate-900 bg-transparent outline-none"
+                      />
+                    ) : (
+                      <div className="px-3 py-2 min-h-[34px]">{renderCellDisplay(header)}</div>
+                    )}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#ECEAE4]">
+            {block.rows.map((row, rIdx) => (
+              <tr key={rIdx} className={rIdx % 2 === 1 ? 'bg-[#FDFCFA]' : 'bg-white'}>
+                {row.map((cell, cIdx) => {
+                  const isEd = editingCell?.section === 'body' && editingCell?.r === rIdx && editingCell?.c === cIdx;
+                  return (
+                    <td
+                      key={cIdx}
+                      onClick={() => focusCell('body', rIdx, cIdx)}
+                      className={`p-0 border-r last:border-r-0 border-[#ECEAE4] text-slate-700 cursor-text ${
+                        isEd ? 'ring-2 ring-inset ring-[#2C4C7E]/50 bg-white' : 'hover:bg-[#FAF9F6]'
+                      }`}
+                    >
+                      {isEd ? (
+                        <input
+                          ref={el => (cellInputRefs.current[`body-${rIdx}-${cIdx}`] = el)}
+                          type="text"
+                          value={cell}
+                          onChange={(e) => handleCellChange(rIdx, cIdx, e.target.value)}
+                          onBlur={() => setEditingCell(null)}
+                          onKeyDown={(e) => handleCellKeyDown(e, 'body', rIdx, cIdx)}
+                          className="w-full px-3 py-2 text-xs text-slate-900 bg-transparent outline-none"
+                        />
+                      ) : (
+                        <div className="px-3 py-2 min-h-[34px]">{renderCellDisplay(cell)}</div>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * 4. UNIFIED WORD-LIKE RICH EDITABLE BLOCK (NATIVE SELECTION, ENTER, BACKSPACE)
+ * ============================================================================ */
+
+const RichTextBlock = forwardRef(function RichTextBlock(
+  {
+    html,
+    placeholder,
+    singleLine,
+    compact,
+    onChangeHtml,
+    onFocusBlock,
+    onClickFormulaChip,
+    onDropSnippet,
+    onPasteImage,
+    onBackspaceAtStart
+  },
+  ref
+) {
+  const editorRef = useRef(null);
+  const lastHtmlRef = useRef(null);
+  const savedRangeRef = useRef(null);
+
+  useEffect(() => {
+    const el = editorRef.current;
+    if (!el) return;
+    if (html !== lastHtmlRef.current) {
+      el.innerHTML = html || '';
+      lastHtmlRef.current = html || '';
+    }
+  }, [html]);
+
+  const saveSelection = () => {
+    const el = editorRef.current;
+    if (!el) return;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      if (el.contains(range.commonAncestorContainer)) {
+        savedRangeRef.current = range.cloneRange();
       }
     }
   };
 
-  /**
-   * REQUIREMENT 1: INSERT DIRECTLY AT CURSOR (CHÈN NGAY TẠI CON TRỎ, KHÔNG PHẢI VỨT XUỐNG CUỐI)
-   * Expose imperative handle so left palette or quick inserter inserts directly where user was typing
-   */
+  const emitHtml = () => {
+    const el = editorRef.current;
+    if (!el) return;
+    const next = el.innerHTML;
+    lastHtmlRef.current = next;
+    onChangeHtml(next);
+  };
+
+  const restoreOrEndSelection = () => {
+    const el = editorRef.current;
+    if (!el) return null;
+    el.focus();
+    const sel = window.getSelection();
+    if (!sel) return null;
+    if (savedRangeRef.current && el.contains(savedRangeRef.current.commonAncestorContainer)) {
+      sel.removeAllRanges();
+      sel.addRange(savedRangeRef.current);
+      return sel.getRangeAt(0);
+    }
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    savedRangeRef.current = range.cloneRange();
+    return range;
+  };
+
+  const transformSelectionCase = (mode) => {
+    const el = editorRef.current;
+    if (!el) return;
+    const range = restoreOrEndSelection();
+    if (!range || range.collapsed) return;
+
+    const applyCase = (str) => {
+      if (mode === 'uppercase') return str.toLocaleUpperCase('vi-VN');
+      if (mode === 'lowercase') return str.toLocaleLowerCase('vi-VN');
+      // capitalize
+      return str
+        .toLocaleLowerCase('vi-VN')
+        .replace(/(^|[\s.,;:!?(-])([^\s.,;:!?(-])/gu, (_, sep, ch) => sep + ch.toLocaleUpperCase('vi-VN'));
+    };
+
+    const walker = document.createTreeWalker(
+      range.commonAncestorContainer.nodeType === 3 ? range.commonAncestorContainer.parentNode : range.commonAncestorContainer,
+      NodeFilter.SHOW_TEXT,
+      null
+    );
+
+    const textNodes = [];
+    let current = walker.nextNode();
+    while (current) {
+      const inFormula = current.parentElement?.closest?.('.veval-formula-chip');
+      if (!inFormula && range.intersectsNode(current)) {
+        textNodes.push(current);
+      }
+      current = walker.nextNode();
+    }
+
+    if (textNodes.length === 0 && range.startContainer.nodeType === 3) {
+      const node = range.startContainer;
+      if (!node.parentElement?.closest?.('.veval-formula-chip')) {
+        textNodes.push(node);
+      }
+    }
+
+    textNodes.forEach((node) => {
+      const val = node.nodeValue || '';
+      const start = node === range.startContainer ? range.startOffset : 0;
+      const end = node === range.endContainer ? range.endOffset : val.length;
+      if (end > start) {
+        node.nodeValue = val.slice(0, start) + applyCase(val.slice(start, end)) + val.slice(end);
+      }
+    });
+
+    emitHtml();
+  };
+
   useImperativeHandle(ref, () => ({
-    insertSnippet: (latexSnippet) => {
-      if (!latexSnippet) return;
-      const formulaLatex = latexSnippet.trim();
-      const formulaStructure = parseEquationStructure(formulaLatex);
+    focusEnd: () => {
+      restoreOrEndSelection();
+    },
+    insertFormula: (latex, displayMode = false) => {
+      const el = editorRef.current;
+      if (!el) return;
+      const range = restoreOrEndSelection();
+      if (!range) return;
 
-      let targetLineId = activePositionRef.current?.lineId;
-      let targetTokenId = activePositionRef.current?.tokenId;
-      let caretOffset = activePositionRef.current?.offset ?? 0;
+      const wrapper = document.createElement('span');
+      wrapper.innerHTML = buildFormulaChipHtml(latex, displayMode);
+      const chip = wrapper.firstChild;
+      const spacer = document.createTextNode('\u00A0');
 
-      // If document is empty, initialize first line
-      if (docLines.length === 0) {
-        const newLId = `line-${Date.now()}`;
-        const fId = `tok-f-${Date.now()}`;
-        const afterId = `tok-t-${Date.now() + 1}`;
-        const newLines = [{
-          id: newLId,
-          lineIdx: 0,
-          raw: '',
-          isHeading: false,
-          isBullet: false,
-          tokens: [
-            { id: fId, isFormula: true, displayMode: false, latex: formulaLatex, structure: formulaStructure },
-            { id: afterId, isFormula: false, text: ' ' }
-          ]
-        }];
-        commitDocLines(newLines);
-        setActiveFormulaId(fId);
-        activePositionRef.current = { lineId: newLId, tokenId: afterId, offset: 1 };
+      range.deleteContents();
+      range.insertNode(spacer);
+      range.insertNode(chip);
+
+      const nextRange = document.createRange();
+      nextRange.setStartAfter(spacer);
+      nextRange.collapse(true);
+      const sel = window.getSelection();
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(nextRange);
+      }
+      savedRangeRef.current = nextRange.cloneRange();
+      emitHtml();
+    },
+    insertHtmlFragment: (fragmentHtml) => {
+      const el = editorRef.current;
+      if (!el) return;
+      const range = restoreOrEndSelection();
+      if (!range) return;
+      try {
+        if (document.execCommand('insertHTML', false, fragmentHtml)) {
+          saveSelection();
+          emitHtml();
+          return;
+        }
+      } catch {
+        // fallback below
+      }
+      range.deleteContents();
+      const temp = document.createElement('div');
+      temp.innerHTML = fragmentHtml;
+      const frag = document.createDocumentFragment();
+      let lastNode = null;
+      while (temp.firstChild) {
+        lastNode = frag.appendChild(temp.firstChild);
+      }
+      range.insertNode(frag);
+      if (lastNode) {
+        const nextRange = document.createRange();
+        nextRange.setStartAfter(lastNode);
+        nextRange.collapse(true);
+        const sel = window.getSelection();
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(nextRange);
+        }
+        savedRangeRef.current = nextRange.cloneRange();
+      }
+      emitHtml();
+    },
+    execFormat: (cmd, value = null) => {
+      const el = editorRef.current;
+      if (!el) return;
+      restoreOrEndSelection();
+
+      if (cmd === 'uppercase' || cmd === 'lowercase' || cmd === 'capitalize') {
+        transformSelectionCase(cmd);
         return;
       }
-
-      // If no active line or active line not found in doc, target the last line
-      if (!targetLineId || !docLines.some(l => l.id === targetLineId)) {
-        const lastLine = docLines[docLines.length - 1];
-        targetLineId = lastLine.id;
-        const lastTok = lastLine.tokens[lastLine.tokens.length - 1];
-        targetTokenId = lastTok?.id;
-        caretOffset = (lastTok?.text || '').length;
+      if (cmd === 'heading2') {
+        document.execCommand('formatBlock', false, '<h2>');
+      } else if (cmd === 'heading3') {
+        document.execCommand('formatBlock', false, '<h3>');
+      } else if (cmd === 'paragraph') {
+        document.execCommand('formatBlock', false, '<p>');
+      } else {
+        document.execCommand(cmd, false, value);
       }
-
-      const newFormulaId = `tok-f-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`;
-      const formulaToken = {
-        id: newFormulaId,
-        isFormula: true,
-        displayMode: false,
-        latex: formulaLatex,
-        structure: formulaStructure
-      };
-
-      const updatedLines = docLines.map(line => {
-        if (line.id !== targetLineId) return line;
-
-        // Find token index
-        const tokIdx = line.tokens.findIndex(t => t.id === targetTokenId);
-        if (tokIdx === -1) {
-          // Append to end of tokens
-          const afterId = `tok-t-${Date.now()}`;
-          activePositionRef.current = { lineId: line.id, tokenId: afterId, offset: 1 };
-          return {
-            ...line,
-            tokens: [...line.tokens, formulaToken, { id: afterId, isFormula: false, text: ' ' }]
-          };
-        }
-
-        const currentTok = line.tokens[tokIdx];
-        if (currentTok.isFormula) {
-          // Insert formula immediately after current formula token
-          const afterId = `tok-t-${Date.now()}`;
-          activePositionRef.current = { lineId: line.id, tokenId: afterId, offset: 1 };
-          const nextTokens = [...line.tokens];
-          nextTokens.splice(tokIdx + 1, 0, formulaToken, { id: afterId, isFormula: false, text: ' ' });
-          return { ...line, tokens: nextTokens };
-        }
-
-        // Text token: split at caretOffset
-        const textVal = currentTok.text || '';
-        const safeOffset = Math.min(caretOffset, textVal.length);
-        const beforeText = textVal.slice(0, safeOffset);
-        const afterText = textVal.slice(safeOffset);
-
-        const afterId = `tok-after-${Date.now()}-${Math.random().toString(36).substr(2, 3)}`;
-        const nextTokens = [...line.tokens];
-
-        const replacements = [
-          { ...currentTok, text: beforeText },
-          formulaToken,
-          { id: afterId, isFormula: false, text: afterText.startsWith(' ') ? afterText : ` ${afterText}` }
-        ];
-
-        nextTokens.splice(tokIdx, 1, ...replacements);
-        activePositionRef.current = { lineId: line.id, tokenId: afterId, offset: 1 };
-        return { ...line, tokens: nextTokens };
-      });
-
-      commitDocLines(updatedLines);
-      setActiveFormulaId(newFormulaId);
+      saveSelection();
+      emitHtml();
+    },
+    updateFormulaChipElement: (chipEl, nextLatex) => {
+      if (!chipEl || !editorRef.current?.contains(chipEl)) return;
+      const isDisplay = chipEl.getAttribute('data-display') === '1';
+      chipEl.setAttribute('data-latex', encodeURIComponent(nextLatex));
+      chipEl.innerHTML = renderKatexHtml(nextLatex || '\\square', isDisplay);
+      emitHtml();
+    },
+    deleteFormulaChipElement: (chipEl) => {
+      if (!chipEl || !editorRef.current?.contains(chipEl)) return;
+      chipEl.remove();
+      emitHtml();
     }
   }));
 
-  // Modify text token on line
-  const handleTextChange = (lineId, tokenId, newText) => {
-    const updated = docLines.map(line => {
-      if (line.id !== lineId) return line;
-      const nextTokens = line.tokens.map(t => t.id === tokenId ? { ...t, text: newText } : t);
-      return { ...line, tokens: nextTokens };
-    });
-    commitDocLines(updated);
+  const handleClick = (e) => {
+    const chip = e.target?.closest?.('.veval-formula-chip');
+    if (chip && editorRef.current?.contains(chip)) {
+      e.preventDefault();
+      e.stopPropagation();
+      const latex = decodeURIComponent(chip.getAttribute('data-latex') || '');
+      onClickFormulaChip(chip, latex);
+      return;
+    }
+    saveSelection();
   };
 
-  // Insert new line after target line (triggered by Enter key)
-  const handleInsertNewLineAfter = (targetLineId) => {
-    const idx = docLines.findIndex(l => l.id === targetLineId);
-    const newLId = `line-${Date.now()}`;
-    const newTokId = `tok-${Date.now()}`;
-
-    let currLineTokens = null;
-    let nextLineTokens = [{ id: newTokId, isFormula: false, text: '' }];
-
-    if (idx !== -1 && activePositionRef.current?.lineId === targetLineId) {
-      const currLine = docLines[idx];
-      const targetTokenId = activePositionRef.current.tokenId;
-      const caretOffset = activePositionRef.current.offset ?? 0;
-      const tokIdx = currLine.tokens.findIndex(t => t.id === targetTokenId);
-
-      if (tokIdx !== -1) {
-        const currTok = currLine.tokens[tokIdx];
-        if (!currTok.isFormula) {
-          const fullText = currTok.text || '';
-          const before = fullText.slice(0, caretOffset);
-          const after = fullText.slice(caretOffset);
-
-          currLineTokens = [
-            ...currLine.tokens.slice(0, tokIdx),
-            { ...currTok, text: before }
-          ];
-
-          nextLineTokens = [
-            { id: newTokId, isFormula: false, text: after },
-            ...currLine.tokens.slice(tokIdx + 1)
-          ];
-        }
-      }
+  const handleKeyDown = (e) => {
+    if (singleLine && e.key === 'Enter') {
+      e.preventDefault();
+      return;
     }
 
-    const newLine = {
-      id: newLId,
-      lineIdx: idx + 1,
-      raw: '',
-      isHeading: false,
-      isBullet: false,
-      tokens: nextLineTokens
-    };
-
-    let nextLines;
-    if (idx === -1) {
-      nextLines = [...docLines, newLine];
-    } else {
-      const updatedCurr = currLineTokens ? { ...docLines[idx], tokens: currLineTokens } : docLines[idx];
-      nextLines = [
-        ...docLines.slice(0, idx),
-        updatedCurr,
-        newLine,
-        ...docLines.slice(idx + 1)
-      ];
-    }
-
-    flushSync(() => {
-      commitDocLines(nextLines);
-    });
-
-    // Auto-focus the newly created line immediately
-    const lineEl = lineRefs.current[newLId];
-    if (lineEl) {
-      const span = lineEl.querySelector('[contenteditable="true"]');
-      if (span) {
-        span.focus();
-        activePositionRef.current = { lineId: newLId, tokenId: newTokId, offset: 0 };
-        const sel = window.getSelection();
-        if (sel) {
-          const range = document.createRange();
-          range.selectNodeContents(span);
-          range.collapse(true);
-          sel.removeAllRanges();
-          sel.addRange(range);
-        }
-      }
-    }
-  };
-
-  // Delete empty line or merge line with previous line (triggered by Backspace)
-  const handleDeleteOrMergeLine = (targetLineId) => {
-    if (docLines.length <= 1) return; // Keep at least 1 line
-    const idx = docLines.findIndex(l => l.id === targetLineId);
-    if (idx <= 0) return; // Cannot delete/merge line 0 upward
-
-    const prevLine = docLines[idx - 1];
-    const currLine = docLines[idx];
-
-    // Check if current line is completely empty in DOM and state
-    const currLineEl = lineRefs.current[targetLineId];
-    const hasFormulas = currLine.tokens.some(t => t.isFormula);
-    const domLineText = currLineEl ? (currLineEl.innerText || '').replace(/\r?\n/g, '').trim() : '';
-    const isLineEmpty = !hasFormulas && (domLineText === '' || currLine.tokens.every(t => !t.isFormula && (!t.text || t.text.trim() === '')));
-
-    let nextLines;
-    let targetFocusTokenId = null;
-    let targetFocusOffset = null;
-
-    if (isLineEmpty) {
-      // CASE 1: Line is completely empty -> DISCARD line completely without leaving any ghost tokens!
-      nextLines = docLines.filter(l => l.id !== targetLineId);
-
-      const prevTextTokens = prevLine.tokens.filter(t => !t.isFormula);
-      const lastPrevTok = prevTextTokens[prevTextTokens.length - 1];
-      targetFocusTokenId = lastPrevTok?.id;
-      targetFocusOffset = (lastPrevTok?.text || '').length;
-    } else {
-      // CASE 2: Line has content and cursor is at start of line -> Merge with previous line
-      const updatedCurrTokens = currLine.tokens.map(t => {
-        if (!t.isFormula && currLineEl) {
-          const span = currLineEl.querySelector(`[data-token-id="${t.id}"]`);
-          if (span) return { ...t, text: span.textContent || '' };
-        }
-        return t;
-      });
-
-      const prevTextTokens = prevLine.tokens.filter(t => !t.isFormula);
-      const lastPrevTok = prevTextTokens[prevTextTokens.length - 1];
-      targetFocusTokenId = lastPrevTok?.id;
-      targetFocusOffset = (lastPrevTok?.text || '').length;
-
-      const mergedTokens = [...prevLine.tokens, ...updatedCurrTokens];
-      const updatedPrevLine = {
-        ...prevLine,
-        tokens: mergedTokens
-      };
-
-      nextLines = [
-        ...docLines.slice(0, idx - 1),
-        updatedPrevLine,
-        ...docLines.slice(idx + 1)
-      ];
-    }
-
-    flushSync(() => {
-      commitDocLines(nextLines);
-    });
-
-    // Auto-focus previous line immediately so repeat Backspace deletes seamlessly
-    const prevLineEl = lineRefs.current[prevLine.id];
-    if (prevLineEl) {
-      const spans = prevLineEl.querySelectorAll('[contenteditable="true"]');
-      if (spans.length > 0) {
-        let targetSpan = targetFocusTokenId
-          ? prevLineEl.querySelector(`[data-token-id="${targetFocusTokenId}"]`)
-          : spans[spans.length - 1];
-        if (!targetSpan) targetSpan = spans[spans.length - 1];
-
-        targetSpan.focus();
-        const sel = window.getSelection();
-        if (sel) {
-          const range = document.createRange();
-          range.selectNodeContents(targetSpan);
-          if (targetFocusOffset !== null && targetSpan.firstChild) {
-            try {
-              const maxOff = targetSpan.firstChild.textContent?.length || 0;
-              const off = Math.min(targetFocusOffset, maxOff);
-              range.setStart(targetSpan.firstChild, off);
-              range.setEnd(targetSpan.firstChild, off);
-            } catch (err) {
-              range.collapse(false);
-            }
-          } else {
-            range.collapse(false);
-          }
-          sel.removeAllRanges();
-          sel.addRange(range);
-        }
-
-        activePositionRef.current = {
-          lineId: prevLine.id,
-          tokenId: targetFocusTokenId || prevLine.tokens[prevLine.tokens.length - 1]?.id,
-          offset: targetFocusOffset ?? 0
-        };
-      }
-    }
-  };
-
-  // Modify formula slot value
-  const handleSlotChange = (lineId, tokenId, field, val) => {
-    const updated = docLines.map(line => {
-      if (line.id !== lineId) return line;
-      const nextTokens = line.tokens.map(t => {
-        if (t.id !== tokenId) return t;
-        const nextStruct = { ...t.structure, [field]: val };
-        return {
-          ...t,
-          structure: nextStruct,
-          latex: buildLatexFromStructure(nextStruct)
-        };
-      });
-      return { ...line, tokens: nextTokens };
-    });
-    commitDocLines(updated);
-  };
-
-  // Modify generic formula latex
-  const handleGenericLatexChange = (lineId, tokenId, newLatex) => {
-    const updated = docLines.map(line => {
-      if (line.id !== lineId) return line;
-      const nextTokens = line.tokens.map(t => {
-        if (t.id !== tokenId) return t;
-        return {
-          ...t,
-          latex: newLatex,
-          structure: parseEquationStructure(newLatex)
-        };
-      });
-      return { ...line, tokens: nextTokens };
-    });
-    commitDocLines(updated);
-  };
-
-  // Auto-calculate formula numbers
-  const handleAutoCalc = (lineId, tokenId) => {
-    const updated = docLines.map(line => {
-      if (line.id !== lineId) return line;
-      const nextTokens = line.tokens.map(t => {
-        if (t.id !== tokenId) return t;
-        if (t.structure.type === 'FRACTION') {
-          const res = safeCalcDivision(t.structure.num, t.structure.den);
-          const nextStruct = { ...t.structure, hasEqual: true, result: res };
-          return { ...t, structure: nextStruct, latex: buildLatexFromStructure(nextStruct) };
-        } else if (t.structure.type === 'CHEM_CM') {
-          const res = safeCalcDivision(t.structure.num, t.structure.den);
-          const nextStruct = { ...t.structure, result: res };
-          return { ...t, structure: nextStruct, latex: buildLatexFromStructure(nextStruct) };
-        } else if (t.structure.type === 'SQRT') {
-          const val = parseFloat(t.structure.expr);
-          if (!isNaN(val) && val >= 0) {
-            const res = Math.sqrt(val);
-            const formatted = Number.isInteger(res) ? `${res}` : `${res.toFixed(2)}`;
-            const nextLatex = `\\sqrt{${t.structure.expr}} = ${formatted}`;
-            return { ...t, latex: nextLatex, structure: { type: 'GENERIC', raw: nextLatex } };
+    if (e.key === 'Backspace' && onBackspaceAtStart) {
+      const el = editorRef.current;
+      const sel = window.getSelection();
+      if (el && sel && sel.isCollapsed && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        const preRange = document.createRange();
+        preRange.selectNodeContents(el);
+        preRange.setEnd(range.startContainer, range.startOffset);
+        const textBefore = preRange.toString().replace(/\u200B/g, '');
+        if (textBefore.length === 0 && !preRange.cloneContents().querySelector('.veval-formula-chip')) {
+          const plainAll = (el.textContent || '').trim();
+          const hasChips = Boolean(el.querySelector('.veval-formula-chip'));
+          if (!plainAll && !hasChips) {
+            e.preventDefault();
+            onBackspaceAtStart();
           }
         }
-        return t;
-      });
-      return { ...line, tokens: nextTokens };
-    });
-    commitDocLines(updated);
-  };
-
-  // Delete active formula
-  const handleDeleteActiveFormula = (lineId, tokenId) => {
-    const updated = docLines.map(line => {
-      if (line.id !== lineId) return line;
-      return { ...line, tokens: line.tokens.filter(t => t.id !== tokenId) };
-    });
-    setActiveFormulaId(null);
-    commitDocLines(updated);
-  };
-
-  // Insert quick symbol into active formula
-  const handleInsertSymbolIntoActive = (symbolCode) => {
-    if (!activeFormulaId) return;
-    const updated = docLines.map(line => {
-      const targetToken = line.tokens.find(t => t.id === activeFormulaId);
-      if (!targetToken) return line;
-
-      const nextTokens = line.tokens.map(t => {
-        if (t.id !== activeFormulaId) return t;
-        const nextLatex = (t.latex || '') + symbolCode;
-        return {
-          ...t,
-          latex: nextLatex,
-          structure: parseEquationStructure(nextLatex)
-        };
-      });
-      return { ...line, tokens: nextTokens };
-    });
-    commitDocLines(updated);
-  };
-
-  // Find active token object
-  let activeTokenInfo = null;
-  docLines.forEach(line => {
-    const found = line.tokens.find(t => t.id === activeFormulaId);
-    if (found) {
-      activeTokenInfo = { lineId: line.id, token: found };
+      }
     }
-  });
+  };
+
+  const handlePaste = (e) => {
+    const items = e.clipboardData?.items;
+    if (items) {
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.includes('image')) {
+          e.preventDefault();
+          const blob = items[i].getAsFile();
+          if (blob && onPasteImage) {
+            const reader = new FileReader();
+            reader.onload = (ev) => onPasteImage(ev.target.result);
+            reader.readAsDataURL(blob);
+          }
+          return;
+        }
+      }
+    }
+
+    const plain = e.clipboardData?.getData('text/plain');
+    if (plain && (plain.includes('$') || plain.includes('**') || plain.includes('\\frac') || plain.includes('\\sqrt'))) {
+      e.preventDefault();
+      const converted = singleLine
+        ? inlineMarkdownToHtml(plain.replace(/\r?\n/g, ' '))
+        : markdownTextToRichHtml(plain, false);
+      const range = restoreOrEndSelection();
+      if (range) {
+        range.deleteContents();
+        const temp = document.createElement('div');
+        temp.innerHTML = converted;
+        const frag = document.createDocumentFragment();
+        let last = null;
+        while (temp.firstChild) last = frag.appendChild(temp.firstChild);
+        range.insertNode(frag);
+        if (last) {
+          const nr = document.createRange();
+          nr.setStartAfter(last);
+          nr.collapse(true);
+          const sel = window.getSelection();
+          if (sel) {
+            sel.removeAllRanges();
+            sel.addRange(nr);
+          }
+        }
+        emitHtml();
+      }
+    }
+  };
 
   return (
-    <div className="relative font-sans text-slate-800" ref={containerRef}>
-      
-      {/* HIERARCHICAL FORMULA QUICK INSPECTOR & INSERTER */}
-      {activeFormulaId && activeTokenInfo && (
-        <div
-          style={{
-            position: 'absolute',
-            top: `${Math.max(6, bubblePos.top)}px`,
-            left: `${Math.max(8, bubblePos.left)}px`,
-            zIndex: 50
-          }}
-          className="bg-white/98 text-slate-900 backdrop-blur-md rounded-2xl shadow-2xl border-2 border-cyan-500/80 p-2.5 flex flex-col gap-2 min-w-[340px] max-w-[540px] animate-in fade-in zoom-in-95 duration-100"
-        >
-          {/* Row 1: Header with Live KaTeX Preview & Actions */}
-          <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-200">
-            <div className="flex items-center gap-1.5 overflow-hidden flex-1 min-w-0">
-              <span className="px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 border border-cyan-300 text-[10px] font-bold shrink-0">
-                {activeTokenInfo.token.structure?.type === 'FRACTION' ? 'Phân Số' :
-                 activeTokenInfo.token.structure?.type === 'CHEM_CM' ? 'Nồng Độ CM' :
-                 activeTokenInfo.token.structure?.type === 'CHEM_CPERCENT' ? 'Nồng Độ C%' :
-                 activeTokenInfo.token.structure?.type === 'POWER' ? 'Số Mũ' :
-                 activeTokenInfo.token.structure?.type === 'SQRT' ? 'Căn Thức' : 'Công Thức'}
-              </span>
-              <div 
-                className="text-xs text-cyan-950 font-serif max-w-[280px] overflow-x-auto scrollbar-none whitespace-nowrap px-1 py-0.5"
-                dangerouslySetInnerHTML={{ __html: renderKatexHtml(activeTokenInfo.token.latex || 'x', false) }}
-              />
-            </div>
+    <div
+      ref={editorRef}
+      contentEditable
+      suppressContentEditableWarning
+      data-placeholder={placeholder}
+      onFocus={() => {
+        onFocusBlock?.();
+        saveSelection();
+      }}
+      onInput={() => {
+        saveSelection();
+        emitHtml();
+      }}
+      onKeyUp={saveSelection}
+      onMouseUp={saveSelection}
+      onClick={handleClick}
+      onKeyDown={handleKeyDown}
+      onPaste={handlePaste}
+      onDragOver={(e) => {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      }}
+      onDrop={(e) => {
+        const dropped =
+          e.dataTransfer?.getData('text/veval-math') ||
+          e.dataTransfer?.getData('text/veval-bbt') ||
+          e.dataTransfer?.getData('text/plain');
+        if (dropped) {
+          e.preventDefault();
+          e.stopPropagation();
+          onDropSnippet?.(dropped);
+        }
+      }}
+      className={`veval-rich-editor outline-none text-slate-800 ${
+        singleLine
+          ? 'text-[13.5px] leading-snug min-h-[24px] py-0.5'
+          : compact
+          ? 'text-[13.5px] leading-relaxed min-h-[72px]'
+          : 'text-[15px] leading-[1.78] min-h-[280px]'
+      }`}
+    />
+  );
+});
 
-            <div className="flex items-center gap-1 shrink-0">
-              {(activeTokenInfo.token.structure?.type === 'FRACTION' || activeTokenInfo.token.structure?.type === 'CHEM_CM' || activeTokenInfo.token.structure?.type === 'SQRT') && (
-                <button
-                  type="button"
-                  onClick={() => handleAutoCalc(activeTokenInfo.lineId, activeTokenInfo.token.id)}
-                  className="px-2 py-0.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10.5px] flex items-center gap-0.5 shadow-2xs cursor-pointer"
-                  title="Tự tính kết quả số"
-                >
-                  <Zap className="w-2.5 h-2.5 fill-slate-950" />
-                  <span>Tính</span>
-                </button>
-              )}
+/* ============================================================================
+ * 5. QUICK VISUAL KEYPAD FOR FORMULA POPOVER (100% KATEX RENDERED, 0% RAW CODE)
+ * ============================================================================ */
+
+const POPOVER_VISUAL_KEYS = [
+  { label: 'Phân số', code: '\\frac{a}{b}', isTemplate: true },
+  { label: 'Căn bậc 2', code: '\\sqrt{x}', isTemplate: true },
+  { label: 'Lũy thừa', code: 'x^2', isTemplate: true },
+  { label: 'Chỉ số', code: 'x_0', isTemplate: true },
+  { label: 'Cộng trừ', insert: '±', preview: '\\pm' },
+  { label: 'Nhân', insert: '×', preview: '\\times' },
+  { label: 'Chấm nhân', insert: '·', preview: '\\cdot' },
+  { label: 'Khác', insert: '≠', preview: '\\neq' },
+  { label: 'Nhỏ hơn bằng', insert: '≤', preview: '\\le' },
+  { label: 'Lớn hơn bằng', insert: '≥', preview: '\\ge' },
+  { label: 'Mũi tên', insert: '→', preview: '\\rightarrow' },
+  { label: 'Thuận nghịch', insert: '⇌', preview: '\\rightleftharpoons' },
+  { label: 'Khí lên', insert: '↑', preview: '\\uparrow' },
+  { label: 'Kết tủa', insert: '↓', preview: '\\downarrow' },
+  { label: 'Delta', insert: 'Δ', preview: '\\Delta' },
+  { label: 'Pi', insert: 'π', preview: '\\pi' },
+  { label: 'Vô cực', insert: '∞', preview: '\\infty' }
+];
+
+/* ============================================================================
+ * 6. MAIN EXPORTED COMPONENT: WordStyleFormulaCanvas
+ * ============================================================================ */
+
+const WordStyleFormulaCanvas = forwardRef(function WordStyleFormulaCanvas(
+  {
+    content = '',
+    onChange,
+    onOpenAdvancedModal = null,
+    onEditMathGraph = null,
+    compact = false,
+    singleLine = false,
+    placeholder = 'Bắt đầu nhập nội dung...'
+  },
+  ref
+) {
+  const [blocks, setBlocks] = useState(() => parseMarkdownToBlocks(content, singleLine));
+  const blocksRef = useRef(blocks);
+  blocksRef.current = blocks;
+  const lastSerializedRef = useRef(serializeBlocksToMarkdown(blocks, singleLine));
+
+  const containerRef = useRef(null);
+  const richRefs = useRef({});
+  const activeBlockIdRef = useRef(blocks[0]?.id || null);
+
+  // Active formula chip popover state
+  const [activeFormula, setActiveFormula] = useState(null); // { blockId, chipEl, latex, struct, top, left }
+  const popoverRef = useRef(null);
+
+  // Sync external content changes (e.g., AI enrich, switching tabs, loading pattern)
+  useEffect(() => {
+    const incoming = (content || '').trim();
+    if (incoming !== (lastSerializedRef.current || '').trim()) {
+      const parsed = parseMarkdownToBlocks(content, singleLine);
+      blocksRef.current = parsed;
+      lastSerializedRef.current = serializeBlocksToMarkdown(parsed, singleLine);
+      setBlocks(parsed);
+      activeBlockIdRef.current = parsed.find(b => b.type === 'rich')?.id || parsed[0]?.id || null;
+      setActiveFormula(null);
+    }
+  }, [content, singleLine]);
+
+  // Close formula popover on outside click / Escape
+  useEffect(() => {
+    if (!activeFormula) return;
+    const handleOutside = (e) => {
+      if (popoverRef.current?.contains(e.target)) return;
+      if (e.target?.closest?.('.veval-formula-chip')) return;
+      setActiveFormula(null);
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setActiveFormula(null);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [activeFormula]);
+
+  const commitBlocks = useCallback((nextBlocks) => {
+    const safeBlocks = nextBlocks.length > 0 ? nextBlocks : [{ id: nextUid('rich'), type: 'rich', html: '' }];
+    blocksRef.current = safeBlocks;
+    setBlocks(safeBlocks);
+    const md = serializeBlocksToMarkdown(safeBlocks, singleLine);
+    lastSerializedRef.current = md;
+    if (onChange) onChange(md);
+  }, [onChange, singleLine]);
+
+  const getTargetRichBlockId = () => {
+    const cur = blocksRef.current;
+    const active = cur.find(b => b.id === activeBlockIdRef.current && b.type === 'rich');
+    if (active) return active.id;
+    const lastRich = [...cur].reverse().find(b => b.type === 'rich');
+    return lastRich?.id || null;
+  };
+
+  const insertEmbeddedBlock = (newBlock) => {
+    const cur = blocksRef.current;
+    const activeIdx = cur.findIndex(b => b.id === activeBlockIdRef.current);
+    const insertAt = activeIdx >= 0 ? activeIdx + 1 : cur.length;
+    const next = [...cur];
+    next.splice(insertAt, 0, newBlock);
+
+    // Ensure there is always a rich text block right after an embedded block so user can keep typing below
+    if (!next[insertAt + 1] || next[insertAt + 1].type !== 'rich') {
+      const trailing = { id: nextUid('rich'), type: 'rich', html: '' };
+      next.splice(insertAt + 1, 0, trailing);
+      activeBlockIdRef.current = trailing.id;
+    } else {
+      activeBlockIdRef.current = next[insertAt + 1].id;
+    }
+    commitBlocks(next);
+  };
+
+  const handleInsertSnippet = (rawSnippet) => {
+    if (!rawSnippet) return;
+    const trimmed = String(rawSnippet).trim();
+    const upper = trimmed.toUpperCase();
+
+    if (upper.startsWith('[DATA_CHART]') && upper.endsWith('[/DATA_CHART]')) {
+      insertEmbeddedBlock({ id: nextUid('chart'), type: 'chart', data: parseDataChartString(trimmed) });
+      return;
+    }
+    if (upper.startsWith('[VARIATION_TABLE]') && upper.endsWith('[/VARIATION_TABLE]')) {
+      insertEmbeddedBlock({ id: nextUid('var'), type: 'variation', rawBlock: trimmed });
+      return;
+    }
+    if (
+      (upper.startsWith('[MATH_GRAPH_3D]') && upper.endsWith('[/MATH_GRAPH_3D]')) ||
+      (upper.startsWith('[MATH_GEOMETRY_2D]') && upper.endsWith('[/MATH_GEOMETRY_2D]')) ||
+      (upper.startsWith('[MATH_GRAPH]') && upper.endsWith('[/MATH_GRAPH]'))
+    ) {
+      const blockType = upper.startsWith('[MATH_GRAPH_3D]')
+        ? 'MATH_GRAPH_3D'
+        : upper.startsWith('[MATH_GEOMETRY_2D]')
+        ? 'MATH_GEOMETRY_2D'
+        : 'MATH_GRAPH';
+      insertEmbeddedBlock({ id: nextUid('graph'), type: 'graph', blockType, rawBlock: trimmed });
+      return;
+    }
+    const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^\)]+)\)$/);
+    if (imgMatch) {
+      insertEmbeddedBlock({ id: nextUid('img'), type: 'image', alt: imgMatch[1] || 'Hình minh họa', url: imgMatch[2] });
+      return;
+    }
+
+    // Inline KaTeX formula
+    const isDisplay = trimmed.startsWith('$$') && trimmed.endsWith('$$');
+    const cleanLatex = trimmed.replace(/^\$+|\$+$/g, '').trim();
+    const richId = getTargetRichBlockId();
+    if (richId && richRefs.current[richId]) {
+      richRefs.current[richId].insertFormula(cleanLatex, isDisplay);
+    } else {
+      const newRich = { id: nextUid('rich'), type: 'rich', html: `<p>${buildFormulaChipHtml(cleanLatex, isDisplay)}&nbsp;</p>` };
+      commitBlocks([...blocksRef.current, newRich]);
+      activeBlockIdRef.current = newRich.id;
+    }
+  };
+
+  useImperativeHandle(ref, () => ({
+    insertSnippet: handleInsertSnippet,
+    execFormat: (cmd, value = null) => {
+      const richId = getTargetRichBlockId();
+      if (richId && richRefs.current[richId]) {
+        richRefs.current[richId].execFormat(cmd, value);
+      }
+    },
+    insertTable: (rows = 3, cols = 3, preset = null) => {
+      const headers = preset?.headers || Array.from({ length: cols }, (_, i) => `Cột ${i + 1}`);
+      const bodyRows = preset?.rows || Array.from({ length: Math.max(1, rows - 1) }, () => Array(headers.length).fill(''));
+      insertEmbeddedBlock({
+        id: nextUid('table'),
+        type: 'table',
+        headers,
+        rows: bodyRows
+      });
+    },
+    insertChart: (chartType = 'bar', preset = null) => {
+      const data = preset || {
+        type: chartType,
+        title: 'Biểu đồ số liệu',
+        items: [
+          { label: 'Nhóm A', value: 30 },
+          { label: 'Nhóm B', value: 48 },
+          { label: 'Nhóm C', value: 36 },
+          { label: 'Nhóm D', value: 60 }
+        ]
+      };
+      insertEmbeddedBlock({
+        id: nextUid('chart'),
+        type: 'chart',
+        data
+      });
+    },
+    insertImage: (url, alt = 'Hình minh họa') => {
+      if (!url) return;
+      insertEmbeddedBlock({
+        id: nextUid('img'),
+        type: 'image',
+        alt,
+        url
+      });
+    },
+    insertHtml: (htmlFragment) => {
+      const richId = getTargetRichBlockId();
+      if (richId && richRefs.current[richId]) {
+        richRefs.current[richId].insertHtmlFragment(htmlFragment);
+      }
+    }
+  }));
+
+  const handleOpenFormulaPopover = (blockId, chipEl, latex) => {
+    const containerRect = containerRef.current?.getBoundingClientRect();
+    const chipRect = chipEl.getBoundingClientRect();
+    const top = containerRect ? chipRect.bottom - containerRect.top + 8 : 40;
+    const left = containerRect ? Math.max(8, Math.min(chipRect.left - containerRect.left, containerRect.width - 360)) : 12;
+
+    setActiveFormula({
+      blockId,
+      chipEl,
+      latex,
+      struct: parseEquationStructure(latex),
+      top,
+      left
+    });
+  };
+
+  const applyActiveFormulaLatex = (nextLatex, nextStruct = null) => {
+    if (!activeFormula) return;
+    const richApi = richRefs.current[activeFormula.blockId];
+    richApi?.updateFormulaChipElement(activeFormula.chipEl, nextLatex);
+    setActiveFormula(prev =>
+      prev
+        ? {
+            ...prev,
+            latex: nextLatex,
+            struct: nextStruct || parseEquationStructure(nextLatex)
+          }
+        : null
+    );
+  };
+
+  const handleSlotFieldChange = (field, val) => {
+    if (!activeFormula) return;
+    const nextStruct = { ...activeFormula.struct, [field]: val };
+    const nextLatex = buildLatexFromStructure(nextStruct);
+    applyActiveFormulaLatex(nextLatex, nextStruct);
+  };
+
+  const handleFormulaAutoCalc = () => {
+    if (!activeFormula) return;
+    const calc = autoCalculateEquation(activeFormula.latex);
+    applyActiveFormulaLatex(calc);
+  };
+
+  const handleDeleteFormulaChip = () => {
+    if (!activeFormula) return;
+    richRefs.current[activeFormula.blockId]?.deleteFormulaChipElement(activeFormula.chipEl);
+    setActiveFormula(null);
+  };
+
+  const handleDeleteBlock = (blockId) => {
+    const filtered = blocksRef.current.filter(b => b.id !== blockId);
+    commitBlocks(filtered);
+  };
+
+  return (
+    <div ref={containerRef} className="relative font-sans text-slate-800">
+      {/* Scoped editorial styling for Word-like editing & atomic KaTeX chips */}
+      <style>{`
+        .veval-rich-editor:empty:before {
+          content: attr(data-placeholder);
+          color: #94a3b8;
+          pointer-events: none;
+          display: block;
+        }
+        .veval-rich-editor h2 {
+          font-size: 1.25rem;
+          font-weight: 700;
+          color: #0f172a;
+          margin: 0.9rem 0 0.4rem;
+          line-height: 1.35;
+          letter-spacing: -0.01em;
+        }
+        .veval-rich-editor h3 {
+          font-size: 1.05rem;
+          font-weight: 700;
+          color: #1e3a5f;
+          margin: 0.75rem 0 0.3rem;
+          line-height: 1.4;
+        }
+        .veval-rich-editor p {
+          margin: 0.3rem 0;
+        }
+        .veval-rich-editor ul {
+          list-style-type: disc;
+          padding-left: 1.4rem;
+          margin: 0.35rem 0;
+        }
+        .veval-rich-editor ol {
+          list-style-type: decimal;
+          padding-left: 1.4rem;
+          margin: 0.35rem 0;
+        }
+        .veval-rich-editor li {
+          margin: 0.2rem 0;
+        }
+        .veval-formula-chip {
+          display: inline-flex;
+          align-items: center;
+          vertical-align: baseline;
+          margin: 0 2px;
+          padding: 1px 5px;
+          border-radius: 6px;
+          background: #F4F6FA;
+          border: 1px solid #DCE4F0;
+          cursor: pointer;
+          transition: background 120ms ease, border-color 120ms ease;
+          user-select: none;
+        }
+        .veval-formula-chip:hover {
+          background: #E8EEF8;
+          border-color: #2C4C7E;
+        }
+      `}</style>
+
+      {/* VISUAL FORMULA SLOT POPOVER (ZERO RAW \frac OR /// EVER SHOWN) */}
+      {activeFormula && (
+        <div
+          ref={popoverRef}
+          style={{ top: `${activeFormula.top}px`, left: `${activeFormula.left}px` }}
+          className="absolute z-50 w-[340px] sm:w-[400px] bg-white rounded-2xl border border-[#DCE4F0] shadow-[0_12px_36px_rgba(15,23,42,0.14)] p-3.5 space-y-3 animate-in fade-in zoom-in-95 duration-100"
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#ECEAE4]">
+            <span className="text-[11px] font-bold text-[#1E3A5F] bg-[#EEF2F7] px-2.5 py-0.5 rounded-full">
+              {activeFormula.struct.type === 'FRACTION' ? 'Phân số' :
+               activeFormula.struct.type === 'SQRT' ? 'Căn thức' :
+               activeFormula.struct.type === 'POWER' ? 'Lũy thừa' :
+               activeFormula.struct.type === 'SUBSCRIPT' ? 'Chỉ số' :
+               activeFormula.struct.type === 'INTEGRAL' ? 'Tích phân' :
+               activeFormula.struct.type === 'LIMIT' ? 'Giới hạn' :
+               activeFormula.struct.type === 'CHEM_CM' ? 'Nồng độ CM' :
+               activeFormula.struct.type === 'CHEM_CPERCENT' ? 'Nồng độ C%' :
+               'Công thức'}
+            </span>
+            <div className="flex items-center gap-1">
               <button
                 type="button"
-                onClick={() => handleDeleteActiveFormula(activeTokenInfo.lineId, activeTokenInfo.token.id)}
-                className="p-1 rounded-lg hover:bg-rose-100 text-rose-600 transition-colors cursor-pointer"
+                onClick={handleFormulaAutoCalc}
+                className="px-2 py-1 rounded-lg bg-[#F7F6F2] hover:bg-[#EEF2F7] text-[#1E3A5F] border border-[#E5E3DC] text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                title="Tự tính kết quả"
+              >
+                <Zap className="w-3 h-3" />
+                <span>Tính</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteFormulaChip}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                 title="Xóa công thức"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
-                onClick={() => setActiveFormulaId(null)}
-                className="px-2.5 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px] flex items-center gap-0.5 cursor-pointer shadow-2xs"
+                onClick={() => setActiveFormula(null)}
+                className="px-2.5 py-1 rounded-lg bg-[#1E3A5F] hover:bg-[#162C49] text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
               >
                 <Check className="w-3 h-3" />
                 <span>Xong</span>
@@ -961,285 +1684,372 @@ const WordStyleFormulaCanvas = forwardRef(function WordStyleFormulaCanvas({
             </div>
           </div>
 
-          {/* Row 2: Hierarchical Category Tabs */}
-          <div className="flex items-center gap-1 overflow-x-auto scrollbar-none pb-0.5">
-            {Object.keys(HIERARCHICAL_BUBBLE_INSERTER).map((tabKey) => {
-              const tab = HIERARCHICAL_BUBBLE_INSERTER[tabKey];
-              const isAct = bubbleTab === tabKey;
-              return (
-                <button
-                  key={tabKey}
-                  type="button"
-                  onClick={() => setBubbleTab(tabKey)}
-                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
-                    isAct 
-                      ? 'bg-cyan-600 text-white shadow-2xs' 
-                      : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
-                  }`}
-                >
-                  {tab.name}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Row 3: Quick Insertion Chips of Active Tab */}
-          <div className="flex flex-wrap items-center gap-1 max-h-[85px] overflow-y-auto scrollbar-thin p-1 rounded-lg bg-slate-50 border border-slate-200">
-            {HIERARCHICAL_BUBBLE_INSERTER[bubbleTab]?.items?.map((item, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => handleInsertSymbolIntoActive(item.code)}
-                className="px-1.5 py-0.5 rounded bg-white hover:bg-cyan-100 hover:text-cyan-800 border border-slate-200 text-slate-700 text-[10.5px] font-mono cursor-pointer transition-colors shadow-2xs"
-                title={`${item.title} (Nhấp để chèn)`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Row 4: Direct LaTeX Input Line for Ultimate Flexibility */}
-          <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200">
-            <span className="text-[10px] font-bold text-cyan-700 font-mono shrink-0">LaTeX:</span>
-            <input
-              type="text"
-              value={activeTokenInfo.token.latex}
-              onChange={(e) => handleGenericLatexChange(activeTokenInfo.lineId, activeTokenInfo.token.id, e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  setActiveFormulaId(null);
-                }
-              }}
-              className="flex-1 bg-slate-50 border border-slate-300 focus:border-cyan-500 rounded px-2 py-0.5 text-[11px] font-mono text-cyan-900 outline-none transition-colors"
-              placeholder="Gõ hoặc dán mã LaTeX..."
+          {/* Large Live Rendered KaTeX Preview */}
+          <div className="py-3 px-4 rounded-xl bg-[#FAF9F6] border border-[#ECEAE4] flex items-center justify-center min-h-[54px] overflow-x-auto">
+            <div
+              className="text-lg text-slate-900"
+              dangerouslySetInnerHTML={{ __html: renderKatexHtml(activeFormula.latex || '\\square', false) }}
             />
           </div>
+
+          {/* Structured Visual Slots */}
+          {activeFormula.struct.type === 'FRACTION' && (
+            <div className="flex items-center justify-center gap-3 py-1">
+              <div className="flex flex-col items-center gap-1">
+                <input
+                  type="text"
+                  value={activeFormula.struct.num ?? ''}
+                  onChange={(e) => handleSlotFieldChange('num', e.target.value)}
+                  placeholder="Tử số"
+                  className="w-24 px-2 py-1 text-center text-xs font-semibold rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2C4C7E]/30"
+                />
+                <div className="w-24 h-0.5 bg-slate-700 rounded-full" />
+                <input
+                  type="text"
+                  value={activeFormula.struct.den ?? ''}
+                  onChange={(e) => handleSlotFieldChange('den', e.target.value)}
+                  placeholder="Mẫu số"
+                  className="w-24 px-2 py-1 text-center text-xs font-semibold rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#2C4C7E]/30"
+                />
+              </div>
+              <span className="text-slate-400 font-bold">=</span>
+              <input
+                type="text"
+                value={activeFormula.struct.result ?? ''}
+                onChange={(e) => handleSlotFieldChange('result', e.target.value)}
+                placeholder="Kết quả"
+                className="w-20 px-2 py-1.5 text-center text-xs font-semibold rounded-lg border border-emerald-200 bg-emerald-50/40 text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-400/40"
+              />
+            </div>
+          )}
+
+          {activeFormula.struct.type === 'SQRT' && (
+            <div className="flex items-center justify-center gap-2 py-1">
+              <input
+                type="text"
+                value={activeFormula.struct.deg ?? '2'}
+                onChange={(e) => handleSlotFieldChange('deg', e.target.value)}
+                placeholder="Bậc"
+                className="w-12 px-2 py-1 text-center text-xs font-semibold rounded-lg border border-slate-200"
+              />
+              <span className="text-lg font-serif text-slate-700">√</span>
+              <input
+                type="text"
+                value={activeFormula.struct.expr ?? ''}
+                onChange={(e) => handleSlotFieldChange('expr', e.target.value)}
+                placeholder="Biểu thức"
+                className="w-28 px-2 py-1 text-center text-xs font-semibold rounded-lg border border-slate-200"
+              />
+              <span className="text-slate-400 font-bold">=</span>
+              <input
+                type="text"
+                value={activeFormula.struct.result ?? ''}
+                onChange={(e) => handleSlotFieldChange('result', e.target.value)}
+                placeholder="Kết quả"
+                className="w-16 px-2 py-1 text-center text-xs font-semibold rounded-lg border border-emerald-200 bg-emerald-50/40"
+              />
+            </div>
+          )}
+
+          {activeFormula.struct.type === 'POWER' && (
+            <div className="flex items-center justify-center gap-2 py-1">
+              <input
+                type="text"
+                value={activeFormula.struct.base ?? ''}
+                onChange={(e) => handleSlotFieldChange('base', e.target.value)}
+                placeholder="Cơ số"
+                className="w-24 px-2 py-1 text-center text-xs font-semibold rounded-lg border border-slate-200"
+              />
+              <span className="text-xs text-slate-400">mũ</span>
+              <input
+                type="text"
+                value={activeFormula.struct.exp ?? ''}
+                onChange={(e) => handleSlotFieldChange('exp', e.target.value)}
+                placeholder="Số mũ"
+                className="w-20 px-2 py-1 text-center text-xs font-semibold rounded-lg border border-slate-200"
+              />
+            </div>
+          )}
+
+          {activeFormula.struct.type === 'SUBSCRIPT' && (
+            <div className="flex items-center justify-center gap-2 py-1">
+              <input
+                type="text"
+                value={activeFormula.struct.base ?? ''}
+                onChange={(e) => handleSlotFieldChange('base', e.target.value)}
+                placeholder="Ký hiệu"
+                className="w-24 px-2 py-1 text-center text-xs font-semibold rounded-lg border border-slate-200"
+              />
+              <span className="text-xs text-slate-400">chỉ số</span>
+              <input
+                type="text"
+                value={activeFormula.struct.sub ?? ''}
+                onChange={(e) => handleSlotFieldChange('sub', e.target.value)}
+                placeholder="0"
+                className="w-20 px-2 py-1 text-center text-xs font-semibold rounded-lg border border-slate-200"
+              />
+            </div>
+          )}
+
+          {activeFormula.struct.type === 'INTEGRAL' && (
+            <div className="grid grid-cols-3 gap-2">
+              <input type="text" value={activeFormula.struct.lower ?? ''} onChange={(e) => handleSlotFieldChange('lower', e.target.value)} placeholder="Cận dưới" className="px-2 py-1 text-center text-xs rounded-lg border border-slate-200" />
+              <input type="text" value={activeFormula.struct.upper ?? ''} onChange={(e) => handleSlotFieldChange('upper', e.target.value)} placeholder="Cận trên" className="px-2 py-1 text-center text-xs rounded-lg border border-slate-200" />
+              <input type="text" value={activeFormula.struct.expr ?? ''} onChange={(e) => handleSlotFieldChange('expr', e.target.value)} placeholder="f(x)" className="px-2 py-1 text-center text-xs rounded-lg border border-slate-200" />
+            </div>
+          )}
+
+          {activeFormula.struct.type === 'LIMIT' && (
+            <div className="grid grid-cols-3 gap-2">
+              <input type="text" value={activeFormula.struct.variable ?? ''} onChange={(e) => handleSlotFieldChange('variable', e.target.value)} placeholder="Biến" className="px-2 py-1 text-center text-xs rounded-lg border border-slate-200" />
+              <input type="text" value={activeFormula.struct.target ?? ''} onChange={(e) => handleSlotFieldChange('target', e.target.value)} placeholder="Tiến tới" className="px-2 py-1 text-center text-xs rounded-lg border border-slate-200" />
+              <input type="text" value={activeFormula.struct.expr ?? ''} onChange={(e) => handleSlotFieldChange('expr', e.target.value)} placeholder="f(x)" className="px-2 py-1 text-center text-xs rounded-lg border border-slate-200" />
+            </div>
+          )}
+
+          {(activeFormula.struct.type === 'CHEM_CM' || activeFormula.struct.type === 'CHEM_CPERCENT') && (
+            <div className="flex items-center justify-center gap-2 py-1">
+              <div className="flex flex-col items-center gap-1">
+                <input type="text" value={activeFormula.struct.num ?? ''} onChange={(e) => handleSlotFieldChange('num', e.target.value)} placeholder={activeFormula.struct.type === 'CHEM_CM' ? 'n' : 'mct'} className="w-20 px-2 py-1 text-center text-xs rounded-lg border border-slate-200" />
+                <div className="w-20 h-0.5 bg-slate-700 rounded-full" />
+                <input type="text" value={activeFormula.struct.den ?? ''} onChange={(e) => handleSlotFieldChange('den', e.target.value)} placeholder={activeFormula.struct.type === 'CHEM_CM' ? 'V' : 'mdd'} className="w-20 px-2 py-1 text-center text-xs rounded-lg border border-slate-200" />
+              </div>
+              <span className="text-slate-400 font-bold">=</span>
+              <input type="text" value={activeFormula.struct.result ?? ''} onChange={(e) => handleSlotFieldChange('result', e.target.value)} placeholder="Kết quả" className="w-20 px-2 py-1 text-center text-xs rounded-lg border border-emerald-200 bg-emerald-50/40" />
+            </div>
+          )}
+
+          {activeFormula.struct.type === 'GENERAL' && (
+            <div className="space-y-2">
+              <input
+                type="text"
+                value={latexToNaturalMath(activeFormula.latex)}
+                onChange={(e) => {
+                  const nextLatex = naturalMathToLatex(e.target.value);
+                  applyActiveFormulaLatex(nextLatex, { type: 'GENERAL', raw: nextLatex });
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    setActiveFormula(null);
+                  }
+                }}
+                placeholder="Nhập biểu thức (vd: x² + 2x - 1, H2SO4)..."
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-[#FAF9F6] focus:bg-white text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2C4C7E]/30"
+              />
+              <div className="flex flex-wrap gap-1">
+                {POPOVER_VISUAL_KEYS.map((k, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    title={k.label}
+                    onClick={() => {
+                      if (k.isTemplate) {
+                        applyActiveFormulaLatex(k.code);
+                      } else {
+                        const curNat = latexToNaturalMath(activeFormula.latex);
+                        const nextLatex = naturalMathToLatex(`${curNat} ${k.insert}`);
+                        applyActiveFormulaLatex(nextLatex, { type: 'GENERAL', raw: nextLatex });
+                      }
+                    }}
+                    className="px-2 py-1 rounded-md bg-[#FAF9F6] hover:bg-[#EEF2F7] border border-[#E5E3DC] text-slate-800 text-xs cursor-pointer"
+                  >
+                    <span dangerouslySetInnerHTML={{ __html: renderKatexHtml(k.preview || k.code, false) }} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {onOpenAdvancedModal && (
+            <div className="flex justify-end pt-1 border-t border-[#ECEAE4]">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveFormula(null);
+                  onOpenAdvancedModal();
+                }}
+                className="text-[11px] font-semibold text-[#1E3A5F] hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3 h-3" />
+                <span>Mở bộ dựng công thức</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
 
-      {/* THE ACTUAL DOCUMENT CANVAS */}
-      <div className="bg-white rounded-2xl border border-slate-300 shadow-sm p-6 sm:p-8 min-h-[380px] text-[14px] leading-relaxed select-text space-y-2 cursor-text">
-        {docLines.length === 0 ? (
-          <div 
-            onClick={() => handleInsertNewLineAfter(null)}
-            className="py-12 text-center text-slate-400 text-xs italic cursor-pointer hover:text-slate-600"
-          >
-            {placeholder} (Nhấp vào đây để bắt đầu soạn bài giảng)
-          </div>
-        ) : (
-          docLines.map((line) => {
-            const isHeading = line.isHeading;
-            const isBullet = line.isBullet;
-
-            // Safe icon badges for pedagogic headings (replaces broken emojis)
-            const isPin = line.raw?.includes('### 📌') || line.raw?.startsWith('📌');
-            const isSample = line.raw?.includes('### 📝') || line.raw?.includes('### 📄') || line.raw?.includes('### ✍️') || line.raw?.startsWith('📝') || line.raw?.startsWith('📄');
-            const isTrap = line.raw?.includes('### ⚠️') || line.raw?.startsWith('⚠️');
-            const isTip = line.raw?.includes('### 💡') || line.raw?.startsWith('💡');
-
+      {/* DOCUMENT SURFACE */}
+      <div
+        className={
+          singleLine
+            ? 'bg-transparent px-1 py-0.5 flex-1'
+            : compact
+            ? 'bg-white rounded-xl border border-[#E5E3DC] px-3.5 py-2.5 min-h-[84px] focus-within:border-[#2C4C7E]/50 focus-within:ring-2 focus-within:ring-[#2C4C7E]/10 transition-all space-y-2'
+            : 'bg-white px-2 sm:px-4 py-2 min-h-[420px] space-y-2'
+        }
+      >
+        {blocks.map((block, idx) => {
+          if (block.type === 'rich') {
             return (
-              <div
-                key={line.id}
-                ref={(el) => { lineRefs.current[line.id] = el; }}
-                onClick={(e) => handleLineRowClick(e, line.id)}
-                className={`transition-colors rounded px-1.5 py-0.5 cursor-text ${
-                  isHeading
-                    ? isPin
-                      ? 'font-bold text-teal-900 bg-teal-50/70 border border-teal-200/80 rounded-xl p-2 my-2 text-[14px]'
-                      : isSample
-                      ? 'font-bold text-amber-950 bg-amber-50/80 border border-amber-300/80 rounded-xl p-2 my-2 text-[14px]'
-                      : isTrap
-                      ? 'font-bold text-rose-950 bg-rose-50/80 border border-rose-300/80 rounded-xl p-2 my-2 text-[14px]'
-                      : isTip
-                      ? 'font-bold text-indigo-950 bg-indigo-50/80 border border-indigo-200/80 rounded-xl p-2 my-2 text-[14px]'
-                      : 'font-bold text-slate-900 text-[15px] mt-3 mb-1 border-b border-slate-100 pb-1'
-                    : isBullet
-                    ? 'pl-3 relative text-[13.5px] text-slate-800 my-0.5'
-                    : 'text-[13.5px] text-slate-800 my-0.5'
-                }`}
-              >
-                {/* SVG badge icon in headings to eliminate broken emoji display */}
-                {isPin && <BookOpen className="w-4 h-4 text-teal-600 inline mr-1.5 -translate-y-0.5 shrink-0" />}
-                {isSample && <FileEdit className="w-4 h-4 text-amber-600 inline mr-1.5 -translate-y-0.5 shrink-0" />}
-                {isTrap && <AlertTriangle className="w-4 h-4 text-rose-600 inline mr-1.5 -translate-y-0.5 shrink-0" />}
-                {isTip && <Sparkles className="w-4 h-4 text-indigo-600 inline mr-1.5 -translate-y-0.5 shrink-0" />}
-
-                {line.tokens.map((token) => {
-                  // CASE 1: PLAIN TEXT CHUNK (NATURAL INLINE FLOW, NO LINE HOPPING)
-                  if (!token.isFormula) {
-                    // Clean heading prefix symbols from text display if icon is already shown
-                    let displayText = token.text;
-                    if (isPin) displayText = displayText.replace(/^###\s*📌?\s*/, '').replace(/^📌\s*/, '');
-                    if (isSample) displayText = displayText.replace(/^###\s*[📝📄✍️]?\s*/, '').replace(/^[📝📄✍️]\s*/, '');
-                    if (isTrap) displayText = displayText.replace(/^###\s*⚠️?\s*/, '').replace(/^⚠️\s*/, '');
-                    if (isTip) displayText = displayText.replace(/^###\s*💡?\s*/, '').replace(/^💡\s*/, '');
-
-                    return (
-                      <span
-                        key={token.id}
-                        data-token-id={token.id}
-                        contentEditable
-                        suppressContentEditableWarning
-                        onBlur={(e) => handleTextChange(line.id, token.id, e.currentTarget.textContent || '')}
-                        onKeyUp={() => updateActiveCaret(line.id, token.id)}
-                        onMouseUp={() => updateActiveCaret(line.id, token.id)}
-                        onFocus={() => updateActiveCaret(line.id, token.id)}
-                        onInput={() => updateActiveCaret(line.id, token.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleInsertNewLineAfter(line.id);
-                          } else if (e.key === 'Backspace') {
-                            const sel = window.getSelection();
-                            const spanText = e.currentTarget.textContent || '';
-                            const isAtStart = sel && (sel.anchorOffset === 0 && sel.focusOffset === 0);
-                            const isFirstToken = line.tokens[0]?.id === token.id;
-
-                            const lineEl = lineRefs.current[line.id];
-                            const domLineText = lineEl ? (lineEl.innerText || '').replace(/\r?\n/g, '').trim() : '';
-                            const isLineEmpty = !line.tokens.some(t => t.isFormula) && (domLineText === '' || spanText === '');
-
-                            if (docLines.length > 1) {
-                              const lineIdx = docLines.findIndex(l => l.id === line.id);
-                              if (lineIdx > 0) {
-                                if (isLineEmpty) {
-                                  e.preventDefault();
-                                  handleDeleteOrMergeLine(line.id);
-                                  return;
-                                }
-
-                                if (isAtStart && isFirstToken) {
-                                  e.preventDefault();
-                                  handleDeleteOrMergeLine(line.id);
-                                  return;
-                                }
-                              }
-                            }
-                          }
-                        }}
-                        className="outline-none focus:bg-cyan-50/50 rounded-xs transition-colors whitespace-pre-wrap font-sans align-baseline min-w-[8px] min-h-[1.25em] inline-block"
-                      >
-                        {displayText}
-                      </span>
-                    );
-                  }
-
-                  // CASE 2: FORMULA TOKEN (COMPACT INLINE FOOTPRINT)
-                  const isActive = token.id === activeFormulaId;
-                  const struct = token.structure;
-
-                  // ACTIVE EDITING STATE: MINIMALIST SLOT BOX
-                  if (isActive) {
-                    return (
-                      <span
-                        key={token.id}
-                        ref={activeFormulaRef}
-                        className="inline-flex items-center align-middle mx-0.5 px-1 py-0.5 bg-amber-50/90 ring-1 ring-amber-400 rounded-lg shadow-2xs z-30"
-                      >
-                        {struct?.type === 'FRACTION' ? (
-                          /* COMPACT FRACTION SLOTS */
-                          <span className="inline-flex items-center gap-0.5 text-xs">
-                            <span className="inline-flex flex-col items-center justify-center">
-                              <input
-                                type="text"
-                                value={struct.num}
-                                onChange={(e) => handleSlotChange(line.id, token.id, 'num', e.target.value)}
-                                className="text-center font-bold text-amber-950 bg-white border border-amber-300 rounded px-1 py-0 text-[11px] font-mono outline-none"
-                                style={{ width: `${Math.max(20, (struct.num || '').length * 8 + 8)}px` }}
-                              />
-                              <span className="w-full h-[1px] bg-slate-700 my-0.5"></span>
-                              <input
-                                type="text"
-                                value={struct.den}
-                                onChange={(e) => handleSlotChange(line.id, token.id, 'den', e.target.value)}
-                                className="text-center font-bold text-cyan-950 bg-white border border-cyan-300 rounded px-1 py-0 text-[11px] font-mono outline-none"
-                                style={{ width: `${Math.max(20, (struct.den || '').length * 8 + 8)}px` }}
-                              />
-                            </span>
-                            {(struct.hasEqual || struct.result) && (
-                              <span className="inline-flex items-center gap-0.5 font-bold text-slate-700 ml-0.5 text-xs">
-                                <span>=</span>
-                                <input
-                                  type="text"
-                                  value={struct.result}
-                                  onChange={(e) => handleSlotChange(line.id, token.id, 'result', e.target.value)}
-                                  className="text-center font-extrabold text-emerald-900 bg-white border border-emerald-300 rounded px-1 py-0 text-[11px] font-mono outline-none"
-                                  style={{ width: `${Math.max(22, (struct.result || '').length * 8 + 8)}px` }}
-                                />
-                              </span>
-                            )}
-                          </span>
-                        ) : struct?.type === 'POWER' ? (
-                          /* COMPACT POWER SLOTS */
-                          <span className="inline-flex items-baseline gap-0.5 text-xs">
-                            <input
-                              type="text"
-                              value={struct.base}
-                              onChange={(e) => handleSlotChange(line.id, token.id, 'base', e.target.value)}
-                              className="text-center font-bold text-indigo-950 bg-white border border-indigo-300 rounded px-1 py-0 text-[11px] font-mono outline-none"
-                              style={{ width: `${Math.max(16, (struct.base || '').length * 8 + 6)}px` }}
-                            />
-                            <input
-                              type="text"
-                              value={struct.exp}
-                              onChange={(e) => handleSlotChange(line.id, token.id, 'exp', e.target.value)}
-                              className="text-center font-extrabold text-rose-950 bg-white border border-rose-300 rounded px-0.5 py-0 text-[10px] font-mono -translate-y-1 outline-none"
-                              style={{ width: `${Math.max(14, (struct.exp || '').length * 7 + 6)}px` }}
-                            />
-                          </span>
-                        ) : struct?.type === 'SQRT' ? (
-                          /* COMPACT SQRT SLOT */
-                          <span className="inline-flex items-center gap-0.5 text-xs font-mono">
-                            <span className="text-sm font-serif">√</span>
-                            <input
-                              type="text"
-                              value={struct.expr}
-                              onChange={(e) => handleSlotChange(line.id, token.id, 'expr', e.target.value)}
-                              className="text-center font-bold text-emerald-950 bg-white border-b border-emerald-500 rounded-t px-1 py-0 text-[11px] outline-none"
-                              style={{ width: `${Math.max(20, (struct.expr || '').length * 8 + 8)}px` }}
-                            />
-                          </span>
-                        ) : (
-                          /* GENERIC SHORT INLINE INPUT */
-                          <input
-                            type="text"
-                            value={token.latex}
-                            onChange={(e) => handleGenericLatexChange(line.id, token.id, e.target.value)}
-                            className="font-mono text-center text-xs font-bold bg-white text-slate-900 border border-amber-400 rounded px-1.5 py-0 outline-none shadow-2xs"
-                            style={{ width: `${Math.max(32, token.latex.length * 8 + 14)}px` }}
-                          />
-                        )}
-                      </span>
-                    );
-                  }
-
-                  // IDLE NATURAL STATE: ZERO OVERSIZED PADDING, SEAMLESS INLINE FLOW
-                  return (
-                    <span
-                      key={token.id}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setActiveFormulaId(token.id);
-                        activePositionRef.current = {
-                          lineId: line.id,
-                          tokenId: token.id,
-                          offset: 0
-                        };
-                      }}
-                      className="inline-block align-baseline mx-0.5 px-0.5 py-0 rounded-xs border-b border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/70 text-[13.5px] cursor-pointer transition-colors"
-                      title="Nhấp để sửa số hoặc ký hiệu trực tiếp trên công thức"
-                      dangerouslySetInnerHTML={{ __html: renderKatexHtml(token.latex, false) }}
-                    />
+              <RichTextBlock
+                key={block.id}
+                ref={el => {
+                  if (el) richRefs.current[block.id] = el;
+                  else delete richRefs.current[block.id];
+                }}
+                html={block.html}
+                placeholder={idx === 0 ? placeholder : ''}
+                singleLine={singleLine}
+                compact={compact}
+                onFocusBlock={() => {
+                  activeBlockIdRef.current = block.id;
+                }}
+                onChangeHtml={(nextHtml) => {
+                  const nextBlocks = blocksRef.current.map(b =>
+                    b.id === block.id ? { ...b, html: nextHtml } : b
                   );
-                })}
+                  blocksRef.current = nextBlocks;
+                  const md = serializeBlocksToMarkdown(nextBlocks, singleLine);
+                  lastSerializedRef.current = md;
+                  if (onChange) onChange(md);
+                }}
+                onClickFormulaChip={(chipEl, latex) => handleOpenFormulaPopover(block.id, chipEl, latex)}
+                onDropSnippet={(dropped) => {
+                  activeBlockIdRef.current = block.id;
+                  handleInsertSnippet(dropped);
+                }}
+                onPasteImage={(base64Url) => {
+                  activeBlockIdRef.current = block.id;
+                  insertEmbeddedBlock({
+                    id: nextUid('img'),
+                    type: 'image',
+                    alt: 'Hình minh họa',
+                    url: base64Url
+                  });
+                }}
+                onBackspaceAtStart={
+                  idx > 0
+                    ? () => {
+                        const prev = blocksRef.current[idx - 1];
+                        const next = blocksRef.current.filter(b => b.id !== block.id);
+                        commitBlocks(next);
+                        if (prev?.type === 'rich') {
+                          setTimeout(() => richRefs.current[prev.id]?.focusEnd(), 0);
+                        }
+                      }
+                    : null
+                }
+              />
+            );
+          }
+
+          if (block.type === 'table') {
+            return (
+              <EditableTableBlock
+                key={block.id}
+                block={block}
+                onChange={(updatedTable) => {
+                  commitBlocks(blocksRef.current.map(b => (b.id === block.id ? updatedTable : b)));
+                }}
+                onDelete={() => handleDeleteBlock(block.id)}
+              />
+            );
+          }
+
+          if (block.type === 'chart') {
+            return (
+              <AcademicChartBlock
+                key={block.id}
+                data={block.data}
+                editable
+                onChange={(nextChartData) => {
+                  commitBlocks(blocksRef.current.map(b => (b.id === block.id ? { ...b, data: nextChartData } : b)));
+                }}
+                onDelete={() => handleDeleteBlock(block.id)}
+              />
+            );
+          }
+
+          if (block.type === 'variation') {
+            const tableData = parseVariationTableString(block.rawBlock);
+            return (
+              <div key={block.id} className="relative group my-3">
+                <button
+                  type="button"
+                  onClick={() => handleDeleteBlock(block.id)}
+                  title="Xóa bảng biến thiên"
+                  className="absolute top-2.5 right-2.5 z-20 opacity-0 group-hover:opacity-100 px-2 py-1 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-xs"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Xóa</span>
+                </button>
+                {tableData && (
+                  <VariationTable
+                    data={tableData}
+                    onChange={(newRaw) => {
+                      commitBlocks(blocksRef.current.map(b => (b.id === block.id ? { ...b, rawBlock: newRaw } : b)));
+                    }}
+                  />
+                )}
               </div>
             );
-          })
-        )}
+          }
 
+          if (block.type === 'graph') {
+            return (
+              <div key={block.id} className="relative group my-3">
+                <button
+                  type="button"
+                  onClick={() => handleDeleteBlock(block.id)}
+                  title="Xóa mô hình"
+                  className="absolute top-2.5 right-24 z-20 opacity-0 group-hover:opacity-100 px-2 py-1 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 text-[11px] font-semibold flex items-center gap-1 transition-all cursor-pointer shadow-xs"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Xóa</span>
+                </button>
+                <InteractiveMathRenderer
+                  rawTag={block.rawBlock}
+                  height={compact ? 240 : 300}
+                  onEdit={onEditMathGraph ? () => onEditMathGraph(block.rawBlock) : null}
+                />
+              </div>
+            );
+          }
+
+          if (block.type === 'image') {
+            return (
+              <figure key={block.id} className="relative group my-3 rounded-xl border border-[#E5E3DC] bg-[#FAF9F6] p-3 flex flex-col items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleDeleteBlock(block.id)}
+                  title="Xóa ảnh"
+                  className="absolute top-2.5 right-2.5 z-20 opacity-0 group-hover:opacity-100 p-1.5 rounded-lg bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 transition-all cursor-pointer shadow-xs"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+                <img
+                  src={block.url}
+                  alt={block.alt || 'Hình minh họa'}
+                  className="max-h-72 rounded-lg object-contain bg-white border border-[#ECEAE4] p-1"
+                />
+                <input
+                  type="text"
+                  value={block.alt || ''}
+                  onChange={(e) => {
+                    const nextAlt = e.target.value;
+                    commitBlocks(blocksRef.current.map(b => (b.id === block.id ? { ...b, alt: nextAlt } : b)));
+                  }}
+                  placeholder="Chú thích hình ảnh..."
+                  className="text-center text-xs text-slate-500 bg-transparent focus:bg-white px-2.5 py-1 rounded-md border border-transparent focus:border-[#E5E3DC] outline-none w-full max-w-md"
+                />
+              </figure>
+            );
+          }
+
+          return null;
+        })}
       </div>
-
     </div>
   );
 });

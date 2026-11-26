@@ -1,3 +1,4 @@
+import { ROLE_LABELS } from '../../config/roles';
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
@@ -77,7 +78,6 @@ export default function AccountSettingsPage({
   const [examDate, setExamDate] = useState('2026-03-29');
   const [studyHoursDay, setStudyHoursDay] = useState(2.5);
   const [schoolName, setSchoolName] = useState('THPT Chuyên Lê Hồng Phong');
-  const [targetMajor, setTargetMajor] = useState('Khoa học Máy tính - ĐH Bách Khoa ĐHQG TP.HCM');
 
   // Parent & Family Link States
   const [parentRelation, setParentRelation] = useState('father'); // 'father' | 'mother' | 'guardian'
@@ -159,7 +159,7 @@ export default function AccountSettingsPage({
       try {
         const studentProfile = await authService.getStudentProfile();
         if (isMounted && studentProfile) {
-          if (studentProfile.targetScore) setTargetScore(studentProfile.targetScore);
+          if (studentProfile.targetScore != null) setTargetScore(studentProfile.targetScore);
           if (studentProfile.campusId) setCampusId(studentProfile.campusId);
           if (studentProfile.examDate) setExamDate(studentProfile.examDate);
           if (studentProfile.studyHoursDay) setStudyHoursDay(studentProfile.studyHoursDay);
@@ -285,26 +285,33 @@ export default function AccountSettingsPage({
   // 2. Handle Save Academic Profile
   const handleSaveAcademic = async (e) => {
     if (e) e.preventDefault();
+    if (isSavingAcademic) return;
     setIsSavingAcademic(true);
     try {
-      await authService.updateStudentProfile({
+      const profile = await authService.updateStudentProfile({
         campusId,
         targetScore: Number(targetScore),
         examDate: examDate || null,
         studyHoursDay: Number(studyHoursDay),
         schoolName: schoolName.trim()
       });
+      if (profile?.targetScore !== Number(targetScore) || profile?.campusId !== campusId) {
+        throw new Error('Máy chủ chưa xác nhận mục tiêu và cơ sở đã lưu. Vui lòng tải lại hồ sơ để kiểm tra.');
+      }
 
-      localStorage.setItem('veval_target_score', targetScore);
-      localStorage.setItem('veval_campus_id', campusId);
+      window.dispatchEvent(new CustomEvent('veval-campus-updated', { detail: { campusId: profile.campusId } }));
+      try {
+        localStorage.setItem('veval_target_score', String(profile.targetScore));
+        localStorage.setItem('veval_campus_id', profile.campusId);
+      } catch (cacheError) {
+        console.warn('Profile saved; browser cache unavailable:', cacheError);
+      }
 
       confetti({ particleCount: 60, spread: 70, origin: { y: 0.7 } });
       showAlert('success', '🎯 Đã cập nhật mục tiêu thi cử & hồ sơ học sinh thành công!');
     } catch (err) {
-      console.warn('Update student profile error, applying local cache:', err);
-      localStorage.setItem('veval_target_score', targetScore);
-      localStorage.setItem('veval_campus_id', campusId);
-      showAlert('success', '🎯 Đã lưu mục tiêu khảo thí ĐGNL vào hồ sơ học bạ thích ứng!');
+      console.warn('Update student profile error:', err);
+      showAlert('error', err.message || 'Chưa lưu được mục tiêu vào hồ sơ học sinh. Vui lòng thử lại.');
     } finally {
       setIsSavingAcademic(false);
     }
@@ -474,7 +481,7 @@ export default function AccountSettingsPage({
 
   return (
     <div className="space-y-6 animate-fade pb-12">
-      
+
       {/* Toast Notification */}
       <AnimatePresence>
         {alertInfo && (
@@ -549,7 +556,7 @@ export default function AccountSettingsPage({
               <div className="text-sm font-extrabold text-white flex items-center gap-2">
                 <span>{fullName || mockUser.name}</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 font-bold border border-blue-400/30">
-                  {activeRole === 'student' ? 'Học sinh V-ACT' : activeRole === 'teacher' ? 'Giáo viên' : 'Quản lý Đào tạo'}
+                  {ROLE_LABELS[activeRole]}
                 </span>
               </div>
               <div className="text-xs text-slate-400 font-mono mt-0.5">
@@ -654,7 +661,7 @@ export default function AccountSettingsPage({
       {/* Tab 1: Thông tin Cá nhân */}
       {activeTab === 'profile' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          
+
           {/* Avatar & Identification Box */}
           <div className="lg:col-span-4 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-6">
             <div className="text-center">
@@ -752,7 +759,7 @@ export default function AccountSettingsPage({
               <div className="flex items-center justify-between py-1.5 border-b border-slate-50">
                 <span className="text-slate-500">Vai trò hệ thống:</span>
                 <span className="font-bold text-blue-700 capitalize">
-                  {activeRole === 'student' ? 'Học sinh (Student)' : activeRole === 'teacher' ? 'Giảng viên (Teacher)' : 'Quản lý Đào tạo (Manager)'}
+                  {ROLE_LABELS[activeRole]}
                 </span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-slate-50">
@@ -788,7 +795,7 @@ export default function AccountSettingsPage({
 
             <form onSubmit={handleSaveProfile} className="space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                
+
                 {/* Full Name */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
@@ -896,7 +903,7 @@ export default function AccountSettingsPage({
       {/* Tab 2: Mục tiêu Thi cử & ĐGNL (Student Academic Goals) */}
       {activeTab === 'academic' && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-8">
-          
+
           <div className="pb-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold mb-1.5">
@@ -914,7 +921,7 @@ export default function AccountSettingsPage({
           </div>
 
           <form onSubmit={handleSaveAcademic} className="space-y-8">
-            
+
             {/* Interactive Target Score Slider */}
             <div className="bg-slate-50 rounded-2xl p-6 border border-slate-200/80 space-y-4">
               <div className="flex items-center justify-between">
@@ -1006,12 +1013,13 @@ export default function AccountSettingsPage({
                   <School className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
                     type="text"
-                    value={targetMajor}
-                    onChange={(e) => setTargetMajor(e.target.value)}
-                    placeholder="Khoa học Máy tính - ĐH Bách Khoa"
+                    value=""
+                    disabled
+                    placeholder="Chưa hỗ trợ lưu nguyện vọng"
                     className="w-full pl-10 pr-4 py-2.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all text-slate-800"
                   />
                 </div>
+                <p className="mt-1 text-[11px] text-slate-500">Nguyện vọng chưa được hỗ trợ lưu vào hồ sơ.</p>
               </div>
 
               <div>
@@ -1108,10 +1116,10 @@ export default function AccountSettingsPage({
       {/* Tab 3: Phụ huynh & Học bạ Điện tử (Family Link & Digital Transcript) */}
       {activeTab === 'family' && (
         <div className="space-y-8 animate-fade">
-          
+
           {/* Section 1: Mã Kết Nối & Thông tin Cha/Mẹ */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            
+
             {/* VIP Card: Mã kết nối học sinh */}
             <div className="lg:col-span-5 relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 text-white p-6 sm:p-7 border border-indigo-500/30 shadow-xl space-y-5">
               <div className="absolute top-0 right-0 -mr-10 -mt-10 w-44 h-44 rounded-full bg-cyan-500/20 blur-2xl pointer-events-none" />
@@ -1136,7 +1144,7 @@ export default function AccountSettingsPage({
                 <div className="text-xs font-semibold text-slate-300">
                   Mã Liên Kết Học Bạ Của Học Sinh:
                 </div>
-                
+
                 {/* Code Display Box */}
                 <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-between gap-3">
                   <span className="font-mono text-xl sm:text-2xl font-black tracking-widest text-[#FACC15] select-all">
@@ -1201,7 +1209,7 @@ export default function AccountSettingsPage({
               </div>
 
               <form onSubmit={handleSaveParent} className="space-y-5">
-                
+
                 {/* Parent Role Radio Selector: Cha (Bố) | Mẹ | Người giám hộ */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-2">
@@ -1321,7 +1329,7 @@ export default function AccountSettingsPage({
 
           {/* Section 2: Học Bạ Điện Tử & Bảng Điểm ĐGNL (Digital Academic Transcript) */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-6">
-            
+
             {/* Header of Transcript */}
             <div className="pb-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
@@ -1541,7 +1549,7 @@ export default function AccountSettingsPage({
       {/* Tab 4: Bảo mật & Đổi Mật khẩu */}
       {activeTab === 'security' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          
+
           {/* Change Password Form */}
           <div className="lg:col-span-8 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-6">
             <div className="pb-4 border-b border-slate-100">
@@ -1552,7 +1560,7 @@ export default function AccountSettingsPage({
             </div>
 
             <form onSubmit={handleChangePassword} className="space-y-5">
-              
+
               {/* Current Password */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
@@ -1666,49 +1674,21 @@ export default function AccountSettingsPage({
 
           {/* Active Sessions & Security Info Box */}
           <div className="lg:col-span-4 space-y-6">
-            <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-              <div className="flex items-center gap-2.5 text-slate-800 font-extrabold text-sm">
-                <ShieldCheck className="w-5 h-5 text-emerald-500" />
-                <span>Phiên Đăng nhập Hiện tại</span>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Thiết bị:</span>
-                  <span className="font-bold text-slate-800">Trình duyệt Web (Chrome)</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Địa chỉ IP:</span>
-                  <span className="font-mono font-bold text-slate-700">127.0.0.1 (YARP Gateway)</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-slate-500">Trạng thái:</span>
-                  <span className="text-emerald-600 font-bold flex items-center gap-1">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    Đang kết nối
-                  </span>
-                </div>
-              </div>
-
-              <div className="text-[11px] text-slate-500 leading-relaxed">
-                Token xác thực JWT được tự động làm mới qua Refresh Token định kỳ 15 phút, chống lộ lọt thông tin.
-              </div>
-            </div>
-
-            {/* Logout All Sessions Card */}
+            {/* Logout Current Session Card */}
             <div className="bg-rose-50/50 rounded-3xl p-6 border border-rose-200/70 shadow-xs space-y-3">
               <div className="flex items-center gap-2 text-rose-800 font-extrabold text-sm">
                 <LogOut className="w-4 h-4 text-rose-600" />
-                <span>Khu vực Nguy hiểm</span>
+                <span>Phiên đăng nhập</span>
               </div>
               <p className="text-xs text-rose-700/80 leading-relaxed">
-                Đăng xuất và thu hồi Refresh Token trên toàn bộ các thiết bị đang đăng nhập tài khoản này.
+                Đăng xuất khỏi phiên hiện tại trên trình duyệt này. Các thiết bị khác không bị đăng xuất.
               </p>
               <button
                 type="button"
                 onClick={onLogout}
                 className="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-md shadow-rose-600/20 transition-all cursor-pointer"
               >
-                Đăng Xuất Khỏi Hệ Thống
+                Đăng xuất phiên hiện tại
               </button>
             </div>
           </div>
@@ -1719,7 +1699,7 @@ export default function AccountSettingsPage({
       {/* Tab 5: Tùy chọn Học tập & AI */}
       {activeTab === 'preferences' && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs space-y-6">
-          
+
           <div className="pb-4 border-b border-slate-100 flex items-center justify-between">
             <div>
               <h3 className="text-base font-extrabold text-slate-800">Tùy chọn Học tập & Thông báo AI</h3>
@@ -1731,7 +1711,7 @@ export default function AccountSettingsPage({
           </div>
 
           <div className="space-y-5">
-            
+
             {/* Preference Item 1: Socratic Mode */}
             <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-4">
               <div className="flex items-start gap-3">

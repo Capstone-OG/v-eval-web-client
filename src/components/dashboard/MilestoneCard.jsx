@@ -12,10 +12,9 @@ import {
   RefreshCw,
   AlertCircle
 } from 'lucide-react';
-import { mockMilestone } from '../../data/mockData';
 import { practiceService } from '../../services/practiceService';
 
-export default function MilestoneCard({ currentUser, onStartTask, onContinueMilestone, onStartDiagnostic }) {
+export default function MilestoneCard({ currentUser, studentDashboard, onStartTask, onContinueMilestone, onStartDiagnostic }) {
   const [roadmapData, setRoadmapData] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [hasNoRoadmap, setHasNoRoadmap] = useState(false);
@@ -26,27 +25,78 @@ export default function MilestoneCard({ currentUser, onStartTask, onContinueMile
     // Only attempt fetch if user has active session
     const fetchRoadmap = async () => {
       setIsLoading(true);
+      const resolvedStudentId = currentUser?.id || currentUser?.userId;
+
+      const checkExamHistory = () => {
+        if (!resolvedStudentId) return false;
+        if (studentDashboard && !studentDashboard.needsOnboarding) return true;
+        if (studentDashboard?.recentMockExams && studentDashboard.recentMockExams.length > 0) return true;
+        if (studentDashboard && Number(studentDashboard.currentEstimatedScore) > 0) return true;
+        if (studentDashboard?.streakAnalytics?.currentStreak > 0) return true;
+        if (practiceService.getRealUserSubmissions(resolvedStudentId).length > 0) return true;
+        if (typeof localStorage !== 'undefined') {
+          if (localStorage.getItem('v_eval_diagnostic_done')) return true;
+          if (localStorage.getItem(`v_eval_diagnostic_${resolvedStudentId}`)) return true;
+          if (localStorage.getItem('v_eval_submissions')) return true;
+        }
+        return false;
+      };
+
+      const hasExamHistory = checkExamHistory();
+
+      const autoGenRoadmap = async () => {
+        if (!hasExamHistory || !resolvedStudentId) return null;
+        try {
+          const diagExam = studentDashboard?.recentMockExams?.find(e => e.examTitle?.includes('Chẩn Đoán') || e.totalQuestions === 30) || studentDashboard?.recentMockExams?.[0];
+          const subId = diagExam?.submissionId;
+          if (subId) {
+            return await practiceService.generateRoadmap({
+              studentId: resolvedStudentId,
+              diagnosticSubmissionId: subId,
+              examDate: new Date(Date.now() + 45 * 86400000).toISOString(),
+              studyHoursPerDay: 2.0
+            });
+          }
+        } catch (e) {
+          console.warn('[MilestoneCard] auto-generateRoadmap error:', e);
+        }
+        return null;
+      };
+
       try {
-        const res = await practiceService.getMyRoadmap();
+        const res = await practiceService.getMyRoadmap(resolvedStudentId);
         if (isMounted) {
           if (res && res.stages && res.stages.length > 0) {
             setRoadmapData(res);
             setHasNoRoadmap(false);
           } else {
-            setHasNoRoadmap(true);
+            if (hasExamHistory) {
+              setHasNoRoadmap(false);
+              const gen = await autoGenRoadmap();
+              if (gen && gen.stages && gen.stages.length > 0) {
+                setRoadmapData(gen);
+              } else {
+                setRoadmapData(null);
+              }
+            } else {
+              setHasNoRoadmap(true);
+            }
           }
           setIsLoading(false);
         }
-      } catch (err) {
+      } catch {
         if (isMounted) {
           setIsLoading(false);
-          // 404 means no roadmap generated yet
-          if (err.status === 404 || err.response?.status === 404) {
-            setHasNoRoadmap(true);
-          } else {
-            // Fallback to mock data for demo smoothness
-            setRoadmapData(null);
+          if (hasExamHistory) {
             setHasNoRoadmap(false);
+            const gen = await autoGenRoadmap();
+            if (gen && gen.stages && gen.stages.length > 0) {
+              setRoadmapData(gen);
+            } else {
+              setRoadmapData(null);
+            }
+          } else {
+            setHasNoRoadmap(true);
           }
         }
       }
@@ -54,7 +104,7 @@ export default function MilestoneCard({ currentUser, onStartTask, onContinueMile
 
     fetchRoadmap();
     return () => { isMounted = false; };
-  }, [currentUser]);
+  }, [currentUser, studentDashboard]);
 
   // Loading Skeleton State
   if (isLoading) {
@@ -71,8 +121,8 @@ export default function MilestoneCard({ currentUser, onStartTask, onContinueMile
     );
   }
 
-  // Case: User is logged in but hasn't generated a roadmap yet
-  if (hasNoRoadmap) {
+  // Case: User is logged in but hasn't generated a roadmap yet (or roadmapData is empty)
+  if (hasNoRoadmap || !roadmapData || !Array.isArray(roadmapData.stages) || roadmapData.stages.length === 0) {
     return (
       <div className="bg-gradient-to-br from-blue-50/80 via-white to-indigo-50/50 rounded-3xl p-6 sm:p-8 border-2 border-dashed border-blue-300 card-shadow space-y-5 text-center sm:text-left">
         <div className="flex flex-col sm:flex-row items-center gap-5">
@@ -83,7 +133,7 @@ export default function MilestoneCard({ currentUser, onStartTask, onContinueMile
           <div className="space-y-1.5 flex-1">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-100/80 text-blue-800 text-xs font-bold">
               <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-              <span>Chưa có Lộ trình Cá nhân hóa</span>
+              <span>Chưa có Lộ trình Cá nhân hóa trên Backend</span>
             </div>
             <h3 className="text-xl font-extrabold text-slate-900 tracking-tight">
               Khởi tạo Lộ trình Ôn luyện Thích ứng 120 câu
@@ -112,16 +162,28 @@ export default function MilestoneCard({ currentUser, onStartTask, onContinueMile
     );
   }
 
-  // If real roadmap data exists, map it; otherwise fallback to mockMilestone
-  const activeMilestone = roadmapData ? {
+  // Map 100% real roadmap data from Backend
+  const stageNodes = (roadmapData.stages[0]?.nodes || []).slice(0, 3);
+  const activeMilestone = {
     currentMilestoneIndex: 1,
-    totalMilestones: roadmapData.totalStages || roadmapData.stages?.length || 4,
+    totalMilestones: roadmapData.totalStages || roadmapData.stages.length || 4,
     estimatedTime: `${roadmapData.targetWeeklyHours || 6} giờ/tuần`,
-    title: roadmapData.stages?.[0]?.stageName || mockMilestone.title,
-    progressPercent: Math.round(roadmapData.overallProgressPercent || 35),
-    nextMilestoneTitle: roadmapData.stages?.[1]?.stageName || mockMilestone.nextMilestoneTitle,
-    tasks: mockMilestone.tasks
-  } : mockMilestone;
+    title: roadmapData.stages[0]?.domainName
+      ? `Chặng 01 (${roadmapData.stages[0].domainName}): Luyện tập chuyên đề thích ứng`
+      : (roadmapData.stages[0]?.stageName || 'Chặng 01: Lộ trình học thích ứng'),
+    progressPercent: Math.round(roadmapData.progressPercentage || roadmapData.overallProgressPercent || 0),
+    nextMilestoneTitle: roadmapData.stages[1]?.domainName
+      ? `Chặng 02 (${roadmapData.stages[1].domainName})`
+      : (roadmapData.stages[1]?.stageName || 'Chặng tiếp theo trên đồ thị DAG'),
+    tasks: stageNodes.map((n, idx) => ({
+      id: n.nodeId || `task_${idx}`,
+      title: n.skillName || `Chuyên đề #${n.stepOrder}`,
+      meta: `Kỹ năng #${n.stepOrder} • Miền: ${n.domainName || 'Tổng hợp'}`,
+      badge: n.status === 'COMPLETED' ? 'Đã hoàn thành' : n.status === 'IN_PROGRESS' ? 'Đang học' : 'Kế tiếp',
+      type: idx % 2 === 0 ? 'video' : 'quiz',
+      status: n.status === 'COMPLETED' ? 'completed' : n.status === 'IN_PROGRESS' ? 'in_progress' : 'pending'
+    }))
+  };
 
   return (
     <div className="bg-white rounded-3xl p-6 border border-slate-200/80 card-shadow space-y-6">

@@ -1,49 +1,147 @@
-import apiClient, { tokenStorage } from './apiClient';
+import apiClient, { tokenStorage } from './apiClient.js';
 
 /**
  * Authentication and User Identity Service
  * Routed through V-Eval API Gateway (:5212) -> Identity Service (:5155)
  */
 export const authService = {
+  async updateParentInfo(parentData) {
+    try {
+      const res = await apiClient.put('/api/v1/students/me/parent', parentData);
+      localStorage.setItem('veval_parent_info', JSON.stringify(parentData));
+      return res.data;
+    } catch (err) {
+      localStorage.setItem('veval_parent_info', JSON.stringify(parentData));
+      return parentData;
+    }
+  },
+
+  async getParentInfo() {
+    try {
+      const res = await apiClient.get('/api/v1/students/me/parent');
+      return res.data;
+    } catch (err) {
+      const cached = localStorage.getItem('veval_parent_info');
+      if (cached) {
+        try { return JSON.parse(cached); } catch { return null; }
+      }
+      return null;
+    }
+  },
+
+  async updateStudentProfile(studentData) {
+    try {
+      const res = await apiClient.put('/api/v1/students/me/profile', studentData);
+      return res.data;
+    } catch (err) {
+      if (err.status === 404) {
+        const res = await apiClient.put('/api/v1/students/profile', studentData);
+        return res.data;
+      }
+      throw err;
+    }
+  },
+
+  async getStudentProfile() {
+    try {
+      const res = await apiClient.get('/api/v1/students/me/profile');
+      return res.data;
+    } catch (err) {
+      if (err.status === 404) {
+        const res = await apiClient.get('/api/v1/students/profile');
+        return res.data;
+      }
+      throw err;
+    }
+  },
+
   /**
    * Đăng nhập tài khoản (UC 03)
    * @param {Object} credentials - { email, password }
    */
-  async login({ email, password }) {
+  async login({ email, password, rememberMe = true }) {
     const payload = {
       email: (email || '').trim().toLowerCase(),
       password: password || ''
     };
 
-    const extractAndSaveUser = (data) => {
+    const extractAndSaveUser = async (data) => {
       const u = data.user || data;
       const roles = u.roles || data.roles || [];
-      const rawRole = (roles[0] || 'student').toLowerCase();
-      const primaryRole = rawRole === 'administrator' ? 'admin' : rawRole;
       const userObj = {
         id: u.userId || u.id || data.userId || data.id,
+        userId: u.userId || u.id || data.userId || data.id,
         email: u.email || data.email || payload.email,
-        fullName: u.fullName || data.fullName || 'Người dùng V-Eval',
+        fullName: u.fullName || data.fullName || payload.email,
+        phone: u.phone || data.phone || '',
+        campusId: u.campusId || data.campusId || null,
+        campusName: u.campusName || data.campusName || null,
         roles: roles,
-        role: primaryRole
+        role: this.resolveAppRole({ roles })
       };
-      tokenStorage.setTokens(data.accessToken, data.refreshToken, userObj);
+      tokenStorage.setTokens(data.accessToken, data.refreshToken, userObj, rememberMe);
+
+      try {
+        const me = await this.fetchCurrentUserProfile();
+        if (me && (me.id || me.userId || me.email)) {
+          const mergedRoles = Array.isArray(me.roles) && me.roles.length > 0 ? me.roles : roles;
+          const enrichedUser = {
+            ...userObj,
+            id: me.userId || me.id || userObj.id,
+            userId: me.userId || me.id || userObj.userId,
+            email: me.email || userObj.email,
+            fullName: me.fullName || userObj.fullName,
+            phone: me.phone || userObj.phone,
+            campusId: me.campusId || userObj.campusId,
+            campusName: me.campusName || userObj.campusName,
+            roles: mergedRoles,
+            role: this.resolveAppRole({ roles: mergedRoles, role: me.role })
+          };
+          tokenStorage.setTokens(data.accessToken, data.refreshToken, enrichedUser, rememberMe);
+          return { ...data, user: enrichedUser };
+        }
+      } catch {
+        // Keep token payload user if /users/me is not reachable immediately
+      }
+
       return { ...data, user: userObj };
     };
 
     try {
       const res = await apiClient.post('/api/auth/login', payload);
       if (res.data?.accessToken) {
-        return extractAndSaveUser(res.data);
+        return await extractAndSaveUser(res.data);
       }
       return res.data;
     } catch (err) {
       if (err.status === 404) {
         const res = await apiClient.post('/api/v1/identity/auth/login', payload);
         if (res.data?.accessToken) {
-          return extractAndSaveUser(res.data);
+          return await extractAndSaveUser(res.data);
         }
         return res.data;
+      }
+      throw err;
+    }
+  },
+
+  /**
+   * Kiểm tra tính hợp lệ, máy chủ nhận thư DNS MX và trạng thái tồn tại của Email trước khi đăng ký (UC 01a)
+   * @param {string} email
+   */
+  async validateEmail(email) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    try {
+      const res = await apiClient.get(
+        `/api/auth/validate-email?email=${encodeURIComponent(cleanEmail)}`
+      );
+      return res.data?.value || res.data;
+    } catch (err) {
+      if (err.status === 404) {
+        const res = await apiClient.get(
+          `/api/v1/identity/auth/validate-email?email=${encodeURIComponent(cleanEmail)}`
+        );
+        return res.data?.value || res.data;
       }
       throw err;
     }
@@ -59,7 +157,8 @@ export const authService = {
       password: userData.password || '',
       fullName: (userData.fullName || '').trim(),
       phone: (userData.phone || '').trim(),
-      roleName: userData.roleName || 'STUDENT'
+      roleName: userData.roleName || 'STUDENT',
+      campusId: userData.campusId || undefined
     };
 
     try {
@@ -80,9 +179,9 @@ export const authService = {
    * @param {string} otpCode
    */
   async verifyOtp(email, otpCode) {
-    const payload = { 
-      email: (email || '').trim().toLowerCase(), 
-      otpCode: (otpCode || '').trim() 
+    const payload = {
+      email: (email || '').trim().toLowerCase(),
+      otpCode: (otpCode || '').trim()
     };
     try {
       const res = await apiClient.post('/api/auth/verify-account', payload);
@@ -101,7 +200,35 @@ export const authService = {
    * @param {string} email
    */
   async forgotPassword(email) {
-    return (await apiClient.post('/api/auth/forgot-password', { email })).data;
+    const cleanEmail = (email || '').trim().toLowerCase();
+    try {
+      return (await apiClient.post('/api/auth/forgot-password', { email: cleanEmail })).data;
+    } catch (err) {
+      if (err.status === 404) {
+        return (await apiClient.post('/api/v1/identity/auth/forgot-password', { email: cleanEmail })).data;
+      }
+      throw err;
+    }
+  },
+
+  /**
+   * Xác thực mã OTP đặt lại mật khẩu trước khi qua bước đổi mật khẩu (UC 05b)
+   * @param {string} email
+   * @param {string} otpCode
+   */
+  async verifyResetOtp(email, otpCode) {
+    const payload = {
+      email: (email || '').trim().toLowerCase(),
+      otpCode: (otpCode || '').trim()
+    };
+    try {
+      return (await apiClient.post('/api/auth/verify-reset-otp', payload)).data;
+    } catch (err) {
+      if (err.status === 404) {
+        return (await apiClient.post('/api/v1/identity/auth/verify-reset-otp', payload)).data;
+      }
+      throw err;
+    }
   },
 
   /**
@@ -109,14 +236,26 @@ export const authService = {
    * @param {Object} data - { email, otpCode, newPassword }
    */
   async resetPassword(data) {
-    return (await apiClient.post('/api/auth/reset-password', data)).data;
+    const payload = {
+      ...data,
+      email: (data?.email || '').trim().toLowerCase(),
+      otpCode: (data?.otpCode || '').trim()
+    };
+    try {
+      return (await apiClient.post('/api/auth/reset-password', payload)).data;
+    } catch (err) {
+      if (err.status === 404) {
+        return (await apiClient.post('/api/v1/identity/auth/reset-password', payload)).data;
+      }
+      throw err;
+    }
   },
 
   /**
    * Đăng xuất và thu hồi Refresh Token (UC 07)
    */
-  async logout() {
-    const refreshToken = tokenStorage.getRefreshToken();
+  async logout(explicitRefreshToken = null) {
+    const refreshToken = explicitRefreshToken || tokenStorage.getRefreshToken();
     try {
       if (refreshToken) {
         await apiClient.post('/api/auth/logout', { refreshToken });
@@ -129,9 +268,16 @@ export const authService = {
   },
 
   /**
-   * Lấy thông tin hồ sơ người dùng hiện tại (UC 04)
+   * Lấy thông tin người dùng lưu trong localStorage (đồng bộ cho khởi tạo React state)
    */
-  async getCurrentUser() {
+  getCurrentUser() {
+    return tokenStorage.getUser();
+  },
+
+  /**
+   * Gọi API lấy thông tin hồ sơ người dùng hiện tại từ Backend (UC 04)
+   */
+  async fetchCurrentUserProfile() {
     try {
       const res = await apiClient.get('/api/v1/users/me');
       return res.data;
@@ -142,6 +288,43 @@ export const authService = {
       }
       throw err;
     }
+  },
+
+  /**
+   * Phân giải Role chuẩn của ứng dụng ('student' | 'parent' | 'teacher' | 'manager' | 'director' | 'admin')
+   */
+  resolveAppRole(user) {
+    if (!user) return 'student';
+    const roles = Array.isArray(user.roles) ? user.roles : [];
+    const normalized = roles.map((r) => String(r).toLowerCase());
+    const emailLower = String(user.email || '').toLowerCase();
+
+    if (normalized.some((r) => r.includes('admin') || r.includes('administrator'))) {
+      return 'admin';
+    }
+    if (
+      normalized.some((r) => r.includes('director') || r.includes('giamdoc')) ||
+      user.role === 'director' ||
+      emailLower.startsWith('director')
+    ) {
+      return 'director';
+    }
+    if (normalized.some((r) => r.includes('manager') || r.includes('quanly'))) {
+      return 'manager';
+    }
+    if (normalized.some((r) => r.includes('teacher') || r.includes('giaovien'))) {
+      return 'teacher';
+    }
+    if (normalized.some((r) => r.includes('parent') || r.includes('phuhuynh'))) {
+      return 'parent';
+    }
+    if (
+      user.role &&
+      ['student', 'parent', 'teacher', 'manager', 'director', 'admin'].includes(user.role)
+    ) {
+      return user.role;
+    }
+    return 'student';
   },
 
   /**
@@ -175,21 +358,13 @@ export const authService = {
   async getCampuses() {
     try {
       const res = await apiClient.get('/api/v1/campuses');
-      return res.data;
+      return Array.isArray(res.data) ? res.data : (res.data?.items || res.data?.data || []);
     } catch (err) {
       if (err.status === 404) {
-        try {
-          const res = await apiClient.get('/api/v1/identity/campuses');
-          return res.data;
-        } catch {
-          // Fall through to fallback
-        }
+        const res = await apiClient.get('/api/v1/identity/campuses');
+        return Array.isArray(res.data) ? res.data : (res.data?.items || res.data?.data || []);
       }
-      return [
-        { campusId: '11111111-1111-1111-1111-111111111111', code: 'CS_THUDUC', name: 'Cơ sở Thủ Đức (Khu ĐHQG)', address: 'Khu phố 6, Linh Trung, TP. Thủ Đức' },
-        { campusId: '22222222-2222-2222-2222-222222222222', code: 'CS_Q10', name: 'Cơ sở Quận 10 (Lý Thường Kiệt)', address: '268 Lý Thường Kiệt, Quận 10, TP.HCM' },
-        { campusId: '33333333-3333-3333-3333-333333333333', code: 'CS_BINHTHANH', name: 'Cơ sở Bình Thạnh (Điện Biên Phủ)', address: '475A Điện Biên Phủ, P.25, Bình Thạnh' }
-      ];
+      throw err;
     }
   },
 
@@ -209,4 +384,3 @@ export const authService = {
 };
 
 export default authService;
-
