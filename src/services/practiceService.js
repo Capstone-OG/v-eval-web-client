@@ -2004,6 +2004,7 @@ export const practiceService = {
     const resolvedClassId = ensureGuid(classId, FLOW5_DEFAULTS.CLASS_ID);
     const payload = {
       preferredGroupSize,
+      ...(options.domainCode ? { domainCode: options.domainCode } : {}),
       ...(options.focusSkillId ? { focusSkillId: options.focusSkillId } : {}),
       ...(options.focusSkillName ? { focusSkillName: options.focusSkillName } : {}),
       ...(Array.isArray(options.targetStudentIds) && options.targetStudentIds.length > 0

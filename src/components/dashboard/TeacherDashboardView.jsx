@@ -152,7 +152,12 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
         if (classes.length > 0) {
           setSelectedClassId((prev) => {
             const exists = classes.some((c) => c.id === prev);
-            return exists ? prev : (currentUser?.classId || classes[0].id);
+            const chosenId = exists ? prev : (currentUser?.classId || classes[0].id);
+            const chosenClass = classes.find((c) => c.id === chosenId);
+            if (chosenClass?.focusDomain) {
+              setDomainFilter(chosenClass.focusDomain);
+            }
+            return chosenId;
           });
         } else if (currentUser?.classId) {
           setSelectedClassId(currentUser.classId);
@@ -193,6 +198,12 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
       setLoadingHeatmap(false);
     }
   }, [selectedClassId, domainFilter, minMasteryFilter]);
+
+  useEffect(() => {
+    if (!selectedClassId || classesList.length === 0) return;
+    const currentClass = classesList.find((c) => (c.classId || c.id) === selectedClassId);
+    setDomainFilter(currentClass?.focusDomain || currentClass?.domainCode || 'ALL');
+  }, [selectedClassId, classesList]);
 
   useEffect(() => {
     loadHeatmap();
@@ -257,13 +268,19 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
   const handleOpenMicroGroups = (focusSkillName = null, focusSkillId = null, targetStudentIds = []) => {
     setIsAlertsModalOpen(false);
     const currentClass = classesList.find((c) => (c.classId || c.id) === selectedClassId);
+    const resolvedDomainCode =
+      currentClass?.focusDomain ||
+      currentClass?.domainCode ||
+      (domainFilter && domainFilter !== 'ALL' ? domainFilter : null);
     setMicroGroupClassContext({
       id: selectedClassId,
       classId: selectedClassId,
       name: currentClass?.name || heatmap?.className || 'Lớp phụ trách',
       code: currentClass?.code || `CLS-${selectedClassId?.slice(0, 8)}`,
+      domainCode: resolvedDomainCode,
+      focusDomain: resolvedDomainCode,
       totalStudents: heatmap?.totalStudents || (heatmap?.rows || []).length || 0,
-      assignedTeacher: currentClass?.assignedTeacher || 'Thầy/Cô phụ trách',
+      assignedTeacher: currentClass?.assignedTeacher || currentUser?.fullName || currentUser?.name || 'Thầy/Cô phụ trách',
       focusSkill: focusSkillName,
       focusSkillId: focusSkillId,
       targetStudentIds: targetStudentIds || []

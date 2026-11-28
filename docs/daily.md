@@ -1,5 +1,17 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [28/11/2026] - Đồng Bộ Phân Nhóm Học Tập Vi Mô & Ma Trận Lớp Học Đúng Môn Phụ Trách Của Giáo Viên (`TeacherDashboardView`, `ClassMicroGroupsModal`)
+
+- **Đồng Bộ Miền/Môn Lớp Học Trên Dashboard Giảng Viên ([`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx))**:
+  - Tự động đồng bộ bộ lọc `domainFilter` theo `focusDomain`/`domainCode` của lớp đang chọn khi nạp lớp hoặc chuyển lớp, đảm bảo ma trận nhiệt và thẻ học sinh hiển thị đúng chuyên đề thuộc môn giảng dạy.
+  - Cập nhật `handleOpenMicroGroups` truyền kèm `domainCode`, `focusDomain` của lớp và họ tên giảng viên thực tế (`currentUser?.fullName || currentUser?.name`) sang modal xếp nhóm.
+- **Lọc Đúng Môn Khi Nạp & Tự Động Xếp Nhóm Vi Mô ([`ClassMicroGroupsModal.jsx`](../src/components/modals/ClassMicroGroupsModal.jsx), [`practiceService.js`](../src/services/practiceService.js))**:
+  - Cập nhật `practiceService.autoPartitionMicroGroups` gửi kèm `domainCode` lên Backend khi tự động xếp nhóm theo chuyên đề.
+  - Cập nhật `ClassMicroGroupsModal` lọc `getClassHeatmap` theo `domainCode` của lớp, lưu bản đồ `skillDomainMap` từ cây kỹ năng/heatmap và lọc danh sách chuyên đề yếu trong `getResolvedWeakSkills` đúng theo miền của lớp.
+- **Kiểm Thử**: `node --test tests/*.test.js` pass **115/115**; `npm run build` hoàn thành trong **3.67s** (0 lỗi).
+
+---
+
 ## [27/11/2026] - Nâng Cấp Phòng Thi, Bảng Số Liệu Markdown, Kết Quả Đánh Giá Kỹ Năng, Khung Chat Gia Sư AI & Phân Tách Giao Diện Quản Lý Cơ Sở / Giáo Viên
 
 - **Phòng Thi & KaTeX (`src/components/diagnostic/ExamRoom.jsx`, `src/components/common/MathText.jsx`, `src/components/diagnostic/DiagnosticAssessmentPage.jsx`)**:
