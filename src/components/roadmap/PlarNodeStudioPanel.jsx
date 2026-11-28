@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import {
   Accordion,
   AccordionDetails,
@@ -1225,8 +1226,24 @@ export default function PlarNodeStudioPanel({
               </div>
             ) : (
               <div className="space-y-4">
-                {(stage.previewQuestions || []).map((q) => (
-                  <fieldset key={q.questionId} className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-3">
+                {(stage.previewQuestions || []).map((q) => {
+                  const fb = Array.isArray(previewResult?.feedbacks)
+                    ? previewResult.feedbacks.find((item) => String(item.questionId) === String(q.questionId))
+                    : null;
+                  return (
+                  <fieldset
+                    key={q.questionId}
+                    {...makeQuestionDragProps({
+                      questionId: q.questionId,
+                      skill: detail?.skillName || node.skillName,
+                      skillId: node.skillId || null,
+                      question: q.content || '',
+                      options: (q.options || []).map((o) => `${o.optionId}. ${o.content}`),
+                      selectedWrong: fb && !fb.isCorrect ? (fb.selectedOption || previewAnswers[q.questionId]) : undefined,
+                      correctOption: fb?.correctOption || undefined,
+                    })}
+                    className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-3 cursor-grab active:cursor-grabbing"
+                  >
                     <PassageContextBox
                       title={q.passageTitle}
                       content={q.passageContent}
@@ -1282,7 +1299,8 @@ export default function PlarNodeStudioPanel({
                       })}
                     </div>
                   </fieldset>
-                ))}
+                  );
+                })}
 
                 <div className="flex justify-end">
                   {stage.status === 'COMPLETED' || node.status === 'COMPLETED' || node.assessmentStatus === 'MASTERED' ? (

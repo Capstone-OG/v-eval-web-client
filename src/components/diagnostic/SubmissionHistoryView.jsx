@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import {
   History,
   CheckCircle2,
@@ -740,7 +741,15 @@ export default function SubmissionHistoryView({
               return (
                 <div
                   key={q.id || idx}
-                  className={`p-5 sm:p-6 rounded-2xl border transition-all space-y-4 ${
+                  {...makeQuestionDragProps({
+                    questionId: q.id,
+                    skill: q.skill_name || q.domain_name || 'Chuyên đề ĐGNL',
+                    question: q.content || '',
+                    options: q.options || [],
+                    selectedWrong: !q.isCorrect ? q.studentChoice : undefined,
+                    correctOption: q.correctChoice || q.correct || undefined,
+                  })}
+                  className={`p-5 sm:p-6 rounded-2xl border transition-all space-y-4 cursor-grab active:cursor-grabbing ${
                     q.isCorrect
                       ? 'bg-[#FDFBF7] border-emerald-300/80'
                       : 'bg-[#FDFBF7] border-rose-300/80'
@@ -1218,7 +1227,15 @@ export default function SubmissionHistoryView({
               allWrongQuestions.map((q, idx) => (
                 <div
                   key={q.id || idx}
-                  className="p-5 rounded-2xl bg-[#FDFBF7] border border-rose-200/90 text-slate-900 space-y-4 shadow-xs"
+                  {...makeQuestionDragProps({
+                    questionId: q.id,
+                    skill: q.skill_name || 'Chuyên đề ĐGNL',
+                    question: q.content || '',
+                    options: q.options || [],
+                    selectedWrong: q.studentChoice || undefined,
+                    correctOption: q.correctChoice || q.correct || undefined,
+                  })}
+                  className="p-5 rounded-2xl bg-[#FDFBF7] border border-rose-200/90 text-slate-900 space-y-4 shadow-xs cursor-grab active:cursor-grabbing"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
                     <div className="flex flex-wrap items-center gap-2">

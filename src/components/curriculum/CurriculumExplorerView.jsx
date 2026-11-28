@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import { Box, Button, Chip, Paper, Stack, Typography } from '@mui/material';
 import {
   BookOpen,
@@ -1969,9 +1970,20 @@ export default function CurriculumExplorerView({
                       const userAns = quizUserAnswers[idx];
                       const isCorrect = userAns === q.correct;
                       return (
-                        <div key={idx} className={`p-4 rounded-2xl border text-xs space-y-2.5 ${
-                          isCorrect ? 'bg-emerald-50/60 border-emerald-200' : 'bg-rose-50/60 border-rose-200'
-                        }`}>
+                        <div
+                          key={idx}
+                          {...makeQuestionDragProps({
+                            questionId: q.id || `quiz_q_${idx + 1}`,
+                            skill: activeQuiz.title || 'Luyện tập củng cố',
+                            question: q.content || '',
+                            options: q.options || [],
+                            selectedWrong: !isCorrect && userAns !== undefined ? (q.options?.[userAns] || String(userAns)) : undefined,
+                            correctOption: q.options?.[q.correct] || String(q.correct || 'A'),
+                          })}
+                          className={`p-4 rounded-2xl border text-xs space-y-2.5 cursor-grab active:cursor-grabbing ${
+                            isCorrect ? 'bg-emerald-50/60 border-emerald-200' : 'bg-rose-50/60 border-rose-200'
+                          }`}
+                        >
                           <div className="font-bold text-slate-900 flex items-center justify-between gap-2">
                             <span>Câu {idx + 1}: <MathText text={q.content} /></span>
                             <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold shrink-0 ${isCorrect ? 'bg-emerald-200 text-emerald-800' : 'bg-rose-200 text-rose-800'}`}>
