@@ -15,6 +15,7 @@ import {
   TrendingUp
 } from 'lucide-react';
 import MathText from '../common/MathText';
+import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import { practiceService } from '../../services/practiceService';
 import { toast } from '../../context/ToastContext';
 
@@ -293,7 +294,16 @@ export default function PrescriptionPracticeModal({
                   return (
                     <div
                       key={q.questionId}
-                      className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5"
+                      {...makeQuestionDragProps({
+                        questionId: q.questionId,
+                        skill: prescriptionItem?.skillName || session?.skillName || 'Luyện tập bổ trợ',
+                        skillId: prescriptionItem?.skillId || session?.skillId || null,
+                        question: q.content || '',
+                        options: (q.options || []).map((o) => `${o.optionId}. ${o.content}`),
+                        selectedWrong: isCorrect === false ? chosen : undefined,
+                        correctOption: knownCorrect || undefined,
+                      })}
+                      className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5 cursor-grab active:cursor-grabbing"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -379,7 +389,16 @@ export default function PrescriptionPracticeModal({
               </div>
 
               {/* Question Stem */}
-              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2">
+              <div
+                {...makeQuestionDragProps({
+                  questionId: activeQuestion.questionId,
+                  skill: prescriptionItem?.skillName || session?.skillName || 'Luyện tập bổ trợ',
+                  skillId: prescriptionItem?.skillId || session?.skillId || null,
+                  question: activeQuestion.content || '',
+                  options: (activeQuestion.options || []).map((o) => `${o.optionId}. ${o.content}`),
+                })}
+                className="p-5 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2 cursor-grab active:cursor-grabbing"
+              >
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600">
                     Câu {currentIdx + 1} / {questions.length}

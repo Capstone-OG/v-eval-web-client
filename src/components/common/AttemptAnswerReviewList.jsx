@@ -9,6 +9,7 @@ import {
 } from '@mui/material';
 import { Bot, CheckCircle2, HelpCircle, XCircle } from 'lucide-react';
 import MathText from './MathText';
+import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -167,9 +168,21 @@ export default function AttemptAnswerReviewList({
           <Paper
             key={q.key}
             variant="outlined"
+            {...(allowAiTutor
+              ? makeQuestionDragProps({
+                  questionId: q.key,
+                  question: q.content,
+                  skill: q.skillName,
+                  options: q.options.map((o) => `${o.id}. ${o.content}`),
+                  selectedWrong: !q.isCorrect ? q.chosen : undefined,
+                  correctOption: q.correct,
+                })
+              : {})}
             sx={{
               p: { xs: 2, sm: 2.5 },
               borderRadius: 3,
+              cursor: allowAiTutor ? 'grab' : 'default',
+              '&:active': allowAiTutor ? { cursor: 'grabbing' } : undefined,
               borderColor: q.isCorrect ? 'success.light' : q.isUnanswered ? 'divider' : 'error.light',
               bgcolor: q.isCorrect
                 ? 'rgba(16,185,129,0.03)'

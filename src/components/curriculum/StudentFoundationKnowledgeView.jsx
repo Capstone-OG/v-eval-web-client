@@ -19,6 +19,7 @@ import {
 import aiService from '../../services/aiService';
 import contentService from '../../services/contentService';
 import MathText from '../common/MathText';
+import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import MathScratchpadButton from '../common/MathScratchpadButton';
 import {
   isNonPedagogical,
@@ -714,7 +715,18 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
                             const picked = selfCheckAnswers[q.id];
                             const showSol = Boolean(expandedSolutions[q.id] || picked);
                             return (
-                              <div key={q.id} className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
+                              <div
+                                key={q.id}
+                                {...makeQuestionDragProps({
+                                  questionId: q.id,
+                                  skill: activePattern?.name || subjectLabel,
+                                  question: q.stem || '',
+                                  options: (q.options || []).map((o) => `${o.key}. ${o.content}`),
+                                  selectedWrong: picked && picked !== q.correct ? picked : undefined,
+                                  correctOption: picked ? q.correct : undefined,
+                                })}
+                                className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3 cursor-grab active:cursor-grabbing"
+                              >
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex items-center gap-2">
                                     <span className="w-6 h-6 rounded-lg bg-emerald-700 text-white text-[11px] font-black flex items-center justify-center">
