@@ -1159,7 +1159,32 @@ export default function App() {
             {role === 'student' && ['roadmap', 'adaptive-practice', 'foundation-knowledge', 'mistake-notebook', 'quiz-practice'].includes(activeTab) && <StudentBookmarkDrawer />}
             {/* Sleek Floating AI Tutor FAB (Bottom-Right Corner) */}
             {role === 'student' && (
-              <div className="fixed bottom-6 right-6 z-40 flex items-center gap-3">
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'copy';
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  try {
+                    const rawJson = e.dataTransfer.getData('application/x-veval-question');
+                    if (rawJson) {
+                      handleOpenAiTutorWithQuestion(JSON.parse(rawJson));
+                      return;
+                    }
+                    const plainText = e.dataTransfer.getData('text/plain');
+                    if (plainText && plainText.trim()) {
+                      handleOpenAiTutorWithQuestion({
+                        question: plainText.trim(),
+                        skill: 'Phân tích câu hỏi vừa kéo vào',
+                      });
+                    }
+                  } catch {
+                    // ignore malformed drop
+                  }
+                }}
+                className="fixed bottom-6 right-6 z-40 flex items-center gap-3"
+              >
                 <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-900/90 text-white text-xs font-bold shadow-xl border border-slate-700/80 backdrop-blur-md pointer-events-none">
                   <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                   <span>Hỏi Gia sư AI</span>

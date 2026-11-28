@@ -1,5 +1,17 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [28/11/2026] - Hoàn Thiện Kéo-Thả Câu Hỏi Vào Gia Sư AI Trên Toàn Bộ Màn Hình Học Sinh
+
+- **Helper Kéo-Thả Dùng Chung (`src/utils/aiQuestionDrag.js`)**:
+  - Tạo hàm `makeQuestionDragProps()` chuẩn hóa payload `application/x-veval-question` và `text/plain` dùng thống nhất trên toàn bộ màn hình học tập và xem lại bài của học sinh.
+- **Phủ Kín Các Màn Hình Học Sinh (Trừ Phòng Thi Đang Làm Bài)**:
+  - Bổ sung kéo-thả câu hỏi sang khung chat AI tại `PlarNodeStudioPanel.jsx` (Pha P Khởi động & Pha A Luyện tập), `DiagnosticAssessmentPage.jsx`, `SubmissionHistoryView.jsx`, `AttemptAnswerReviewList.jsx`, `MistakeNotebookSM2View.jsx` (cả danh sách ngoài và trang đề bài trong sổ), `PrescriptionPracticeModal.jsx`, `StudentFoundationKnowledgeView.jsx`, `StudentCurriculumView.jsx`, `RoadmapLearningPage.jsx` và `CurriculumExplorerView.jsx`.
+- **Nâng Cấp Điểm Thả (`src/App.jsx`, `src/components/modals/AISocraticTutorModal.jsx`)**:
+  - Bổ sung `onDragOver` / `onDrop` trên nút nổi **Hỏi Gia sư AI** góc dưới phải để tự mở drawer và ghim câu hỏi ngay cả khi khung chat đang đóng; sửa `onDragLeave` trong `AISocraticTutorModal.jsx` chống nhấp nháy overlay khi rê qua phần tử con.
+- **Kiểm Thử**: `node --test tests/*.test.js` pass 100%; `npm run build` đạt 0 lỗi (`3.19s`).
+
+---
+
 ## [27/11/2026] - Nâng Cấp Phòng Thi, Bảng Số Liệu Markdown, Kết Quả Đánh Giá Kỹ Năng, Khung Chat Gia Sư AI & Phân Tách Giao Diện Quản Lý Cơ Sở / Giáo Viên
 
 - **Phòng Thi & KaTeX (`src/components/diagnostic/ExamRoom.jsx`, `src/components/common/MathText.jsx`, `src/components/diagnostic/DiagnosticAssessmentPage.jsx`)**:
