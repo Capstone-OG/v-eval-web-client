@@ -29,3 +29,27 @@ export async function shouldPromptCameraBeforeFullscreen(nav = typeof navigator 
     return true;
   }
 }
+
+export function buildLockedViolationResult(session, answers, elapsed) {
+  const questions = Array.isArray(session?.questions) ? session.questions : [];
+  const elapsedMap = elapsed || {};
+  const totalTimeSpentSeconds = Math.max(
+    60,
+    Math.round(Object.values(elapsedMap).reduce((sum, sec) => sum + Math.max(0, Number(sec) || 0), 0))
+  );
+  return {
+    studentId: session?.studentId,
+    submissionId: session?.submissionId,
+    examTitle: session?.examTitle || 'Đề thi thử V-ACT',
+    status: 'UNDER_REVIEW',
+    isUnderReview: true,
+    pendingServerSync: true,
+    lockedByViolation: true,
+    totalScore: null,
+    totalCorrect: null,
+    totalQuestions: questions.length,
+    answeredCount: questions.filter((q) => Boolean(answers?.[q.questionId])).length,
+    totalTimeSpentSeconds,
+    message: 'Bài thi đã bị khóa và nộp tự động do vi phạm quy chế 3 lần. Đang đồng bộ kết quả lên hệ thống...'
+  };
+}

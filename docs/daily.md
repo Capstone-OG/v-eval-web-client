@@ -1,6 +1,10 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
-## [29/11/2026] - Sửa Lỗi Không Giữ Toàn Màn Hình & Khóa Viewport Không Cần Scroll Trong Phòng Thi V-ACT (`MockAssessmentPage`, `ExamRoom`, `DiagnosticAssessmentPage`)
+## [29/11/2026] - Sửa Lỗi Không Giữ Toàn Màn Hình, Khóa Viewport Không Cần Scroll & Hiện Ngay UI Sau Khi Thoát Lần 3 (`MockAssessmentPage`, `ExamRoom`, `DiagnosticAssessmentPage`)
+
+- **Hiện Ngay Màn Hình Khóa/Đã Thu Bài Ở Lần Vi Phạm Thứ 3 & Nộp Ngầm Lên BE ([`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx), [`mockExam.js`](../src/utils/mockExam.js))**:
+  - Bổ sung `buildLockedViolationResult`: ngay khi chạm lần rời màn hình `3/3`, `MockAssessmentPage` thoát fullscreen, tắt camera, đóng popup chờ và chuyển ngay sang màn hình UI xác nhận *"Đã khóa bài thi (Vi phạm 3/3) · Đã thu bài"* với nút **"Hoàn tất & Quay lại"** khả dụng tức thì, không bắt người dùng đứng đợi API `submit` ở popup màu hồng bị disable. Reset `lastViolation.current = 0` và `stopTitleBlink()` khi bấm quay lại toàn màn hình để không bị nuốt sự kiện thoát ở lần thứ 3 nếu thao tác dưới 1.5s, đồng thời kiểm tra lại `requestFullscreen()` thành công mới đóng cảnh báo.
+  - Request `mockExamService.submit` vẫn chạy ngầm đồng thời: khi BE trả kết quả (`totalScore`, `totalCorrect`, `UNDER_REVIEW`/`COMPLETED`), UI tự cập nhật điểm số thật và bảng xem lại đáp án; nếu lỗi mạng thì hiện nút **"Thử gửi lại"** ngay trên màn hình kết quả mà vẫn giữ bản nháp.
 
 - **Loại Bỏ Scroll Ngoài Viewport & Chống Che Chú Thích ([`ExamRoom.jsx`](../src/components/diagnostic/ExamRoom.jsx), [`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx), [`DiagnosticAssessmentPage.jsx`](../src/components/diagnostic/DiagnosticAssessmentPage.jsx))**:
   - Thay chiều cao cứng `lg:h-[calc(100vh-61px)]` trong `ExamRoomBody` bằng `flex-1 min-h-0` (và `lg:overflow-hidden` trên portal phòng thi), giúp phần thân tự co giãn đúng phần chiều cao còn lại sau `ExamRoomHeader` ngay cả khi bật chế độ toàn màn hình có thêm padding trên đầu (`pt: 2.5`), xóa hoàn toàn thanh cuộn ngoài ý muốn làm cắt đáy thẻ bài thi.

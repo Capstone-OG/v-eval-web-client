@@ -5,6 +5,7 @@ import { Camera, CheckCircle2, FileCheck2, LoaderCircle, RefreshCw, ShieldAlert 
 import { mockExamService } from '../../services/mockExamService';
 import { practiceService } from '../../services/practiceService';
 import {
+  buildLockedViolationResult,
   isDocumentFullscreen,
   mockExamAnswers,
   mockExamDraftKey,
@@ -43,11 +44,25 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
   const submitBusy = useRef(false);
   const autoSubmitAttempted = useRef(false);
   const lastViolation = useRef(0);
+  const blinkTimerRef = useRef(null);
+  const originalTitleRef = useRef(typeof document !== 'undefined' ? document.title : 'V-Eval');
+  const answersRef = useRef(answers);
+  answersRef.current = answers;
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const owner = useRef(studentId);
   useEffect(() => { owner.current = studentId; }, [studentId]);
   const takingExam = Boolean(session && !result);
+
+  const stopTitleBlink = () => {
+    if (blinkTimerRef.current) {
+      clearInterval(blinkTimerRef.current);
+      blinkTimerRef.current = null;
+    }
+    if (typeof document !== 'undefined' && originalTitleRef.current) {
+      document.title = originalTitleRef.current;
+    }
+  };
 
   const stopCamera = () => {
     if (streamRef.current) {
@@ -212,15 +227,16 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
 
   useEffect(() => {
     if (!takingExam || busy || confirmSubmit || resumePrompt || needsFullscreenEntry) return;
-    const originalTitle = document.title;
-    let blink;
+    originalTitleRef.current = document.title;
     const warn = (reason) => {
       const now = Date.now();
       if (now - lastViolation.current < 1500 || !draft.current || draft.current.tabSwitchCount >= 3) return;
       lastViolation.current = now;
       const count = (draft.current.tabSwitchCount || 0) + 1;
       draft.current.tabSwitchCount = count;
-      setTabSwitchCount(count); setViolationReason(reason); setShowViolation(true); persist();
+      setTabSwitchCount(count);
+      setViolationReason(reason);
+      persist();
       try {
         const Audio = window.AudioContext || window.webkitAudioContext;
         if (Audio) {
@@ -230,13 +246,30 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
           oscillator.onended = () => { void context.close(); };
         }
       } catch { /* Some browsers require an audio gesture. */ }
-      clearInterval(blink);
+      if (count >= 3) {
+        stopTitleBlink();
+        setShowViolation(false);
+        if (!autoSubmitAttempted.current) {
+          autoSubmitAttempted.current = true;
+          const currentAnswers = draft.current?.answers || answersRef.current || {};
+          setResult(buildLockedViolationResult(session, currentAnswers, clock.current?.snapshot(Date.now())));
+          void submit(currentAnswers);
+        }
+        mockExamService.logTabDeparture(session.submissionId, reason === 'exit_fullscreen' ? 'Học sinh thoát chế độ toàn màn hình.' : undefined)
+          .catch(() => { /* Background violation log failure must not block lockout UI. */ });
+        return;
+      }
+      setShowViolation(true);
+      stopTitleBlink();
       let toggle = false;
-      blink = setInterval(() => { document.title = toggle ? '⚠️ CẢNH BÁO RỜI PHÒNG THI' : 'V-Eval · Giám sát thi'; toggle = !toggle; }, 600);
+      blinkTimerRef.current = setInterval(() => {
+        document.title = toggle ? '⚠️ CẢNH BÁO RỜI PHÒNG THI' : 'V-Eval · Giám sát thi';
+        toggle = !toggle;
+      }, 600);
       mockExamService.logTabDeparture(session.submissionId, reason === 'exit_fullscreen' ? 'Học sinh thoát chế độ toàn màn hình.' : undefined)
         .catch(() => { if (owner.current === studentId) setError('Chưa gửi được thông tin giám sát. Vui lòng kiểm tra kết nối.'); });
     };
-    const visibility = () => { if (document.hidden) warn('tab_switch'); else { clearInterval(blink); document.title = originalTitle; } };
+    const visibility = () => { if (document.hidden) warn('tab_switch'); else stopTitleBlink(); };
     const blur = () => warn('tab_switch');
     const fullscreen = () => {
       const full = isDocumentFullscreen();
@@ -247,8 +280,7 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     document.addEventListener('fullscreenchange', fullscreen);
     document.addEventListener('webkitfullscreenchange', fullscreen);
     return () => {
-      clearInterval(blink);
-      document.title = originalTitle;
+      stopTitleBlink();
       document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('blur', blur);
       document.removeEventListener('fullscreenchange', fullscreen);
@@ -349,11 +381,16 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     window.dispatchEvent(new CustomEvent('veval:submission-updated', { detail: { studentId } }));
     toast.success(data.isUnderReview || data.status === 'UNDER_REVIEW' ? 'Đã nộp bài. Kết quả đang chờ thẩm định.' : 'Đã nộp bài thi thử thành công!');
   };
-  const submit = async () => {
-    if (submitBusy.current || !session || result || owner.current !== session.studentId) return;
+  const submit = async (overrideAnswers) => {
+    if (submitBusy.current || !session || (result && !result.pendingServerSync) || owner.current !== session.studentId) return;
+    const validOverride =
+      overrideAnswers && typeof overrideAnswers === 'object' && !('nativeEvent' in overrideAnswers) && typeof overrideAnswers.preventDefault !== 'function'
+        ? overrideAnswers
+        : null;
+    const answersPayloadSource = validOverride || draft.current?.answers || answersRef.current || answers;
     submitBusy.current = true; setBusy(true); setError(''); persist();
     try {
-      const data = await mockExamService.submit(session.submissionId, mockExamAnswers(session.questions, answers, clock.current.snapshot(Date.now())));
+      const data = await mockExamService.submit(session.submissionId, mockExamAnswers(session.questions, answersPayloadSource, clock.current.snapshot(Date.now())));
       if (owner.current === studentId) acceptResult(data);
     } catch (err) {
       // A timed-out response may already have been committed by the server.
@@ -365,14 +402,19 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     } finally { submitBusy.current = false; if (owner.current === studentId) setBusy(false); }
   };
   useEffect(() => {
-    if (session && !result && !busy && (clock.current?.remaining(Date.now()) === 0 || tabSwitchCount >= 3) && !autoSubmitAttempted.current) {
+    if (session && (!result || result.pendingServerSync) && !busy && (clock.current?.remaining(Date.now()) === 0 || tabSwitchCount >= 3) && !autoSubmitAttempted.current) {
       autoSubmitAttempted.current = true;
+      if (tabSwitchCount >= 3 && !result) {
+        setResult(buildLockedViolationResult(session, answers, clock.current?.snapshot(Date.now())));
+      }
       void submit();
     }
   });
 
   const start = async (exam) => {
     if (submitBusy.current) return;
+    lastViolation.current = 0;
+    stopTitleBlink();
     submitBusy.current = true; setBusy(true); setError(''); setSnapshotCount(0); setReviewQuestions([]); setNeedsFullscreenEntry(false);
 
     // If camera permission will open a native browser prompt, handle it first so the popup
@@ -473,20 +515,44 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
   const pageContent = (
     <div className={`flex min-h-screen flex-col bg-[#F4F7FC] font-sans text-slate-900 selection:bg-blue-600 selection:text-white ${takingExam ? 'fixed inset-0 z-[200] h-screen w-screen overflow-y-auto lg:overflow-hidden' : 'rounded-3xl'}`}>
       {takingExam && <ExamRoomHeader examData={{ title: session.examTitle }} questionCount={roomQuestions.length} timeRemaining={remaining} isFullscreen={isFullscreen} tabSwitchCount={tabSwitchCount} requestFullScreenMode={requestFullscreen} handlePromptSubmitExam={() => setConfirmSubmit(true)} />}
-      {error && <div role="alert" className="mx-5 mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}{takingExam && <button type="button" disabled={busy} onClick={submit} className="ml-3 font-bold underline">Thử gửi lại</button>}</div>}
+      {error && <div role="alert" className="mx-5 mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}{(takingExam || result?.pendingServerSync) && <button type="button" disabled={busy} onClick={() => void submit()} className="ml-3 font-bold underline">Thử gửi lại</button>}</div>}
       {!studentId ? <p>Vui lòng đăng nhập tài khoản học sinh để thi thử.</p> : result ? <div className="mx-auto w-full max-w-5xl space-y-6 p-5 sm:p-8">
         <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 }, borderRadius: 4, textAlign: 'center' }}>
-          <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
+          {result.lockedByViolation ? (
+            <ShieldAlert className="mx-auto h-12 w-12 text-rose-500" />
+          ) : (
+            <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
+          )}
           <Typography variant="h5" sx={{ mt: 1.5, fontWeight: 900 }}>
-            {result.isUnderReview || result.status === 'UNDER_REVIEW' ? 'Đã nộp bài · Chờ thẩm định' : 'Kết quả thi thử V-ACT'}
+            {result.pendingServerSync
+              ? 'Đã khóa bài thi (Vi phạm 3/3) · Đã thu bài'
+              : result.isUnderReview || result.status === 'UNDER_REVIEW'
+              ? 'Đã nộp bài · Chờ thẩm định'
+              : 'Kết quả thi thử V-ACT'}
           </Typography>
-          <Typography variant="h3" sx={{ mt: 1, fontWeight: 900, color: 'primary.main' }}>
-            {result.totalScore}
-            <Typography component="span" variant="body2" sx={{ ml: 1, color: 'text.secondary', fontWeight: 600 }}>điểm</Typography>
-          </Typography>
-          <Typography variant="body2" sx={{ mt: 1, color: 'text.secondary' }}>
-            Đúng <strong>{result.totalCorrect}/{result.totalQuestions}</strong> câu · {Math.ceil((result.totalTimeSpentSeconds || 60) / 60)} phút làm bài
-          </Typography>
+          {result.pendingServerSync ? (
+            <>
+              <Typography variant="body1" sx={{ mt: 1.5, fontWeight: 700, color: 'text.primary' }}>
+                Đã ghi nhận <strong>{result.answeredCount}/{result.totalQuestions}</strong> câu đã chọn · {Math.ceil((result.totalTimeSpentSeconds || 60) / 60)} phút làm bài
+              </Typography>
+              {busy && !error && (
+                <Typography variant="caption" sx={{ mt: 1, display: 'inline-flex', alignItems: 'center', gap: 1, color: 'primary.main', fontWeight: 700 }}>
+                  <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                  Đang đồng bộ điểm số ngầm lên máy chủ...
+                </Typography>
+              )}
+            </>
+          ) : (
+            <>
+              <Typography variant="h3" sx={{ mt: 1, fontWeight: 900, color: 'primary.main' }}>
+                {result.totalScore}
+                <Typography component="span" variant="body2" sx={{ ml: 1, color: 'text.secondary', fontWeight: 600 }}>điểm</Typography>
+              </Typography>
+              <Typography variant="body2" sx={{ mt: 1, color: 'text.secondary' }}>
+                Đúng <strong>{result.totalCorrect}/{result.totalQuestions}</strong> câu · {Math.ceil((result.totalTimeSpentSeconds || 60) / 60)} phút làm bài
+              </Typography>
+            </>
+          )}
           <Typography variant="caption" sx={{ mt: 0.75, display: 'block', color: 'text.secondary' }}>
             {result.message || (result.status === 'UNDER_REVIEW' ? 'Giáo viên sẽ thẩm định kết quả bài thi của bạn.' : 'Kết quả đã được lưu vào Lịch sử làm bài.')}
           </Typography>
@@ -512,7 +578,7 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
         </fieldset>
         {busy && <p role="status" className="pb-3 text-center text-sm font-bold text-blue-600">Đang nộp bài và nhận kết quả…</p>}
       </>}
-      {confirmSubmit && takingExam && <ExamSubmitConfirmation title="Xác Nhận Nộp Bài Thi Thử?" answers={answers} questions={roomQuestions} busy={busy} onCancel={() => setConfirmSubmit(false)} onSubmit={submit} />}
+      {confirmSubmit && takingExam && <ExamSubmitConfirmation title="Xác Nhận Nộp Bài Thi Thử?" answers={answers} questions={roomQuestions} busy={busy} onCancel={() => setConfirmSubmit(false)} onSubmit={() => void submit()} />}
       {takingExam && (showViolation || resumePrompt || needsFullscreenEntry) && <div className="fixed inset-0 z-[210] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-md">
         <div role="alertdialog" aria-modal="true" aria-labelledby="mock-violation-title" className={`w-full max-w-md space-y-5 rounded-3xl border-2 ${showEntryGate ? 'border-blue-400' : 'border-rose-400'} bg-white p-7 text-center shadow-2xl`}>
           <ShieldAlert className={`mx-auto h-12 w-12 ${showEntryGate ? 'text-blue-600' : 'text-rose-600'}`} />
@@ -543,15 +609,17 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => {
+            onClick={async () => {
               if (!showEntryGate && tabSwitchCount >= 3) {
                 void submit();
                 return;
               }
-              void requestFullscreen();
+              lastViolation.current = 0;
+              stopTitleBlink();
+              const entered = await requestFullscreen();
               setShowViolation(false);
               setResumePrompt(false);
-              setNeedsFullscreenEntry(false);
+              setNeedsFullscreenEntry(!entered);
             }}
             className={`${button} w-full ${showEntryGate ? 'bg-blue-600 hover:bg-blue-700' : 'bg-rose-600 hover:bg-rose-700'} text-white`}
           >

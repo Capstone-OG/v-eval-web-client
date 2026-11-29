@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMockExamService } from '../src/services/mockExamService.js';
 import {
+  buildLockedViolationResult,
   isDocumentFullscreen,
   mockExamAnswers,
   mockExamDraftKey,
@@ -101,4 +102,23 @@ test('shouldPromptCameraBeforeFullscreen prompts first only when camera permissi
     await shouldPromptCameraBeforeFullscreen({ permissions: { query: async () => { throw new Error('unsupported'); } } }),
     true
   );
+});
+
+test('buildLockedViolationResult creates immediate provisional UI state for background submission', () => {
+  const session = {
+    studentId: 'student-a',
+    submissionId: 'sub-1',
+    examTitle: 'Đề thi thử V-ACT 2025',
+    questions: [{ questionId: 'q1' }, { questionId: 'q2' }, { questionId: 'q3' }]
+  };
+  const provisional = buildLockedViolationResult(session, { q1: 'A', q3: 'C' }, { q1: 45, q2: 80 });
+  assert.equal(provisional.studentId, 'student-a');
+  assert.equal(provisional.submissionId, 'sub-1');
+  assert.equal(provisional.status, 'UNDER_REVIEW');
+  assert.equal(provisional.isUnderReview, true);
+  assert.equal(provisional.pendingServerSync, true);
+  assert.equal(provisional.lockedByViolation, true);
+  assert.equal(provisional.totalQuestions, 3);
+  assert.equal(provisional.answeredCount, 2);
+  assert.equal(provisional.totalTimeSpentSeconds, 125);
 });
