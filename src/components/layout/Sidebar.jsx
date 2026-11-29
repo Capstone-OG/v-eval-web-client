@@ -237,6 +237,14 @@ export default function Sidebar({
                   onClick: () => setActiveTab('dashboard')
                 },
                 {
+                  id: 'outcomes',
+                  label: 'Đánh giá Hiệu quả Đào tạo',
+                  sublabel: 'Thống kê thi thật & Đối sánh cơ sở',
+                  icon: TrendingUp,
+                  active: activeTab === 'outcomes' || activeTab === 'training_reports',
+                  onClick: () => setActiveTab('outcomes')
+                },
+                {
                   id: 'roadmap_approval',
                   label: 'Phê duyệt Lộ trình HS',
                   sublabel: 'Duyệt cuối & kích hoạt ACTIVE',
@@ -369,6 +377,14 @@ export default function Sidebar({
                 icon: Activity,
                 active: activeTab === 'escalations',
                 onClick: () => setActiveTab('escalations')
+              },
+              {
+                id: 'outcomes',
+                label: 'Đánh giá Hiệu quả Đào tạo',
+                sublabel: 'Điểm thi ĐGNL thật & Tiến bộ khóa',
+                icon: TrendingUp,
+                active: activeTab === 'outcomes' || activeTab === 'training_reports',
+                onClick: () => setActiveTab('outcomes')
               }
             ]
           }
@@ -604,7 +620,17 @@ export default function Sidebar({
             }
           ] },
         entries.history,
-        { ...entries.analytics, label: 'Báo cáo học tập' }
+        { ...entries.analytics, label: 'Báo cáo học tập' },
+        {
+          id: 'outcomes',
+          label: 'Kết quả thi thật ĐGNL',
+          sublabel: 'Điểm chính thức & Tiến bộ khóa học',
+          icon: Award,
+          iconColor: 'from-blue-600 to-indigo-600',
+          activeGlow: 'shadow-blue-500/30',
+          active: activeTab === 'outcomes',
+          onClick: () => setActiveTab('outcomes')
+        }
       ] },
       { sectionTitle: 'Dịch vụ học viên', items: [entries.tuition].filter(Boolean) }
     ];
@@ -952,14 +978,16 @@ export default function Sidebar({
                 <span>{role === 'director' ? 'Hội Đồng Học Thuật' : 'Điều Phối Cơ Sở'}</span>
               </span>
               <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">
-                Live API
+                Trực tuyến
               </span>
             </div>
             <div className="text-xs font-extrabold text-white truncate">
-              {portalMetrics.campusesCount ?? 0} Cơ sở • {managerPortal?.totalClasses ?? 0} Lớp học
+              {role === 'manager'
+                ? `${portalMetrics?.currentUser?.campusName || 'Cơ sở trực thuộc'} • ${managerPortal?.totalClasses ?? 0} Lớp học`
+                : `${portalMetrics.campusesCount ?? 0} Cơ sở • ${managerPortal?.totalClasses ?? 0} Lớp học`}
             </div>
             <div className="text-[11px] text-blue-100 flex items-center justify-between">
-              <span>Giảng viên trực thuộc:</span>
+              <span>{role === 'manager' ? 'Giảng viên cơ sở:' : 'Giảng viên toàn hệ thống:'}</span>
               <strong className="text-[#FACC15] font-black">
                 {portalMetrics.teachersCount ?? 0} Giảng viên
               </strong>

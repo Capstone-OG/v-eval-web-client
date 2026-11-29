@@ -1,8 +1,7 @@
-# CẬP NHẬT TIẾN ĐỘ - V-EVAL WEB CLIENT
+# [29/11/2026]
 
-## [28/11/2026] - Hoàn Thiện Kéo-Thả Câu Hỏi Vào Gia Sư AI Trên Toàn Bộ Màn Hình Học Sinh
-
-- **Helper Dùng Chung (`src/utils/aiQuestionDrag.js`)**: Chuẩn hóa `makeQuestionDragProps()` đóng gói ngữ cảnh câu hỏi (`questionId`, `skill`, `question`, `options`, `selectedWrong`, `correctOption`) cho kéo-thả HTML5.
-- **Mở Rộng Toàn Bộ Màn Học & Xem Lại Của Học Sinh**: Gắn kéo-thả câu hỏi sang Gia sư AI cho `PlarNodeStudioPanel.jsx` (Pha P & A), `DiagnosticAssessmentPage.jsx`, `SubmissionHistoryView.jsx`, `AttemptAnswerReviewList.jsx`, `MistakeNotebookSM2View.jsx` (danh sách & trang sổ), `PrescriptionPracticeModal.jsx`, `StudentFoundationKnowledgeView.jsx`, `StudentCurriculumView.jsx`, `RoadmapLearningPage.jsx` và `CurriculumExplorerView.jsx` (giữ khóa phòng thi đang làm bài `ExamRoom.jsx`).
-- **Thả Trực Tiếp Vào Nút Nổi & Chống Nhấp Nháy (`src/App.jsx`, `src/components/modals/AISocraticTutorModal.jsx`)**: Cho phép thả câu hỏi thẳng vào nút nổi **Hỏi Gia sư AI** góc dưới phải để tự mở khung chat và ghim đề bài; sửa `onDragLeave` tránh nhấp nháy overlay thả.
-- **Kiểm thử**: `node --test tests/*.test.js` pass 100%; `npm run build` đạt 0 lỗi (`3.19s`).
+- **Post-Exam Outcome Tracking & Cross-Role UI Refinement (`V-Eval-Web_Client`)**:
+  - Added `outcomeValidation.js`, `outcomeService.js`, `StudentExamOutcomeCard.jsx`, `PostExamOutcomeModal.jsx`, and `PostExamOutcomeReportPanel.jsx` across Student, Academic Manager, and Academic Director portals.
+  - Redesigned Outcome views with 0–1200 visual trajectory bars, executive KPI cards, interactive course drill-down, searchable/filterable individual student outcome table, and Student Outcome Detail Modal with 1-click proof verification.
+  - Normalized course display names (`Học phí ...` -> `Khóa ...`), scoped Manager sidebar metrics to their assigned campus, removed CS1 binding from Director navbar term pill, cleaned internal spec labels, and optimized Public Landing Page hero/footer layout.
+  - Added `tests/postExamOutcome.test.js` (**121/121** unit tests passing, clean Vite production build).
