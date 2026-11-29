@@ -33,12 +33,13 @@ export const ROLE_MENUS = {
     ['ai_moderation', 'Kiểm duyệt Gia sư AI'], ['class_management', 'Quản lý lớp học'],
     ['teacher_assignment', 'Phân công giáo viên'],
     ['clustering', 'Phân lớp chuyên đề'], ['training_reports', 'Báo cáo đào tạo'],
+    ['outcomes', 'Đánh giá hiệu quả đào tạo'],
   ],
   director: [
     ['dashboard', 'Tổng quan chuyên môn'], ['ai_moderation', 'Kiểm duyệt Gia sư AI'],
     ['curriculum', 'Khung chương trình'], ['materials', 'Bài giảng & Học liệu'],
     ['content_questions', 'Ngân hàng câu hỏi'], ['content_exams', 'Đề thi & Quiz'],
-    ['content_review', 'Rà soát nội dung'],
+    ['content_review', 'Rà soát nội dung'], ['outcomes', 'Đánh giá hiệu quả đào tạo'],
   ],
   administrator: [
     ['dashboard', 'Tổng quan hệ thống'], ['users', 'Quản lý tài khoản'],
@@ -54,6 +55,6 @@ export const ROLE_MENUS = {
 
 export function canAccessTab(role, tab) {
   if (tab === 'settings') return true;
-  if (role === 'student') return ['dashboard', 'diagnostic', 'roadmap', 'adaptive', 'question_bank', 'ai_tutor', 'analytics'].includes(tab);
+  if (role === 'student') return ['dashboard', 'diagnostic', 'roadmap', 'adaptive', 'question_bank', 'ai_tutor', 'analytics', 'outcomes'].includes(tab);
   return (ROLE_MENUS[role] || ROLE_MENUS.unknown).some(([id]) => id === tab);
 }

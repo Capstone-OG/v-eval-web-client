@@ -40,6 +40,7 @@ import TeacherPortalView from './components/dashboard/TeacherPortalView';
 import TeacherSubmissionHistoryView from './components/dashboard/TeacherSubmissionHistoryView';
 import CampusManagerDashboardView from './components/dashboard/CampusManagerDashboardView';
 import AcademicManagerDashboardView from './components/dashboard/AcademicManagerDashboardView';
+import PostExamOutcomeReportPanel from './components/dashboard/PostExamOutcomeReportPanel';
 import AiTutorModerationView from './components/dashboard/AiTutorModerationView';
 import RoadmapApprovalStudioView from './components/dashboard/RoadmapApprovalStudioView';
 import LearningAnalyticsView from './components/dashboard/LearningAnalyticsView';
@@ -52,6 +53,7 @@ import DiagnosticAssessmentPage from './components/diagnostic/DiagnosticAssessme
 import SubmissionHistoryView from './components/diagnostic/SubmissionHistoryView';
 import StudentHistoryPage from './components/diagnostic/StudentHistoryPage';
 import AccountSettingsPage from './components/settings/AccountSettingsPage';
+import StudentExamOutcomeCard from './components/settings/StudentExamOutcomeCard';
 import CurriculumExplorerView from './components/curriculum/CurriculumExplorerView';
 import TextbookStandardView from './components/curriculum/TextbookStandardView';
 import TextbookIngestView from './components/curriculum/TextbookIngestView';
@@ -95,6 +97,7 @@ const ROLE_PORTAL_DEFINITIONS = {
       { id: 'roadmap', label: 'Cây tri thức & Lộ trình', icon: Network },
       { id: 'schedule', label: 'Thời khóa biểu & Điểm danh', icon: Calendar },
       { id: 'analytics', label: 'Báo cáo & Dự báo', icon: BarChart3 },
+      { id: 'outcomes', label: 'Kết quả thi thật ĐGNL', icon: TrendingUp },
       { id: 'tuition', label: 'Học phí & Gói học', icon: CreditCard }
     ]
   },
@@ -141,6 +144,7 @@ const ROLE_PORTAL_DEFINITIONS = {
       { id: 'classes_schedule', label: 'Lớp học, Lịch học & Phân công GV', icon: Calendar },
       { id: 'clustering', label: 'Xếp lớp Đầu vào & Phân cụm AI', icon: Sparkles },
       { id: 'escalations', label: 'Cảnh báo Cấp 3 & Họp 3 bên', icon: BarChart3 },
+      { id: 'outcomes', label: 'Đánh giá Hiệu quả Đào tạo', icon: TrendingUp },
       { id: 'analytics', label: 'Báo cáo Chất lượng', icon: BarChart3 }
     ]
   },
@@ -153,6 +157,7 @@ const ROLE_PORTAL_DEFINITIONS = {
     accentBadge: 'bg-purple-50 text-purple-800 border-purple-200',
     tabs: [
       { id: 'dashboard', label: 'Tổng quan & Báo cáo Liên Cơ sở', icon: Building2 },
+      { id: 'outcomes', label: 'Đánh giá Hiệu quả Đào tạo', icon: TrendingUp },
       { id: 'roadmap', label: 'Đồ thị Tri thức DAG 4 Tầng', icon: Network },
       { id: 'textbook-standard', label: '1. Sách Giáo Khoa Chuẩn', icon: BookOpen },
       { id: 'textbook-ingest', label: '2. Nạp Tài Liệu SGK', icon: BookOpenCheck },
@@ -344,19 +349,27 @@ export default function App() {
         // TeacherPortalView loads scoped live data; do not substitute a default class.
         setTeacherHeatmapData(null);
       } else if (activeRole === 'manager' || activeRole === 'director' || activeRole === 'admin') {
-        const [campusesRes, campusHm, usersRes] = await Promise.all([
+        const scopedCampusId = activeRole === 'manager' ? (userObj?.campusId || null) : null;
+        const [campusesRes, campusHm, usersRes, teachersRes, classesRes] = await Promise.all([
           userService.getCampuses().catch(() => []),
           practiceService.getCampusComparativeHeatmap(userObj?.campusId).catch(() => null),
-          userService.getUsers({ page: 1, pageSize: 50 }).catch(() => ({ items: [], totalCount: 0 }))
+          userService.getUsers({ page: 1, pageSize: 50 }).catch(() => ({ items: [], totalCount: 0 })),
+          userService
+            .getUsers({ role: 'TEACHER', page: 1, pageSize: 200, ...(scopedCampusId ? { campusId: scopedCampusId } : {}) })
+            .catch(() => ({ items: [], totalCount: 0 })),
+          practiceService.getClasses(scopedCampusId ? { campusId: scopedCampusId } : {}).catch(() => [])
         ]);
         const cList = Array.isArray(campusesRes) ? campusesRes : [];
         const uList = Array.isArray(usersRes?.items) ? usersRes.items : [];
-        setCampusesCount(cList.length);
-        setManagerPortalData(campusHm);
+        const tList = Array.isArray(teachersRes?.items) ? teachersRes.items : [];
+        const scopedTeachers = scopedCampusId
+          ? tList.filter((t) => !t.campusId || String(t.campusId) === String(scopedCampusId))
+          : tList;
+        const classList = Array.isArray(classesRes) ? classesRes : [];
+        setCampusesCount(activeRole === 'manager' ? 1 : cList.length);
+        setManagerPortalData(campusHm ? { ...campusHm, totalClasses: classList.length } : { totalClasses: classList.length });
         setTotalUsersCount(Number(usersRes?.totalCount ?? uList.length));
-        setTeachersCount(
-          uList.filter((u) => (u.roles || []).some((r) => String(r).toUpperCase().includes('TEACHER'))).length
-        );
+        setTeachersCount(scopedTeachers.length);
       }
     } catch (err) {
       console.warn('[App] Could not fetch role portal metrics:', err?.message);
@@ -897,6 +910,33 @@ export default function App() {
       (Array.isArray(currentUser?.roles) &&
         currentUser.roles.some((r) => String(r).toUpperCase().includes('DIRECTOR'))) ||
       String(currentUser?.email || '').toLowerCase().startsWith('director');
+
+    if (activeTab === 'outcomes' || activeTab === 'training_reports') {
+      if (isDirectorUser || role === 'admin') {
+        return (
+          <PostExamOutcomeReportPanel
+            currentUser={currentUser}
+            mode="director"
+          />
+        );
+      }
+      if (role === 'manager') {
+        return (
+          <PostExamOutcomeReportPanel
+            currentUser={currentUser}
+            mode="manager"
+            campusId={currentUser?.campusId || null}
+          />
+        );
+      }
+      if (role === 'student') {
+        return (
+          <StudentExamOutcomeCard
+            currentTargetScore={studentDashboard?.targetScore || currentUser?.targetScore || null}
+          />
+        );
+      }
+    }
 
     if (isDirectorUser && ['dashboard', 'analytics', 'teacher_heatmap', 'provision'].includes(activeTab)) {
       return (
