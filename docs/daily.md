@@ -11,6 +11,29 @@
 
 ---
 
+## [29/11/2026] - Triển Khai Phân Hệ Theo Dõi Kết Quả Thi Thật & Đánh Giá Hiệu Quả Đào Tạo + Chuẩn Hóa Học Thuật Trang Chủ
+
+- **Phân Hệ Theo Dõi Kết Quả Thi Thật & Đánh Giá Hiệu Quả Đào Tạo (Post-Exam Outcome Tracking — OS-01, BR-A -> BR-F)**:
+  - **Tầng Service & Kiểm tra hợp lệ (`src/utils/outcomeValidation.js`, `src/services/outcomeService.js`)**: Chuẩn hóa kiểm tra biên `0..1200`, chặn ngày thi ở tương lai, loại bỏ hoàn toàn các trường trúng tuyển đại học/ngành (OS-01) và chặn mạo danh bản chụp cố định (`BASELINE`, `COURSE_END`); áp dụng bảo vệ kép `BR-E` ẩn chỉ số tổng hợp khi cỡ mẫu `N < 5`.
+  - **Giao diện Học sinh (`src/components/modals/PostExamOutcomeModal.jsx`, `src/components/settings/StudentExamOutcomeCard.jsx`, `src/components/settings/AccountSettingsPage.jsx`, `src/components/layout/Sidebar.jsx`)**: Bổ sung mục **"Kết quả thi thật ĐGNL"** ngay dưới nhóm *Đánh giá* trên thanh bên (Sidebar) đồng thời tích hợp trong trang *Cài đặt tài khoản*; hiển thị bản chụp chỉ đọc (`BASELINE`, `COURSE_END`, mục tiêu), cho phép nộp/sửa điểm thi thật Đợt 1 & Đợt 2 kèm đối sánh trực quan 3 cột mốc và nhãn *"Dữ liệu tự khai"* (`BR-C`).
+  - **Giao diện Quản lý Cơ sở & Giám đốc Học thuật (`src/components/dashboard/PostExamOutcomeReportPanel.jsx`, `src/components/layout/Sidebar.jsx`, `src/App.jsx`, `src/config/roles.js`)**: Bổ sung tab **"Đánh giá Hiệu quả Đào tạo"** trực tiếp trên Sidebar của cả Manager và Director với 4 thẻ KPI (Mức tăng điểm TB, Tỷ lệ đạt mục tiêu, Độ khớp khoảng `+-1,96 SEM` tham khảo, Cỡ mẫu & Nguồn dữ liệu kèm số mẫu `n` và số bản ghi bị loại), bảng đối sánh liên cơ sở cho Giám đốc và cơ chế ẩn thống kê khi `N < 5`.
+- **Thu Gọn Chiều Cao Thẻ Mẫu Chẩn Đoán Hero Xuống Dưới 430px (`src/components/landing/PublicLandingPage.jsx`)**:
+  - **Đưa khoảng ước lượng lên cùng hàng với điểm số**: Chuyển chip `Khoảng 95%: 715–775 ⓘ` lên ngang hàng với `745 / 1200`, bỏ hàng chip bên dưới thang; chuyển đoạn văn giải thích dài dòng vào thuộc tính `title` (tooltip) khi rê chuột vào icon ⓘ.
+  - **Đơn giản hóa nhãn & tên 4 miền**: Rút gọn tiêu đề thành *"Mức độ nắm vững"*; rút gọn tên các miền thành *Ngôn ngữ*, *Toán – Logic*, *Khoa học tự nhiên*, *Khoa học xã hội* (chi tiết các môn đưa vào tooltip ngữ cảnh).
+  - **Tối ưu layout & khoảng cách**: Rút gọn lời khuyên AI thành 2 dòng súc tích, giảm padding thẻ xuống `p-5` (20px), giảm khoảng cách giữa các khối xuống `space-y-3`, giúp toàn bộ thẻ nằm gọn gàng 100% trong màn hình đầu (First Viewport) của laptop độ phân giải phổ thông 1366×768 và 1440×900 mà không bị cắt đáy.
+- **Tối Ưu Thứ Bậc Nút Bấm & Loại Bỏ Ký Hiệu Tia Sét ⚡ (`PublicHeader.jsx`, `PublicLandingPage.jsx`)**:
+  - Gỡ bỏ hoàn toàn icon tia sét (`Zap`) ở cả nút CTA chính Hero và nút Chẩn đoán trên Header, thay bằng ký hiệu điều hướng tinh tế (`ArrowRight`).
+  - Đổi nút *"Đăng ký"* trên Header sang dạng nút viền mỏng (`border border-blue-600 text-blue-600`), nhường toàn bộ tiêu điểm cho nút CTA chính *"Chẩn đoán 30 câu"*.
+  - Làm sạch nền phía sau thẻ, giảm độ đục của ảnh lớp học xuống 10% với bộ lọc mờ mịn màng để thẻ nổi bật sắc nét.
+- **Sửa Lỗi Đếm Dải Số Liệu Nền Tảng**:
+  - Khắc phục lỗi đếm nhầm 5 miền cha thành `5+ kỹ năng vi mô`; bổ sung hàm duyệt đệ quy lá kỹ năng hoặc chuẩn hóa hiển thị chính xác `1.877+` Kỹ năng vi mô cây DAG.
+  - Chuẩn hóa nhãn dải số: *"Câu hỏi gắn tham số IRT 2PL"*, *"Bộ đề mô phỏng cấu trúc V-ACT"*, *"2 Cơ sở đào tạo (Thủ Đức & Quận 10)"* với tone màu đồng nhất trang nhã.
+- **Kiểm Thử & Đóng Gói**:
+  - Toàn bộ **120/120 unit tests** tự động đều vượt qua (`node --test tests/*.test.js`).
+  - `npm run build` hoàn thành thành công, `0` lỗi.
+
+---
+
 ## [28/11/2026] - Đồng Bộ Phân Nhóm Học Tập Vi Mô & Ma Trận Lớp Học Đúng Môn Phụ Trách Của Giáo Viên (`TeacherDashboardView`, `ClassMicroGroupsModal`)
 
 - **Đồng Bộ Miền/Môn Lớp Học Trên Dashboard Giảng Viên ([`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx))**:
@@ -20,6 +43,18 @@
   - Cập nhật `practiceService.autoPartitionMicroGroups` gửi kèm `domainCode` lên Backend khi tự động xếp nhóm theo chuyên đề.
   - Cập nhật `ClassMicroGroupsModal` lọc `getClassHeatmap` theo `domainCode` của lớp, lưu bản đồ `skillDomainMap` từ cây kỹ năng/heatmap và lọc danh sách chuyên đề yếu trong `getResolvedWeakSkills` đúng theo miền của lớp.
 - **Kiểm Thử**: `node --test tests/*.test.js` pass **115/115**; `npm run build` hoàn thành trong **3.67s** (0 lỗi).
+
+---
+
+## [28/11/2026] - Hoàn Thiện Kéo-Thả Câu Hỏi Vào Gia Sư AI Trên Toàn Bộ Màn Hình Học Sinh
+
+- **Helper Kéo-Thả Dùng Chung (`src/utils/aiQuestionDrag.js`)**:
+  - Tạo hàm `makeQuestionDragProps()` chuẩn hóa payload `application/x-veval-question` và `text/plain` dùng thống nhất trên toàn bộ màn hình học tập và xem lại bài của học sinh.
+- **Phủ Kín Các Màn Hình Học Sinh (Trừ Phòng Thi Đang Làm Bài)**:
+  - Bổ sung kéo-thả câu hỏi sang khung chat AI tại `PlarNodeStudioPanel.jsx` (Pha P Khởi động & Pha A Luyện tập), `DiagnosticAssessmentPage.jsx`, `SubmissionHistoryView.jsx`, `AttemptAnswerReviewList.jsx`, `MistakeNotebookSM2View.jsx` (cả danh sách ngoài và trang đề bài trong sổ), `PrescriptionPracticeModal.jsx`, `StudentFoundationKnowledgeView.jsx`, `StudentCurriculumView.jsx`, `RoadmapLearningPage.jsx` và `CurriculumExplorerView.jsx`.
+- **Nâng Cấp Điểm Thả (`src/App.jsx`, `src/components/modals/AISocraticTutorModal.jsx`)**:
+  - Bổ sung `onDragOver` / `onDrop` trên nút nổi **Hỏi Gia sư AI** góc dưới phải để tự mở drawer và ghim câu hỏi ngay cả khi khung chat đang đóng; sửa `onDragLeave` trong `AISocraticTutorModal.jsx` chống nhấp nháy overlay khi rê qua phần tử con.
+- **Kiểm Thử**: `node --test tests/*.test.js` pass 100%; `npm run build` đạt 0 lỗi (`3.19s`).
 
 ---
 
@@ -3702,3 +3737,16 @@ Resolved the active frontend UPDATE.md conflict with upstream develop 47b7d27. P
 - Tinh giản `Sidebar.jsx` (icon trơn khi thu gọn, ẩn khi mở rộng), bỏ nền màu icon `AccountNavbar.jsx`, xóa footer toàn trang ở `App.jsx`, tự động thu gọn sidebar khi vào `exam-studio`/`textbook-studio`.
 - Tinh giản `CurriculumExplorerView.jsx` & `UnifiedNodeDetailView.jsx` (full-view không cuộn lồng, `borderRadius: 10px`, bỏ Bloom, tự mở Lý thuyết trọng tâm).
 - Cài đặt `mathlive`, tạo `VisualMathField.jsx`, chuyển `WordStyleFormulaCanvas.jsx` sang thanh công thức cố định WYSIWYG, fix regex chỉ số, tắt spellcheck, đồng bộ màu bàn phím MathLive & thêm nút đóng nổi (`vite build` pass).
+
+## [29/11/2026] Outcome Tracking - demo data & UI polish
+- Seeded 19 RealExamResults (CS1 + CS2) and 4 CohortOutcomeSummaries rows from real snapshots.
+- Redesigned Outcome pages (student card, modal, manager/director report); removed internal rule codes and disclaimer box.
+- Fixed course display name prefix, campus name mapping, sidebar Manager/Director counts, Director navbar term pill.
+- Verified: 31/31 xUnit, 120/120 frontend tests, clean builds.
+
+
+## [29/11/2026] Outcome Student-Level Drill-Down & Proof Verification
+- Added enriched `StudentResults` list and `PATCH /api/v1/outcome/real-exams/{id}/verify` endpoint in Practice Service.
+- Added searchable/filterable student outcome breakdown table, interactive course drill-down, and Student Outcome Detail Modal in `PostExamOutcomeReportPanel.jsx`.
+- Verified 31/31 xUnit tests and 121/121 frontend unit tests with 0 build warnings/errors.
+

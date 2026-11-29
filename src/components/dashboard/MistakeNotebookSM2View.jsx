@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import { Box, Button, Chip, Paper, Stack, Typography } from '@mui/material';
 import confetti from 'canvas-confetti';
 import {
@@ -493,7 +494,18 @@ export default function MistakeNotebookSM2View({
         {/* PURE WHITE 2-PAGE OPEN BOOK SPREAD */}
         <div className={`bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden grid grid-cols-1 lg:grid-cols-2 ${isBookFullscreen ? 'flex-1 min-h-0' : 'min-h-[600px]'}`}>
           {/* ==================== MẶT TRÁI (TRANG ĐỀ BÀI) ==================== */}
-          <div className="bg-white p-5 sm:p-6 border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col overflow-y-auto">
+          <div
+            {...makeQuestionDragProps({
+              questionId: activeBookItem.questionId,
+              skillId: activeBookItem.skillId,
+              skill: activeBookItem._skillName,
+              question: activeBookItem._content || '',
+              options: (activeBookItem._options || []).map((o) => `${o.key}. ${o.text || o.content || ''}`),
+              selectedWrong: activeBookItem._wrongOption || undefined,
+              correctOption: activeBookItem._correctOption || undefined,
+            })}
+            className="bg-white p-5 sm:p-6 border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col overflow-y-auto cursor-grab active:cursor-grabbing"
+          >
             {/* 1/4 TRANG ĐẦU TIÊN: ĐẦU MỤC CHƯƠNG, BÀI, DẠNG & CHẶNG */}
             <div className="pb-4 mb-4 border-b border-slate-200 space-y-1.5 min-h-[115px] flex flex-col justify-center">
               <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -893,7 +905,16 @@ export default function MistakeNotebookSM2View({
                 key={item.id || idx}
                 type="button"
                 onClick={() => setOpenMistakeId(item.id)}
-                className="group text-left bg-white rounded-2xl border border-slate-200 hover:border-blue-400 hover:shadow-md p-4 transition-all cursor-pointer flex flex-col justify-between gap-3"
+                {...makeQuestionDragProps({
+                  questionId: item.questionId,
+                  skillId: item.skillId,
+                  skill: item._skillName,
+                  question: item._content || '',
+                  options: (item._options || []).map((o) => `${o.key}. ${o.text || o.content || ''}`),
+                  selectedWrong: item._wrongOption || undefined,
+                  correctOption: item._correctOption || undefined,
+                })}
+                className="group text-left bg-white rounded-2xl border border-slate-200 hover:border-blue-400 hover:shadow-md p-4 transition-all cursor-grab active:cursor-grabbing flex flex-col justify-between gap-3"
               >
                 <div className="space-y-2">
                   {/* Top row: Stage # + Subject + Status */}

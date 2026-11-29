@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import {
@@ -783,7 +784,15 @@ export default function RoadmapLearningPage() {
                         </span>
                       </div>
 
-                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold text-slate-900">
+                      <div
+                        {...makeQuestionDragProps({
+                          skill: currentLesson?.lectureNotes?.block3_sample?.title || currentLesson?.title || 'Bài toán mẫu',
+                          question: currentLesson.lectureNotes.block3_sample.question || '',
+                          options: currentLesson.lectureNotes.block3_sample.options || [],
+                          correctOption: currentLesson.lectureNotes.block3_sample.correct || undefined,
+                        })}
+                        className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-bold text-slate-900 cursor-grab active:cursor-grabbing"
+                      >
                         <MathText text={currentLesson.lectureNotes.block3_sample.question} />
                       </div>
 
@@ -918,7 +927,18 @@ export default function RoadmapLearningPage() {
                   {currentLesson?.quiz?.length > 0 ? (
                     <div className="space-y-3.5">
                       {currentLesson.quiz.map((q, qIdx) => (
-                        <div key={q.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+                        <div
+                          key={q.id}
+                          {...makeQuestionDragProps({
+                            questionId: q.id,
+                            skill: currentLesson?.title || 'Bài tập củng cố',
+                            question: q.question || '',
+                            options: q.options || [],
+                            selectedWrong: quizSubmitted && quizAnswers[q.id] && !quizAnswers[q.id].startsWith(q.correct) ? quizAnswers[q.id] : undefined,
+                            correctOption: quizSubmitted ? q.correct : undefined,
+                          })}
+                          className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs cursor-grab active:cursor-grabbing"
+                        >
                           <div className="font-bold text-slate-900">
                             <span className="text-blue-600 mr-1.5 font-black">Câu {qIdx + 1}:</span>
                             <MathText text={q.question} />

@@ -464,7 +464,11 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
       slotProps={{
         paper: {
           onDragOver: (e) => { e.preventDefault(); setIsDragOver(true); },
-          onDragLeave: () => setIsDragOver(false),
+          onDragLeave: (e) => {
+            if (!e.currentTarget.contains(e.relatedTarget)) {
+              setIsDragOver(false);
+            }
+          },
           onDrop: handleDropQuestion,
           sx: {
             width: isHistoryOpen ? { xs: '100vw', md: '50vw' } : { xs: '100vw', md: '34vw' },

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useMemo } from 'react';
+import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import {
   ArrowLeft,
   ArrowRight,
@@ -498,7 +499,17 @@ export default function StudentCurriculumView({
                       </div>
                     )}
                     {sample ? (
-                      <div className="space-y-5">
+                      <div
+                        {...makeQuestionDragProps({
+                          questionId: sample.id || sample.questionId || null,
+                          skill: pattern?.name || 'Bài toán mẫu',
+                          question: sample.content || '',
+                          options: (Array.isArray(sample.options) ? sample.options : Object.values(sample.options || {})).map(
+                            (opt, i) => `${String.fromCharCode(65 + i)}. ${typeof opt === 'string' ? opt : opt?.content || ''}`
+                          ),
+                        })}
+                        className="space-y-5 cursor-grab active:cursor-grabbing"
+                      >
                         <h2 className="text-lg font-bold">Bài toán mẫu</h2>
                         <div className="student-study-content"><MathText text={sample.content} /></div>
                         <div className="grid gap-3 sm:grid-cols-2">

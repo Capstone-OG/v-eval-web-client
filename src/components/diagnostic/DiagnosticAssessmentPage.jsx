@@ -1,4 +1,5 @@
 import { ExamRoomBody, ExamRoomHeader, ExamSubmitConfirmation } from './ExamRoom';
+import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import { LinearProgress } from '@mui/material';
 import DiagnosticSkillOverviewCard from './DiagnosticSkillOverviewCard';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
@@ -1788,7 +1789,15 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                     return (
                       <div
                         key={q.id}
-                        className={`p-5 sm:p-6 rounded-2xl border transition-all space-y-4 ${q.isCorrect
+                        {...makeQuestionDragProps({
+                          questionId: q.id,
+                          skill: q.skill_name || q.domain_name || 'Đánh giá đầu vào',
+                          question: cleanVietnameseDiacritics(q.content || ''),
+                          options: (q.options || []).map((opt, idx) => `${['A', 'B', 'C', 'D'][idx] || idx + 1}. ${cleanVietnameseDiacritics(opt)}`),
+                          selectedWrong: !q.isCorrect && isSelected ? q.studentChoice : undefined,
+                          correctOption: q.correctChoice || undefined,
+                        })}
+                        className={`p-5 sm:p-6 rounded-2xl border transition-all space-y-4 cursor-grab active:cursor-grabbing ${q.isCorrect
                           ? 'bg-emerald-50/30 border-emerald-200'
                           : isSelected
                             ? 'bg-rose-50/30 border-rose-200'
@@ -2109,7 +2118,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                       <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/20 border border-blue-400/30 backdrop-blur-sm">
                         <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
                         <Target className="w-3.5 h-3.5 text-blue-300" />
-                        <span className="text-[11px] font-black uppercase tracking-widest text-blue-300">Flow 1 • Khảo Thí & Chẩn Đoán Năng Lực</span>
+                        <span className="text-[11px] font-black uppercase tracking-widest text-blue-300">Khảo Thí & Chẩn Đoán Năng Lực</span>
                       </div>
 
                       {/* Title */}
@@ -2879,7 +2888,15 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                 return (
                   <div
                     key={q.id}
-                    className={`p-5 sm:p-6 rounded-2xl border transition-all space-y-4 ${q.isCorrect
+                    {...makeQuestionDragProps({
+                      questionId: q.id,
+                      skill: q.skill_name || q.domain_name || 'Đánh giá đầu vào',
+                      question: cleanVietnameseDiacritics(q.content || ''),
+                      options: (q.options || []).map((opt, idx) => `${['A', 'B', 'C', 'D'][idx] || idx + 1}. ${cleanVietnameseDiacritics(opt)}`),
+                      selectedWrong: !q.isCorrect && isSelected ? q.studentChoice : undefined,
+                      correctOption: q.correctChoice || undefined,
+                    })}
+                    className={`p-5 sm:p-6 rounded-2xl border transition-all space-y-4 cursor-grab active:cursor-grabbing ${q.isCorrect
                       ? 'bg-emerald-50/30 border-emerald-200'
                       : isSelected
                         ? 'bg-rose-50/30 border-rose-200'
