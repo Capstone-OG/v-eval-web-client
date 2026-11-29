@@ -70,6 +70,16 @@ const formatStudentProficiency = (theta) => {
   return 'Cần bồi dưỡng';
 };
 
+const inferDomainCodeFromText = (rawText) => {
+  if (!rawText) return null;
+  const text = String(rawText).toLowerCase();
+  if (text.includes('dom_lang') || text.includes('ngôn ngữ') || text.includes('ngữ văn') || text.includes('tiếng anh') || text.includes('tiếng việt')) return 'DOM_LANG';
+  if (text.includes('dom_math') || text.includes('toán') || text.includes('logic') || text.includes('phân tích số liệu') || text.includes('định lượng')) return 'DOM_MATH';
+  if (text.includes('dom_nat_sci') || text.includes('khtn') || text.includes('tự nhiên') || text.includes('vật l') || text.includes('hóa học') || text.includes('hoá học') || text.includes('sinh học')) return 'DOM_NAT_SCI';
+  if (text.includes('dom_soc_sci') || text.includes('khxh') || text.includes('xã hội') || text.includes('lịch sử') || text.includes('địa l')) return 'DOM_SOC_SCI';
+  return null;
+};
+
 export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, initialView = 'heatmap' }) {
   // Navigation tabs inside Teacher Dashboard
   const [activeView, setActiveView] = useState(initialView || 'heatmap'); // 'heatmap' | 'warnings' | 'proctoring'
@@ -152,7 +162,17 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
         if (classes.length > 0) {
           setSelectedClassId((prev) => {
             const exists = classes.some((c) => c.id === prev);
-            return exists ? prev : (currentUser?.classId || classes[0].id);
+            const chosenId = exists ? prev : (currentUser?.classId || classes[0].id);
+            const chosenClass = classes.find((c) => c.id === chosenId);
+            const resolvedDom =
+              chosenClass?.focusDomain ||
+              chosenClass?.domainCode ||
+              inferDomainCodeFromText(chosenClass?.name) ||
+              inferDomainCodeFromText(currentUser?.specialty);
+            if (resolvedDom) {
+              setDomainFilter(resolvedDom);
+            }
+            return chosenId;
           });
         } else if (currentUser?.classId) {
           setSelectedClassId(currentUser.classId);
@@ -193,6 +213,18 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
       setLoadingHeatmap(false);
     }
   }, [selectedClassId, domainFilter, minMasteryFilter]);
+
+  useEffect(() => {
+    if (!selectedClassId || classesList.length === 0) return;
+    const currentClass = classesList.find((c) => (c.classId || c.id) === selectedClassId);
+    const resolvedDom =
+      currentClass?.focusDomain ||
+      currentClass?.domainCode ||
+      inferDomainCodeFromText(currentClass?.name) ||
+      inferDomainCodeFromText(currentUser?.specialty) ||
+      'ALL';
+    setDomainFilter(resolvedDom);
+  }, [selectedClassId, classesList, currentUser?.specialty]);
 
   useEffect(() => {
     loadHeatmap();
@@ -257,13 +289,19 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
   const handleOpenMicroGroups = (focusSkillName = null, focusSkillId = null, targetStudentIds = []) => {
     setIsAlertsModalOpen(false);
     const currentClass = classesList.find((c) => (c.classId || c.id) === selectedClassId);
+    const resolvedDomainCode =
+      currentClass?.focusDomain ||
+      currentClass?.domainCode ||
+      (domainFilter && domainFilter !== 'ALL' ? domainFilter : null);
     setMicroGroupClassContext({
       id: selectedClassId,
       classId: selectedClassId,
       name: currentClass?.name || heatmap?.className || 'Lớp phụ trách',
       code: currentClass?.code || `CLS-${selectedClassId?.slice(0, 8)}`,
+      domainCode: resolvedDomainCode,
+      focusDomain: resolvedDomainCode,
       totalStudents: heatmap?.totalStudents || (heatmap?.rows || []).length || 0,
-      assignedTeacher: currentClass?.assignedTeacher || 'Thầy/Cô phụ trách',
+      assignedTeacher: currentClass?.assignedTeacher || currentUser?.fullName || currentUser?.name || 'Thầy/Cô phụ trách',
       focusSkill: focusSkillName,
       focusSkillId: focusSkillId,
       targetStudentIds: targetStudentIds || []
@@ -731,6 +769,9 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
                   <span className="flex items-center gap-1 font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
                     <span className="w-2 h-2 rounded-full bg-emerald-500" /> ≥ 75% (Đã nắm chắc)
                   </span>
+                  <span className="flex items-center gap-1 font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
+                    <span className="w-2 h-2 rounded-full bg-slate-400" /> — (Chưa có dữ liệu)
+                  </span>
                 </div>
 
                 {columnViewMode === 'focus' && (
@@ -1075,10 +1116,12 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
 
                           {effectiveColumns.map((col) => {
                             const cell = cellMap.get(col.skillId);
-                            const plt = Number(cell?.plt ?? 0);
-                            const pct = Math.round(plt * 100);
-                            const cellStyle =
-                              plt < 0.5
+                            const hasData = cell !== undefined && cell !== null && cell.plt !== undefined && cell.plt !== null;
+                            const plt = hasData ? Number(cell.plt) : null;
+                            const pct = plt !== null ? Math.round(plt * 100) : null;
+                            const cellStyle = !hasData
+                              ? 'bg-slate-100 text-slate-500 border border-slate-200'
+                              : plt < 0.5
                                 ? 'bg-rose-100 text-rose-800 border border-rose-200 ring-1 ring-rose-500/10'
                                 : plt < 0.75
                                   ? 'bg-amber-100 text-amber-800 border border-amber-200'
@@ -1088,13 +1131,15 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
                               <td key={col.skillId} className="p-3 text-center">
                                 <span
                                   title={
-                                    cell?.lastUpdated
-                                      ? `Cập nhật: ${new Date(cell.lastUpdated).toLocaleString('vi-VN')} • Mức độ hiểu: ${pct}%`
-                                      : col.skillName
+                                    !hasData
+                                      ? `${col.skillName} • Chưa có dữ liệu làm bài ở chuyên đề này`
+                                      : cell?.lastUpdated
+                                        ? `Cập nhật: ${new Date(cell.lastUpdated).toLocaleString('vi-VN')} • Mức độ hiểu: ${pct}%`
+                                        : col.skillName
                                   }
                                   className={`inline-flex items-center justify-center min-w-[56px] px-2.5 py-1.5 rounded-xl font-black text-xs transition-transform hover:scale-105 cursor-default ${cellStyle}`}
                                 >
-                                  {pct}%
+                                  {hasData ? `${pct}%` : '—'}
                                 </span>
                               </td>
                             );

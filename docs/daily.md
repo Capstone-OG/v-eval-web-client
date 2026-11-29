@@ -1,5 +1,47 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [29/11/2026] - Thiết Kế Lại UI Lịch Sử Thi Thử V-ACT, Khử Trùng Lặp Đáp Án (232->116) & Chống Tràn Cụm Câu Hỏi (`MockExamHistoryTab`, `AttemptAnswerReviewList`)
+
+- **Giao Diện Mới Cho Tab Lịch Sử Thi Thử ([`MockExamHistoryTab.jsx`](../src/components/diagnostic/MockExamHistoryTab.jsx), [`StudentHistoryPage.jsx`](../src/components/diagnostic/StudentHistoryPage.jsx))**:
+  - Đồng bộ lịch sử làm bài từ cả `localStorage` và Backend (`getStudentDiagnosticHistory`, `mockExamService.getExams()`, `mockExamService.getResult()` qua `mergeMockHistoryRecords`), lọc theo trạng thái (`Tất cả / Đã công nhận / Chờ thẩm định`) kèm 4 KPI tóm tắt và thẻ danh sách có badge điểm `/1200`, độ chính xác, thời gian làm bài và trạng thái giám sát/thẩm định.
+  - Màn hình chi tiết bổ sung Hero Summary Banner (Điểm V-ACT, Số câu đúng, Thời gian làm, Giám sát rời màn hình, Ghi chú thẩm định của Giảng viên) và giữ đầy đủ siêu dữ liệu khi lưu tại [`practiceService.js`](../src/services/practiceService.js) & [`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx).
+- **Khử Trùng Lặp Đáp Án & Chống Tràn Ngang Khi Xem Lại ([`AttemptAnswerReviewList.jsx`](../src/components/common/AttemptAnswerReviewList.jsx), [`mockExam.js`](../src/utils/mockExam.js))**:
+  - Thêm `dedupeReviewQuestions` và `mapMockDetailAnswersToReview`: tự động loại bỏ các bản ghi câu hỏi trùng ID/số thứ tự (khắc phục lỗi hiển thị `232` câu thay vì `116` và lỗi nhãn cụm `Câu 1–4`, `Câu 4–7`).
+  - Thay hàng pill tràn ngang ngoài mép phải bằng nút `flex-wrap` + `whitespace-nowrap`, tách tiêu đề `Chuyên đề` khỏi nút **"Hỏi Gia sư AI"** để không đụng chữ, và hiển thị khối **Ngữ liệu đọc hiểu** (`passageContent`) trong từng câu xem lại.
+- **Kiểm Thử**: Mở rộng [`mockExam.test.js`](../tests/mockExam.test.js); `node --test tests/*.test.js` đạt **127/127 Passed**; `npm run build` hoàn tất trong **2.08s** (0 lỗi).
+
+---
+
+## [29/11/2026] - Sửa Lỗi Không Giữ Toàn Màn Hình, Khóa Viewport Không Cần Scroll & Hiện Ngay UI Sau Khi Thoát Lần 3 (`MockAssessmentPage`, `ExamRoom`, `DiagnosticAssessmentPage`)
+
+- **Hiện Ngay Màn Hình Khóa/Đã Thu Bài Ở Lần Vi Phạm Thứ 3 & Nộp Ngầm Lên BE ([`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx), [`mockExam.js`](../src/utils/mockExam.js))**:
+  - Bổ sung `buildLockedViolationResult`: ngay khi chạm lần rời màn hình `3/3`, `MockAssessmentPage` thoát fullscreen, tắt camera, đóng popup chờ và chuyển ngay sang màn hình UI xác nhận *"Đã khóa bài thi (Vi phạm 3/3) · Đã thu bài"* với nút **"Hoàn tất & Quay lại"** khả dụng tức thì, không bắt người dùng đứng đợi API `submit` ở popup màu hồng bị disable. Reset `lastViolation.current = 0` và `stopTitleBlink()` khi bấm quay lại toàn màn hình để không bị nuốt sự kiện thoát ở lần thứ 3 nếu thao tác dưới 1.5s, đồng thời kiểm tra lại `requestFullscreen()` thành công mới đóng cảnh báo.
+  - Request `mockExamService.submit` vẫn chạy ngầm đồng thời: khi BE trả kết quả (`totalScore`, `totalCorrect`, `UNDER_REVIEW`/`COMPLETED`), UI tự cập nhật điểm số thật và bảng xem lại đáp án; nếu lỗi mạng thì hiện nút **"Thử gửi lại"** ngay trên màn hình kết quả mà vẫn giữ bản nháp.
+
+- **Loại Bỏ Scroll Ngoài Viewport & Chống Che Chú Thích ([`ExamRoom.jsx`](../src/components/diagnostic/ExamRoom.jsx), [`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx), [`DiagnosticAssessmentPage.jsx`](../src/components/diagnostic/DiagnosticAssessmentPage.jsx))**:
+  - Thay chiều cao cứng `lg:h-[calc(100vh-61px)]` trong `ExamRoomBody` bằng `flex-1 min-h-0` (và `lg:overflow-hidden` trên portal phòng thi), giúp phần thân tự co giãn đúng phần chiều cao còn lại sau `ExamRoomHeader` ngay cả khi bật chế độ toàn màn hình có thêm padding trên đầu (`pt: 2.5`), xóa hoàn toàn thanh cuộn ngoài ý muốn làm cắt đáy thẻ bài thi.
+  - Gắn khung xem trước Camera giám sát (`cameraProctoringFooter`) gọn vào phần chân cột phải qua prop `sidebarFooter` của `ExamRoomBody` thay vì để `position: fixed` ở góc phải dưới che mất phần chú thích trạng thái (`Đang làm / Đã chọn / Phân vân / Chưa làm`).
+- **Render Phòng Thi Qua `createPortal` & Khóa Viewport Toàn Màn Hình ([`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx))**:
+  - Chuyển chế độ làm bài (`takingExam`) sang render qua `createPortal(..., document.body)` với `fixed inset-0 z-[200] h-screen w-screen overflow-y-auto` và khóa `document.body.style.overflow = 'hidden'`, tách hoàn toàn khỏi stacking context `z-10` của shell `App.jsx` để Sidebar, Navbar và nút nổi Gia sư AI (`z-40`) không còn nổi đè lên phòng thi hoặc khung Camera giám sát.
+- **Tránh Popup Quyền Camera Thoát Mất Fullscreen & Đồng Bộ `fullscreenchange` ([`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx), [`mockExam.js`](../src/utils/mockExam.js))**:
+  - Bổ sung `shouldPromptCameraBeforeFullscreen` kiểm tra quyền `camera`: nếu trình duyệt sắp bật popup xin quyền (`prompt`/`unknown`), yêu cầu quyền Camera trước khi bật `requestFullscreen()` để hộp thoại cấp quyền không đá trình duyệt thoát khỏi toàn màn hình ngay sau khi vừa bấm **"Bắt đầu làm bài"**.
+  - Bổ sung `isDocumentFullscreen` và lắng nghe `fullscreenchange` / `webkitfullscreenchange` / `mozfullscreenchange` / `MSFullscreenChange` liên tục trên toàn vòng đời component (không bị bỏ sót khi `busy === true`).
+  - Kiểm tra lại `isDocumentFullscreen()` ngay thời điểm vào phòng thi (`setSession`); nếu trình duyệt chưa ở chế độ toàn màn hình (do hết hạn user gesture sau khi cấp quyền camera), hiển thị hộp thoại xác nhận 1 chạm **"Vào phòng thi toàn màn hình"** (`z-[210]`, không tính lỗi vi phạm) để học sinh bật toàn màn hình chuẩn xác trước khi làm bài.
+- **Kiểm Thử**: Bổ sung test trong [`mockExam.test.js`](../tests/mockExam.test.js); `node --test tests/*.test.js` pass **123/123**; `npm run build` hoàn thành trong **1.63s** (0 lỗi).
+
+---
+
+## [29/11/2026] - Phân Biệt Ô Chưa Có Dữ Liệu Trên Heatmap (`—`) & Cảnh Báo Chênh Lệch Sĩ Số Nhóm Vi Mô (`TeacherDashboardView`, `ClassMicroGroupsModal`)
+
+- **Hiển Thị Trung Thực Ô Heatmap Chưa Học & Suy Luận Miền Từ Chuyên Môn ([`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx))**:
+  - Phân biệt rõ ô chưa có bản ghi điểm (`!hasData`) bằng ký hiệu trung tính `—` (màu xám `bg-slate-100 text-slate-500` kèm chú thích ở legend và tooltip *"Chưa có dữ liệu làm bài ở chuyên đề này"*) thay vì ép fallback thành `0%` màu đỏ.
+  - Bổ sung `inferDomainCodeFromText` fallback theo tên lớp và `currentUser?.specialty` khi lớp chưa có sẵn `focusDomain`/`domainCode`, giúp mọi tài khoản giảng viên tự lọc đúng môn khi vào Dashboard.
+- **Đồng Bộ Sĩ Số Lớp & Cảnh Báo Cập Nhật Sơ Đồ Bàn ([`ClassMicroGroupsModal.jsx`](../src/components/modals/ClassMicroGroupsModal.jsx))**:
+  - Hiển thị sĩ số lớp thực tế từ `classData.totalStudents` ở header modal và hiện cảnh báo rõ ràng khi số thành viên trong nhóm đã lưu khác sĩ số hiện tại của lớp (`placedStudentsCount !== totalStudents`), nhắc giảng viên bấm **"Tự Động Xếp Nhóm Theo Chuyên Đề"** để đồng bộ.
+- **Kiểm Thử**: `node --test tests/*.test.js` pass **115/115**; `npm run build` hoàn thành trong **4.03s** (0 lỗi).
+
+---
+
 ## [29/11/2026] - Triển Khai Phân Hệ Theo Dõi Kết Quả Thi Thật & Đánh Giá Hiệu Quả Đào Tạo + Chuẩn Hóa Học Thuật Trang Chủ
 
 - **Phân Hệ Theo Dõi Kết Quả Thi Thật & Đánh Giá Hiệu Quả Đào Tạo (Post-Exam Outcome Tracking — OS-01, BR-A -> BR-F)**:
@@ -20,6 +62,18 @@
 - **Kiểm Thử & Đóng Gói**:
   - Toàn bộ **120/120 unit tests** tự động đều vượt qua (`node --test tests/*.test.js`).
   - `npm run build` hoàn thành thành công, `0` lỗi.
+
+---
+
+## [28/11/2026] - Đồng Bộ Phân Nhóm Học Tập Vi Mô & Ma Trận Lớp Học Đúng Môn Phụ Trách Của Giáo Viên (`TeacherDashboardView`, `ClassMicroGroupsModal`)
+
+- **Đồng Bộ Miền/Môn Lớp Học Trên Dashboard Giảng Viên ([`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx))**:
+  - Tự động đồng bộ bộ lọc `domainFilter` theo `focusDomain`/`domainCode` của lớp đang chọn khi nạp lớp hoặc chuyển lớp, đảm bảo ma trận nhiệt và thẻ học sinh hiển thị đúng chuyên đề thuộc môn giảng dạy.
+  - Cập nhật `handleOpenMicroGroups` truyền kèm `domainCode`, `focusDomain` của lớp và họ tên giảng viên thực tế (`currentUser?.fullName || currentUser?.name`) sang modal xếp nhóm.
+- **Lọc Đúng Môn Khi Nạp & Tự Động Xếp Nhóm Vi Mô ([`ClassMicroGroupsModal.jsx`](../src/components/modals/ClassMicroGroupsModal.jsx), [`practiceService.js`](../src/services/practiceService.js))**:
+  - Cập nhật `practiceService.autoPartitionMicroGroups` gửi kèm `domainCode` lên Backend khi tự động xếp nhóm theo chuyên đề.
+  - Cập nhật `ClassMicroGroupsModal` lọc `getClassHeatmap` theo `domainCode` của lớp, lưu bản đồ `skillDomainMap` từ cây kỹ năng/heatmap và lọc danh sách chuyên đề yếu trong `getResolvedWeakSkills` đúng theo miền của lớp.
+- **Kiểm Thử**: `node --test tests/*.test.js` pass **115/115**; `npm run build` hoàn thành trong **3.67s** (0 lỗi).
 
 ---
 

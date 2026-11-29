@@ -1289,6 +1289,16 @@ export const practiceService = {
         weakSkills: record.weakSkills || [],
         skillBreakdowns: record.skillBreakdowns || [],
         ai_commentary: record.ai_commentary || '',
+        totalScore: record.totalScore ?? null,
+        totalCorrect: record.totalCorrect ?? null,
+        totalQuestions: record.totalQuestions ?? null,
+        totalTimeSpentSeconds: record.totalTimeSpentSeconds ?? null,
+        status: record.status || null,
+        isUnderReview: Boolean(record.isUnderReview),
+        tabDepartureCount: record.tabDepartureCount ?? null,
+        integrityStatus: record.integrityStatus || null,
+        mentorVerdict: record.mentorVerdict || null,
+        mentorNotes: record.mentorNotes || null,
         reviewedQuestions: record.reviewedQuestions || [],
         backendSynced: Boolean(record.backendSynced),
         backendSubmissionId: record.backendSubmissionId || null,
@@ -2004,6 +2014,7 @@ export const practiceService = {
     const resolvedClassId = ensureGuid(classId, FLOW5_DEFAULTS.CLASS_ID);
     const payload = {
       preferredGroupSize,
+      ...(options.domainCode ? { domainCode: options.domainCode } : {}),
       ...(options.focusSkillId ? { focusSkillId: options.focusSkillId } : {}),
       ...(options.focusSkillName ? { focusSkillName: options.focusSkillName } : {}),
       ...(Array.isArray(options.targetStudentIds) && options.targetStudentIds.length > 0

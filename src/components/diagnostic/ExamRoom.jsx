@@ -152,12 +152,13 @@ export function ExamRoomHeader({
       color="inherit"
       elevation={0}
       sx={{
+        flexShrink: 0,
         background: 'linear-gradient(90deg, #eff6ff 0%, #f8fafc 50%, #eef2ff 100%)',
         backdropFilter: 'blur(10px)',
         borderBottom: '1px solid #cbd5e1',
         boxShadow: '0 2px 10px rgba(15, 23, 42, 0.06)',
         zIndex: 40,
-        pt: isFullscreen ? 3.5 : 0,
+        pt: isFullscreen ? 2.5 : 0,
         transition: 'padding 0.2s ease'
       }}
     >
@@ -305,7 +306,8 @@ export function ExamRoomBody({
   handleSelectOption,
   handleToggleFlag,
   setCurrentIndex,
-  handlePromptSubmitExam
+  handlePromptSubmitExam,
+  sidebarFooter = null
 }) {
   const answeredCount = Object.keys(answers).length;
   const progressPct = questions.length > 0 ? Math.round((answeredCount / questions.length) * 100) : 0;
@@ -315,8 +317,8 @@ export function ExamRoomBody({
   );
 
   return (
-    <div className="flex-1 w-full bg-linear-to-br from-slate-200/85 via-blue-50/75 to-indigo-100/65">
-      <div className="w-full max-w-[1480px] mx-auto px-4 sm:px-6 py-4 lg:h-[calc(100vh-61px)] flex flex-col lg:flex-row items-stretch gap-4">
+    <div className="flex-1 min-h-0 flex flex-col w-full bg-linear-to-br from-slate-200/85 via-blue-50/75 to-indigo-100/65">
+      <div className="flex-1 min-h-0 w-full max-w-[1480px] mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row items-stretch gap-4">
         {/* Main Question Card — Fixed height with clear 3-zone separation */}
         <div className="flex-1 min-w-0 bg-slate-50/60 border border-slate-300 rounded-2xl shadow-lg shadow-slate-900/10 text-slate-900 flex flex-col overflow-hidden lg:h-full">
           {/* Zone 1: Top Metadata Bar */}
@@ -351,7 +353,7 @@ export function ExamRoomBody({
           </div>
 
           {/* Zone 2: Middle Scrollable Content Area */}
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-5 bg-slate-50/50">
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 bg-slate-50/50">
             {currentQ.passage_content ? (
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start h-full">
                 {/* Left Column: Reading Passage Context */}
@@ -586,6 +588,9 @@ export function ExamRoomBody({
               })}
             </div>
           </div>
+
+          {/* Optional Docked Sidebar Footer (e.g. Live Camera Proctoring Strip) */}
+          {sidebarFooter && <div className="shrink-0">{sidebarFooter}</div>}
 
           {/* Distinct Status Legend Footer */}
           <div className="shrink-0 px-4 py-3 border-t border-slate-200 bg-slate-100/95 grid grid-cols-2 gap-x-2 gap-y-1.5 text-[11px] font-medium text-slate-600">

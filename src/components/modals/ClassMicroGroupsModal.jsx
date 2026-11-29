@@ -41,6 +41,7 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
 
   // Từ điển ánh xạ dữ liệu thật từ Backend (Không hardcode)
   const [skillNameMap, setSkillNameMap] = useState(new Map());
+  const [skillDomainMap, setSkillDomainMap] = useState(new Map());
   const [studentInfoMap, setStudentInfoMap] = useState(new Map());
   const [nameFrequencyMap, setNameFrequencyMap] = useState(new Map());
   const [heatmapRows, setHeatmapRows] = useState([]);
@@ -207,17 +208,20 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
     const loadData = async () => {
       try {
         setLoading(true);
-        // Tải đồng thời: nhóm vi mô, ma trận nhiệt của lớp và cây kỹ năng từ Backend
+        const targetDomainCode = classData.domainCode || classData.focusDomain || null;
+
+        // Tải đồng thời: nhóm vi mô, ma trận nhiệt của lớp (lọc đúng miền phụ trách) và cây kỹ năng từ Backend
         const [groupsRes, heatmapRes, skillsTreeRes] = await Promise.allSettled([
           practiceService.getClassMicroGroups(classData.id),
-          practiceService.getClassHeatmap(classData.id),
+          practiceService.getClassHeatmap(classData.id, targetDomainCode ? { domainCode: targetDomainCode } : {}),
           contentService.getSkillsTree().catch(() => null)
         ]);
 
         if (!isMounted) return;
 
-        // 2. Xây dựng bản đồ tên kỹ năng từ heatmap và cây kỹ năng Content Service
+        // 2. Xây dựng bản đồ tên kỹ năng & miền từ heatmap và cây kỹ năng Content Service
         const nextSkillMap = new Map();
+        const nextSkillDomainMap = new Map();
 
         // Từ cây kỹ năng
         if (skillsTreeRes.status === 'fulfilled' && skillsTreeRes.value) {
@@ -225,8 +229,12 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
           tree.forEach((node) => {
             const id = node.skillId || node.SkillId || node.id;
             const name = node.name || node.Name || node.skillName;
+            const dom = node.domainCode || node.DomainCode || node.domainName || node.DomainName;
             if (id && name) {
               nextSkillMap.set(String(id).toLowerCase(), name);
+            }
+            if (id && dom) {
+              nextSkillDomainMap.set(String(id).toLowerCase(), String(dom));
             }
           });
         }
@@ -239,13 +247,18 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
           cols.forEach((col) => {
             const id = col.skillId || col.SkillId || col.id;
             const name = col.skillName || col.SkillName || col.name;
+            const dom = col.domainCode || col.DomainCode;
             if (id && name) {
               nextSkillMap.set(String(id).toLowerCase(), name);
+            }
+            if (id && dom) {
+              nextSkillDomainMap.set(String(id).toLowerCase(), String(dom));
             }
           });
         }
 
         setSkillNameMap(nextSkillMap);
+        setSkillDomainMap(nextSkillDomainMap);
 
         // 3. Xây dựng bản đồ học sinh (họ tên, điểm mastery) từ Heatmap rows
         const nextStudentMap = new Map();
@@ -396,7 +409,8 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
       if (validNames.length > 0) return Array.from(new Set(validNames));
     }
 
-    // 2. Tra cứu từ CommonWeakSkillIds
+    // 2. Tra cứu từ CommonWeakSkillIds (lọc đúng miền/môn của lớp nếu có)
+    const targetDomainCode = (classData?.domainCode || classData?.focusDomain || '').toUpperCase();
     const rawIds = Array.isArray(grp.commonWeakSkillIds) ? grp.commonWeakSkillIds : [];
     const resolved = [];
 
@@ -404,6 +418,10 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
       if (!item) continue;
       const str = String(item).trim();
       const lower = str.toLowerCase();
+      const itemDom = skillDomainMap.get(lower);
+      if (targetDomainCode && itemDom && itemDom.toUpperCase() !== targetDomainCode) {
+        continue;
+      }
       if (skillNameMap.has(lower)) {
         resolved.push(skillNameMap.get(lower));
       } else if (!isRawGuid(str)) {
@@ -427,11 +445,13 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
     try {
       setLoading(true);
 
+      const targetDomainCode = classData.domainCode || classData.focusDomain || null;
       let nextGroups = [];
       if (classData.focusSkill) {
-        // Ưu tiên gọi Backend API kèm focusSkill parameters
+        // Ưu tiên gọi Backend API kèm focusSkill & domainCode parameters
         try {
           const res = await practiceService.autoPartitionMicroGroups(classData.id, targetGroupSize, {
+            domainCode: targetDomainCode,
             focusSkillId: classData.focusSkillId,
             focusSkillName: classData.focusSkill,
             targetStudentIds: classData.targetStudentIds
@@ -466,7 +486,11 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
           );
         }
       } else {
-        const res = await practiceService.autoPartitionMicroGroups(classData.id, targetGroupSize);
+        const res = await practiceService.autoPartitionMicroGroups(
+          classData.id,
+          targetGroupSize,
+          targetDomainCode ? { domainCode: targetDomainCode } : {}
+        );
         nextGroups = Array.isArray(res?.groups) ? res.groups : (Array.isArray(res) ? res : []);
       }
 
@@ -658,7 +682,13 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
 
   if (!isOpen || !classData) return null;
 
-  const totalStudents = groups.reduce((acc, g) => acc + (g.memberCount || (g.members ? g.members.length : 0)), 0) || (classData.totalStudents || 0);
+  const placedStudentsCount = groups.reduce((acc, g) => acc + (g.memberCount || (g.members ? g.members.length : 0)), 0);
+  const totalStudents = classData.totalStudents || placedStudentsCount || 0;
+  const hasRosterMismatch =
+    !classData.focusSkill &&
+    groups.length > 0 &&
+    classData.totalStudents > 0 &&
+    placedStudentsCount !== classData.totalStudents;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/70 backdrop-blur-md animate-fade-in overflow-y-auto">
@@ -817,6 +847,18 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
             </button>
           </div>
         </div>
+
+        {/* Roster Mismatch Alert */}
+        {hasRosterMismatch && (
+          <div className="mx-6 mt-4 p-3.5 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-xs font-bold flex items-center justify-between gap-3 shadow-2xs">
+            <div className="flex items-center gap-2.5">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                Sơ đồ nhóm hiện đang lưu <strong>{placedStudentsCount}/{totalStudents}</strong> học sinh của lớp. Bấm <strong>&quot;Tự Động Xếp Nhóm Theo Chuyên Đề&quot;</strong> để cập nhật đủ sĩ số và chuyên đề mới nhất.
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Success Alert */}
         {successNotice && (
