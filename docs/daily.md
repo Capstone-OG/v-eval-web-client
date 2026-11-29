@@ -1,7 +1,10 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
-## [29/11/2026] - Sửa Lỗi Không Giữ Toàn Màn Hình Khi Vào Làm Bài Thi Thử V-ACT (`MockAssessmentPage`)
+## [29/11/2026] - Sửa Lỗi Không Giữ Toàn Màn Hình & Khóa Viewport Không Cần Scroll Trong Phòng Thi V-ACT (`MockAssessmentPage`, `ExamRoom`, `DiagnosticAssessmentPage`)
 
+- **Loại Bỏ Scroll Ngoài Viewport & Chống Che Chú Thích ([`ExamRoom.jsx`](../src/components/diagnostic/ExamRoom.jsx), [`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx), [`DiagnosticAssessmentPage.jsx`](../src/components/diagnostic/DiagnosticAssessmentPage.jsx))**:
+  - Thay chiều cao cứng `lg:h-[calc(100vh-61px)]` trong `ExamRoomBody` bằng `flex-1 min-h-0` (và `lg:overflow-hidden` trên portal phòng thi), giúp phần thân tự co giãn đúng phần chiều cao còn lại sau `ExamRoomHeader` ngay cả khi bật chế độ toàn màn hình có thêm padding trên đầu (`pt: 2.5`), xóa hoàn toàn thanh cuộn ngoài ý muốn làm cắt đáy thẻ bài thi.
+  - Gắn khung xem trước Camera giám sát (`cameraProctoringFooter`) gọn vào phần chân cột phải qua prop `sidebarFooter` của `ExamRoomBody` thay vì để `position: fixed` ở góc phải dưới che mất phần chú thích trạng thái (`Đang làm / Đã chọn / Phân vân / Chưa làm`).
 - **Render Phòng Thi Qua `createPortal` & Khóa Viewport Toàn Màn Hình ([`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx))**:
   - Chuyển chế độ làm bài (`takingExam`) sang render qua `createPortal(..., document.body)` với `fixed inset-0 z-[200] h-screen w-screen overflow-y-auto` và khóa `document.body.style.overflow = 'hidden'`, tách hoàn toàn khỏi stacking context `z-10` của shell `App.jsx` để Sidebar, Navbar và nút nổi Gia sư AI (`z-40`) không còn nổi đè lên phòng thi hoặc khung Camera giám sát.
 - **Tránh Popup Quyền Camera Thoát Mất Fullscreen & Đồng Bộ `fullscreenchange` ([`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx), [`mockExam.js`](../src/utils/mockExam.js))**:

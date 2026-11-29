@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Alert, Box, Chip, Paper, Stack, Typography } from '@mui/material';
+import { Box, Paper, Typography } from '@mui/material';
 import { Camera, CheckCircle2, FileCheck2, LoaderCircle, RefreshCw, ShieldAlert } from 'lucide-react';
 import { mockExamService } from '../../services/mockExamService';
 import { practiceService } from '../../services/practiceService';
@@ -435,8 +435,43 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
 
   const button = 'rounded-xl px-4 py-2.5 text-sm font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
   const showEntryGate = Boolean(needsFullscreenEntry && !showViolation && !resumePrompt);
+  const cameraProctoringFooter = (
+    <div className="px-3.5 py-2.5 border-t border-slate-200 bg-white/95 flex items-center gap-2.5">
+      {cameraStatus === 'active' && (
+        <div className="w-16 h-11 rounded-lg overflow-hidden border border-emerald-500 bg-slate-900 shrink-0 shadow-xs">
+          <video ref={videoRef} autoPlay muted playsInline className="w-full h-full object-cover" />
+        </div>
+      )}
+      <div className="min-w-0 flex-1 flex items-center gap-2">
+        <span
+          className={`w-2 h-2 rounded-full shrink-0 ${
+            cameraStatus === 'active'
+              ? 'bg-emerald-500 animate-pulse'
+              : cameraStatus === 'denied'
+              ? 'bg-amber-500'
+              : 'bg-slate-400'
+          }`}
+        />
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold text-slate-800 truncate flex items-center gap-1">
+            <Camera className="w-3 h-3 shrink-0 text-slate-500" />
+            <span>
+              {cameraStatus === 'active'
+                ? `Camera bật (${snapshotCount} ảnh)`
+                : cameraStatus === 'denied'
+                ? 'Camera chưa cấp quyền'
+                : 'Đang kết nối camera...'}
+            </span>
+          </p>
+          <p className="text-[10px] text-slate-500 truncate">
+            Giám sát phòng thi tự động
+          </p>
+        </div>
+      </div>
+    </div>
+  );
   const pageContent = (
-    <div className={`flex min-h-screen flex-col bg-[#F4F7FC] font-sans text-slate-900 selection:bg-blue-600 selection:text-white ${takingExam ? 'fixed inset-0 z-[200] h-screen w-screen overflow-y-auto' : 'rounded-3xl'}`}>
+    <div className={`flex min-h-screen flex-col bg-[#F4F7FC] font-sans text-slate-900 selection:bg-blue-600 selection:text-white ${takingExam ? 'fixed inset-0 z-[200] h-screen w-screen overflow-y-auto lg:overflow-hidden' : 'rounded-3xl'}`}>
       {takingExam && <ExamRoomHeader examData={{ title: session.examTitle }} questionCount={roomQuestions.length} timeRemaining={remaining} isFullscreen={isFullscreen} tabSwitchCount={tabSwitchCount} requestFullScreenMode={requestFullscreen} handlePromptSubmitExam={() => setConfirmSubmit(true)} />}
       {error && <div role="alert" className="mx-5 mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}{takingExam && <button type="button" disabled={busy} onClick={submit} className="ml-3 font-bold underline">Thử gửi lại</button>}</div>}
       {!studentId ? <p>Vui lòng đăng nhập tài khoản học sinh để thi thử.</p> : result ? <div className="mx-auto w-full max-w-5xl space-y-6 p-5 sm:p-8">
@@ -473,30 +508,9 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
         {busy ? <p role="status" className="flex items-center justify-center gap-2 py-12 text-slate-500"><LoaderCircle className="h-5 w-5 animate-spin" />Đang tải…</p> : !exams.length ? <p className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">Chưa có đề thi thử được xuất bản. Vui lòng quay lại sau.</p> : <div className="grid gap-4 sm:grid-cols-2">{exams.map((exam) => <article key={exam.examId} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5"><FileCheck2 className="h-7 w-7 text-blue-600" /><h3 className="font-extrabold">{exam.title}</h3><p className="text-sm text-slate-500">{exam.totalQuestions} câu · {exam.durationMinutes} phút</p><button type="button" disabled={busy} onClick={() => start(exam)} className={`${button} bg-blue-600 text-white hover:bg-blue-700`}>Bắt đầu làm bài</button></article>)}</div>}
       </div> : <>
         <fieldset disabled={busy || tabSwitchCount >= 3 || remaining === 0} className="contents">
-          <ExamRoomBody currentQ={question} currentIndex={index} questions={roomQuestions} answers={answers} flagged={flagged} timeSpentPerQ={timeSpent} handleSelectOption={selectOption} handleToggleFlag={toggleFlag} setCurrentIndex={visit} handlePromptSubmitExam={() => setConfirmSubmit(true)} />
+          <ExamRoomBody currentQ={question} currentIndex={index} questions={roomQuestions} answers={answers} flagged={flagged} timeSpentPerQ={timeSpent} handleSelectOption={selectOption} handleToggleFlag={toggleFlag} setCurrentIndex={visit} handlePromptSubmitExam={() => setConfirmSubmit(true)} sidebarFooter={cameraProctoringFooter} />
         </fieldset>
-        {busy && <p role="status" className="pb-5 text-center text-sm font-bold text-blue-600">Đang nộp bài và nhận kết quả…</p>}
-        {/* Camera Proctoring Live Indicator & Preview */}
-        <Box sx={{ position: 'fixed', bottom: 16, right: 16, zIndex: 45, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 1 }}>
-          {cameraStatus === 'active' && (
-            <Paper elevation={4} sx={{ overflow: 'hidden', borderRadius: 2.5, border: '2px solid #10b981', width: 148, height: 108, bgcolor: '#0f172a' }}>
-              <video ref={videoRef} autoPlay muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            </Paper>
-          )}
-          <Chip
-            icon={<Camera size={14} />}
-            size="small"
-            color={cameraStatus === 'active' ? 'success' : cameraStatus === 'denied' ? 'warning' : 'default'}
-            label={
-              cameraStatus === 'active'
-                ? `Camera giám sát: BẬT (${snapshotCount} ảnh)`
-                : cameraStatus === 'denied'
-                ? 'Camera chưa được cấp quyền'
-                : 'Đang kết nối camera...'
-            }
-            sx={{ fontWeight: 700, boxShadow: 2 }}
-          />
-        </Box>
+        {busy && <p role="status" className="pb-3 text-center text-sm font-bold text-blue-600">Đang nộp bài và nhận kết quả…</p>}
       </>}
       {confirmSubmit && takingExam && <ExamSubmitConfirmation title="Xác Nhận Nộp Bài Thi Thử?" answers={answers} questions={roomQuestions} busy={busy} onCancel={() => setConfirmSubmit(false)} onSubmit={submit} />}
       {takingExam && (showViolation || resumePrompt || needsFullscreenEntry) && <div className="fixed inset-0 z-[210] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-md">
