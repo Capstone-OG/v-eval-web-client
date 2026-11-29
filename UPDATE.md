@@ -1,7 +1,9 @@
 # CẬP NHẬT TIẾN ĐỘ - V-EVAL WEB CLIENT
 
-## [28/11/2026] - Đồng Bộ Tự Động Xếp Nhóm Vi Mô & Ma Trận Lớp Đúng Môn Phụ Trách Của Giáo Viên
+## [29/11/2026] - Phân Biệt Ô Heatmap Chưa Có Dữ Liệu (`—`) & Cảnh Báo Chênh Lệch Sĩ Số Nhóm Vi Mô
 
-- **Dashboard Giảng Viên (`src/components/dashboard/TeacherDashboardView.jsx`)**: Tự động đồng bộ `domainFilter` theo `focusDomain` của lớp đang chọn; truyền `domainCode`, `focusDomain` và họ tên giảng viên thật sang modal xếp nhóm học tập.
-- **Modal Chia Nhóm Vi Mô (`src/components/modals/ClassMicroGroupsModal.jsx`, `src/services/practiceService.js`)**: Truyền `domainCode` khi gọi `autoPartitionMicroGroups` và `getClassHeatmap`; bổ sung `skillDomainMap` lọc danh sách chuyên đề yếu đúng môn/miền phụ trách của lớp.
-- **Kiểm thử**: `node --test tests/*.test.js` pass **115/115**; `npm run build` đạt 0 lỗi (`3.67s`).
+- **Dashboard Giảng Viên ([TeacherDashboardView.jsx](./src/components/dashboard/TeacherDashboardView.jsx))**:
+  - Phân biệt ô chưa có dữ liệu làm bài (`—` xám trung tính) với điểm `0%` thật; bổ sung `inferDomainCodeFromText` fallback theo `currentUser?.specialty` / tên lớp để mọi tài khoản giảng viên tự lọc đúng môn.
+- **Modal Chia Nhóm Vi Mô ([ClassMicroGroupsModal.jsx](./src/components/modals/ClassMicroGroupsModal.jsx))**:
+  - Hiển thị sĩ số lớp thực tế (`classData.totalStudents`) và banner nhắc cập nhật khi tổng thành viên sơ đồ nhóm lưu cũ khác sĩ số lớp hiện tại.
+- **Kiểm thử**: `node --test tests/*.test.js` đạt **115/115 Passed**; `npm run build` đạt **0 lỗi (4.03s)**.

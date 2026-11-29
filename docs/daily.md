@@ -1,5 +1,16 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [29/11/2026] - Phân Biệt Ô Chưa Có Dữ Liệu Trên Heatmap (`—`) & Cảnh Báo Chênh Lệch Sĩ Số Nhóm Vi Mô (`TeacherDashboardView`, `ClassMicroGroupsModal`)
+
+- **Hiển Thị Trung Thực Ô Heatmap Chưa Học & Suy Luận Miền Từ Chuyên Môn ([`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx))**:
+  - Phân biệt rõ ô chưa có bản ghi điểm (`!hasData`) bằng ký hiệu trung tính `—` (màu xám `bg-slate-100 text-slate-500` kèm chú thích ở legend và tooltip *"Chưa có dữ liệu làm bài ở chuyên đề này"*) thay vì ép fallback thành `0%` màu đỏ.
+  - Bổ sung `inferDomainCodeFromText` fallback theo tên lớp và `currentUser?.specialty` khi lớp chưa có sẵn `focusDomain`/`domainCode`, giúp mọi tài khoản giảng viên tự lọc đúng môn khi vào Dashboard.
+- **Đồng Bộ Sĩ Số Lớp & Cảnh Báo Cập Nhật Sơ Đồ Bàn ([`ClassMicroGroupsModal.jsx`](../src/components/modals/ClassMicroGroupsModal.jsx))**:
+  - Hiển thị sĩ số lớp thực tế từ `classData.totalStudents` ở header modal và hiện cảnh báo rõ ràng khi số thành viên trong nhóm đã lưu khác sĩ số hiện tại của lớp (`placedStudentsCount !== totalStudents`), nhắc giảng viên bấm **"Tự Động Xếp Nhóm Theo Chuyên Đề"** để đồng bộ.
+- **Kiểm Thử**: `node --test tests/*.test.js` pass **115/115**; `npm run build` hoàn thành trong **4.03s** (0 lỗi).
+
+---
+
 ## [28/11/2026] - Đồng Bộ Phân Nhóm Học Tập Vi Mô & Ma Trận Lớp Học Đúng Môn Phụ Trách Của Giáo Viên (`TeacherDashboardView`, `ClassMicroGroupsModal`)
 
 - **Đồng Bộ Miền/Môn Lớp Học Trên Dashboard Giảng Viên ([`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx))**:

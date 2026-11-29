@@ -682,7 +682,13 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
 
   if (!isOpen || !classData) return null;
 
-  const totalStudents = groups.reduce((acc, g) => acc + (g.memberCount || (g.members ? g.members.length : 0)), 0) || (classData.totalStudents || 0);
+  const placedStudentsCount = groups.reduce((acc, g) => acc + (g.memberCount || (g.members ? g.members.length : 0)), 0);
+  const totalStudents = classData.totalStudents || placedStudentsCount || 0;
+  const hasRosterMismatch =
+    !classData.focusSkill &&
+    groups.length > 0 &&
+    classData.totalStudents > 0 &&
+    placedStudentsCount !== classData.totalStudents;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/70 backdrop-blur-md animate-fade-in overflow-y-auto">
@@ -841,6 +847,18 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
             </button>
           </div>
         </div>
+
+        {/* Roster Mismatch Alert */}
+        {hasRosterMismatch && (
+          <div className="mx-6 mt-4 p-3.5 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-xs font-bold flex items-center justify-between gap-3 shadow-2xs">
+            <div className="flex items-center gap-2.5">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                Sơ đồ nhóm hiện đang lưu <strong>{placedStudentsCount}/{totalStudents}</strong> học sinh của lớp. Bấm <strong>&quot;Tự Động Xếp Nhóm Theo Chuyên Đề&quot;</strong> để cập nhật đủ sĩ số và chuyên đề mới nhất.
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Success Alert */}
         {successNotice && (
