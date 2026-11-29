@@ -10,6 +10,7 @@ import {
 import { Bot, CheckCircle2, HelpCircle, XCircle } from 'lucide-react';
 import MathText from './MathText';
 import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
+import { dedupeReviewQuestions } from '../../utils/mockExam';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -41,7 +42,7 @@ export default function AttemptAnswerReviewList({
 
   const normalizedQuestions = useMemo(
     () =>
-      (Array.isArray(questions) ? questions : []).map((q, idx) => {
+      dedupeReviewQuestions(questions).map((q, idx) => {
         const chosen = String(q.studentChoice || q.selectedOption || q.chosen || '').trim().toUpperCase();
         const correct = String(q.correctChoice || q.correctOption || q.correct || '').trim().toUpperCase();
         const isCorrect =
@@ -55,6 +56,8 @@ export default function AttemptAnswerReviewList({
           number: q.question_number || q.questionOrder || q.number || idx + 1,
           content: q.content || q.question || 'Chưa có nội dung câu hỏi.',
           skillName: q.skillName || q.skill_name || '',
+          passageTitle: q.passageTitle || q.passage_title || '',
+          passageContent: q.passageContent || q.passage_content || '',
           options,
           chosen,
           correct,
@@ -141,25 +144,35 @@ export default function AttemptAnswerReviewList({
 
       {/* 7-Question Range Chunk Switcher */}
       {chunks.length > 1 && (
-        <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 3, bgcolor: 'background.default' }}>
-          <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', display: 'block', mb: 1 }}>
-            Chọn cụm câu hỏi để xem nhanh (mỗi cụm {chunkSize} câu):
-          </Typography>
-          <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
-            {chunks.map((c) => (
-              <Button
-                key={c.index}
-                size="small"
-                variant={safeChunkIndex === c.index ? 'contained' : 'outlined'}
-                color={safeChunkIndex === c.index ? 'primary' : 'inherit'}
-                onClick={() => setChunkIndex(c.index)}
-                sx={{ minWidth: 'auto', px: 1.5, py: 0.5, fontSize: '0.75rem', borderRadius: 2 }}
-              >
-                {c.label}
-              </Button>
-            ))}
-          </Stack>
-        </Paper>
+        <div className="w-full min-w-0 rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-600">
+              Chọn cụm câu hỏi để xem nhanh (mỗi cụm {chunkSize} câu):
+            </span>
+            <span className="text-[11px] font-bold text-slate-500">
+              Cụm {safeChunkIndex + 1}/{chunks.length}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5 w-full min-w-0">
+            {chunks.map((c) => {
+              const active = safeChunkIndex === c.index;
+              return (
+                <button
+                  key={c.index}
+                  type="button"
+                  onClick={() => setChunkIndex(c.index)}
+                  className={`whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50'
+                  }`}
+                >
+                  {c.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       {/* Question Cards for Current Chunk */}
@@ -192,27 +205,29 @@ export default function AttemptAnswerReviewList({
             }}
           >
             <Stack spacing={1.5}>
-              <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
-                <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
-                  <Chip
-                    size="small"
-                    label={`Câu ${q.number}`}
-                    color={q.isCorrect ? 'success' : q.isUnanswered ? 'default' : 'error'}
-                    sx={{ fontWeight: 800 }}
-                  />
-                  {q.isCorrect ? (
-                    <Chip icon={<CheckCircle2 size={14} />} size="small" label="Trả lời đúng" color="success" variant="outlined" />
-                  ) : q.isUnanswered ? (
-                    <Chip icon={<HelpCircle size={14} />} size="small" label="Chưa chọn đáp án" variant="outlined" />
-                  ) : (
-                    <Chip icon={<XCircle size={14} />} size="small" label="Trả lời sai" color="error" variant="outlined" />
-                  )}
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Chip
+                      size="small"
+                      label={`Câu ${q.number}`}
+                      color={q.isCorrect ? 'success' : q.isUnanswered ? 'default' : 'error'}
+                      sx={{ fontWeight: 800 }}
+                    />
+                    {q.isCorrect ? (
+                      <Chip icon={<CheckCircle2 size={14} />} size="small" label="Trả lời đúng" color="success" variant="outlined" />
+                    ) : q.isUnanswered ? (
+                      <Chip icon={<HelpCircle size={14} />} size="small" label="Chưa chọn đáp án" variant="outlined" />
+                    ) : (
+                      <Chip icon={<XCircle size={14} />} size="small" label="Trả lời sai" color="error" variant="outlined" />
+                    )}
+                  </div>
                   {q.skillName && (
-                    <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                      {q.skillName}
-                    </Typography>
+                    <p className="text-xs font-semibold text-slate-500 leading-snug break-words">
+                      Chuyên đề: <span className="text-slate-700">{q.skillName}</span>
+                    </p>
                   )}
-                </Stack>
+                </div>
 
                 {allowAiTutor && onAskAiTutor && (
                   <Button
@@ -220,6 +235,7 @@ export default function AttemptAnswerReviewList({
                     variant="outlined"
                     color="secondary"
                     startIcon={<Bot size={14} />}
+                    sx={{ flexShrink: 0, alignSelf: { xs: 'flex-start', sm: 'center' }, whiteSpace: 'nowrap' }}
                     onClick={() =>
                       onAskAiTutor({
                         question: q.content,
@@ -233,7 +249,27 @@ export default function AttemptAnswerReviewList({
                     Hỏi Gia sư AI
                   </Button>
                 )}
-              </Stack>
+              </div>
+
+              {q.passageContent && (
+                <Box
+                  sx={{
+                    p: 1.5,
+                    borderRadius: 2,
+                    bgcolor: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    maxHeight: 190,
+                    overflowY: 'auto',
+                  }}
+                >
+                  <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', display: 'block', mb: 0.5, textTransform: 'uppercase' }}>
+                    {q.passageTitle || 'Ngữ liệu đọc hiểu'}
+                  </Typography>
+                  <Box sx={{ fontSize: '0.82rem', color: 'text.secondary', lineHeight: 1.6 }}>
+                    <MathText text={q.passageContent} />
+                  </Box>
+                </Box>
+              )}
 
               <Box sx={{ fontSize: '0.92rem', fontWeight: 600, color: 'text.primary', lineHeight: 1.65 }}>
                 <MathText text={q.content} />

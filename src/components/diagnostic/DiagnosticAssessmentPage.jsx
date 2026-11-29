@@ -1498,7 +1498,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
     <div
       className={`${
         isTakingExam
-          ? 'fixed inset-0 z-[200] w-screen h-screen overflow-y-auto bg-white'
+          ? 'fixed inset-0 z-[200] w-screen h-screen overflow-y-auto lg:overflow-hidden bg-white'
           : `${historyOnly ? 'min-w-0' : 'min-h-screen'} ${isEmbedded ? 'bg-transparent' : 'bg-[#F4F7FC]'}`
       } text-slate-900 flex flex-col font-sans selection:bg-blue-600 selection:text-white`}
     >

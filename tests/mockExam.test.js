@@ -1,7 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMockExamService } from '../src/services/mockExamService.js';
-import { mockExamAnswers, mockExamDraftKey } from '../src/utils/mockExam.js';
+import {
+  buildLockedViolationResult,
+  dedupeReviewQuestions,
+  isDocumentFullscreen,
+  mapMockDetailAnswersToReview,
+  mergeMockHistoryRecords,
+  mockExamAnswers,
+  mockExamDraftKey,
+  shouldPromptCameraBeforeFullscreen
+} from '../src/utils/mockExam.js';
 
 test('only published full mock exams are offered', async () => {
   const calls = [];
@@ -66,4 +75,126 @@ test('drafts are separated by student account', () => {
 test('API failure is propagated without replacing it with a demo exam', async () => {
   const service = createMockExamService({ get: async () => { throw new Error('Network error'); } });
   await assert.rejects(service.getExams(), /Network error/);
+});
+
+test('isDocumentFullscreen detects standard and vendor-prefixed fullscreen elements', () => {
+  assert.equal(isDocumentFullscreen(null), false);
+  assert.equal(isDocumentFullscreen({}), false);
+  assert.equal(isDocumentFullscreen({ fullscreenElement: {} }), true);
+  assert.equal(isDocumentFullscreen({ webkitFullscreenElement: {} }), true);
+  assert.equal(isDocumentFullscreen({ mozFullScreenElement: {} }), true);
+  assert.equal(isDocumentFullscreen({ msFullscreenElement: {} }), true);
+});
+
+test('shouldPromptCameraBeforeFullscreen prompts first only when camera permission is undecided or unavailable', async () => {
+  assert.equal(await shouldPromptCameraBeforeFullscreen(null), true);
+  assert.equal(await shouldPromptCameraBeforeFullscreen({}), true);
+  assert.equal(
+    await shouldPromptCameraBeforeFullscreen({ permissions: { query: async () => ({ state: 'prompt' }) } }),
+    true
+  );
+  assert.equal(
+    await shouldPromptCameraBeforeFullscreen({ permissions: { query: async () => ({ state: 'granted' }) } }),
+    false
+  );
+  assert.equal(
+    await shouldPromptCameraBeforeFullscreen({ permissions: { query: async () => ({ state: 'denied' }) } }),
+    false
+  );
+  assert.equal(
+    await shouldPromptCameraBeforeFullscreen({ permissions: { query: async () => { throw new Error('unsupported'); } } }),
+    true
+  );
+});
+
+test('buildLockedViolationResult creates immediate provisional UI state for background submission', () => {
+  const session = {
+    studentId: 'student-a',
+    submissionId: 'sub-1',
+    examTitle: 'Đề thi thử V-ACT 2025',
+    questions: [{ questionId: 'q1' }, { questionId: 'q2' }, { questionId: 'q3' }]
+  };
+  const provisional = buildLockedViolationResult(session, { q1: 'A', q3: 'C' }, { q1: 45, q2: 80 });
+  assert.equal(provisional.studentId, 'student-a');
+  assert.equal(provisional.submissionId, 'sub-1');
+  assert.equal(provisional.status, 'UNDER_REVIEW');
+  assert.equal(provisional.isUnderReview, true);
+  assert.equal(provisional.pendingServerSync, true);
+  assert.equal(provisional.lockedByViolation, true);
+  assert.equal(provisional.totalQuestions, 3);
+  assert.equal(provisional.answeredCount, 2);
+  assert.equal(provisional.totalTimeSpentSeconds, 125);
+});
+
+test('dedupeReviewQuestions removes duplicate question IDs and keeps answered items', () => {
+  const deduped = dedupeReviewQuestions([
+    { id: 'q2', question_number: 2, content: 'Câu 2', studentChoice: '' },
+    { id: 'q1', question_number: 1, content: 'Câu 1', studentChoice: '' },
+    { id: 'q1', question_number: 1, content: 'Câu 1', studentChoice: 'B', explanation: 'Vì...' },
+    { id: 'q2', question_number: 2, content: 'Câu 2', studentChoice: '' }
+  ]);
+  assert.equal(deduped.length, 2);
+  assert.equal(deduped[0].id, 'q1');
+  assert.equal(deduped[0].studentChoice, 'B');
+  assert.equal(deduped[1].id, 'q2');
+});
+
+test('mapMockDetailAnswersToReview maps passage fields and deduplicates backend rows', () => {
+  const mapped = mapMockDetailAnswersToReview({
+    answers: [
+      { questionId: 'q1', questionOrder: 1, selectedOption: '', isCorrect: false, content: 'Q1' },
+      { questionId: 'q1', questionOrder: 1, selectedOption: 'A', isCorrect: true, content: 'Q1', passageTitle: 'Bài đọc', passageContent: 'Ngữ liệu' }
+    ]
+  });
+  assert.equal(mapped.length, 1);
+  assert.equal(mapped[0].studentChoice, 'A');
+  assert.equal(mapped[0].passageTitle, 'Bài đọc');
+  assert.equal(mapped[0].passageContent, 'Ngữ liệu');
+});
+
+test('mergeMockHistoryRecords combines local and backend attempts without duplicates and resolves titles', () => {
+  const merged = mergeMockHistoryRecords(
+    [
+      {
+        id: 'sub-1',
+        examId: 'exam-2022',
+        examType: 'MOCK_EXAM',
+        title: 'Đề thi thử V-ACT',
+        totalScore: 540,
+        totalCorrect: 54,
+        totalQuestions: 116,
+        completedAt: '2026-11-29T10:00:00Z',
+        reviewedQuestions: [
+          { id: 'q1', question_number: 1, studentChoice: 'A' },
+          { id: 'q1', question_number: 1, studentChoice: '' }
+        ]
+      }
+    ],
+    [
+      {
+        submissionId: 'sub-1',
+        examId: 'exam-2022',
+        examType: 'MOCK_EXAM',
+        status: 'UNDER_REVIEW',
+        totalScore: 540,
+        totalCorrect: 54,
+        totalQuestions: 116,
+        totalTimeSpentSeconds: 900,
+        completedAt: '2026-11-29T10:00:00Z'
+      },
+      {
+        submissionId: 'sub-in-progress',
+        examId: 'exam-2025',
+        examType: 'MOCK_EXAM',
+        status: 'IN_PROGRESS'
+      }
+    ],
+    [{ examId: 'exam-2022', title: 'Đề Thi Thử V-ACT (Bộ Đề 2022)' }]
+  );
+
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].title, 'Đề Thi Thử V-ACT (Bộ Đề 2022)');
+  assert.equal(merged[0].isUnderReview, true);
+  assert.equal(merged[0].totalTimeSpentSeconds, 900);
+  assert.equal(merged[0].reviewedQuestions.length, 1);
 });
