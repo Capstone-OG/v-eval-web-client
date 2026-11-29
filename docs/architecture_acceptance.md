@@ -3956,3 +3956,27 @@ Resolved the active frontend UPDATE.md conflict with upstream develop 47b7d27. P
 - **Role-Scoped Roadmap Approval Tabs (`RoadmapApprovalStudioView.jsx`)**: Scoped status tabs and queue counts strictly by `mode` (`teacher`, `manager`, `director`) so Academic Managers only see `Chờ Quản lý cơ sở duyệt`, `Đã chuyển Giám đốc (Ngoại lệ)`, and `Đã kích hoạt` without exposing internal teacher drafts (`DRAFT_PENDING_TEACHER`).
 - **Tier-3 Early Warning & Tripartite Counseling Separation (`EarlyWarningsMentorPanel.jsx`)**: Added `mode="manager"` and `campusStudentIds` scoping so Academic Managers only view Tier-3 (`RED`) alerts belonging to their assigned campus and can directly trigger `"Lập Lịch Họp 3 Bên"` (`openCounselingModal`), while preserving the full Tier 1–3 and escalation workflow for Teachers (`mode="teacher"`).
 - **Verification**: `node --test tests/*.test.js` passed 115/115 tests.
+
+## [29/11/2026] Academic Integrity & Real Metric Synchronization for Public Landing Workspace Acceptance
+- **Verified Database Metrics Synchronization (`PublicLandingPage.jsx`)**: Aligned landing metrics directly with live Supabase database entities (`6,368` IRT 2PL calibrated questions, `1,877` DAG micro-skills, `26` official 120-question V-ACT mock exams, and `2` active brick-and-mortar training campuses across Thủ Đức and Quận 10, TP.HCM). Extirpated all unverified marketing figures (`45,000+ students`, `94.8%`, `3.2 million interactions`).
+- **OS-01 Scope Compliance (Admission Probability Eradication)**: Completely removed the unauthorized "Admission Probability NV1 - 82%" widget. Replaced with standardized V-ACT score prediction (e.g. 945/1200) accompanied by 95% Standard Error of Measurement (SEM) confidence intervals (`[915 - 975]`), explicitly designated as an illustrative example of the 2PL psychometric estimation model.
+- **4-Role Ecosystem Matrix (`#roles`)**: Replaced the fabricated testimonial section with an academic 4-role breakdown showcasing distinct workflows for Students, Parents, Teachers, and Academic Campus Managers.
+- **Academic & Legal Integrity Standards (`PublicFooter.jsx`, `PublicHeader.jsx`)**: Replaced false compliance labels with truthful system security attributes ("Phân quyền RBAC 4 vai trò, bảo mật HTTPS"). Removed third-party tool references ("Azota") in favor of "Phòng thi thử trực tuyến có giám sát". Corrected the Item Response Theory designation from 3PL to the active 2PL model. Explicitly attributed the project to "Đồ án tốt nghiệp Kỹ thuật Phần mềm (FA26SE090), Trường Đại học FPT TP.HCM (GVHD: ThS. Nguyễn Trọng Tài)" with an autonomous research disclaimer disavowing formal institutional affiliation with VNU-HCM.
+- **Verification**: Verified 115/115 unit tests pass (`pass 115, fail 0`).
+
+## [29/11/2026] Post-Exam Outcome Tracking & Multi-Stakeholder Training Effectiveness UI Acceptance
+- **OS-01 & BR-A..BR-F Client Architecture (`outcomeValidation.js`, `outcomeService.js`)**: Enforces strict payload sanitization (blocking admission fields and immutable snapshot overrides), integer `0..1200` score validation, non-future exam dates, and client-side defense-in-depth k-anonymity suppression whenever cohort sample size `N < 5`.
+- **Student Self-Reported Outcome Flow (`PostExamOutcomeModal.jsx`, `StudentExamOutcomeCard.jsx`, `AccountSettingsPage.jsx`)**: Displays read-only locked `BASELINE` and `COURSE_END` snapshots, handles duplicate-phase conflict switching (`409` -> edit mode), and renders the 3-milestone comparison card (`Baseline -> Course-End Forecast -> Official Score`) with explicit `"Dữ liệu tự khai"` attribution.
+- **Academic Manager & Director Analytics (`PostExamOutcomeReportPanel.jsx`, `App.jsx`, `roles.js`)**: Delivers campus-isolated reports for Academic Managers and cross-campus comparisons for Academic Directors, displaying sample sizes (`n`), exclusion counts, and methodological disclaimers (`+-1.96 SEM` non-causal observation).
+- **Verification**: `npm run build` succeeded with 0 errors; `node --test tests/*.test.js` passed **120/120** unit tests.
+
+## Post-Exam Outcome Tracking - Demo Data & UI Polish (29/11/2026)
+- Outcome data lives in `v_eval_outcome.RealExamResults`; cohort metrics are computed on the fly with a minimum sample of 5 students per group.
+- UI no longer exposes internal spec codes; course names are normalized (`Học phí` -> `Khóa`) in both backend DTOs and frontend utils.
+- Manager scope: sidebar shows the assigned campus with campus-scoped teacher and class counts; Director sees system-wide totals.
+
+
+## Student-Level Outcome Breakdown & Verification (29/11/2026)
+- `GetCampusOutcomeReportAsync` and `GetSystemOutcomeReportAsync` return `StudentResults` enriched with student identity metadata and course codes while enforcing campus isolation for Academic Managers.
+- `VerifyRealExamResultAsync` allows Academic Managers (within campus scope) and Academic Directors to verify or unverify attached score reports.
+

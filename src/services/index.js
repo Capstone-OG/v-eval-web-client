@@ -10,3 +10,4 @@ export { practiceService } from './practiceService';
 export { paymentService } from './paymentService';
 export { aiService } from './aiService';
 export { userService } from './userService';
+export { outcomeService } from './outcomeService';

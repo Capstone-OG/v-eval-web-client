@@ -1,7 +1,7 @@
 import BrandLogo from '../common/BrandLogo';
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Search, Zap, ArrowRight, User } from 'lucide-react';
+import { Search, ArrowRight, User } from 'lucide-react';
 import { authService } from '../../services/authService';
 
 export default function PublicHeader({
@@ -28,7 +28,7 @@ export default function PublicHeader({
     { id: 'hero', label: 'Giới thiệu' },
     { id: 'tech-grid', label: 'Lộ trình & AI' },
     { id: 'process-steps', label: '4 Bước học' },
-    { id: 'testimonials', label: 'Bảng xếp hạng' },
+    { id: 'roles', label: 'Dành cho ai' },
   ];
 
   return (
@@ -109,24 +109,24 @@ export default function PublicHeader({
             <>
               <button
                 onClick={() => onOpenLogin && onOpenLogin('login')}
-                className="hidden sm:inline-block px-3.5 sm:px-4 py-2 rounded-full border border-slate-300 text-slate-800 font-extrabold text-xs hover:bg-slate-100 hover:text-slate-950 transition-all duration-200 cursor-pointer"
+                className="hidden sm:inline-block px-3.5 sm:px-4 py-2 rounded-full text-slate-700 hover:text-blue-600 font-extrabold text-xs transition-colors cursor-pointer"
               >
                 Đăng nhập
               </button>
 
               <button
                 onClick={() => (onOpenRegister ? onOpenRegister() : onOpenLogin && onOpenLogin('register'))}
-                className="inline-block px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-md shadow-blue-500/20 hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer"
+                className="inline-block px-4 py-2 rounded-full border border-blue-600 text-blue-600 hover:bg-blue-50/70 font-extrabold text-xs hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer"
               >
                 Đăng ký
               </button>
 
               <button
                 onClick={onOpenDiagnostic}
-                className="flex items-center gap-1.5 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-extrabold text-xs shadow-lg shadow-blue-500/20 hover:scale-105 active:scale-95 transition-all duration-200 shrink-0 cursor-pointer"
+                className="flex items-center gap-1.5 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs shadow-md shadow-blue-500/25 hover:scale-105 active:scale-95 transition-all duration-200 shrink-0 cursor-pointer"
               >
-                <span>Thi thử 30 câu</span>
-                <Zap className="w-3.5 h-3.5 text-[#FACC15] fill-[#FACC15]" />
+                <span>Chẩn đoán 30 câu</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </>
           )}

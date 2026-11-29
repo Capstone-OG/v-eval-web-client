@@ -2118,7 +2118,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                       <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/20 border border-blue-400/30 backdrop-blur-sm">
                         <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
                         <Target className="w-3.5 h-3.5 text-blue-300" />
-                        <span className="text-[11px] font-black uppercase tracking-widest text-blue-300">Flow 1 • Khảo Thí & Chẩn Đoán Năng Lực</span>
+                        <span className="text-[11px] font-black uppercase tracking-widest text-blue-300">Khảo Thí & Chẩn Đoán Năng Lực</span>
                       </div>
 
                       {/* Title */}

@@ -427,7 +427,12 @@ export default function AccountNavbar({
             >
               <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 shrink-0" />
               <span className="font-semibold text-slate-700 whitespace-nowrap">
-                {String(upcomingExam.name || '').replace(/\s*\(\d{4}\)/, '')}
+                {(() => {
+                  const base = String(upcomingExam.name || '').replace(/\s*\(\d{4}\)/, '');
+                  return role === 'director' || role === 'admin'
+                    ? base.replace(/\s*\(Cơ sở[^)]*\)/i, '')
+                    : base;
+                })()}
               </span>
               <span className="text-slate-300">·</span>
               <span className="font-bold text-indigo-600 whitespace-nowrap">
