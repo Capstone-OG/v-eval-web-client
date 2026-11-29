@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { BookOpen, ClipboardCheck, FileCheck2, History, ArrowLeft, Brain } from 'lucide-react';
+import { BookOpen, ClipboardCheck, FileCheck2, ArrowLeft, Brain } from 'lucide-react';
 import DiagnosticAssessmentPage from './DiagnosticAssessmentPage';
+import MockExamHistoryTab from './MockExamHistoryTab';
 import MistakeNotebookSM2View from '../dashboard/MistakeNotebookSM2View';
 import AttemptAnswerReviewList from '../common/AttemptAnswerReviewList';
 import { practiceService } from '../../services/practiceService';
@@ -16,13 +17,17 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
   const [category, setCategory] = useState('diagnostic');
   const [selected, setSelected] = useState(null);
   const [diagnosticDetailOpen, setDiagnosticDetailOpen] = useState(false);
-  const detailOpen = category === 'diagnostic' ? diagnosticDetailOpen : Boolean(selected);
+  const [mockDetailOpen, setMockDetailOpen] = useState(false);
+  const detailOpen =
+    category === 'diagnostic'
+      ? diagnosticDetailOpen
+      : category === 'mock'
+      ? mockDetailOpen
+      : Boolean(selected);
   const owner = currentUser?.userId || currentUser?.id || currentUser?.studentId;
   const allLocal = practiceService.getSubmissionHistory();
   const localPractice = allLocal.filter((item) =>
     (!item.studentId || item.studentId === owner) && ['ZPD_QUIZ', 'TOPIC_QUIZ'].includes(item.examType));
-  const localMocks = allLocal.filter((item) =>
-    (!item.studentId || item.studentId === owner) && item.examType === 'MOCK_EXAM');
 
   const categoryMeta = {
     diagnostic: {
@@ -149,33 +154,13 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
           </li>)}
         </ul> : <p className="rounded-2xl bg-emerald-50/50 border border-emerald-100 p-5 text-sm text-slate-500">Chưa có bài luyện tập được lưu trên trình duyệt này.</p>}
       </div>}
-      {category === 'mock' && <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
-        <div>
-          <h2 className="font-black text-slate-900 tracking-tight">Lịch sử Thi thử V-ACT</h2>
-          <p className="mt-1 text-sm text-slate-500">Tổng hợp các lần thi thử 120 câu có giám sát bạn đã hoàn thành.</p>
-        </div>
-        {selected ? <>
-          <button type="button" onClick={() => setSelected(null)} className="flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"><ArrowLeft className="h-4 w-4" />Quay lại danh sách</button>
-          <h3 className="font-bold text-slate-900">{selected.title || 'Đề thi thử V-ACT'}</h3>
-          <p className="text-xs text-slate-500">{selected.ai_commentary}</p>
-          <AttemptAnswerReviewList
-            questions={selected.reviewedQuestions || []}
-            chunkSize={7}
-            onAskAiTutor={onOpenAiTutorWithContext}
-            allowAiTutor
-          />
-        </> : localMocks.length ? <ul className="divide-y divide-slate-100">
-          {localMocks.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-            <div>
-              <p className="font-bold text-slate-800">{item.title || 'Đề thi thử V-ACT'}</p>
-              <p className="mt-1 text-xs text-slate-500">{item.completedAt ? new Date(item.completedAt).toLocaleString('vi-VN') : ''} • {item.ai_commentary || ''}</p>
-            </div>
-            <button type="button" onClick={() => setSelected(item)} className="rounded-xl bg-violet-50 px-4 py-2 text-xs font-bold text-violet-700 border border-violet-200 hover:bg-violet-100 transition-colors cursor-pointer">Xem bài làm</button>
-          </li>)}
-        </ul> : <div className="rounded-2xl bg-violet-50/50 border border-violet-100 p-6 text-center text-sm text-slate-500">
-          Bạn chưa hoàn thành đề thi thử V-ACT nào. Hãy vào mục <strong>Kiểm tra &amp; Thi thử ➔ Thi thử V-ACT</strong> để thi thử 120 câu chuẩn ĐHQG-HCM!
-        </div>}
-      </div>}
+      {category === 'mock' && (
+        <MockExamHistoryTab
+          currentUser={currentUser}
+          onOpenAiTutorWithContext={onOpenAiTutorWithContext}
+          onDetailChange={setMockDetailOpen}
+        />
+      )}
       {category === 'mistakes' && (
         <MistakeNotebookSM2View
           currentUser={currentUser}

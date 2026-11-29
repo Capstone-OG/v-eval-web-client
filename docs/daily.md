@@ -1,5 +1,17 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [29/11/2026] - Thiết Kế Lại UI Lịch Sử Thi Thử V-ACT, Khử Trùng Lặp Đáp Án (232->116) & Chống Tràn Cụm Câu Hỏi (`MockExamHistoryTab`, `AttemptAnswerReviewList`)
+
+- **Giao Diện Mới Cho Tab Lịch Sử Thi Thử ([`MockExamHistoryTab.jsx`](../src/components/diagnostic/MockExamHistoryTab.jsx), [`StudentHistoryPage.jsx`](../src/components/diagnostic/StudentHistoryPage.jsx))**:
+  - Đồng bộ lịch sử làm bài từ cả `localStorage` và Backend (`getStudentDiagnosticHistory`, `mockExamService.getExams()`, `mockExamService.getResult()` qua `mergeMockHistoryRecords`), lọc theo trạng thái (`Tất cả / Đã công nhận / Chờ thẩm định`) kèm 4 KPI tóm tắt và thẻ danh sách có badge điểm `/1200`, độ chính xác, thời gian làm bài và trạng thái giám sát/thẩm định.
+  - Màn hình chi tiết bổ sung Hero Summary Banner (Điểm V-ACT, Số câu đúng, Thời gian làm, Giám sát rời màn hình, Ghi chú thẩm định của Giảng viên) và giữ đầy đủ siêu dữ liệu khi lưu tại [`practiceService.js`](../src/services/practiceService.js) & [`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx).
+- **Khử Trùng Lặp Đáp Án & Chống Tràn Ngang Khi Xem Lại ([`AttemptAnswerReviewList.jsx`](../src/components/common/AttemptAnswerReviewList.jsx), [`mockExam.js`](../src/utils/mockExam.js))**:
+  - Thêm `dedupeReviewQuestions` và `mapMockDetailAnswersToReview`: tự động loại bỏ các bản ghi câu hỏi trùng ID/số thứ tự (khắc phục lỗi hiển thị `232` câu thay vì `116` và lỗi nhãn cụm `Câu 1–4`, `Câu 4–7`).
+  - Thay hàng pill tràn ngang ngoài mép phải bằng nút `flex-wrap` + `whitespace-nowrap`, tách tiêu đề `Chuyên đề` khỏi nút **"Hỏi Gia sư AI"** để không đụng chữ, và hiển thị khối **Ngữ liệu đọc hiểu** (`passageContent`) trong từng câu xem lại.
+- **Kiểm Thử**: Mở rộng [`mockExam.test.js`](../tests/mockExam.test.js); `node --test tests/*.test.js` đạt **127/127 Passed**; `npm run build` hoàn tất trong **2.08s** (0 lỗi).
+
+---
+
 ## [29/11/2026] - Sửa Lỗi Không Giữ Toàn Màn Hình, Khóa Viewport Không Cần Scroll & Hiện Ngay UI Sau Khi Thoát Lần 3 (`MockAssessmentPage`, `ExamRoom`, `DiagnosticAssessmentPage`)
 
 - **Hiện Ngay Màn Hình Khóa/Đã Thu Bài Ở Lần Vi Phạm Thứ 3 & Nộp Ngầm Lên BE ([`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx), [`mockExam.js`](../src/utils/mockExam.js))**:

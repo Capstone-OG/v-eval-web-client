@@ -6,7 +6,9 @@ import { mockExamService } from '../../services/mockExamService';
 import { practiceService } from '../../services/practiceService';
 import {
   buildLockedViolationResult,
+  dedupeReviewQuestions,
   isDocumentFullscreen,
+  mapMockDetailAnswersToReview,
   mockExamAnswers,
   mockExamDraftKey,
   shouldPromptCameraBeforeFullscreen
@@ -326,40 +328,30 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
 
     // Nạp chi tiết đáp án đầy đủ (từ BE GetMockExamDetail hoặc ghép với session.questions) để xem lại theo cụm 7 câu & lưu lịch sử
     let enrichedAnswers = [];
+    let resolvedDetail = null;
     try {
-      const detail = await mockExamService.getResult(data.submissionId);
-      const ansList = Array.isArray(detail?.answers) ? detail.answers : [];
-      const qMap = new Map((session?.questions || []).map((q) => [String(q.questionId), q]));
-      enrichedAnswers = ansList.map((a, idx) => {
-        const srcQ = qMap.get(String(a.questionId));
-        return {
-          id: a.questionId,
-          question_number: a.questionOrder || idx + 1,
-          content: a.content || srcQ?.content || '',
-          skillName: a.skillName || srcQ?.skillName || '',
-          options: Array.isArray(a.options) && a.options.length > 0 ? a.options : (srcQ?.options || []),
-          studentChoice: a.selectedOption || answers[a.questionId] || '',
-          correctChoice: a.correctOption || '',
-          isCorrect: Boolean(a.isCorrect),
-          explanation: a.explanation || '',
-        };
-      });
+      resolvedDetail = await mockExamService.getResult(data.submissionId);
+      enrichedAnswers = mapMockDetailAnswersToReview(resolvedDetail, session?.questions || [], answers);
     } catch {
       const submitAnsMap = new Map((Array.isArray(data.answers) ? data.answers : []).map((a) => [String(a.questionId), a]));
-      enrichedAnswers = (session?.questions || []).map((q, idx) => {
-        const matched = submitAnsMap.get(String(q.questionId));
-        return {
-          id: q.questionId,
-          question_number: idx + 1,
-          content: q.content || '',
-          skillName: q.skillName || '',
-          options: q.options || [],
-          studentChoice: answers[q.questionId] || matched?.selectedOption || '',
-          correctChoice: matched?.correctOption || '',
-          isCorrect: Boolean(matched?.isCorrect),
-          explanation: '',
-        };
-      });
+      enrichedAnswers = dedupeReviewQuestions(
+        (session?.questions || []).map((q, idx) => {
+          const matched = submitAnsMap.get(String(q.questionId));
+          return {
+            id: q.questionId,
+            question_number: q.questionOrder || idx + 1,
+            content: q.content || '',
+            skillName: q.skillName || '',
+            passageTitle: q.passageTitle || '',
+            passageContent: q.passageContent || '',
+            options: q.options || [],
+            studentChoice: answers[q.questionId] || matched?.selectedOption || '',
+            correctChoice: matched?.correctOption || '',
+            isCorrect: Boolean(matched?.isCorrect),
+            explanation: '',
+          };
+        })
+      );
     }
     setReviewQuestions(enrichedAnswers);
 
@@ -367,12 +359,20 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
       practiceService.saveSubmissionToHistory({
         id: data.submissionId,
         studentId,
+        examId: session?.examId || resolvedDetail?.examId || null,
         examType: 'MOCK_EXAM',
         title: session?.examTitle || 'Đề thi thử V-ACT',
-        completedAt: new Date().toISOString(),
+        completedAt: resolvedDetail?.completedAt || new Date().toISOString(),
         totalScore: data.totalScore,
         totalCorrect: data.totalCorrect,
         totalQuestions: data.totalQuestions,
+        totalTimeSpentSeconds: data.totalTimeSpentSeconds ?? resolvedDetail?.totalTimeSpentSeconds ?? 0,
+        status: data.status || resolvedDetail?.status || 'COMPLETED',
+        isUnderReview: Boolean(data.isUnderReview || data.status === 'UNDER_REVIEW'),
+        tabDepartureCount: resolvedDetail?.tabDepartureCount ?? data.tabDepartureCount ?? tabSwitchCount,
+        integrityStatus: resolvedDetail?.integrityStatus || data.integrityStatus || null,
+        mentorVerdict: resolvedDetail?.mentorVerdict || data.mentorVerdict || null,
+        mentorNotes: resolvedDetail?.mentorNotes || data.mentorNotes || null,
         ai_commentary: `Đạt ${data.totalScore} điểm (${data.totalCorrect}/${data.totalQuestions} câu đúng)`,
         reviewedQuestions: enrichedAnswers,
       });

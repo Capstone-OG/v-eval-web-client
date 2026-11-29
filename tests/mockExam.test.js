@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { createMockExamService } from '../src/services/mockExamService.js';
 import {
   buildLockedViolationResult,
+  dedupeReviewQuestions,
   isDocumentFullscreen,
+  mapMockDetailAnswersToReview,
+  mergeMockHistoryRecords,
   mockExamAnswers,
   mockExamDraftKey,
   shouldPromptCameraBeforeFullscreen
@@ -121,4 +124,77 @@ test('buildLockedViolationResult creates immediate provisional UI state for back
   assert.equal(provisional.totalQuestions, 3);
   assert.equal(provisional.answeredCount, 2);
   assert.equal(provisional.totalTimeSpentSeconds, 125);
+});
+
+test('dedupeReviewQuestions removes duplicate question IDs and keeps answered items', () => {
+  const deduped = dedupeReviewQuestions([
+    { id: 'q2', question_number: 2, content: 'Câu 2', studentChoice: '' },
+    { id: 'q1', question_number: 1, content: 'Câu 1', studentChoice: '' },
+    { id: 'q1', question_number: 1, content: 'Câu 1', studentChoice: 'B', explanation: 'Vì...' },
+    { id: 'q2', question_number: 2, content: 'Câu 2', studentChoice: '' }
+  ]);
+  assert.equal(deduped.length, 2);
+  assert.equal(deduped[0].id, 'q1');
+  assert.equal(deduped[0].studentChoice, 'B');
+  assert.equal(deduped[1].id, 'q2');
+});
+
+test('mapMockDetailAnswersToReview maps passage fields and deduplicates backend rows', () => {
+  const mapped = mapMockDetailAnswersToReview({
+    answers: [
+      { questionId: 'q1', questionOrder: 1, selectedOption: '', isCorrect: false, content: 'Q1' },
+      { questionId: 'q1', questionOrder: 1, selectedOption: 'A', isCorrect: true, content: 'Q1', passageTitle: 'Bài đọc', passageContent: 'Ngữ liệu' }
+    ]
+  });
+  assert.equal(mapped.length, 1);
+  assert.equal(mapped[0].studentChoice, 'A');
+  assert.equal(mapped[0].passageTitle, 'Bài đọc');
+  assert.equal(mapped[0].passageContent, 'Ngữ liệu');
+});
+
+test('mergeMockHistoryRecords combines local and backend attempts without duplicates and resolves titles', () => {
+  const merged = mergeMockHistoryRecords(
+    [
+      {
+        id: 'sub-1',
+        examId: 'exam-2022',
+        examType: 'MOCK_EXAM',
+        title: 'Đề thi thử V-ACT',
+        totalScore: 540,
+        totalCorrect: 54,
+        totalQuestions: 116,
+        completedAt: '2026-11-29T10:00:00Z',
+        reviewedQuestions: [
+          { id: 'q1', question_number: 1, studentChoice: 'A' },
+          { id: 'q1', question_number: 1, studentChoice: '' }
+        ]
+      }
+    ],
+    [
+      {
+        submissionId: 'sub-1',
+        examId: 'exam-2022',
+        examType: 'MOCK_EXAM',
+        status: 'UNDER_REVIEW',
+        totalScore: 540,
+        totalCorrect: 54,
+        totalQuestions: 116,
+        totalTimeSpentSeconds: 900,
+        completedAt: '2026-11-29T10:00:00Z'
+      },
+      {
+        submissionId: 'sub-in-progress',
+        examId: 'exam-2025',
+        examType: 'MOCK_EXAM',
+        status: 'IN_PROGRESS'
+      }
+    ],
+    [{ examId: 'exam-2022', title: 'Đề Thi Thử V-ACT (Bộ Đề 2022)' }]
+  );
+
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].title, 'Đề Thi Thử V-ACT (Bộ Đề 2022)');
+  assert.equal(merged[0].isUnderReview, true);
+  assert.equal(merged[0].totalTimeSpentSeconds, 900);
+  assert.equal(merged[0].reviewedQuestions.length, 1);
 });
