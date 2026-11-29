@@ -178,11 +178,11 @@ export default function TuitionPaymentView({
   // Chuẩn hóa danh sách Học phí theo đợt (2 đợt: Đợt 1 & Đợt 2) trực tiếp từ Database (Zero Hardcode)
   const resolvedPackages = useMemo(() => {
     const standardFeatures = [
-      'Khảo sát chẩn đoán năng lực 30 câu chuẩn hóa 4 miền',
-      'Xếp lớp phân tầng 4 Miền × 3 Cấp bậc phù hợp năng lực',
-      'Lộ trình học tập thích ứng P-L-A-R & Kho bài giảng chuẩn V-ACT',
-      'Hỏi gia sư AI Socratic khi cần gợi ý cách giải',
-      'Thi thử 120 câu chuẩn cấu trúc ĐHQG-HCM & Sổ tay lỗi sai SM-2'
+      'Bài đánh giá năng lực đầu vào 30 câu theo 4 mảng kiến thức',
+      'Xếp lớp phù hợp năng lực đầu vào tại cơ sở',
+      'Lộ trình học cá nhân hóa và kho bài giảng luyện thi ĐGNL',
+      'Gia sư AI hỗ trợ gợi ý cách giải từng bước',
+      'Thi thử 120 câu chuẩn cấu trúc ĐHQG-HCM và sổ tay ôn tập lỗi sai'
     ];
 
     return dbCourses.map((c, idx) => {
@@ -371,46 +371,46 @@ export default function TuitionPaymentView({
     },
     {
       id: 'curriculum',
-      title: 'Bài Giảng Chuyên Đề & Video Độc Quyền',
-      desc: 'Toàn quyền học chi tiết tất cả bài giảng của Lớp học chung & Lộ trình cá nhân riêng.',
+      title: 'Bài Giảng Chuyên Đề & Video',
+      desc: 'Học đầy đủ bài giảng của lớp học phần và lộ trình cá nhân.',
       icon: BookOpen,
-      color: 'text-blue-600 bg-blue-50 border-blue-200',
+      color: 'text-slate-700 bg-slate-100 border-slate-200',
       action: isParent ? undefined : onNavigateRoadmap,
       actionLabel: isParent ? 'Đã Mở Khóa' : 'Xem Bài Học'
     },
     {
       id: 'adaptive',
-      title: 'Kho Luyện Tập Thích Ứng Cá Nhân Hóa',
-      desc: 'Hệ thống sinh câu hỏi tự động bám sát năng lực học sinh và cập nhật độ tiến bộ liên tục.',
+      title: 'Kho Luyện Tập Thích Ứng',
+      desc: 'Sinh câu hỏi bám sát năng lực hiện tại và cập nhật tiến độ liên tục.',
       icon: Zap,
-      color: 'text-amber-600 bg-amber-50 border-amber-200',
+      color: 'text-slate-700 bg-slate-100 border-slate-200',
       action: isParent ? undefined : (onNavigateAdaptive || onNavigateRoadmap),
       actionLabel: isParent ? 'Đã Mở Khóa' : 'Luyện Tập'
     },
     {
       id: 'ai_tutor',
-      title: 'Gia Sư AI Đồng Hành Kèm 24/7',
-      desc: 'Gia sư AI gợi ý từng bước khi con gặp bài khó.',
+      title: 'Gia Sư AI Gợi Mở',
+      desc: isParent ? 'Gia sư AI gợi ý từng bước khi con gặp bài khó.' : 'Gia sư AI gợi ý từng bước khi bạn gặp bài khó.',
       icon: MessageSquare,
-      color: 'text-purple-600 bg-purple-50 border-purple-200',
+      color: 'text-slate-700 bg-slate-100 border-slate-200',
       action: isParent ? undefined : onNavigateAiTutor,
       actionLabel: isParent ? 'Đã Mở Khóa' : 'Hỏi Gia Sư AI'
     },
     {
       id: 'schedule',
-      title: 'Thời Khóa Biểu & Điểm Danh Cá Nhân',
-      desc: 'Tra cứu lịch học định kỳ, các buổi học bù/dạy thay và theo dõi chuyên cần tại cơ sở.',
+      title: 'Thời Khóa Biểu & Điểm Danh',
+      desc: 'Tra cứu lịch học định kỳ, lịch bù/dạy thay và chuyên cần tại cơ sở.',
       icon: Calendar,
-      color: 'text-emerald-600 bg-emerald-50 border-emerald-200',
+      color: 'text-slate-700 bg-slate-100 border-slate-200',
       action: isParent ? undefined : onNavigateSchedule,
       actionLabel: isParent ? 'Đã Mở Khóa' : 'Xem Lịch Học'
     },
     {
       id: 'live',
-      title: 'Lớp Học Phần & Trao Đổi Cùng Giáo Viên',
-      desc: 'Không gian học tập nhóm nhỏ tại bàn kèm trực tiếp cùng Giảng viên phụ trách cơ sở.',
+      title: 'Lớp Học Phần & Giáo Viên',
+      desc: 'Học tập theo nhóm nhỏ cùng giảng viên phụ trách tại cơ sở.',
       icon: Users,
-      color: 'text-cyan-600 bg-cyan-50 border-cyan-200',
+      color: 'text-slate-700 bg-slate-100 border-slate-200',
       action: isParent ? undefined : onNavigateLive,
       actionLabel: isParent ? 'Đã Mở Khóa' : 'Vào Lớp Học'
     }
@@ -424,13 +424,13 @@ export default function TuitionPaymentView({
         <div>
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-cyan-300 text-xs font-bold uppercase tracking-wider mb-2.5">
             <CreditCard className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Phân Hệ Học Phí & Đăng Ký Khóa Học (PayOS / VietQR)</span>
+            <span>Học Phí &amp; Đăng Ký Đợt Học</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Nộp Học Phí & Kích Hoạt Lộ Trình
+            Nộp Học Phí &amp; Kích Hoạt Lộ Trình
           </h1>
           <p className="text-xs sm:text-sm text-blue-200/80 mt-1.5 max-w-2xl leading-relaxed">
-            Quét mã QR để thanh toán qua PayOS. Khóa học được mở sau khi thanh toán được xác nhận.
+            Quét mã QR ngân hàng để thanh toán trực tuyến. Khóa học được kích hoạt tự động ngay sau khi giao dịch thành công.
           </p>
           {isParent && childrenList.length > 1 && (
             <div className="flex flex-wrap items-center gap-2 pt-3 mt-3 border-t border-white/10">
@@ -477,10 +477,10 @@ export default function TuitionPaymentView({
           <div className="bg-white/10 backdrop-blur-md px-5 py-3 rounded-2xl border border-white/20 text-xs text-white space-y-1 shrink-0">
             <div className="flex items-center gap-2 text-cyan-300 font-bold">
               <ShieldCheck className="w-4 h-4" />
-              <span>Thanh toán qua PayOS</span>
+              <span>Thanh toán chuyển khoản QR</span>
             </div>
             <div className="text-blue-100/90 text-[11px]">
-              Tự động mở khóa khi thanh toán thành công
+              Tự động kích hoạt ngay khi hoàn tất
             </div>
           </div>
         </div>
@@ -537,106 +537,84 @@ export default function TuitionPaymentView({
       {(
         <div className="space-y-6">
           {/* Active Course Card */}
-          {isPaid && <div className="bg-gradient-to-br from-emerald-950 via-teal-950 to-slate-900 text-white rounded-3xl p-6 sm:p-8 border border-emerald-500/30 shadow-xl relative overflow-hidden">
-            <div className="absolute -right-12 -bottom-12 w-48 h-48 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-            
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-              <div className="space-y-3">
+          {isPaid && <div className="bg-gradient-to-r from-blue-50/70 via-white to-white text-slate-900 rounded-2xl p-6 border border-blue-200/80 border-l-4 border-l-blue-600 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-2 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-black uppercase tracking-wider flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Đợt Học Đang Kích Hoạt</span>
-                  </span>
-                  <span className="px-2.5 py-1 rounded-full bg-blue-500/20 text-cyan-300 text-xs font-bold border border-cyan-400/30">
-                    Mã: {tuitionStatus?.courseCode || 'CRS_STD'}
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
+                    Đợt học đang kích hoạt
                   </span>
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                  {tuitionStatus?.courseName || 'Khóa Luyện Thi Chuẩn (Standard Adaptive)'}
+                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+                  {tuitionStatus?.courseName || 'Khóa Luyện Thi Đánh Giá Năng Lực'}
                 </h2>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 text-xs">
-                  <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3.5 border border-white/15">
-                    <span className="text-slate-300 text-[11px] block">Thời Hạn Khóa Học</span>
-                    <span className="text-sm font-extrabold text-emerald-300 mt-0.5 block">
-                      {tuitionStatus?.durationWeeks || 12} tuần học tập
-                    </span>
-                    <span className="text-[10px] text-slate-300 block mt-0.5">
-                      {tuitionStatus?.startDate ? `Từ ${tuitionStatus.startDate}` : 'Bắt đầu ngay'} {tuitionStatus?.endDate ? `đến ${tuitionStatus.endDate}` : ''}
-                    </span>
-                  </div>
-
-                  <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3.5 border border-white/15">
-                    <span className="text-slate-300 text-[11px] block">Lớp Học Phần Phân Bổ</span>
-                    <span className="text-sm font-extrabold text-cyan-300 mt-0.5 block truncate">
-                      {tuitionStatus?.assignedClassName || 'Lớp Chuyên Đề ĐGNL 2026 - Chuẩn Đầu Ra'}
-                    </span>
-                    <span className="text-[10px] text-slate-300 block mt-0.5">
-                      Tự động phân cụm K-Means cơ sở
-                    </span>
-                  </div>
-
-                </div>
               </div>
 
               {onNavigateRoadmap && (
-                <div className="shrink-0 flex flex-col gap-2.5">
-                  <button
-                    type="button"
-                    onClick={onNavigateRoadmap}
-                    className="px-6 py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-all cursor-pointer"
-                  >
-                    <span>Vào Học Lộ Trình Ngay</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                  <span className="text-center text-[11px] text-emerald-200/80">
-                    Chặng 1 đã mở khóa sẵn sàng
-                  </span>
-                </div>
+                <button
+                  type="button"
+                  onClick={onNavigateRoadmap}
+                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm shadow-blue-600/20 transition-colors cursor-pointer shrink-0 self-start sm:self-center"
+                >
+                  <span>Vào lộ trình học</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
               )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+              <div className="bg-white rounded-xl p-4 border border-slate-200/90">
+                <span className="text-slate-500 text-[11px] block">Thời hạn khóa học</span>
+                <span className="text-sm font-bold text-blue-700 mt-0.5 block">
+                  {tuitionStatus?.durationWeeks || 12} tuần học tập
+                </span>
+                <span className="text-[11px] text-slate-500 block mt-0.5">
+                  {tuitionStatus?.startDate ? `Từ ${tuitionStatus.startDate}` : 'Bắt đầu ngay'} {tuitionStatus?.endDate ? `đến ${tuitionStatus.endDate}` : ''}
+                </span>
+              </div>
+
+              <div className="bg-white rounded-xl p-4 border border-slate-200/90">
+                <span className="text-slate-500 text-[11px] block">Lớp học tại cơ sở</span>
+                <span className="text-sm font-bold text-slate-900 mt-0.5 block truncate">
+                  {tuitionStatus?.assignedClassName || 'Lớp Luyện Thi ĐGNL'}
+                </span>
+                <span className="text-[11px] text-slate-500 block mt-0.5">
+                  Đã đồng bộ lịch học và điểm danh
+                </span>
+              </div>
             </div>
           </div>
 
           }
           {/* Membership benefits remain visible before payment. */}
-          <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/90 shadow-sm space-y-5">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-5">
             <div className="flex items-center justify-between flex-wrap gap-3">
-              <div>
-                <div className="flex items-center gap-2 text-emerald-600 font-extrabold text-xs uppercase tracking-wider">
-                  <Sparkles className="w-4 h-4 text-emerald-500" />
-                  <span>Đặc Quyền Hội Viên V-Eval</span>
-                </div>
-                <h3 className="text-lg sm:text-xl font-black text-slate-900 mt-1">
-                  {unlockedPerks.length} Phân Hệ & Quyền Lợi {isPaid ? 'Đã Được Mở Khóa' : 'Hội Viên'}
-                </h3>
-              </div>
-              <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                {isPaid ? 'Tất cả tính năng đã sẵn sàng' : 'Thanh toán để mở khóa'}
+              <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                Quyền lợi trong đợt học
+              </h3>
+              <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${isPaid ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
+                {isPaid ? 'Đã mở khóa đầy đủ' : 'Thanh toán để mở khóa'}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {unlockedPerks.map((perk) => {
                 const IconComponent = perk.icon;
                 return (
                   <div 
                     key={perk.id}
-                    className="p-4 sm:p-5 rounded-2xl bg-slate-50/70 border border-slate-200/80 hover:border-slate-300 transition-all flex flex-col justify-between gap-3 group"
+                    className="p-4 rounded-xl bg-slate-50/60 border border-slate-200/80 hover:border-blue-300 hover:bg-blue-50/20 transition-all flex flex-col justify-between gap-3 group"
                   >
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div className={`w-9 h-9 rounded-xl flex items-center justify-center border shadow-2xs ${perk.color}`}>
-                          <IconComponent className="w-5 h-5" />
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-lg flex items-center justify-center border border-blue-100 bg-blue-50/80 text-blue-600 shrink-0">
+                          <IconComponent className="w-4 h-4" />
                         </div>
-                        <span className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${isPaid ? 'text-emerald-700 bg-emerald-100/80' : 'text-amber-700 bg-amber-100/80'}`}>
-                          {isPaid ? <Check className="w-3 h-3" /> : <AlertCircle className="w-3 h-3" />}
-                          <span>{isPaid ? 'Đã Mở' : 'Cần kích hoạt'}</span>
-                        </span>
+                        <h4 className="text-sm font-bold text-slate-900 group-hover:text-blue-700 transition-colors">
+                          {perk.title}
+                        </h4>
                       </div>
-                      <h4 className="text-sm font-extrabold text-slate-900 group-hover:text-blue-600 transition-colors">
-                        {perk.title}
-                      </h4>
                       <p className="text-xs text-slate-500 leading-relaxed">
                         {perk.desc}
                       </p>
@@ -646,7 +624,7 @@ export default function TuitionPaymentView({
                       <button
                         type="button"
                         onClick={perk.action}
-                        className="text-xs font-bold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 cursor-pointer pt-1"
+                        className="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 cursor-pointer pt-1"
                       >
                         <span>{perk.actionLabel}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -671,25 +649,52 @@ export default function TuitionPaymentView({
           </p>
         </div>
 
-        {/* Active Academic Term Banner */}
+        {/* Active Academic Term Schedule Strip */}
         {activeTerms.length > 0 && (
-          <div className="bg-indigo-50/70 border border-indigo-200/80 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                <Calendar className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="text-[11px] font-black uppercase tracking-wider text-indigo-700">
-                  Đợt Tuyển Sinh Đang Mở ({activeTerms.length} đợt)
-                </div>
-                <div className="text-sm font-extrabold text-slate-900">
-                  {activeTerms.map((t) => `${t.name} (${t.startDate} → ${t.endDate})`).join(' • ')}
-                </div>
-              </div>
+          <div className="w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-xs font-bold text-slate-700">
+                Lịch các đợt học đang mở ({activeTerms.length} đợt)
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                Đang nhận đăng ký
+              </span>
             </div>
-            <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-extrabold">
-              Đang nhận đăng ký
-            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {activeTerms.map((t, idx) => {
+                const isOngoing = String(t.status || '').toUpperCase() === 'ONGOING';
+                const formatShortDate = (d) => {
+                  if (!d) return '';
+                  const parts = String(d).split('-');
+                  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : d;
+                };
+                return (
+                  <div
+                    key={t.termId || idx}
+                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50/80 border border-slate-200/80"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-900 truncate">
+                        {t.name}
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
+                        {formatShortDate(t.startDate)} – {formatShortDate(t.endDate)}
+                      </div>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0 border ${
+                        isOngoing
+                          ? 'bg-blue-50 text-blue-700 border-blue-200'
+                          : 'bg-white text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      {isOngoing ? 'Đang học' : 'Sắp mở'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -713,7 +718,7 @@ export default function TuitionPaymentView({
             resolvedPackages.length === 1
               ? 'max-w-lg mx-auto'
               : resolvedPackages.length === 2
-                ? 'md:grid-cols-2 max-w-4xl mx-auto'
+                ? 'md:grid-cols-2'
                 : 'md:grid-cols-3'
           }`}
         >
@@ -788,7 +793,7 @@ export default function TuitionPaymentView({
                         : 'bg-slate-900 hover:bg-slate-800 text-white'
                     }`}
                   >
-                    <span>{isPaid ? 'Nộp Học Phí Đợt Này Qua PayOS' : 'Nộp Học Phí Đợt Này Qua PayOS'}</span>
+                    <span>Nộp Học Phí Đợt Này</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -808,10 +813,10 @@ export default function TuitionPaymentView({
             </div>
             <div>
               <h3 className="text-base font-extrabold text-slate-900">
-                Lịch Sử Đăng Ký & Hóa Đơn Điện Tử Thực Tế
+                Lịch Sử Giao Dịch &amp; Biên Lai Học Phí
               </h3>
               <p className="text-xs text-slate-500">
-                Được truy xuất trực tiếp từ cơ sở dữ liệu và xác thực cổng PayOS
+                Thông tin đối soát và biên lai thanh toán học phí của tài khoản
               </p>
             </div>
           </div>
@@ -858,13 +863,13 @@ export default function TuitionPaymentView({
                         {orderCodeDisplay}
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-slate-900">
-                        {tx.courseName || 'Khóa Luyện Thi Chuẩn (Standard Adaptive)'}
+                        {tx.courseName || 'Khóa Luyện Thi Đánh Giá Năng Lực'}
                       </td>
                       <td className="py-3.5 px-4 font-extrabold text-slate-900">
                         {formattedAmount}
                       </td>
                       <td className="py-3.5 px-4 text-slate-600 font-medium">
-                        {tx.counterAccountBankName || tx.method || 'PAYOS VIETQR'}
+                        {tx.counterAccountBankName || (!tx.method || /payos/i.test(tx.method) ? 'Chuyển khoản QR' : tx.method)}
                       </td>
                       <td className="py-3.5 px-4 text-slate-500">
                         {formattedDate}
@@ -897,7 +902,7 @@ export default function TuitionPaymentView({
               ) : (
                 <tr>
                   <td colSpan={7} className="py-8 px-4 text-center text-xs text-slate-500 font-medium">
-                    {isSyncing ? 'Đang làm mới lịch sử giao dịch...' : 'Chưa có giao dịch học phí nào được ghi nhận trên hệ thống PayOS cho tài khoản này.'}
+                    {isSyncing ? 'Đang làm mới lịch sử giao dịch...' : 'Chưa có giao dịch học phí nào được ghi nhận cho tài khoản này.'}
                   </td>
                 </tr>
               )}
@@ -916,128 +921,153 @@ export default function TuitionPaymentView({
         onNavigateRoadmap={onNavigateRoadmap}
       />
 
-      {/* Modal Chi Tiết Biên Lai / Kiểm Toán Giao Dịch */}
+      {/* Modal Biên Lai Thu Học Phí (Dạng giấy biên lai thật có đường cắt khoét cung) */}
       {selectedReceipt && (
-        <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-fade-in"
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs animate-fade-in"
           role="dialog"
           aria-modal="true"
+          onClick={() => setSelectedReceipt(null)}
         >
-          <div className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200">
-            {/* Modal Header */}
-            <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-slate-900 text-white p-6 relative">
+          <div
+            className="max-w-[430px] w-full relative select-text"
+            style={{ filter: 'drop-shadow(0 24px 40px rgba(15, 23, 42, 0.35))' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Top Paper Stub (Compact Header + True transparent semicircular cutout at bottom edges) */}
+            <div
+              className="rounded-t-2xl px-7 pt-5 pb-5 relative text-center"
+              style={{
+                background:
+                  'radial-gradient(circle 11px at 0% 100%, transparent 10.5px, #FFFDF9 11px) left bottom / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 100%, transparent 10.5px, #FFFDF9 11px) right bottom / 51% 100% no-repeat',
+              }}
+            >
               <button
                 type="button"
                 onClick={() => setSelectedReceipt(null)}
-                className="absolute top-5 right-5 text-white/80 hover:text-white p-1 rounded-full hover:bg-white/10 transition-colors cursor-pointer"
+                className="absolute top-3.5 right-3.5 text-slate-400 hover:text-slate-700 p-1.5 rounded-full hover:bg-slate-200/60 transition-colors cursor-pointer"
+                aria-label="Đóng"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
 
-              <div className="flex items-center gap-2 mb-1.5">
-                <FileText className="w-4 h-4 text-cyan-300" />
-                <span className="text-[11px] uppercase tracking-wider font-extrabold text-cyan-300">
-                  Biên Lai Thu Học Phí Điện Tử
+              <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-blue-700">
+                V-Eval Education
+              </div>
+
+              <h3 className="mt-1.5 text-base sm:text-lg font-extrabold text-slate-900 tracking-tight leading-snug px-4">
+                {selectedReceipt.courseName || 'Học phí khóa luyện thi ĐGNL'}
+              </h3>
+
+              <div className="mt-2.5 flex justify-center">
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                    receiptView.success
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : receiptView.kind === 'pending'
+                        ? 'bg-amber-50 text-amber-700 border-amber-200'
+                        : 'bg-slate-100 text-slate-600 border-slate-200'
+                  }`}
+                >
+                  {receiptView.success ? <CheckCircle2 className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+                  <span>{receiptView.success ? 'Thanh toán thành công' : receiptView.title}</span>
                 </span>
               </div>
-              <h3 className="text-xl font-black text-white">
-                V-Eval Educational System
-              </h3>
-              <p className="text-xs text-blue-100/80 mt-0.5">
-                Mã đơn hàng: #{selectedReceipt.orderCode || selectedReceipt.paymentId?.slice(0, 8)}
-              </p>
+
+              {/* Dashed Tear Line Right Along The Cutout Seam */}
+              <div className="absolute left-5 right-5 bottom-0 border-b border-dashed border-slate-300" />
             </div>
 
-            {/* Modal Body */}
-            <div className="p-6 space-y-4 text-xs">
-              <div className={`p-4 rounded-2xl border flex items-center justify-between ${receiptView.tone}`}>
-                <div>
-                  <span className="text-[11px] font-bold uppercase block">Trạng Thái Giao Dịch</span>
-                  <span className="text-sm font-black block mt-0.5">{receiptView.title}</span>
-                </div>
-                <div className={`w-10 h-10 rounded-full text-white flex items-center justify-center ${receiptView.iconTone}`}>
-                  {receiptView.success ? <CheckCircle2 className="w-6 h-6" /> : <Clock className="w-6 h-6" />}
-                </div>
-              </div>
-
-              <div className="space-y-2.5 divide-y divide-slate-100">
-                <div className="pt-2 flex justify-between text-slate-600">
-                  <span className="font-medium">Đợt học / Khóa:</span>
-                  <span className="font-extrabold text-slate-900 text-right">
-                    {selectedReceipt.courseName || 'Khóa Luyện Thi ĐGNL Theo Đợt'}
+            {/* Bottom Paper Body (Taller receipt paper framing the payment details box) */}
+            <div
+              className="rounded-b-2xl px-7 pt-6 pb-9 space-y-5"
+              style={{
+                background:
+                  'radial-gradient(circle 11px at 0% 0%, transparent 10.5px, #FFFDF9 11px) left top / 51% 100% no-repeat, radial-gradient(circle 11px at 100% 0%, transparent 10.5px, #FFFDF9 11px) right top / 51% 100% no-repeat',
+              }}
+            >
+              {/* Framed Payment Details Box */}
+              <div className="rounded-xl border border-slate-200/85 bg-white px-5 py-1.5 divide-y divide-slate-100 text-[13px] shadow-2xs">
+                <div className="py-3 flex items-center justify-between gap-4">
+                  <span className="text-slate-500 shrink-0">Mã đơn</span>
+                  <span className="font-mono font-semibold text-slate-900">
+                    #{selectedReceipt.orderCode || selectedReceipt.paymentId?.slice(0, 8)}
                   </span>
                 </div>
 
-                <div className="pt-2.5 flex justify-between text-slate-600">
-                  <span className="font-medium">{receiptView.success ? 'Số tiền đã nộp:' : 'Số tiền giao dịch:'}</span>
-                  <span className="font-black text-blue-600 text-sm">
-                    {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(selectedReceipt.amount || 0)}
+                <div className="py-3 flex items-start justify-between gap-4">
+                  <span className="text-slate-500 shrink-0">Học viên</span>
+                  <span className="font-semibold text-slate-900 text-right">
+                    {isParent ? (selectedChild?.studentName || 'Học viên') : (currentUser?.fullName || 'Học viên V-Eval')}
                   </span>
                 </div>
 
-                <div className="pt-2.5 flex justify-between text-slate-600">
-                  <span className="font-medium">Kênh thanh toán:</span>
-                  <span className="font-bold text-slate-800">
-                    {selectedReceipt.counterAccountBankName || selectedReceipt.method || 'PayOS VietQR'}
+                <div className="py-3 flex items-start justify-between gap-4">
+                  <span className="text-slate-500 shrink-0">Đơn vị nhận</span>
+                  <span className="font-semibold text-slate-900 text-right">
+                    Hệ thống Giáo dục V-Eval
+                  </span>
+                </div>
+
+                <div className="py-3 flex items-start justify-between gap-4">
+                  <span className="text-slate-500 shrink-0">Hình thức</span>
+                  <span className="font-medium text-slate-800 text-right">
+                    {selectedReceipt.counterAccountBankName || (!selectedReceipt.method || /payos/i.test(selectedReceipt.method) ? 'Chuyển khoản ngân hàng (QR)' : selectedReceipt.method)}
                   </span>
                 </div>
 
                 {selectedReceipt.counterAccountName && (
-                  <div className="pt-2.5 flex justify-between text-slate-600">
-                    <span className="font-medium">Người nộp:</span>
-                    <span className="font-bold text-slate-800">
+                  <div className="py-3 flex items-start justify-between gap-4">
+                    <span className="text-slate-500 shrink-0">Người nộp</span>
+                    <span className="font-medium text-slate-800 text-right">
                       {selectedReceipt.counterAccountName}
                     </span>
                   </div>
                 )}
 
                 {selectedReceipt.transactionRef && (
-                  <div className="pt-2.5 flex justify-between text-slate-600">
-                    <span className="font-medium">Mã tham chiếu ngân hàng:</span>
-                    <span className="font-mono text-slate-800 text-[11px]">
+                  <div className="py-3 flex items-start justify-between gap-4">
+                    <span className="text-slate-500 shrink-0">Mã giao dịch</span>
+                    <span className="font-mono text-xs font-medium text-slate-700 text-right">
                       {selectedReceipt.transactionRef}
                     </span>
                   </div>
                 )}
 
-                <div className="pt-2.5 flex justify-between text-slate-600">
-                  <span className="font-medium">Thời gian ghi nhận:</span>
-                  <span className="text-slate-800">
-                    {selectedReceipt.paidAt ? new Date(selectedReceipt.paidAt).toLocaleString('vi-VN') : 'Chưa có thời gian xác nhận'}
+                <div className="py-3 flex items-start justify-between gap-4">
+                  <span className="text-slate-500 shrink-0">Thời gian</span>
+                  <span className="text-slate-700 tabular-nums text-right">
+                    {selectedReceipt.paidAt
+                      ? new Date(selectedReceipt.paidAt).toLocaleString('vi-VN')
+                      : (selectedReceipt.createdAt ? new Date(selectedReceipt.createdAt).toLocaleString('vi-VN') : 'Chưa xác nhận')}
                   </span>
                 </div>
 
-                <div className="pt-2.5 flex justify-between text-slate-600">
-                  <span className="font-medium">Trạng thái ghi nhận:</span>
-                  <span className="font-bold">
-                    <span>{receiptView.label}</span>
+                <div className="py-3.5 flex items-center justify-between gap-4">
+                  <span className="font-semibold text-slate-700 shrink-0">
+                    {receiptView.success ? 'Số tiền đã nộp' : 'Số tiền'}
+                  </span>
+                  <span className="text-base font-extrabold text-pink-600 tabular-nums text-right">
+                    {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(selectedReceipt.amount || 0)}
                   </span>
                 </div>
               </div>
 
               {receiptView.kind === 'pending' && selectedReceipt.orderCode && (
-                <button type="button" onClick={() => handleResumePayment(selectedReceipt)} disabled={resumingOrder !== null || isLoading}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 font-bold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer disabled:cursor-wait">
-                  <CreditCard className="h-4 w-4" />{resumingOrder === selectedReceipt.orderCode ? 'Đang kiểm tra…' : 'Tiếp tục thanh toán'}
+                <button
+                  type="button"
+                  onClick={() => handleResumePayment(selectedReceipt)}
+                  disabled={resumingOrder !== null || isLoading}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer disabled:cursor-wait"
+                >
+                  <CreditCard className="h-4 w-4" />
+                  <span>{resumingOrder === selectedReceipt.orderCode ? 'Đang kiểm tra…' : 'Tiếp tục thanh toán'}</span>
                 </button>
               )}
-              <div className="pt-4 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="flex-1 py-2.5 px-3 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-50 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Printer className="w-4 h-4" />
-                  <span>In Biên Lai</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedReceipt(null)}
-                  className="flex-1 py-2.5 px-3 rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800 transition-colors cursor-pointer"
-                >
-                  Đóng
-                </button>
-              </div>
+
+              <p className="text-[11px] text-slate-400 text-center pt-2">
+                Chứng từ điện tử xác nhận đóng học phí tại V-Eval
+              </p>
             </div>
           </div>
         </div>
