@@ -1,5 +1,17 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [29/11/2026] - Sửa Lỗi Không Giữ Toàn Màn Hình Khi Vào Làm Bài Thi Thử V-ACT (`MockAssessmentPage`)
+
+- **Render Phòng Thi Qua `createPortal` & Khóa Viewport Toàn Màn Hình ([`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx))**:
+  - Chuyển chế độ làm bài (`takingExam`) sang render qua `createPortal(..., document.body)` với `fixed inset-0 z-[200] h-screen w-screen overflow-y-auto` và khóa `document.body.style.overflow = 'hidden'`, tách hoàn toàn khỏi stacking context `z-10` của shell `App.jsx` để Sidebar, Navbar và nút nổi Gia sư AI (`z-40`) không còn nổi đè lên phòng thi hoặc khung Camera giám sát.
+- **Tránh Popup Quyền Camera Thoát Mất Fullscreen & Đồng Bộ `fullscreenchange` ([`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx), [`mockExam.js`](../src/utils/mockExam.js))**:
+  - Bổ sung `shouldPromptCameraBeforeFullscreen` kiểm tra quyền `camera`: nếu trình duyệt sắp bật popup xin quyền (`prompt`/`unknown`), yêu cầu quyền Camera trước khi bật `requestFullscreen()` để hộp thoại cấp quyền không đá trình duyệt thoát khỏi toàn màn hình ngay sau khi vừa bấm **"Bắt đầu làm bài"**.
+  - Bổ sung `isDocumentFullscreen` và lắng nghe `fullscreenchange` / `webkitfullscreenchange` / `mozfullscreenchange` / `MSFullscreenChange` liên tục trên toàn vòng đời component (không bị bỏ sót khi `busy === true`).
+  - Kiểm tra lại `isDocumentFullscreen()` ngay thời điểm vào phòng thi (`setSession`); nếu trình duyệt chưa ở chế độ toàn màn hình (do hết hạn user gesture sau khi cấp quyền camera), hiển thị hộp thoại xác nhận 1 chạm **"Vào phòng thi toàn màn hình"** (`z-[210]`, không tính lỗi vi phạm) để học sinh bật toàn màn hình chuẩn xác trước khi làm bài.
+- **Kiểm Thử**: Bổ sung test trong [`mockExam.test.js`](../tests/mockExam.test.js); `node --test tests/*.test.js` pass **123/123**; `npm run build` hoàn thành trong **1.63s** (0 lỗi).
+
+---
+
 ## [29/11/2026] - Phân Biệt Ô Chưa Có Dữ Liệu Trên Heatmap (`—`) & Cảnh Báo Chênh Lệch Sĩ Số Nhóm Vi Mô (`TeacherDashboardView`, `ClassMicroGroupsModal`)
 
 - **Hiển Thị Trung Thực Ô Heatmap Chưa Học & Suy Luận Miền Từ Chuyên Môn ([`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx))**:

@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Alert, Box, Chip, Paper, Stack, Typography } from '@mui/material';
 import { Camera, CheckCircle2, FileCheck2, LoaderCircle, RefreshCw, ShieldAlert } from 'lucide-react';
 import { mockExamService } from '../../services/mockExamService';
 import { practiceService } from '../../services/practiceService';
-import { mockExamAnswers, mockExamDraftKey } from '../../utils/mockExam';
+import {
+  isDocumentFullscreen,
+  mockExamAnswers,
+  mockExamDraftKey,
+  shouldPromptCameraBeforeFullscreen
+} from '../../utils/mockExam';
 import { createExamClock } from './examClock';
 import { ExamRoomBody, ExamRoomHeader, ExamSubmitConfirmation } from './ExamRoom';
 import AttemptAnswerReviewList from '../common/AttemptAnswerReviewList';
@@ -24,6 +30,7 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [reload, setReload] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [needsFullscreenEntry, setNeedsFullscreenEntry] = useState(false);
   const [tabSwitchCount, setTabSwitchCount] = useState(0);
   const [showViolation, setShowViolation] = useState(false);
   const [violationReason, setViolationReason] = useState('tab_switch');
@@ -95,11 +102,75 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
   const requestFullscreen = () => {
     try {
       const element = document.documentElement;
-      const request = element.requestFullscreen || element.webkitRequestFullscreen;
+      const request =
+        element.requestFullscreen ||
+        element.webkitRequestFullscreen ||
+        element.mozRequestFullScreen ||
+        element.msRequestFullscreen;
       if (!request) return Promise.resolve(false);
-      return Promise.resolve(request.call(element)).then(() => { setIsFullscreen(true); return true; }).catch(() => { setIsFullscreen(false); return false; });
-    } catch { return Promise.resolve(false); }
+      return Promise.resolve(request.call(element))
+        .then(() => {
+          const active = isDocumentFullscreen();
+          setIsFullscreen(active);
+          return active;
+        })
+        .catch(() => {
+          setIsFullscreen(isDocumentFullscreen());
+          return false;
+        });
+    } catch {
+      setIsFullscreen(isDocumentFullscreen());
+      return Promise.resolve(false);
+    }
   };
+
+  const exitFullscreen = () => {
+    try {
+      if (!isDocumentFullscreen()) {
+        setIsFullscreen(false);
+        return;
+      }
+      if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      } else if (document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      } else if (document.mozCancelFullScreen) {
+        document.mozCancelFullScreen();
+      } else if (document.msExitFullscreen) {
+        document.msExitFullscreen();
+      }
+      setIsFullscreen(false);
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const syncFullscreen = () => {
+      setIsFullscreen(isDocumentFullscreen());
+    };
+    syncFullscreen();
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    document.addEventListener('mozfullscreenchange', syncFullscreen);
+    document.addEventListener('MSFullscreenChange', syncFullscreen);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen);
+      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
+      document.removeEventListener('mozfullscreenchange', syncFullscreen);
+      document.removeEventListener('MSFullscreenChange', syncFullscreen);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!takingExam || typeof document === 'undefined') return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [takingExam]);
 
   useEffect(() => {
     if (!studentId) return;
@@ -140,7 +211,7 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
   }, [session, takingExam, studentId]);
 
   useEffect(() => {
-    if (!takingExam || busy || confirmSubmit || resumePrompt) return;
+    if (!takingExam || busy || confirmSubmit || resumePrompt || needsFullscreenEntry) return;
     const originalTitle = document.title;
     let blink;
     const warn = (reason) => {
@@ -168,14 +239,22 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     const visibility = () => { if (document.hidden) warn('tab_switch'); else { clearInterval(blink); document.title = originalTitle; } };
     const blur = () => warn('tab_switch');
     const fullscreen = () => {
-      const full = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      const full = isDocumentFullscreen();
       setIsFullscreen(full);
       if (!full) warn('exit_fullscreen');
     };
     document.addEventListener('visibilitychange', visibility); window.addEventListener('blur', blur);
     document.addEventListener('fullscreenchange', fullscreen);
-    return () => { clearInterval(blink); document.title = originalTitle; document.removeEventListener('visibilitychange', visibility); window.removeEventListener('blur', blur); document.removeEventListener('fullscreenchange', fullscreen); };
-  }, [takingExam, session, studentId, busy, confirmSubmit, resumePrompt]);
+    document.addEventListener('webkitfullscreenchange', fullscreen);
+    return () => {
+      clearInterval(blink);
+      document.title = originalTitle;
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('blur', blur);
+      document.removeEventListener('fullscreenchange', fullscreen);
+      document.removeEventListener('webkitfullscreenchange', fullscreen);
+    };
+  }, [takingExam, session, studentId, busy, confirmSubmit, resumePrompt, needsFullscreenEntry]);
 
   // Gắn stream vào thẻ video khi camera active + chụp ảnh giám sát lần đầu ở giây thứ 30 và định kỳ mỗi 5 phút
   useEffect(() => {
@@ -197,14 +276,14 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
 
   useEffect(() => {
     if (!result) return;
-    setShowViolation(false); setResumePrompt(false);
+    setShowViolation(false); setResumePrompt(false); setNeedsFullscreenEntry(false);
     stopCamera();
-    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    exitFullscreen();
   }, [result]);
 
   useEffect(() => () => {
     stopCamera();
-    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    exitFullscreen();
   }, []);
 
   const acceptResult = async (data) => {
@@ -294,21 +373,40 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
 
   const start = async (exam) => {
     if (submitBusy.current) return;
-    submitBusy.current = true; setBusy(true); setError(''); setSnapshotCount(0); setReviewQuestions([]);
-    void requestFullscreen();
-    void requestCameraAccess();
+    submitBusy.current = true; setBusy(true); setError(''); setSnapshotCount(0); setReviewQuestions([]); setNeedsFullscreenEntry(false);
+
+    // If camera permission will open a native browser prompt, handle it first so the popup
+    // does not immediately exit Chromium's fullscreen mode after clicking "Bắt đầu làm bài".
+    const promptCameraFirst = await shouldPromptCameraBeforeFullscreen();
+    if (promptCameraFirst) {
+      await requestCameraAccess();
+      await requestFullscreen();
+    } else {
+      await requestFullscreen();
+      void requestCameraAccess();
+    }
+
     try {
       const data = await mockExamService.start(exam.examId, studentId);
       if (owner.current !== studentId) return;
       const now = Date.now();
       if (!(data.durationMinutes > 0)) throw new Error('Thời lượng phiên thi không hợp lệ.');
+
+      let fullNow = isDocumentFullscreen();
+      if (!fullNow) {
+        fullNow = await requestFullscreen();
+      }
+      setIsFullscreen(fullNow);
+      setNeedsFullscreenEntry(!fullNow);
+
       clock.current = createExamClock(now, data.durationMinutes * 60000, data.questions[0].questionId);
       setSession(data); setAnswers({}); setFlagged({}); setTabSwitchCount(0); setIndex(0); setRemaining(data.durationMinutes * 60);
       draft.current = { studentId, session: data, answers: {}, flagged: {}, tabSwitchCount: 0 }; autoSubmitAttempted.current = false; persist();
     } catch (err) {
       if (owner.current === studentId) {
         setError(err.message || 'Chưa bắt đầu được phiên thi.');
-        if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+        setNeedsFullscreenEntry(false);
+        exitFullscreen();
       }
     }
     finally { submitBusy.current = false; if (owner.current === studentId) setBusy(false); }
@@ -336,8 +434,9 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
 
 
   const button = 'rounded-xl px-4 py-2.5 text-sm font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
-  return (
-    <div className={`flex min-h-screen flex-col bg-[#F4F7FC] font-sans text-slate-900 selection:bg-blue-600 selection:text-white ${takingExam ? 'fixed inset-0 z-50 h-full w-full overflow-y-auto' : 'rounded-3xl'}`}>
+  const showEntryGate = Boolean(needsFullscreenEntry && !showViolation && !resumePrompt);
+  const pageContent = (
+    <div className={`flex min-h-screen flex-col bg-[#F4F7FC] font-sans text-slate-900 selection:bg-blue-600 selection:text-white ${takingExam ? 'fixed inset-0 z-[200] h-screen w-screen overflow-y-auto' : 'rounded-3xl'}`}>
       {takingExam && <ExamRoomHeader examData={{ title: session.examTitle }} questionCount={roomQuestions.length} timeRemaining={remaining} isFullscreen={isFullscreen} tabSwitchCount={tabSwitchCount} requestFullScreenMode={requestFullscreen} handlePromptSubmitExam={() => setConfirmSubmit(true)} />}
       {error && <div role="alert" className="mx-5 mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}{takingExam && <button type="button" disabled={busy} onClick={submit} className="ml-3 font-bold underline">Thử gửi lại</button>}</div>}
       {!studentId ? <p>Vui lòng đăng nhập tài khoản học sinh để thi thử.</p> : result ? <div className="mx-auto w-full max-w-5xl space-y-6 p-5 sm:p-8">
@@ -400,15 +499,62 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
         </Box>
       </>}
       {confirmSubmit && takingExam && <ExamSubmitConfirmation title="Xác Nhận Nộp Bài Thi Thử?" answers={answers} questions={roomQuestions} busy={busy} onCancel={() => setConfirmSubmit(false)} onSubmit={submit} />}
-      {takingExam && (showViolation || resumePrompt) && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-md">
-        <div role="alertdialog" aria-modal="true" aria-labelledby="mock-violation-title" className="w-full max-w-md space-y-5 rounded-3xl border-2 border-rose-400 bg-white p-7 text-center shadow-2xl">
-          <ShieldAlert className="mx-auto h-12 w-12 text-rose-600" /><h2 id="mock-violation-title" className="text-xl font-black">{resumePrompt ? 'Tiếp tục phiên thi đang làm' : tabSwitchCount >= 3 ? 'Bài thi đã khóa và đang được nộp' : 'Phát hiện vi phạm quy chế bài thi'}</h2>
-          <p className="text-sm leading-relaxed text-slate-600">{resumePrompt ? 'Câu trả lời và thời hạn làm bài được giữ nguyên. Quay lại toàn màn hình để tiếp tục.' : violationReason === 'exit_fullscreen' ? 'Bạn vừa thoát khỏi chế độ toàn màn hình bài thi.' : 'Bạn vừa chuyển tab hoặc rời khỏi cửa sổ làm bài.'}</p>
-          <p className="rounded-xl bg-rose-50 p-3 font-mono text-sm font-bold text-rose-700">Số lần rời màn hình: {Math.min(tabSwitchCount, 3)} / 3</p>
-          <p className="text-xs text-amber-700">Đủ 3 lần rời màn hình sẽ tự động khóa và nộp bài.</p>
-          <button type="button" disabled={busy} onClick={() => { if (tabSwitchCount >= 3) { void submit(); return; } void requestFullscreen(); setShowViolation(false); setResumePrompt(false); }} className={`${button} w-full bg-rose-600 text-white`}>{tabSwitchCount >= 3 ? 'Nộp bài & Chấm điểm' : 'Quay lại toàn màn hình & Tiếp tục làm bài'}</button>
+      {takingExam && (showViolation || resumePrompt || needsFullscreenEntry) && <div className="fixed inset-0 z-[210] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-md">
+        <div role="alertdialog" aria-modal="true" aria-labelledby="mock-violation-title" className={`w-full max-w-md space-y-5 rounded-3xl border-2 ${showEntryGate ? 'border-blue-400' : 'border-rose-400'} bg-white p-7 text-center shadow-2xl`}>
+          <ShieldAlert className={`mx-auto h-12 w-12 ${showEntryGate ? 'text-blue-600' : 'text-rose-600'}`} />
+          <h2 id="mock-violation-title" className="text-xl font-black">
+            {showEntryGate
+              ? 'Vào phòng thi toàn màn hình'
+              : resumePrompt
+              ? 'Tiếp tục phiên thi đang làm'
+              : tabSwitchCount >= 3
+              ? 'Bài thi đã khóa và đang được nộp'
+              : 'Phát hiện vi phạm quy chế bài thi'}
+          </h2>
+          <p className="text-sm leading-relaxed text-slate-600">
+            {showEntryGate
+              ? 'Trình duyệt cần bật lại chế độ toàn màn hình trước khi bạn bắt đầu làm bài thi thử V-ACT.'
+              : resumePrompt
+              ? 'Câu trả lời và thời hạn làm bài được giữ nguyên. Quay lại toàn màn hình để tiếp tục.'
+              : violationReason === 'exit_fullscreen'
+              ? 'Bạn vừa thoát khỏi chế độ toàn màn hình bài thi.'
+              : 'Bạn vừa chuyển tab hoặc rời khỏi cửa sổ làm bài.'}
+          </p>
+          {!showEntryGate && (
+            <>
+              <p className="rounded-xl bg-rose-50 p-3 font-mono text-sm font-bold text-rose-700">Số lần rời màn hình: {Math.min(tabSwitchCount, 3)} / 3</p>
+              <p className="text-xs text-amber-700">Đủ 3 lần rời màn hình sẽ tự động khóa và nộp bài.</p>
+            </>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (!showEntryGate && tabSwitchCount >= 3) {
+                void submit();
+                return;
+              }
+              void requestFullscreen();
+              setShowViolation(false);
+              setResumePrompt(false);
+              setNeedsFullscreenEntry(false);
+            }}
+            className={`${button} w-full ${showEntryGate ? 'bg-blue-600 hover:bg-blue-700' : 'bg-rose-600 hover:bg-rose-700'} text-white`}
+          >
+            {!showEntryGate && tabSwitchCount >= 3
+              ? 'Nộp bài & Chấm điểm'
+              : showEntryGate
+              ? 'Bật toàn màn hình & Bắt đầu làm bài'
+              : 'Quay lại toàn màn hình & Tiếp tục làm bài'}
+          </button>
         </div>
       </div>}
     </div>
   );
+
+  if (takingExam && typeof document !== 'undefined' && document.body) {
+    return createPortal(pageContent, document.body);
+  }
+
+  return pageContent;
 }

@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMockExamService } from '../src/services/mockExamService.js';
-import { mockExamAnswers, mockExamDraftKey } from '../src/utils/mockExam.js';
+import {
+  isDocumentFullscreen,
+  mockExamAnswers,
+  mockExamDraftKey,
+  shouldPromptCameraBeforeFullscreen
+} from '../src/utils/mockExam.js';
 
 test('only published full mock exams are offered', async () => {
   const calls = [];
@@ -66,4 +71,34 @@ test('drafts are separated by student account', () => {
 test('API failure is propagated without replacing it with a demo exam', async () => {
   const service = createMockExamService({ get: async () => { throw new Error('Network error'); } });
   await assert.rejects(service.getExams(), /Network error/);
+});
+
+test('isDocumentFullscreen detects standard and vendor-prefixed fullscreen elements', () => {
+  assert.equal(isDocumentFullscreen(null), false);
+  assert.equal(isDocumentFullscreen({}), false);
+  assert.equal(isDocumentFullscreen({ fullscreenElement: {} }), true);
+  assert.equal(isDocumentFullscreen({ webkitFullscreenElement: {} }), true);
+  assert.equal(isDocumentFullscreen({ mozFullScreenElement: {} }), true);
+  assert.equal(isDocumentFullscreen({ msFullscreenElement: {} }), true);
+});
+
+test('shouldPromptCameraBeforeFullscreen prompts first only when camera permission is undecided or unavailable', async () => {
+  assert.equal(await shouldPromptCameraBeforeFullscreen(null), true);
+  assert.equal(await shouldPromptCameraBeforeFullscreen({}), true);
+  assert.equal(
+    await shouldPromptCameraBeforeFullscreen({ permissions: { query: async () => ({ state: 'prompt' }) } }),
+    true
+  );
+  assert.equal(
+    await shouldPromptCameraBeforeFullscreen({ permissions: { query: async () => ({ state: 'granted' }) } }),
+    false
+  );
+  assert.equal(
+    await shouldPromptCameraBeforeFullscreen({ permissions: { query: async () => ({ state: 'denied' }) } }),
+    false
+  );
+  assert.equal(
+    await shouldPromptCameraBeforeFullscreen({ permissions: { query: async () => { throw new Error('unsupported'); } } }),
+    true
+  );
 });

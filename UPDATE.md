@@ -1,13 +1,12 @@
 # [29/11/2026]
 
-## [29/11/2026] - Phân Biệt Ô Heatmap Chưa Có Dữ Liệu (`—`), Cảnh Báo Sĩ Số Nhóm Vi Mô & Post-Exam Outcome Tracking UI
+## [29/11/2026] - Sửa Lỗi Không Giữ Toàn Màn Hình Khi Vào Thi Thử V-ACT, Heatmap Giảng Viên & Post-Exam Outcome UI
 
-- **Dashboard Giảng Viên ([TeacherDashboardView.jsx](./src/components/dashboard/TeacherDashboardView.jsx))**:
-  - Phân biệt ô chưa có dữ liệu làm bài (`—` xám trung tính) với điểm `0%` thật; bổ sung `inferDomainCodeFromText` fallback theo `currentUser?.specialty` / tên lớp để mọi tài khoản giảng viên tự lọc đúng môn.
-- **Modal Chia Nhóm Vi Mô ([ClassMicroGroupsModal.jsx](./src/components/modals/ClassMicroGroupsModal.jsx))**:
-  - Hiển thị sĩ số lớp thực tế (`classData.totalStudents`) và banner nhắc cập nhật khi tổng thành viên sơ đồ nhóm lưu cũ khác sĩ số lớp hiện tại.
-- **Post-Exam Outcome Tracking & Cross-Role UI Refinement (`V-Eval-Web_Client`)**:
-  - Added `outcomeValidation.js`, `outcomeService.js`, `StudentExamOutcomeCard.jsx`, `PostExamOutcomeModal.jsx`, and `PostExamOutcomeReportPanel.jsx` across Student, Academic Manager, and Academic Director portals.
-  - Redesigned Outcome views with 0–1200 visual trajectory bars, executive KPI cards, interactive course drill-down, searchable/filterable individual student outcome table, and Student Outcome Detail Modal with 1-click proof verification.
-  - Normalized course display names (`Học phí ...` -> `Khóa ...`), scoped Manager sidebar metrics to their assigned campus, removed CS1 binding from Director navbar term pill, cleaned internal spec labels, and optimized Public Landing Page hero/footer layout.
-- **Kiểm thử**: `node --test tests/*.test.js` đạt **115/115 Passed** cho luồng hiện hành (Outcome suite: 121/121); `npm run build` đạt **0 lỗi (4.03s)**.
+- **Phòng Thi Thử V-ACT ([MockAssessmentPage.jsx](./src/components/diagnostic/MockAssessmentPage.jsx), [mockExam.js](./src/utils/mockExam.js), [mockExam.test.js](./tests/mockExam.test.js))**:
+  - Render phòng thi thử (`takingExam`) qua `createPortal(..., document.body)` (`fixed inset-0 z-[200] h-screen w-screen overflow-y-auto`) và khóa cuộn nền `document.body.style.overflow = 'hidden'` để tách khỏi stacking context `z-10` của `App.jsx`, tránh nút nổi Gia sư AI/Navbar/Sidebar đè lên phòng thi.
+  - Bổ sung `shouldPromptCameraBeforeFullscreen` và `isDocumentFullscreen`: xin quyền Camera trước khi vào toàn màn hình nếu trình duyệt cần bật popup `prompt`, lắng nghe liên tục `fullscreenchange`/`webkitfullscreenchange`, và hiển thị cổng vào toàn màn hình 1 chạm không tính vi phạm (`z-[210]`) nếu trình duyệt thoát fullscreen trong lúc tải đề.
+- **Dashboard & Nhóm Vi Mô Giảng Viên ([TeacherDashboardView.jsx](./src/components/dashboard/TeacherDashboardView.jsx), [ClassMicroGroupsModal.jsx](./src/components/modals/ClassMicroGroupsModal.jsx))**:
+  - Phân biệt ô chưa có dữ liệu làm bài (`—`) với điểm `0%` thật; bổ sung `inferDomainCodeFromText` fallback theo `currentUser?.specialty`/tên lớp và cảnh báo khi sĩ số nhóm lưu cũ lệch sĩ số lớp hiện tại.
+- **Post-Exam Outcome Tracking & UI Polish**:
+  - Hoàn thiện `outcomeValidation.js`, `outcomeService.js`, `StudentExamOutcomeCard.jsx`, `PostExamOutcomeModal.jsx`, `PostExamOutcomeReportPanel.jsx` và chuẩn hóa nhãn khóa học/Public Landing Page.
+- **Kiểm thử mới nhất**: `node --test tests/*.test.js` đạt **123/123 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **1.63s** (`0` lỗi).
