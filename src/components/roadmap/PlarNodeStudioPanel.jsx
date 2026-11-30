@@ -43,7 +43,7 @@ import MathText from '../common/MathText';
 import MathScratchpadButton from '../common/MathScratchpadButton';
 import FlagQuestionModal from '../common/FlagQuestionModal';
 import { addFlaggedQuestion, getFlaggedQuestionIdSet } from '../../utils/questionFlagStore';
-import { getSavedTextbookData, getDefaultLessonTheory, GDPT_PRESETS, normalizeViText } from '../curriculum/textbookStateBridge';
+import { normalizeViText } from '../curriculum/textbookStateBridge';
 
 const resolveSubjectCode = (subjectName = '', domainCode = '') => {
   const s = normalizeViText(subjectName || '');
@@ -256,7 +256,6 @@ export default function PlarNodeStudioPanel({
   const [learnBusy, setLearnBusy] = useState(false);
   const [learnMessage, setLearnMessage] = useState('');
   const [checkedMaterialIds, setCheckedMaterialIds] = useState({});
-  const [sgkTheoryContent, setSgkTheoryContent] = useState('');
   const [learnSubTab, setLearnSubTab] = useState('theory'); // 'theory' | 'examples' | 'traps'
   const lastVideoReportRef = useRef(0);
 
@@ -526,7 +525,6 @@ export default function PlarNodeStudioPanel({
     setMistakeNotes('');
     setConfidenceRating(4);
     setLearnSeconds(0);
-    setSgkTheoryContent('');
 
     (async () => {
       try {
@@ -539,61 +537,6 @@ export default function PlarNodeStudioPanel({
         setDetail(detailRes);
         const matList = matRes?.materials || matRes?.data?.materials || (Array.isArray(matRes) ? matRes : []);
         setMaterials(matList);
-
-        // Khám phá lý thuyết SGK chuẩn GDPT 2018 từ Sách giáo khoa đã lưu & Kho Preset SGK
-        const lessonName = detailRes?.lessonName || node.lessonName || '';
-        const subjectName = detailRes?.subjectName || node.subjectName || '';
-        const subjectCode = resolveSubjectCode(subjectName, detailRes?.domainCode || node.domainCode);
-        const gradeLevel = Number(node.gradeLevel || node._gradeLevel) || 10;
-        const normLesson = normalizeViText(lessonName || node.skillName || '');
-
-        let resolvedSgk = getDefaultLessonTheory(subjectCode, gradeLevel, lessonName || node.skillName || '')
-          || getDefaultLessonTheory(subjectName, gradeLevel, lessonName || node.skillName || '');
-
-        // Kiểm tra sách giáo khoa đã parse/lưu cục bộ
-        const savedTextbook = getSavedTextbookData();
-        if (savedTextbook) {
-          const allChapters = savedTextbook.skeleton?.chapters || savedTextbook.chapters || [];
-          for (const ch of allChapters) {
-            for (const les of ch.lessons || []) {
-              const lTitle = normalizeViText(les.title || '');
-              if (normLesson && lTitle && (lTitle.includes(normLesson) || normLesson.includes(lTitle))) {
-                if (les.theory && les.theory.length > 60) resolvedSgk = les.theory;
-                break;
-              }
-            }
-            if (resolvedSgk) break;
-          }
-        }
-
-        // Dự phòng chuẩn hóa từ kho GDPT_PRESETS (10-12 cho đầy đủ 9 môn)
-        if (!resolvedSgk && GDPT_PRESETS) {
-          const preset = GDPT_PRESETS[`${subjectCode}_${gradeLevel}`] || GDPT_PRESETS[`${subjectCode}_10`];
-          if (preset?.chapters) {
-            for (const ch of preset.chapters) {
-              for (const les of ch.lessons || []) {
-                const lTitle = normalizeViText(les.title || '');
-                if (normLesson && lTitle && (lTitle.includes(normLesson) || normLesson.includes(lTitle))) {
-                  const parts = [];
-                  if (les.theory) parts.push(les.theory);
-                  if (Array.isArray(les.patterns) && les.patterns.length > 0) {
-                    parts.push(
-                      '### Phương pháp giải & Dạng bài trọng tâm\n' +
-                      les.patterns.map((p, i) => `- **Dạng ${i + 1}: ${p.name}**${p.solutionMethod ? `\n  ${p.solutionMethod}` : ''}`).join('\n')
-                    );
-                  }
-                  if (parts.length > 0) {
-                    resolvedSgk = parts.join('\n\n');
-                    break;
-                  }
-                }
-              }
-              if (resolvedSgk) break;
-            }
-          }
-        }
-
-        setSgkTheoryContent(resolvedSgk || '');
         setSelectedTab(null);
         setLearnSubTab('theory');
 
@@ -1474,7 +1417,7 @@ export default function PlarNodeStudioPanel({
             {(() => {
               const primaryContent = materials.length > 0
                 ? materials.map((m) => m.content || '').filter(Boolean).join('\n\n')
-                : (sgkTheoryContent || '');
+                : '';
               const sec = splitLearnSections(primaryContent);
               const hasStructuredTabs = Boolean(sec.examples || sec.traps);
 
