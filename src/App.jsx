@@ -313,6 +313,7 @@ export default function App() {
 
   // Real Backend Portal Metrics State
   const [studentDashboard, setStudentDashboard] = useState(null);
+  const [academicTerms, setAcademicTerms] = useState([]);
   const [parentPortalData, setParentPortalData] = useState(null);
   const [parentActiveChildId, setParentActiveChildId] = useState(null);
   const [teacherHeatmapData, setTeacherHeatmapData] = useState(null);
@@ -327,14 +328,19 @@ export default function App() {
 
     try {
       if (activeRole === 'student') {
-        const [dashboard, history, forecast, outcome] = await Promise.allSettled([
+        const [dashboard, history, forecast, outcome, termsRes] = await Promise.allSettled([
           practiceService.getStudentDashboard(uid),
           practiceService.getDiagnosticHistory(uid),
           practiceService.getMyForecast(uid),
-          outcomeService.getMyOutcome()
+          outcomeService.getMyOutcome(),
+          practiceService.getAcademicTerms()
         ]);
         const signedInUser = authService.getCurrentUser();
         if (!uid || (signedInUser?.userId || signedInUser?.id || signedInUser?.studentId) !== uid) return;
+
+        if (termsRes.status === 'fulfilled' && Array.isArray(termsRes.value)) {
+          setAcademicTerms(termsRes.value);
+        }
 
         const historyList = history.status === 'fulfilled' && Array.isArray(history.value)
           ? history.value
@@ -352,8 +358,15 @@ export default function App() {
         const forecastData = forecast.status === 'fulfilled' ? forecast.value : null;
         const outcomeData = outcome.status === 'fulfilled' ? outcome.value : null;
 
+        const dashboardWithDates = baseDashboard || outcomeData?.activeCourseEndDate
+          ? {
+              ...(baseDashboard || {}),
+              activeCourseEndDate: outcomeData?.activeCourseEndDate || baseDashboard?.activeCourseEndDate || null,
+            }
+          : null;
+
         const reconciledDashboard = reconcileStudentDashboardScore(
-          baseDashboard,
+          dashboardWithDates,
           historyList,
           latest,
           forecastData,
@@ -1102,6 +1115,7 @@ export default function App() {
             <HeroBanner
               currentUser={currentUser}
               studentDashboard={studentDashboard}
+              academicTerms={academicTerms}
               onOpenAdaptiveQuiz={openRoadmap}
               onOpenDiagnostic={() => setActiveTab('diagnostic')}
               onOpenAiTutor={() => {
@@ -1131,6 +1145,7 @@ export default function App() {
   const portalMetrics = {
     currentUser,
     studentDashboard,
+    academicTerms,
     parentPortalData,
     parentActiveChildId,
     setParentActiveChildId,

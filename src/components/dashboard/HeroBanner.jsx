@@ -4,11 +4,13 @@ import { ArrowRight, FileText, Bot, Clock, Sparkles, Award, Flame, TrendingUp } 
 import studentAvatar from '../../assets/vietnamese_student_real.jpg';
 import { accountGreeting } from '../../utils/accountPresentation';
 import { resolveSubmissionEstimatedScore } from '../../utils/studentScore';
+import { resolveUpcomingExam } from '../../utils/examCountdown';
 
 export default function HeroBanner({
   currentUser,
   studentDashboard,
   latestDiagnosticResult,
+  academicTerms = [],
   onStartMilestone,
   onOpenAdaptiveQuiz,
   onStartMockTest,
@@ -28,13 +30,8 @@ export default function HeroBanner({
     studentDashboard?.roadmapProgress?.currentMilestoneTitle ||
     'Chưa khởi tạo lộ trình thích ứng DAG';
 
-  // Compute days remaining until next V-ACT exam cycle dynamically (March 29 of current or next year)
-  const nowDate = new Date();
-  const nextCycleYear = (nowDate.getMonth() > 2 || (nowDate.getMonth() === 2 && nowDate.getDate() >= 29))
-    ? nowDate.getFullYear() + 1
-    : nowDate.getFullYear();
-  const examDate = new Date(`${nextCycleYear}-03-29T08:00:00`);
-  const daysLeft = Math.max(1, Math.ceil((examDate.getTime() - nowDate.getTime()) / 86400000));
+  const upcomingExam = resolveUpcomingExam(academicTerms, studentDashboard, currentUser);
+  const daysLeft = upcomingExam?.daysLeft ?? null;
 
   const tips = [
     estimatedScore > 0
@@ -93,10 +90,21 @@ export default function HeroBanner({
               <Flame className="w-4 h-4 text-orange-400 fill-orange-400" />
               Streak: <strong className="text-white font-extrabold">{currentStreak} ngày</strong>
             </span>
-            <span className="flex items-center gap-1.5 text-slate-200 bg-white/10 px-3 py-1.5 rounded-xl border border-white/10">
-              <Clock className="w-4 h-4 text-[#FACC15]" />
-              Còn <strong className="text-white font-extrabold text-sm">{daysLeft} ngày</strong> đến đợt thi
-            </span>
+            {upcomingExam && daysLeft !== null && (
+              <span
+                className="flex items-center gap-1.5 text-slate-200 bg-white/10 px-3 py-1.5 rounded-xl border border-white/10"
+                title={upcomingExam.formattedDate ? `${upcomingExam.name} (${upcomingExam.formattedDate})` : upcomingExam.name}
+              >
+                <Clock className="w-4 h-4 text-[#FACC15]" />
+                {daysLeft > 0 ? (
+                  <>
+                    Còn <strong className="text-white font-extrabold text-sm">{daysLeft} ngày</strong> đến đợt thi
+                  </>
+                ) : (
+                  <strong className="text-white font-extrabold text-sm">Đợt thi đang diễn ra</strong>
+                )}
+              </span>
+            )}
           </div>
 
           {/* Action Buttons: Tự động đổi ưu tiên theo trạng thái đã làm hay chưa làm bài test */}
