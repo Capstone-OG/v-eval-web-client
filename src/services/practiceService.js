@@ -1740,13 +1740,13 @@ export const practiceService = {
         ? localEstimatedScore
         : (backendValid && baseDashboard.currentEstimatedScore > 0)
           ? baseDashboard.currentEstimatedScore
-          : (baseDashboard?.currentEstimatedScore > 0 ? baseDashboard.currentEstimatedScore : (latest ? 320 : 0)),
+          : (baseDashboard?.currentEstimatedScore > 0 ? baseDashboard.currentEstimatedScore : 0),
       targetScore,
       confidenceInterval: preferLocalSnapshot && localEstimatedScore > 0
         ? localConfidenceInterval
-        : (baseDashboard?.confidenceInterval && baseDashboard.confidenceInterval !== 'Chưa có dữ liệu'
+        : (baseDashboard?.confidenceInterval && baseDashboard.confidenceInterval !== 'Chưa có dữ liệu' && baseDashboard.confidenceInterval !== '0 - 25'
           ? baseDashboard.confidenceInterval
-          : (localEstimatedScore > 0 ? localConfidenceInterval : '275 - 365')),
+          : (localEstimatedScore > 0 ? localConfidenceInterval : 'Chưa có dữ liệu')),
       theta0: latest.theta_0 ?? baseDashboard?.theta0 ?? 0,
       placementClass: latest.placement_class || baseDashboard?.placementClass || 'ACCELERATION',
       radarCompetency: preferLocalSnapshot

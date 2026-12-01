@@ -27,6 +27,8 @@ import {
 import Sidebar from './components/layout/Sidebar';
 import MobileSidebar from './components/layout/MobileSidebar';
 import { accountGreeting } from './utils/accountPresentation';
+import { reconcileStudentDashboardScore } from './utils/studentScore';
+import { outcomeService } from './services/outcomeService';
 import Navbar from './components/layout/Navbar';
 import HeroBanner from './components/dashboard/HeroBanner';
 import DiagnosticOnboardingCard from './components/dashboard/DiagnosticOnboardingCard';
@@ -325,19 +327,41 @@ export default function App() {
 
     try {
       if (activeRole === 'student') {
-        const [dashboard, history] = await Promise.allSettled([
+        const [dashboard, history, forecast, outcome] = await Promise.allSettled([
           practiceService.getStudentDashboard(uid),
-          practiceService.getDiagnosticHistory(uid)
+          practiceService.getDiagnosticHistory(uid),
+          practiceService.getMyForecast(uid),
+          outcomeService.getMyOutcome()
         ]);
         const signedInUser = authService.getCurrentUser();
         if (!uid || (signedInUser?.userId || signedInUser?.id || signedInUser?.studentId) !== uid) return;
-        if (dashboard.status === 'fulfilled') setStudentDashboard(dashboard.value);
-        if (history.status === 'fulfilled' && Array.isArray(history.value)) {
-          const latest = history.value
-            .filter((item) => item.studentId === uid && item.status === 'COMPLETED'
-              && item.examType === 'DIAGNOSTIC' && Number.isFinite(item.theta0))
-            .sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt))[0];
-          setLatestDiagnosticResult(latest || null);
+
+        const historyList = history.status === 'fulfilled' && Array.isArray(history.value)
+          ? history.value
+          : [];
+        const latest = historyList
+          .filter((item) =>
+            String(item.studentId || '').toLowerCase() === String(uid).toLowerCase() &&
+            item.status === 'COMPLETED' &&
+            item.examType === 'DIAGNOSTIC'
+          )
+          .sort((a, b) => new Date(b.completedAt || 0) - new Date(a.completedAt || 0))[0] || null;
+        setLatestDiagnosticResult(latest);
+
+        const baseDashboard = dashboard.status === 'fulfilled' ? dashboard.value : null;
+        const forecastData = forecast.status === 'fulfilled' ? forecast.value : null;
+        const outcomeData = outcome.status === 'fulfilled' ? outcome.value : null;
+
+        const reconciledDashboard = reconcileStudentDashboardScore(
+          baseDashboard,
+          historyList,
+          latest,
+          forecastData,
+          outcomeData
+        );
+
+        if (reconciledDashboard) {
+          setStudentDashboard(reconciledDashboard);
         }
       } else if (activeRole === 'parent') {
         const pData = await practiceService.getParentDashboard(uid);
@@ -757,6 +781,14 @@ export default function App() {
           onNavigateTuition={() => setActiveTab('tuition')}
           onCompleteDiagnostic={(res) => {
             setLatestDiagnosticResult(res);
+            const uid = currentUser?.userId || currentUser?.id || currentUser?.studentId;
+            if (uid) {
+              practiceService.getStudentDashboard(uid, { forceRefresh: true })
+                .then((freshDashboard) => {
+                  setStudentDashboard(reconcileStudentDashboardScore(freshDashboard, [], res));
+                })
+                .catch(() => {});
+            }
             activation.refresh();
             setShowActivationGuide(true);
           }}

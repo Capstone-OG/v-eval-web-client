@@ -40,7 +40,11 @@ export default function StudentSummaryCards({ data = {}, onOpenRadar, onOpenDAG,
                   <div className="mt-3 p-2.5 rounded-xl bg-slate-50/90 border border-slate-100 text-xs flex items-center justify-between">
                     <span className="text-slate-500 font-medium">Khoảng điểm dự kiến:</span>
                     <strong className="text-blue-700 font-black">
-                      {data.confidenceInterval || 'Chưa có dữ liệu'}
+                      {(data.currentEstimatedScore ?? 0) > 0
+                        ? (data.confidenceInterval || 'Chưa có dữ liệu')
+                        : (data.confidenceInterval && data.confidenceInterval !== '0 - 25'
+                          ? data.confidenceInterval
+                          : 'Chưa có dữ liệu')}
                     </strong>
                   </div>
                   {onOpenRadar && <button type="button" onClick={onOpenRadar} className="mt-4 flex w-full items-center justify-between gap-2 border-t border-slate-100 pt-3 text-left text-xs font-bold text-slate-500 transition-colors hover:text-blue-600"><span>Xem biểu đồ năng lực</span><ChevronRight className="h-4 w-4" /></button>}

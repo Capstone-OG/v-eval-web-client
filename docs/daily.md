@@ -1,5 +1,15 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [01/12/2026] - Đồng Bộ Điểm ĐGNL Ước Tính Giữa `HeroBanner` & `StudentSummaryCards` Sau Thi Đầu Vào 30 Câu (`studentScore`, `App`, `HeroBanner`)
+
+- **Sửa Lỗi Lệch Dữ Liệu Giữa Trang Tổng Quan & Trang Kết Quả Thi Thật, Bỏ Số Hardcode ([`studentScore.js`](../src/utils/studentScore.js), [`practiceService.js`](../src/services/practiceService.js), [`App.jsx`](../src/App.jsx), [`HeroBanner.jsx`](../src/components/dashboard/HeroBanner.jsx), [`StudentSummaryCards.jsx`](../src/components/dashboard/StudentSummaryCards.jsx))**:
+  - Trước đây `HeroBanner` và `StudentSummaryCards` bị lệch số liệu so với `Kết quả thi thật ĐGNL` (`1120` vs `1135`, `950` vs `940`, hoặc `0đ` / `"0 - 25"`), do DTO lịch sử thiếu `estimated_score`, `App.jsx` chưa gọi song song `getMyForecast` + `getMyOutcome`, và `practiceService.js` còn fallback hardcode `320` / `'275 - 365'`.
+  - Cập nhật `App.jsx` tải song song `getStudentDashboard`, `getDiagnosticHistory`, `getMyForecast` và `getMyOutcome`, dùng [`studentScore.js`](../src/utils/studentScore.js) đồng bộ hoàn toàn từ dữ liệu API/DB thật (`PredictedScore`, `scoreRange`, `currentTargetScore`, `totalCorrect`/`totalQuestions`), bỏ tự suy khoảng SEM giả ở client và bỏ fallback hardcode `320` / `'275 - 365'` trong `practiceService.js`.
+  - Làm mới `getStudentDashboard(uid, { forceRefresh: true })` sau `onCompleteDiagnostic` và sửa nút hành động trên `HeroBanner` theo `totalMilestones > 0`.
+- **Kiểm Thử**: Cập nhật [`studentScore.test.js`](../tests/studentScore.test.js); `node --test tests/*.test.js` đạt **130/130 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **1.61s** (`0` lỗi).
+
+---
+
 ## [01/12/2026] - Thiết Kế Lại Trang Đăng Nhập Tone Trắng – Xanh Tối Giản Theo Ảnh `img/picture_login.png` (`WebLoginPage`, `LoginForm`)
 
 - **Sử Dụng Ảnh Có Sẵn `img/picture_login.png` & Loại Bỏ Phần Không Liên Quan Đăng Nhập ([`WebLoginPage.jsx`](../src/components/auth/WebLoginPage.jsx), [`LoginForm.jsx`](../src/components/auth/LoginForm.jsx), [`RegisterForm.jsx`](../src/components/auth/RegisterForm.jsx))**:

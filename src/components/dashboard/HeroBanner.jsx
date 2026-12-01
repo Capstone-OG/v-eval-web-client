@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, FileText, Bot, Clock, Sparkles, Award, Flame, TrendingUp } from 'lucide-react';
 import studentAvatar from '../../assets/vietnamese_student_real.jpg';
 import { accountGreeting } from '../../utils/accountPresentation';
+import { resolveSubmissionEstimatedScore } from '../../utils/studentScore';
 
 export default function HeroBanner({
   currentUser,
@@ -17,11 +18,10 @@ export default function HeroBanner({
   const handleMilestoneClick = onStartMilestone || onOpenAdaptiveQuiz;
   const handleMockOrDiagnosticClick = onStartMockTest || onOpenDiagnostic;
   const targetScore = Number(studentDashboard?.targetScore || currentUser?.targetScore || 900);
-  const estimatedScore = Number(
-    latestDiagnosticResult?.estimated_score ??
-      studentDashboard?.currentEstimatedScore ??
-      0
-  );
+  const dashboardScore = Number(studentDashboard?.currentEstimatedScore ?? 0);
+  const diagnosticScore = resolveSubmissionEstimatedScore(latestDiagnosticResult);
+  const estimatedScore = dashboardScore > 0 ? dashboardScore : diagnosticScore;
+  const hasActiveRoadmap = Number(studentDashboard?.roadmapProgress?.totalMilestones ?? 0) > 0;
   const currentStreak = Number(studentDashboard?.streakAnalytics?.currentStreak ?? 0);
   const confidenceInterval = studentDashboard?.confidenceInterval || 'Chưa có dữ liệu';
   const currentMilestone =
@@ -101,7 +101,7 @@ export default function HeroBanner({
 
           {/* Action Buttons: Tự động đổi ưu tiên theo trạng thái đã làm hay chưa làm bài test */}
           <div className="flex flex-wrap items-center gap-3 pt-2">
-            {estimatedScore === 0 ? (
+            {estimatedScore === 0 && !hasActiveRoadmap ? (
               <>
                 <button
                   type="button"
