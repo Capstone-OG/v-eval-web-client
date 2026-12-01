@@ -629,8 +629,8 @@ export default function WebLoginPage({
             {/* LEFT HERO VISUAL: Clean Academic Title + Blue Brush Circle + img/picture_login.png Illustration */}
             <section className="lg:col-span-6 flex flex-col items-center text-center justify-center px-2 sm:px-4">
               <div className="space-y-1.5 mb-2">
-                <p className="text-xl sm:text-2xl font-black tracking-[0.18em] text-slate-700 uppercase">
-                  KỲ THI
+                <p className="text-lg sm:text-xl font-black tracking-[0.14em] text-slate-700 uppercase">
+                  TRUNG TÂM LUYỆN THI
                 </p>
                 <div className="w-24 h-1 rounded-full bg-gradient-to-r from-blue-600 to-sky-400 mx-auto" />
                 <h1 className="text-2xl sm:text-[32px] font-black tracking-tight bg-gradient-to-r from-blue-700 via-blue-600 to-sky-500 bg-clip-text text-transparent uppercase leading-tight">
