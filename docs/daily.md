@@ -4,9 +4,9 @@
 
 - **Sử Dụng Ảnh Có Sẵn `img/picture_login.png` & Loại Bỏ Phần Không Liên Quan Đăng Nhập ([`WebLoginPage.jsx`](../src/components/auth/WebLoginPage.jsx), [`LoginForm.jsx`](../src/components/auth/LoginForm.jsx))**:
   - Tách cụm minh họa học sinh ngồi bàn làm bài `"EXAM"` kèm đồng hồ, chồng sách và địa cầu từ [`picture_login.png`](../../../img/picture_login.png) sang [`login_exam_illustration.png`](../src/assets/login_exam_illustration.png): cắt bỏ khung bìa các-tông/đinh tán góc/chữ xám cố định, flood-fill trong suốt nền ngoài (giữ trắng tinh phần tờ đề `EXAM` & mặt đồng hồ) và chuyển sắc cam san hô sang xanh dương `#2563EB` đồng bộ tone **Trắng – Xanh** mà vẫn giữ nguyên màu da tự nhiên.
-  - Áp dụng Phương án 1 (Khung White–Blue nét cọ + Thẻ nổi bên phải): nền ngoài chuyển sắc sáng nhẹ, khung trung tâm `max-w-6xl` phủ nét cọ chéo góc xanh dương, cột trái hiển thị tiêu đề `"TRUNG TÂM LUYỆN THI / ĐÁNH GIÁ NĂNG LỰC"` cùng vòng cọ sơn xanh SVG ôm cụm minh họa trong suốt; cột phải là thẻ đăng nhập trắng nổi có viền `border-blue-200/85` và đổ bóng sâu ánh xanh, ô nhập liệu `rounded-2xl` và nút CTA gradient xanh.
+  - Áp dụng Phương án 1 (Khung White–Blue nét cọ + Thẻ nổi bên phải, không thanh cuộn ngoài trên desktop): khóa khung trang desktop ở `lg:h-dvh lg:overflow-hidden` (`max-w-[330px] xl:max-w-[390px]` cho cụm minh họa), cột trái hiển thị tiêu đề `"TRUNG TÂM LUYỆN THI / ĐÁNH GIÁ NĂNG LỰC"` cùng vòng cọ sơn xanh SVG ôm cụm minh họa trong suốt; cột phải là thẻ đăng nhập trắng nổi có viền `border-blue-200/85` và đổ bóng sâu ánh xanh, ô nhập liệu `rounded-2xl` và nút CTA gradient xanh.
   - Xóa toàn bộ các thành phần không phục vụ đăng nhập (badge Hotline `1900 8889`, khối giới thiệu/ảnh lớp học, 3 thẻ KPI, dải lộ trình 3 bước, 4 thẻ tính năng, ticker `liveActivities` và footer 4 vai trò/2 cơ sở), chỉ giữ điều hướng quay lại Trang Chủ, `LoginForm`, `RegisterForm`, link chuyển chế độ và `ForgotPasswordModal`.
-- **Kiểm Thử**: `node --test tests/*.test.js` đạt **127/127 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **1.69s** (`0` lỗi).
+- **Kiểm Thử**: `node --test tests/*.test.js` đạt **127/127 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **1.83s** (`0` lỗi).
 
 ---
 

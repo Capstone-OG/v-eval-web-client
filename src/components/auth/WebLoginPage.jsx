@@ -571,15 +571,15 @@ export default function WebLoginPage({
   };
 
   return (
-    <div className="min-h-screen w-full bg-gradient-to-br from-slate-100 via-sky-50/60 to-blue-100/70 text-slate-900 flex flex-col font-sans selection:bg-blue-200 selection:text-blue-950 relative">
+    <div className="min-h-screen lg:h-dvh lg:overflow-hidden w-full bg-gradient-to-br from-slate-100 via-sky-50/60 to-blue-100/70 text-slate-900 flex flex-col font-sans selection:bg-blue-200 selection:text-blue-950 relative">
       {/* Minimal Header: Brand + Return Home */}
-      <header className="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 py-2.5 shadow-2xs">
+      <header className="shrink-0 z-40 bg-white/85 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 py-2 shadow-2xs">
         <div className="w-full max-w-6xl mx-auto flex items-center justify-between gap-4">
           <div
             onClick={onNavigateHome}
             className="flex items-center cursor-pointer select-none"
           >
-            <BrandLogo className="w-28 sm:w-32" />
+            <BrandLogo className="w-24 sm:w-28" />
           </div>
 
           <button
@@ -593,8 +593,8 @@ export default function WebLoginPage({
       </header>
 
       {/* Main Split Illustrated White-Blue Auth Container */}
-      <main className="flex-1 flex items-center justify-center p-3 sm:p-6 lg:p-8 relative overflow-hidden">
-        <div className="w-full max-w-6xl rounded-[32px] bg-white border border-blue-100/90 ring-1 ring-slate-900/5 shadow-[0_28px_80px_-20px_rgba(37,99,235,0.22)] relative overflow-hidden p-5 sm:p-8 lg:p-10">
+      <main className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-4 lg:px-8 lg:py-4 relative overflow-hidden">
+        <div className="w-full max-w-6xl lg:max-h-full rounded-[32px] bg-white border border-blue-100/90 ring-1 ring-slate-900/5 shadow-[0_28px_80px_-20px_rgba(37,99,235,0.22)] relative overflow-hidden p-5 sm:p-6 lg:p-7">
           {/* Expressive White-Blue Brush Streaks Backdrop (Inspired by Ref 1) */}
           <svg
             aria-hidden="true"
@@ -625,21 +625,21 @@ export default function WebLoginPage({
             <path d="M840,-20 L1240,-20 L1240,240 L730,-20 Z" fill="url(#vevalBrushTopRight)" />
           </svg>
 
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center">
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             {/* LEFT HERO VISUAL: Clean Academic Title + Blue Brush Circle + img/picture_login.png Illustration */}
             <section className="lg:col-span-6 flex flex-col items-center text-center justify-center px-2 sm:px-4">
-              <div className="space-y-1.5 mb-2">
-                <p className="text-lg sm:text-xl font-black tracking-[0.14em] text-slate-700 uppercase">
+              <div className="space-y-1 mb-1">
+                <p className="text-base sm:text-lg font-black tracking-[0.14em] text-slate-700 uppercase">
                   TRUNG TÂM LUYỆN THI
                 </p>
                 <div className="w-24 h-1 rounded-full bg-gradient-to-r from-blue-600 to-sky-400 mx-auto" />
-                <h1 className="text-2xl sm:text-[32px] font-black tracking-tight bg-gradient-to-r from-blue-700 via-blue-600 to-sky-500 bg-clip-text text-transparent uppercase leading-tight">
+                <h1 className="text-2xl sm:text-[28px] xl:text-[32px] font-black tracking-tight bg-gradient-to-r from-blue-700 via-blue-600 to-sky-500 bg-clip-text text-transparent uppercase leading-tight">
                   ĐÁNH GIÁ NĂNG LỰC
                 </h1>
               </div>
 
               {/* Painted Blue Ink Brush Circle + Seamless Transparent Exam Illustration */}
-              <div className="relative w-full max-w-[430px] aspect-square flex items-center justify-center">
+              <div className="relative w-full max-w-[330px] xl:max-w-[390px] aspect-square flex items-center justify-center">
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 420 420"
@@ -693,11 +693,11 @@ export default function WebLoginPage({
             </section>
 
             {/* RIGHT AUTH COLUMN: Clean Elevated Floating White Card */}
-            <section className="lg:col-span-6 lg:max-w-[460px] w-full mx-auto bg-white/95 backdrop-blur-xl rounded-[28px] border border-blue-200/85 ring-1 ring-blue-900/5 shadow-[0_24px_60px_-14px_rgba(37,99,235,0.22)] p-6 sm:p-8 flex flex-col gap-5 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto">
+            <section className="lg:col-span-6 lg:max-w-[450px] w-full mx-auto bg-white/95 backdrop-blur-xl rounded-[28px] border border-blue-200/85 ring-1 ring-blue-900/5 shadow-[0_24px_60px_-14px_rgba(37,99,235,0.22)] p-5 sm:p-7 flex flex-col gap-4 lg:max-h-[calc(100dvh-7.5rem)] lg:overflow-y-auto">
               {/* Centered Brand Mark + Clean Heading */}
-              <div className="text-center space-y-2">
+              <div className="text-center space-y-1.5">
                 <div className="flex justify-center">
-                  <BrandLogo className="w-28" />
+                  <BrandLogo className="w-24" />
                 </div>
 
                 <AnimatePresence mode="wait" initial={false}>
@@ -708,7 +708,7 @@ export default function WebLoginPage({
                     exit={{ opacity: 0, y: -6 }}
                     transition={{ duration: 0.18, ease: "easeOut" }}
                   >
-                    <h2 className="text-2xl font-black text-slate-900 tracking-tight">
+                    <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                       {mode === "login" ? "Chào Mừng Trở Lại" : "Tạo Tài Khoản Mới"}
                     </h2>
                     <p className="text-xs text-slate-500 font-medium mt-1">
