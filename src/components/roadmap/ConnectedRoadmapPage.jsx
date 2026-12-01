@@ -211,7 +211,7 @@ export default function ConnectedRoadmapPage({
   const [isPaid, setIsPaid] = useState(false);
 
   const [workspaceMode, setWorkspaceMode] = useState(viewMode);
-  const [zoneFilter, setZoneFilter] = useState('ALL'); // ALL | COMPLETED | WEAK | UNASSESSED | MASTERED
+  const [zoneFilter, setZoneFilter] = useState('WEAK'); // WEAK | UNASSESSED | MASTERED | COMPLETED | ALL
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
   const [selectedGradeFilter, setSelectedGradeFilter] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -960,8 +960,21 @@ export default function ConnectedRoadmapPage({
 
           {/* Compact Chapter Accordions (Clean, Scannable, Zero Clutter) */}
           {chapterGroups.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 py-10 text-center text-sm text-slate-500">
-              Không có bài học nào khớp với bộ lọc hiện tại.
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 py-10 px-4 text-center text-sm text-slate-500 space-y-2.5">
+              <div>
+                {zoneFilter === 'WEAK' && zoneCounts.weak === 0 && zoneCounts.all > 0 && !searchQuery && selectedSubjectFilter === 'ALL' && selectedGradeFilter === 0
+                  ? 'Hiện không còn chuyên đề ưu tiên cần khắc phục.'
+                  : 'Không có bài học nào khớp với bộ lọc hiện tại.'}
+              </div>
+              {zoneFilter === 'WEAK' && zoneCounts.weak === 0 && zoneCounts.all > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setZoneFilter('ALL')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-50 cursor-pointer transition-colors"
+                >
+                  Xem tất cả ({zoneCounts.all})
+                </button>
+              )}
             </div>
           ) : (
             <div className="space-y-2.5">
