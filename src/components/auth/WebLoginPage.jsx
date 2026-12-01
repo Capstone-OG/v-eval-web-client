@@ -4,23 +4,12 @@ import BrandLogo from "../common/BrandLogo";
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  PhoneCall,
-  GraduationCap,
-  Users,
-  CheckCircle2,
-  Flame,
-  Award,
-  BookOpenCheck,
-  Zap,
-  Bot,
   ArrowLeft,
-  Lock,
-  User,
   X,
   CheckCircle,
 } from "lucide-react";
 
-import studentAvatar from "../../assets/vietnamese_student_real.jpg";
+import loginExamIllustration from "../../assets/login_exam_illustration.png";
 import LoginForm from "./LoginForm";
 import RegisterForm from "./RegisterForm";
 import ForgotPasswordModal from "./ForgotPasswordModal";
@@ -214,24 +203,6 @@ export default function WebLoginPage({
     { value: "700", label: "700+ (Tiêu chuẩn)" },
   ];
 
-  // Dynamic Campus & Highlight Ticker on Left Panel
-  const liveActivities =
-    campuses.length > 0
-      ? campuses.map((c) => `🏫 Cơ sở đang hoạt động: ${c.name}`)
-      : [
-          "📚 Hệ thống bài thi thử ĐGNL bám sát cấu trúc đề ĐHQG TP.HCM.",
-          "🎯 Chấm điểm tức thì và phân tích chi tiết 4 phần thi năng lực.",
-          "👩‍🏫 Đồng hành giải đáp thắc mắc và luyện đề hiệu quả mỗi ngày.",
-        ];
-  const [actIdx, setActIdx] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setActIdx((prev) => (prev + 1) % liveActivities.length);
-    }, 4000);
-    return () => clearInterval(timer);
-  }, [liveActivities.length]);
-
   // Mode Switch Handler
   const handleModeSwitch = (newMode) => {
     setMode(newMode);
@@ -378,7 +349,8 @@ export default function WebLoginPage({
 
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
-      notifyFormError(
+      setFormError(null);
+      toast.error(
         errs.regEmail ||
           "Vui lòng kiểm tra và hoàn thiện chính xác các trường thông tin bên dưới.",
       );
@@ -600,312 +572,309 @@ export default function WebLoginPage({
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#FDFBF7] text-slate-900 flex flex-col font-sans selection:bg-[#FACC15] selection:text-slate-950">
-      {/* 1. TOP HEADER NAVIGATION */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 py-1.5 transition-all shadow-xs">
-        <div className="w-full max-w-7xl mx-auto flex items-center justify-between gap-4">
-          {/* Logo & Brand Name */}
+    <div className="min-h-screen lg:h-dvh lg:overflow-hidden w-full bg-gradient-to-br from-slate-100 via-sky-50/60 to-blue-100/70 text-slate-900 flex flex-col font-sans selection:bg-blue-200 selection:text-blue-950 relative">
+      {/* Minimal Header: Brand + Return Home */}
+      <header className="shrink-0 z-40 bg-white/85 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 py-2 shadow-2xs">
+        <div className="w-full max-w-6xl mx-auto flex items-center justify-between gap-4">
           <div
             onClick={onNavigateHome}
-            className="flex items-center gap-2.5 cursor-pointer select-none group"
+            className="flex items-center cursor-pointer select-none"
           >
-            <BrandLogo className="w-28 sm:w-32" />
+            <BrandLogo className="w-24 sm:w-28" />
           </div>
 
-          {/* Quick Header Actions */}
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200">
-              <PhoneCall className="w-3.5 h-3.5 text-blue-600" />
-              <span>
-                Hotline Tư Vấn:{" "}
-                <strong className="text-blue-900">1900 8889</strong>
-              </span>
-            </div>
-
-            <button
-              onClick={onNavigateHome}
-              className="flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-blue-700 bg-slate-100 hover:bg-slate-200 px-3.5 py-1.5 rounded-xl border border-slate-200/80 transition-all active:scale-95 shadow-2xs"
-            >
-              <ArrowLeft className="w-4 h-4 text-blue-600" />
-              <span>Quay lại Trang Chủ</span>
-            </button>
-          </div>
+          <button
+            onClick={onNavigateHome}
+            className="flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-blue-700 bg-white hover:bg-blue-50/70 px-3.5 py-1.5 rounded-xl border border-slate-200/90 hover:border-blue-200 transition-all active:scale-95 shadow-2xs cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4 text-blue-600" />
+            <span>Quay lại Trang Chủ</span>
+          </button>
         </div>
       </header>
 
-      {/* 2. MAIN CENTER CONTENT CONTAINER */}
-      <main className="flex-1 flex items-center justify-center p-3 sm:p-5 lg:px-8 lg:py-4 relative overflow-hidden">
-        {/* Soft Ambient Background Glows */}
-        <div className="absolute top-1/4 left-10 w-96 h-96 rounded-full bg-blue-400/10 blur-[120px] pointer-events-none"></div>
-        <div className="absolute bottom-10 right-10 w-96 h-96 rounded-full bg-indigo-400/10 blur-[120px] pointer-events-none"></div>
+      {/* Main Split Illustrated White-Blue Auth Container */}
+      <main className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-4 lg:px-8 lg:py-4 relative overflow-hidden">
+        <div className="w-full max-w-6xl lg:max-h-full rounded-[32px] bg-white border border-blue-100/90 ring-1 ring-slate-900/5 shadow-[0_28px_80px_-20px_rgba(37,99,235,0.22)] relative overflow-hidden p-5 sm:p-6">
+          {/* Expressive White-Blue Brush Streaks Backdrop (Inspired by Ref 1) */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 1200 720"
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full pointer-events-none select-none"
+          >
+            <defs>
+              <linearGradient id="vevalBrushTopLeft" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#2563EB" stopOpacity="0.22" />
+                <stop offset="55%" stopColor="#38BDF8" stopOpacity="0.12" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+              </linearGradient>
+              <linearGradient id="vevalBrushBottomLeft" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#1D4ED8" stopOpacity="0.24" />
+                <stop offset="50%" stopColor="#0EA5E9" stopOpacity="0.12" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+              </linearGradient>
+              <linearGradient id="vevalBrushTopRight" x1="100%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.26" />
+                <stop offset="65%" stopColor="#2563EB" stopOpacity="0.08" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            {/* Diagonal Corner Brush Strokes */}
+            <path d="M-40,190 L280,-30 L430,-30 L-40,330 Z" fill="url(#vevalBrushTopLeft)" />
+            <path d="M-30,740 L480,360 L610,430 L120,760 Z" fill="url(#vevalBrushBottomLeft)" />
+            <path d="M840,-20 L1240,-20 L1240,240 L730,-20 Z" fill="url(#vevalBrushTopRight)" />
+          </svg>
 
-        <div className="w-full max-w-[1060px] bg-white rounded-[28px] shadow-[0_20px_60px_-15px_rgba(15,23,42,0.12)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 border border-slate-200/80 text-slate-900 z-10">
-          {/* LEFT COLUMN (6 Spans): Balanced Editorial Showcase */}
-          <div className="lg:col-span-6 bg-gradient-to-br from-[#F0F6FF] via-[#F5F7FF] to-[#ECFEFF] p-6 sm:p-7 lg:p-8 text-slate-900 flex flex-col justify-between gap-5 relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-200/70">
-            {/* Ambient inner highlights */}
-            <div className="absolute -top-24 -left-24 w-80 h-80 rounded-full bg-blue-300/20 blur-3xl pointer-events-none"></div>
-            <div className="absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-cyan-300/20 blur-3xl pointer-events-none"></div>
-
-            {/* Hero Copy + Full-Bleed Aligned Image */}
-            <div className="relative z-10 space-y-4">
-              <div className="space-y-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/95 border border-blue-200/80 text-[11px] font-bold text-blue-700 shadow-2xs">
-                  <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                  <span>Ôn thi ĐGNL ĐHQG TP.HCM 2026</span>
-                </span>
-
-                <h1 className="text-2xl sm:text-[27px] font-black leading-tight tracking-tight text-slate-900">
-                  Biết mình cần ôn gì để{" "}
-                  <span className="bg-gradient-to-r from-blue-700 via-indigo-700 to-cyan-600 bg-clip-text text-transparent">
-                    học có kế hoạch
-                  </span>
-                </h1>
-
-                <p className="text-xs sm:text-[13px] text-slate-600 font-medium leading-relaxed">
-                  Đánh giá năng lực chuẩn cấu trúc 120 câu hỏi, nhận diện điểm
-                  yếu và xây dựng lộ trình ôn tập hiệu quả mỗi ngày.
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+            {/* LEFT HERO VISUAL: Clean Academic Title + Blue Brush Circle + img/picture_login.png Illustration */}
+            <section className="lg:col-span-6 flex flex-col items-center text-center justify-center px-2 sm:px-4">
+              <div className="space-y-1 mb-1">
+                <p className="text-base sm:text-lg font-black tracking-[0.14em] text-slate-700 uppercase">
+                  TRUNG TÂM LUYỆN THI
                 </p>
+                <div className="w-24 h-1 rounded-full bg-gradient-to-r from-blue-600 to-sky-400 mx-auto" />
+                <h1 className="text-2xl sm:text-[28px] xl:text-[32px] font-black tracking-tight bg-gradient-to-r from-blue-700 via-blue-600 to-sky-500 bg-clip-text text-transparent uppercase leading-tight">
+                  ĐÁNH GIÁ NĂNG LỰC
+                </h1>
               </div>
 
-              {/* Full-Width Flush Photo Frame */}
-              <div className="relative group">
-                <div className="relative overflow-hidden rounded-2xl h-44 sm:h-48 lg:h-[196px] w-full shadow-md ring-1 ring-slate-900/10 bg-white">
-                  <img
-                    src={studentAvatar}
-                    alt="Học sinh THPT Việt Nam ôn thi ĐGNL"
-                    className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
+              {/* Painted Blue Ink Brush Circle + Seamless Transparent Exam Illustration */}
+              <div className="relative w-full max-w-[330px] xl:max-w-[390px] aspect-square flex items-center justify-center">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 420 420"
+                  className="absolute inset-0 w-full h-full pointer-events-none select-none"
+                >
+                  <defs>
+                    <linearGradient id="vevalBrushCircle" x1="15%" y1="10%" x2="85%" y2="90%">
+                      <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.92" />
+                      <stop offset="52%" stopColor="#2563EB" stopOpacity="0.95" />
+                      <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0.90" />
+                    </linearGradient>
+                    <radialGradient id="vevalBrushGlow" cx="50%" cy="50%" r="50%">
+                      <stop offset="0%" stopColor="#DBEAFE" stopOpacity="0.85" />
+                      <stop offset="72%" stopColor="#93C5FD" stopOpacity="0.32" />
+                      <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+                    </radialGradient>
+                  </defs>
+                  {/* Soft Outer Sky Halo */}
+                  <circle cx="210" cy="218" r="196" fill="url(#vevalBrushGlow)" />
+                  {/* Expressive Organic Painted Brush Circle */}
+                  <path
+                    d="M212,42 C304,38 378,108 381,206 C384,306 312,380 210,382 C106,384 36,308 40,210 C44,116 116,46 212,42 Z"
+                    fill="url(#vevalBrushCircle)"
                   />
+                  {/* Dynamic Rough Brush Ring Edge */}
+                  <path
+                    d="M196,30 C306,24 394,104 394,212 C394,314 314,394 206,392 C102,390 26,312 30,204"
+                    fill="none"
+                    stroke="#60A5FA"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                    strokeDasharray="160 22 90 16"
+                    opacity="0.7"
+                  />
+                  {/* Two Upper-Right Energetic Brush Sparks */}
+                  <path
+                    d="M352,82 L374,60 M366,102 L392,94"
+                    stroke="#2563EB"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                  />
+                </svg>
 
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/15 to-transparent"></div>
+                <img
+                  src={loginExamIllustration}
+                  alt="Minh họa Kỳ thi Đánh giá năng lực"
+                  draggable={false}
+                  className="relative z-10 w-[88%] max-w-[375px] h-auto object-contain drop-shadow-[0_14px_24px_rgba(15,23,42,0.12)] select-none"
+                />
+              </div>
+            </section>
 
-                  {/* Floating Goal Badges */}
-                  <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
-                    <div className="px-2.5 py-1 bg-white/95 backdrop-blur-md rounded-lg text-slate-900 text-[11px] font-extrabold shadow-sm flex items-center gap-1.5">
-                      <Award className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Mục tiêu: 950+ điểm</span>
-                    </div>
-
-                    <div className="px-2.5 py-1 bg-emerald-600/95 backdrop-blur-md text-white rounded-lg text-[11px] font-extrabold shadow-sm flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-                      <span>82% Bách Khoa HCM</span>
-                    </div>
+            {/* RIGHT AUTH COLUMN: Clean Elevated Floating White Card */}
+            <section
+              className={`lg:col-span-6 w-full mx-auto bg-white/95 backdrop-blur-xl rounded-[28px] border border-blue-200/85 ring-1 ring-blue-900/5 shadow-[0_24px_60px_-14px_rgba(37,99,235,0.22)] flex flex-col lg:max-h-[calc(100dvh-8.5rem)] overflow-hidden transition-all ${
+                mode === "register"
+                  ? "lg:max-w-[500px] p-4 sm:p-5 gap-2.5"
+                  : "lg:max-w-[445px] p-5 sm:p-6 gap-3.5"
+              }`}
+            >
+              {/* Centered Brand Mark (Login) + Clean Heading */}
+              <div className="shrink-0 text-center space-y-1">
+                {mode === "login" && (
+                  <div className="flex justify-center">
+                    <BrandLogo className="w-24" />
                   </div>
-                </div>
-              </div>
-            </div>
+                )}
 
-            {/* Bottom Highlights: Feature Grid + Subtle Live Status */}
-            <div className="relative z-10 space-y-3">
-              <div className="grid grid-cols-2 gap-2.5 text-xs font-semibold text-slate-700">
-                <div className="flex items-center gap-2 bg-white/80 backdrop-blur-xs border border-slate-200/70 rounded-xl px-3 py-2">
-                  <BookOpenCheck className="w-4 h-4 text-blue-600 shrink-0" />
-                  <span className="truncate">Đánh giá năng lực 15p</span>
-                </div>
-                <div className="flex items-center gap-2 bg-white/80 backdrop-blur-xs border border-slate-200/70 rounded-xl px-3 py-2">
-                  <Zap className="w-4 h-4 text-amber-500 shrink-0" />
-                  <span className="truncate">Lộ trình cá nhân hóa</span>
-                </div>
-                <div className="flex items-center gap-2 bg-white/80 backdrop-blur-xs border border-slate-200/70 rounded-xl px-3 py-2">
-                  <Bot className="w-4 h-4 text-indigo-600 shrink-0" />
-                  <span className="truncate">Hỏi đáp khi học</span>
-                </div>
-                <div className="flex items-center gap-2 bg-white/80 backdrop-blur-xs border border-slate-200/70 rounded-xl px-3 py-2">
-                  <Users className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span className="truncate">Lớp học trực tuyến</span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white/75 border border-blue-100 text-[11px] font-semibold text-slate-700">
-                <span className="relative flex h-2 w-2 shrink-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
-                </span>
-                <AnimatePresence mode="wait">
-                  <motion.span
-                    key={actIdx}
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={mode}
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -6 }}
-                    className="truncate text-slate-700 font-bold"
+                    transition={{ duration: 0.18, ease: "easeOut" }}
                   >
-                    {liveActivities[actIdx]}
-                  </motion.span>
-                </AnimatePresence>
-              </div>
-            </div>
-          </div>
-
-          {/* RIGHT COLUMN (6 Spans): Centered & Clean Auth Form Column */}
-          <div className="lg:col-span-6 p-6 sm:p-8 lg:px-10 lg:py-7 flex flex-col justify-between gap-4 bg-white relative lg:max-h-[calc(100vh-5.5rem)] lg:overflow-y-auto">
-            <div className="mt-0 space-y-5">
-              {/* Header Mode Switcher: Login / Register */}
-              <div className="space-y-3.5">
-                <div className="p-1 bg-slate-100 rounded-2xl flex items-center border border-slate-200">
-                  <button
-                    onClick={() => handleModeSwitch("login")}
-                    className={`flex-1 py-2.5 rounded-xl font-black text-xs transition-all flex items-center justify-center gap-1.5 ${
-                      mode === "login"
-                        ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    <Lock className="w-3.5 h-3.5" />
-                    <span>Đăng nhập</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleModeSwitch("register")}
-                    className={`flex-1 py-2.5 rounded-xl font-black text-xs transition-all flex items-center justify-center gap-1.5 ${
-                      mode === "register"
-                        ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    <User className="w-3.5 h-3.5" />
-                    <span>Đăng ký mới</span>
-                  </button>
-                </div>
-
-                <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={mode}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.2, ease: "easeOut" }}
-                >
-                  <h2 className="text-2xl font-extrabold text-slate-900 tracking-normal leading-tight">
-                    {mode === "login" ? "Đăng Nhập" : "Đăng Ký Tài Khoản Mới"}
-                  </h2>
-                  <p className="text-xs text-slate-500 font-medium mt-2 leading-relaxed tracking-wide">
-                    {mode === "login"
-                      ? "Nhập Email hoặc Số điện thoại và Mật khẩu để đăng nhập."
-                      : "Đăng ký tài khoản dành cho Học sinh và Phụ huynh."}
-                  </p>
-                </motion.div>
+                    <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                      {mode === "login" ? "Chào Mừng Trở Lại" : "Tạo Tài Khoản Mới"}
+                    </h2>
+                    <p className="text-[11.5px] text-slate-500 font-medium mt-0.5">
+                      {mode === "login"
+                        ? "Đăng nhập để tiếp tục hành trình luyện thi V-Eval"
+                        : "Đăng ký dành cho Học sinh và Phụ huynh"}
+                    </p>
+                  </motion.div>
                 </AnimatePresence>
               </div>
 
-              {/* Role Selection Switcher (Register mode: Student vs Parent) */}
+              {/* Role Selection Switcher (Register mode only) */}
               {mode === "register" && (
-                <div>
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2 flex items-center justify-between">
-                    <span>BẠN LÀ:</span>
-                    <span className="text-blue-600 font-bold">
-                      {role === "student" ? "Học sinh" : "Phụ huynh"}
-                    </span>
+                <div className="shrink-0">
+                  <RegistrationRoleSwitch
+                    role={role}
+                    disabled={isSubmitting}
+                    onChange={(nextRole) => {
+                      setRole(nextRole);
+                      setTargetDropdownOpen(false);
+                      setCampusDropdownOpen(false);
+                    }}
+                  />
+                </div>
+              )}
+
+              {/* Scrollable Form Middle Area (keeps header & footer mode toggle always pinned and never clipped) */}
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-0.5">
+                {/* Form Alert Feedback (API / OTP errors) */}
+                {formError && (
+                  <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl flex items-center gap-2 animate-fade">
+                    <X className="w-4 h-4 shrink-0 text-rose-600" />
+                    <span>{formError}</span>
                   </div>
+                )}
 
-                  <RegistrationRoleSwitch role={role} disabled={isSubmitting} onChange={(nextRole) => { setRole(nextRole); setTargetDropdownOpen(false); setCampusDropdownOpen(false); }} />
-                </div>
-              )}
+                {submitSuccessMsg && (
+                  <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold rounded-xl flex items-center gap-2 animate-fade">
+                    <CheckCircle className="w-4 h-4 shrink-0 text-emerald-600" />
+                    <span>{submitSuccessMsg}</span>
+                  </div>
+                )}
 
-              {/* Form Alert Feedback */}
-              {formError && (
-                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl flex items-center gap-2 animate-fade">
-                  <X className="w-4 h-4 shrink-0 text-rose-600" />
-                  <span>{formError}</span>
-                </div>
-              )}
+                {/* Auth Forms: Login vs Register */}
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={mode}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
+                  >
+                    {mode === "login" ? (
+                      <LoginForm
+                        email={email}
+                        setEmail={setEmail}
+                        password={password}
+                        setPassword={setPassword}
+                        showPassword={showPassword}
+                        setShowPassword={setShowPassword}
+                        rememberMe={rememberMe}
+                        setRememberMe={setRememberMe}
+                        isSubmitting={isSubmitting}
+                        fieldErrors={fieldErrors}
+                        setFieldErrors={setFieldErrors}
+                        handleLoginSubmit={handleLoginSubmit}
+                        onOpenForgotPassword={() => {
+                          setModalMode("forgot");
+                          setForgotEmail("");
+                          setOtpCode("");
+                          setNewPassword("");
+                          setConfirmPassword("");
+                          notifyModalError(null);
+                          notifyModalSuccess(null);
+                          setForgotStep(1);
+                          setIsForgotModalOpen(true);
+                        }}
+                      />
+                    ) : (
+                      <RegisterForm
+                        role={role}
+                        regFullName={regFullName}
+                        setRegFullName={setRegFullName}
+                        regEmail={regEmail}
+                        setRegEmail={setRegEmail}
+                        regPhone={regPhone}
+                        setRegPhone={setRegPhone}
+                        regPassword={regPassword}
+                        setRegPassword={setRegPassword}
+                        regConfirmPassword={regConfirmPassword}
+                        setRegConfirmPassword={setRegConfirmPassword}
+                        regGrade={regGrade}
+                        setRegGrade={setRegGrade}
+                        regTargetScore={regTargetScore}
+                        setRegTargetScore={setRegTargetScore}
+                        regAgreeTerms={regAgreeTerms}
+                        setRegAgreeTerms={setRegAgreeTerms}
+                        targetDropdownOpen={targetDropdownOpen}
+                        setTargetDropdownOpen={setTargetDropdownOpen}
+                        regShowPassword={regShowPassword}
+                        setRegShowPassword={setRegShowPassword}
+                        regShowConfirmPassword={regShowConfirmPassword}
+                        setRegShowConfirmPassword={setRegShowConfirmPassword}
+                        passStrength={passStrength}
+                        targetOptions={targetOptions}
+                        campuses={campuses}
+                        selectedCampusId={selectedCampusId}
+                        setSelectedCampusId={setSelectedCampusId}
+                        campusDropdownOpen={campusDropdownOpen}
+                        setCampusDropdownOpen={setCampusDropdownOpen}
+                        isSubmitting={isSubmitting}
+                        fieldErrors={fieldErrors}
+                        setFieldErrors={setFieldErrors}
+                        handleRegisterSubmit={handleRegisterSubmit}
+                        emailValidationStatus={emailValidationStatus}
+                        emailValidationMessage={emailValidationMessage}
+                        emailSuggestedFix={emailSuggestedFix}
+                        onEmailBlur={(val) => runLiveEmailValidation(val)}
+                        onApplySuggestedEmail={(suggested) => {
+                          setRegEmail(suggested);
+                          setEmailSuggestedFix(null);
+                          setFieldErrors((prev) => ({ ...prev, regEmail: null }));
+                          runLiveEmailValidation(suggested);
+                        }}
+                      />
+                    )}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
 
-              {submitSuccessMsg && (
-                <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold rounded-xl flex items-center gap-2 animate-fade">
-                  <CheckCircle className="w-4 h-4 shrink-0 text-emerald-600" />
-                  <span>{submitSuccessMsg}</span>
-                </div>
-              )}
-
-              {/* Form Views: Login vs Register */}
-              <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={mode}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.24, ease: "easeOut" }}
-              >
-              {mode === "login" ? (
-                <LoginForm
-                  email={email}
-                  setEmail={setEmail}
-                  password={password}
-                  setPassword={setPassword}
-                  showPassword={showPassword}
-                  setShowPassword={setShowPassword}
-                  rememberMe={rememberMe}
-                  setRememberMe={setRememberMe}
-                  isSubmitting={isSubmitting}
-                  fieldErrors={fieldErrors}
-                  setFieldErrors={setFieldErrors}
-                  handleLoginSubmit={handleLoginSubmit}
-                  onOpenForgotPassword={() => {
-                    setModalMode("forgot");
-                    setForgotEmail("");
-                    setOtpCode("");
-                    setNewPassword("");
-                    setConfirmPassword("");
-                    notifyModalError(null);
-                    notifyModalSuccess(null);
-                    setForgotStep(1);
-                    setIsForgotModalOpen(true);
-                  }}
-                />
-              ) : (
-                <RegisterForm
-                  role={role}
-                  regFullName={regFullName}
-                  setRegFullName={setRegFullName}
-                  regEmail={regEmail}
-                  setRegEmail={setRegEmail}
-                  regPhone={regPhone}
-                  setRegPhone={setRegPhone}
-                  regPassword={regPassword}
-                  setRegPassword={setRegPassword}
-                  regConfirmPassword={regConfirmPassword}
-                  setRegConfirmPassword={setRegConfirmPassword}
-                  regGrade={regGrade}
-                  setRegGrade={setRegGrade}
-                  regTargetScore={regTargetScore}
-                  setRegTargetScore={setRegTargetScore}
-                  regAgreeTerms={regAgreeTerms}
-                  setRegAgreeTerms={setRegAgreeTerms}
-                  targetDropdownOpen={targetDropdownOpen}
-                  setTargetDropdownOpen={setTargetDropdownOpen}
-                  regShowPassword={regShowPassword}
-                  setRegShowPassword={setRegShowPassword}
-                  regShowConfirmPassword={regShowConfirmPassword}
-                  setRegShowConfirmPassword={setRegShowConfirmPassword}
-                  passStrength={passStrength}
-                  targetOptions={targetOptions}
-                  campuses={campuses}
-                  selectedCampusId={selectedCampusId}
-                  setSelectedCampusId={setSelectedCampusId}
-                  campusDropdownOpen={campusDropdownOpen}
-                  setCampusDropdownOpen={setCampusDropdownOpen}
-                  isSubmitting={isSubmitting}
-                  fieldErrors={fieldErrors}
-                  setFieldErrors={setFieldErrors}
-                  handleRegisterSubmit={handleRegisterSubmit}
-                  emailValidationStatus={emailValidationStatus}
-                  emailValidationMessage={emailValidationMessage}
-                  emailSuggestedFix={emailSuggestedFix}
-                  onEmailBlur={(val) => runLiveEmailValidation(val)}
-                  onApplySuggestedEmail={(suggested) => {
-                    setRegEmail(suggested);
-                    setEmailSuggestedFix(null);
-                    setFieldErrors((prev) => ({ ...prev, regEmail: null }));
-                    runLiveEmailValidation(suggested);
-                  }}
-                />
-              )}
-              </motion.div>
-              </AnimatePresence>
-            </div>
-
-            {/* Bottom Footer Note */}
-            <div className="pt-2.5 border-t border-slate-100 text-center text-[11px] text-slate-400 font-medium">
-              Hỗ trợ học viên
-            </div>
+              {/* Pinned Mode Toggle Link (Login <-> Register) */}
+              <div className="shrink-0 pt-2 border-t border-slate-100 text-center text-xs font-medium text-slate-500">
+                {mode === "login" ? (
+                  <span>
+                    Chưa có tài khoản?{" "}
+                    <button
+                      type="button"
+                      onClick={() => handleModeSwitch("register")}
+                      className="font-bold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                    >
+                      Đăng ký mới
+                    </button>
+                  </span>
+                ) : (
+                  <span>
+                    Đã có tài khoản?{" "}
+                    <button
+                      type="button"
+                      onClick={() => handleModeSwitch("login")}
+                      className="font-bold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
+                    >
+                      Đăng nhập
+                    </button>
+                  </span>
+                )}
+              </div>
+            </section>
           </div>
         </div>
       </main>

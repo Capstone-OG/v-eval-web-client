@@ -431,7 +431,7 @@ export default function Sidebar({
               {
                 id: 'history',
                 label: 'Lịch sử làm bài',
-                sublabel: 'Đáp án chi tiết & Sổ tay lỗi sai',
+                sublabel: 'Đáp án chi tiết & Kết quả thi',
                 icon: History,
                 iconColor: 'from-amber-400 to-orange-500',
                 activeGlow: 'shadow-amber-500/30',

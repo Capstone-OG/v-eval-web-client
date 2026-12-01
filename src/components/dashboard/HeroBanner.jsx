@@ -1,40 +1,41 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, FileText, Bot, Clock, Sparkles, Award, Flame, TrendingUp } from 'lucide-react';
+import { ArrowRight, FileText, Clock, Sparkles, Award, Flame, TrendingUp } from 'lucide-react';
 import studentAvatar from '../../assets/vietnamese_student_real.jpg';
 import { accountGreeting } from '../../utils/accountPresentation';
+import { resolveSubmissionEstimatedScore } from '../../utils/studentScore';
+import { resolveUpcomingExam } from '../../utils/examCountdown';
 
 export default function HeroBanner({
   currentUser,
   studentDashboard,
   latestDiagnosticResult,
+  academicTerms = [],
+  activation = null,
   onStartMilestone,
   onOpenAdaptiveQuiz,
   onStartMockTest,
-  onOpenDiagnostic,
-  onOpenAiTutor
+  onOpenDiagnostic
 }) {
   const handleMilestoneClick = onStartMilestone || onOpenAdaptiveQuiz;
   const handleMockOrDiagnosticClick = onStartMockTest || onOpenDiagnostic;
   const targetScore = Number(studentDashboard?.targetScore || currentUser?.targetScore || 900);
-  const estimatedScore = Number(
-    latestDiagnosticResult?.estimated_score ??
-      studentDashboard?.currentEstimatedScore ??
-      0
-  );
+  const dashboardScore = Number(studentDashboard?.currentEstimatedScore ?? 0);
+  const diagnosticScore = resolveSubmissionEstimatedScore(latestDiagnosticResult);
+  const estimatedScore = dashboardScore > 0 ? dashboardScore : diagnosticScore;
+  const hasActiveRoadmap =
+    Number(studentDashboard?.roadmapProgress?.totalMilestones ?? 0) > 0 ||
+    activation?.step === 'ready' ||
+    Boolean(activation?.roadmapActive);
+  const isOverviewLoading = studentDashboard == null && (!activation || activation.step === 'loading');
   const currentStreak = Number(studentDashboard?.streakAnalytics?.currentStreak ?? 0);
   const confidenceInterval = studentDashboard?.confidenceInterval || 'Chưa có dữ liệu';
   const currentMilestone =
     studentDashboard?.roadmapProgress?.currentMilestoneTitle ||
     'Chưa khởi tạo lộ trình thích ứng DAG';
 
-  // Compute days remaining until next V-ACT exam cycle dynamically (March 29 of current or next year)
-  const nowDate = new Date();
-  const nextCycleYear = (nowDate.getMonth() > 2 || (nowDate.getMonth() === 2 && nowDate.getDate() >= 29))
-    ? nowDate.getFullYear() + 1
-    : nowDate.getFullYear();
-  const examDate = new Date(`${nextCycleYear}-03-29T08:00:00`);
-  const daysLeft = Math.max(1, Math.ceil((examDate.getTime() - nowDate.getTime()) / 86400000));
+  const upcomingExam = resolveUpcomingExam(academicTerms, studentDashboard, currentUser);
+  const daysLeft = upcomingExam?.daysLeft ?? null;
 
   const tips = [
     estimatedScore > 0
@@ -93,15 +94,26 @@ export default function HeroBanner({
               <Flame className="w-4 h-4 text-orange-400 fill-orange-400" />
               Streak: <strong className="text-white font-extrabold">{currentStreak} ngày</strong>
             </span>
-            <span className="flex items-center gap-1.5 text-slate-200 bg-white/10 px-3 py-1.5 rounded-xl border border-white/10">
-              <Clock className="w-4 h-4 text-[#FACC15]" />
-              Còn <strong className="text-white font-extrabold text-sm">{daysLeft} ngày</strong> đến đợt thi
-            </span>
+            {upcomingExam && daysLeft !== null && (
+              <span
+                className="flex items-center gap-1.5 text-slate-200 bg-white/10 px-3 py-1.5 rounded-xl border border-white/10"
+                title={upcomingExam.formattedDate ? `${upcomingExam.name} (${upcomingExam.formattedDate})` : upcomingExam.name}
+              >
+                <Clock className="w-4 h-4 text-[#FACC15]" />
+                {daysLeft > 0 ? (
+                  <>
+                    Còn <strong className="text-white font-extrabold text-sm">{daysLeft} ngày</strong> đến đợt thi
+                  </>
+                ) : (
+                  <strong className="text-white font-extrabold text-sm">Đợt thi đang diễn ra</strong>
+                )}
+              </span>
+            )}
           </div>
 
-          {/* Action Buttons: Tự động đổi ưu tiên theo trạng thái đã làm hay chưa làm bài test */}
+          {/* Action Buttons: Tự động đổi ưu tiên theo trạng thái thực tế */}
           <div className="flex flex-wrap items-center gap-3 pt-2">
-            {estimatedScore === 0 ? (
+            {!isOverviewLoading && estimatedScore === 0 && !hasActiveRoadmap ? (
               <>
                 <button
                   type="button"
@@ -119,7 +131,13 @@ export default function HeroBanner({
                   className="flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/25 backdrop-blur-md text-white font-bold text-sm transition-all hover:scale-[1.02] cursor-pointer"
                 >
                   <FileText className="w-4 h-4 text-[#FACC15]" />
-                  <span>Lộ trình học (Cần kích hoạt)</span>
+                  <span>
+                    {activation?.step === 'profile'
+                      ? 'Hoàn thiện hồ sơ lộ trình'
+                      : activation?.step === 'payment'
+                        ? 'Mở khóa lộ trình học'
+                        : 'Lộ trình học (Cần kích hoạt)'}
+                  </span>
                 </button>
               </>
             ) : (
@@ -143,15 +161,6 @@ export default function HeroBanner({
                 </button>
               </>
             )}
-
-            <button
-              type="button"
-              onClick={onOpenAiTutor}
-              className="flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-blue-950/60 hover:bg-blue-950/80 border border-blue-400/30 backdrop-blur-md text-white font-bold text-sm transition-all hover:scale-[1.02] cursor-pointer"
-            >
-              <Bot className="w-4 h-4 text-[#FACC15]" />
-              <span>Hỏi gia sư AI</span>
-            </button>
           </div>
         </div>
 

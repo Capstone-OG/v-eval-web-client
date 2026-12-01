@@ -353,23 +353,9 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
 
   return (
     <div className="space-y-4 animate-fade">
-      {/* 1. CLEAN STUDENT KNOWLEDGE HEADER & FILTER BAR */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
-              <BookOpen className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-base sm:text-lg font-black text-slate-900">
-                Kiến Thức Nền Chuẩn SGK (GDPT 2018)
-              </h1>
-              <p className="text-xs text-slate-500 font-medium">
-                Tra cứu nhanh lý thuyết, công thức KaTeX, ví dụ mẫu có lời giải và tự kiểm tra câu hỏi theo từng dạng bài
-              </p>
-            </div>
-          </div>
-
+      {/* 1. COMPACT STUDENT KNOWLEDGE FILTER BAR */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           {/* Grade selector pills */}
           <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
             {[10, 11, 12].map((g) => (
@@ -387,29 +373,6 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
               </button>
             ))}
           </div>
-        </div>
-
-        {/* Subject Pill Strip + Search */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {SUBJECTS.map((sub) => {
-              const active = selectedSubject === sub.code;
-              return (
-                <button
-                  key={sub.code}
-                  type="button"
-                  onClick={() => handleSelectSubjectOrGrade(sub.code, selectedGrade)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                    active
-                      ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40'
-                  }`}
-                >
-                  {sub.label}
-                </button>
-              );
-            })}
-          </div>
 
           <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
             {matchingSources.length > 1 && (
@@ -425,7 +388,7 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
                 ))}
               </select>
             )}
-            <div className="relative min-w-[200px] flex-1 sm:w-56 sm:flex-initial">
+            <div className="relative min-w-[200px] flex-1 sm:w-64 sm:flex-initial">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -436,6 +399,27 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
               />
             </div>
           </div>
+        </div>
+
+        {/* Subject Pill Strip */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-slate-100">
+          {SUBJECTS.map((sub) => {
+            const active = selectedSubject === sub.code;
+            return (
+              <button
+                key={sub.code}
+                type="button"
+                onClick={() => handleSelectSubjectOrGrade(sub.code, selectedGrade)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  active
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40'
+                }`}
+              >
+                {sub.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 

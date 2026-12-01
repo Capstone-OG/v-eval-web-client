@@ -211,7 +211,7 @@ export default function ConnectedRoadmapPage({
   const [isPaid, setIsPaid] = useState(false);
 
   const [workspaceMode, setWorkspaceMode] = useState(viewMode);
-  const [zoneFilter, setZoneFilter] = useState('ALL'); // ALL | COMPLETED | WEAK | UNASSESSED | MASTERED
+  const [zoneFilter, setZoneFilter] = useState('WEAK'); // WEAK | UNASSESSED | MASTERED | COMPLETED | ALL
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
   const [selectedGradeFilter, setSelectedGradeFilter] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -252,16 +252,31 @@ export default function ConnectedRoadmapPage({
         throw new Error('Vui lòng đăng nhập bằng tài khoản học sinh.');
       }
 
-      const [roadmapRes, attemptsRes, paymentStatusRes] = await Promise.all([
+      const [roadmapRes, attemptsRes, paymentStatusRes, studentProfileRes] = await Promise.all([
         practiceService.getMyRoadmap(studentId).catch((err) => {
           if (err?.status === 404) return null;
           throw err;
         }),
         practiceService.getDiagnosticHistory(studentId).catch(() => []),
-        paymentService.getStudentTuitionStatus(studentId).catch(() => ({ isPaid: false }))
+        paymentService.getStudentTuitionStatus(studentId).catch(() => ({ isPaid: false })),
+        authService.getStudentProfile().catch(() => null),
       ]);
 
       let current = roadmapRes ? validateRoadmap(roadmapRes, studentId) : null;
+      const profileTargetScore = Number(studentProfileRes?.targetScore ?? 0);
+      if (current) {
+        const resolvedTarget =
+          Number.isFinite(profileTargetScore) && profileTargetScore >= 300 && profileTargetScore <= 1200
+            ? profileTargetScore
+            : Number(current.targetScore) > 0
+              ? Number(current.targetScore)
+              : Number(user?.targetScore) > 0
+                ? Number(user.targetScore)
+                : 0;
+        if (resolvedTarget > 0) {
+          current = { ...current, targetScore: resolvedTarget };
+        }
+      }
 
       const enrichRoadmapNodes = async (targetRoadmap) => {
         if (
@@ -375,14 +390,9 @@ export default function ConnectedRoadmapPage({
         });
       }
 
-      if (!current) {
-        try {
-          const profile = await authService.getStudentProfile();
-          if (profile?.examDate) setExamDate(profile.examDate.slice(0, 10));
-          if (profile?.studyHoursDay) setHours(String(profile.studyHoursDay));
-        } catch {
-          // keep sensible defaults
-        }
+      if (studentProfileRes) {
+        if (studentProfileRes?.examDate) setExamDate(studentProfileRes.examDate.slice(0, 10));
+        if (studentProfileRes?.studyHoursDay) setHours(String(studentProfileRes.studyHoursDay));
       }
     } catch (err) {
       setError(err?.data?.detail || err?.message || 'Không thể tải lộ trình học tập.');
@@ -393,6 +403,14 @@ export default function ConnectedRoadmapPage({
 
   useEffect(() => {
     load();
+  }, [load]);
+
+  useEffect(() => {
+    const onSubmissionOrProfileUpdated = () => {
+      load({ silent: true });
+    };
+    window.addEventListener('veval:submission-updated', onSubmissionOrProfileUpdated);
+    return () => window.removeEventListener('veval:submission-updated', onSubmissionOrProfileUpdated);
   }, [load]);
 
   useEffect(() => {
@@ -477,7 +495,12 @@ export default function ConnectedRoadmapPage({
     const ACTIVE_PLAR_STEPS = new Set(['LEARN', 'APPLY', 'REFLECT', 'REMEDIAL']);
     const firstActiveNode = isRoadmapApproved
       ? sorted.find(
-          (n) => !n.isPruned && n.status !== 'COMPLETED' && n._assessmentStatus !== 'COMPLETED' && n.status !== 'SKIPPED_PRUNED'
+          (n) =>
+            !n.isPruned &&
+            n.status !== 'COMPLETED' &&
+            n._assessmentStatus !== 'COMPLETED' &&
+            n._assessmentStatus !== 'MASTERED' &&
+            n.status !== 'SKIPPED_PRUNED'
         )
       : null;
 
@@ -654,8 +677,12 @@ export default function ConnectedRoadmapPage({
           {roadmap && (
             <span className="hidden md:inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-600">
               <span>Tiến độ: <strong className="text-emerald-600">{Math.round((zoneCounts.ok / Math.max(1, allNodes.length)) * 100)}%</strong> ({zoneCounts.ok}/{allNodes.length})</span>
-              <span className="text-slate-300">•</span>
-              <span>Mục tiêu: <strong className="text-indigo-700">{roadmap.targetScore}</strong></span>
+              {Number(roadmap.targetScore) > 0 && (
+                <>
+                  <span className="text-slate-300">•</span>
+                  <span>Mục tiêu: <strong className="text-indigo-700">{roadmap.targetScore}</strong></span>
+                </>
+              )}
             </span>
           )}
           {!isPaid && onNavigateTuition && (
@@ -955,8 +982,21 @@ export default function ConnectedRoadmapPage({
 
           {/* Compact Chapter Accordions (Clean, Scannable, Zero Clutter) */}
           {chapterGroups.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 py-10 text-center text-sm text-slate-500">
-              Không có bài học nào khớp với bộ lọc hiện tại.
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 py-10 px-4 text-center text-sm text-slate-500 space-y-2.5">
+              <div>
+                {zoneFilter === 'WEAK' && zoneCounts.weak === 0 && zoneCounts.all > 0 && !searchQuery && selectedSubjectFilter === 'ALL' && selectedGradeFilter === 0
+                  ? 'Hiện không còn chuyên đề ưu tiên cần khắc phục.'
+                  : 'Không có bài học nào khớp với bộ lọc hiện tại.'}
+              </div>
+              {zoneFilter === 'WEAK' && zoneCounts.weak === 0 && zoneCounts.all > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setZoneFilter('ALL')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-50 cursor-pointer transition-colors"
+                >
+                  Xem tất cả ({zoneCounts.all})
+                </button>
+              )}
             </div>
           ) : (
             <div className="space-y-2.5">

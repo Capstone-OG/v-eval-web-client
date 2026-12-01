@@ -417,7 +417,8 @@ export default function AccountSettingsPage({
         phone: cleanPhone,
         avatarUrl: avatarUrl ? avatarUrl.trim() : existingUser.avatarUrl,
         avatar: avatarUrl ? avatarUrl.trim() : existingUser.avatar,
-        campusId: campusId || existingUser.campusId
+        campusId: campusId || existingUser.campusId,
+        ...(activeRole === 'student' && Number(targetScore) >= 300 ? { targetScore: Number(targetScore) } : {})
       };
       const token = tokenStorage.getAccessToken();
       const rToken = tokenStorage.getRefreshToken();

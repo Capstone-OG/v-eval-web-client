@@ -27,6 +27,8 @@ import {
 import Sidebar from './components/layout/Sidebar';
 import MobileSidebar from './components/layout/MobileSidebar';
 import { accountGreeting } from './utils/accountPresentation';
+import { reconcileStudentDashboardScore } from './utils/studentScore';
+import { outcomeService } from './services/outcomeService';
 import Navbar from './components/layout/Navbar';
 import HeroBanner from './components/dashboard/HeroBanner';
 import DiagnosticOnboardingCard from './components/dashboard/DiagnosticOnboardingCard';
@@ -93,7 +95,7 @@ const ROLE_PORTAL_DEFINITIONS = {
     tabs: [
       { id: 'dashboard', label: 'Tổng quan Học tập', icon: LayoutGrid },
       { id: 'diagnostic', label: 'Khảo thí & Chẩn đoán', icon: ClipboardCheck },
-      { id: 'history', label: 'Lịch sử & Lỗi sai', icon: History },
+      { id: 'history', label: 'Lịch sử làm bài', icon: History },
       { id: 'roadmap', label: 'Cây tri thức & Lộ trình', icon: Network },
       { id: 'schedule', label: 'Thời khóa biểu & Điểm danh', icon: Calendar },
       { id: 'analytics', label: 'Báo cáo & Dự báo', icon: BarChart3 },
@@ -264,7 +266,11 @@ export default function App() {
     }
   }, [pendingProfileCheck, activationUserId, role, activation.step, activation.missing]);
   const openRoadmap = () => {
-    if (role === 'student' && activation.step !== 'ready') setShowActivationGuide(true);
+    const hasUnlockedRoadmap =
+      activation.step === 'ready' ||
+      Boolean(activation.roadmapActive) ||
+      Number(studentDashboard?.roadmapProgress?.totalMilestones ?? 0) > 0;
+    if (role === 'student' && !hasUnlockedRoadmap) setShowActivationGuide(true);
     else setActiveTab('roadmap');
   };
   useEffect(() => {
@@ -311,6 +317,7 @@ export default function App() {
 
   // Real Backend Portal Metrics State
   const [studentDashboard, setStudentDashboard] = useState(null);
+  const [academicTerms, setAcademicTerms] = useState([]);
   const [parentPortalData, setParentPortalData] = useState(null);
   const [parentActiveChildId, setParentActiveChildId] = useState(null);
   const [teacherHeatmapData, setTeacherHeatmapData] = useState(null);
@@ -325,19 +332,53 @@ export default function App() {
 
     try {
       if (activeRole === 'student') {
-        const [dashboard, history] = await Promise.allSettled([
+        const [dashboard, history, forecast, outcome, termsRes] = await Promise.allSettled([
           practiceService.getStudentDashboard(uid),
-          practiceService.getDiagnosticHistory(uid)
+          practiceService.getDiagnosticHistory(uid),
+          practiceService.getMyForecast(uid),
+          outcomeService.getMyOutcome(),
+          practiceService.getAcademicTerms()
         ]);
         const signedInUser = authService.getCurrentUser();
         if (!uid || (signedInUser?.userId || signedInUser?.id || signedInUser?.studentId) !== uid) return;
-        if (dashboard.status === 'fulfilled') setStudentDashboard(dashboard.value);
-        if (history.status === 'fulfilled' && Array.isArray(history.value)) {
-          const latest = history.value
-            .filter((item) => item.studentId === uid && item.status === 'COMPLETED'
-              && item.examType === 'DIAGNOSTIC' && Number.isFinite(item.theta0))
-            .sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt))[0];
-          setLatestDiagnosticResult(latest || null);
+
+        if (termsRes.status === 'fulfilled' && Array.isArray(termsRes.value)) {
+          setAcademicTerms(termsRes.value);
+        }
+
+        const historyList = history.status === 'fulfilled' && Array.isArray(history.value)
+          ? history.value
+          : [];
+        const latest = historyList
+          .filter((item) =>
+            String(item.studentId || '').toLowerCase() === String(uid).toLowerCase() &&
+            item.status === 'COMPLETED' &&
+            item.examType === 'DIAGNOSTIC'
+          )
+          .sort((a, b) => new Date(b.completedAt || 0) - new Date(a.completedAt || 0))[0] || null;
+        setLatestDiagnosticResult(latest);
+
+        const baseDashboard = dashboard.status === 'fulfilled' ? dashboard.value : null;
+        const forecastData = forecast.status === 'fulfilled' ? forecast.value : null;
+        const outcomeData = outcome.status === 'fulfilled' ? outcome.value : null;
+
+        const dashboardWithDates = baseDashboard || outcomeData?.activeCourseEndDate
+          ? {
+              ...(baseDashboard || {}),
+              activeCourseEndDate: outcomeData?.activeCourseEndDate || baseDashboard?.activeCourseEndDate || null,
+            }
+          : null;
+
+        const reconciledDashboard = reconcileStudentDashboardScore(
+          dashboardWithDates,
+          historyList,
+          latest,
+          forecastData,
+          outcomeData
+        );
+
+        if (reconciledDashboard) {
+          setStudentDashboard(reconciledDashboard);
         }
       } else if (activeRole === 'parent') {
         const pData = await practiceService.getParentDashboard(uid);
@@ -605,9 +646,19 @@ export default function App() {
           accentBadge: 'bg-purple-50 text-purple-700 border-purple-200'
         }
       : basePortal;
-  const pageTitle = activeTab === 'settings' ? 'Cài đặt tài khoản'
-    : activeTab === 'mock' ? 'Thi thử V-ACT'
-    : currentPortal.tabs.find((tab) => tab.id === activeTab)?.label || 'Tổng quan';
+  const SUB_TAB_TITLES = {
+    'adaptive-practice': 'Luyện tập (P-L-A-R)',
+    'foundation-knowledge': 'Kiến thức nền',
+    'mistake-notebook': 'Sổ tay lỗi sai (SM-2)',
+    'quiz-practice': 'Luyện tập Quiz',
+    live: 'Lớp học trực tuyến',
+    settings: 'Cài đặt tài khoản',
+    mock: 'Thi thử V-ACT'
+  };
+  const pageTitle =
+    SUB_TAB_TITLES[activeTab] ||
+    currentPortal.tabs.find((tab) => tab.id === activeTab)?.label ||
+    'Tổng quan';
 
   const parentChildren = parentPortalData?.children || [];
   const activeChild =
@@ -757,6 +808,14 @@ export default function App() {
           onNavigateTuition={() => setActiveTab('tuition')}
           onCompleteDiagnostic={(res) => {
             setLatestDiagnosticResult(res);
+            const uid = currentUser?.userId || currentUser?.id || currentUser?.studentId;
+            if (uid) {
+              practiceService.getStudentDashboard(uid, { forceRefresh: true })
+                .then((freshDashboard) => {
+                  setStudentDashboard(reconcileStudentDashboardScore(freshDashboard, [], res));
+                })
+                .catch(() => {});
+            }
             activation.refresh();
             setShowActivationGuide(true);
           }}
@@ -1070,12 +1129,10 @@ export default function App() {
             <HeroBanner
               currentUser={currentUser}
               studentDashboard={studentDashboard}
+              academicTerms={academicTerms}
+              activation={activation}
               onOpenAdaptiveQuiz={openRoadmap}
               onOpenDiagnostic={() => setActiveTab('diagnostic')}
-              onOpenAiTutor={() => {
-                setAiTutorInitialContext(null);
-                setActiveModal('ai');
-              }}
               latestDiagnosticResult={latestDiagnosticResult}
             />
             <MetricsGrid
@@ -1086,9 +1143,14 @@ export default function App() {
               onOpenAnalytics={() => setActiveTab('analytics')}
             />
             <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
-              <DiagnosticOnboardingCard activation={activation} key={currentUser?.userId || currentUser?.id || currentUser?.studentId}
-                currentUser={currentUser} onOpenDiagnostic={() => setActiveTab('diagnostic')}
-                onOpenRoadmap={openRoadmap} />
+              <DiagnosticOnboardingCard
+                activation={activation}
+                studentDashboard={studentDashboard}
+                key={currentUser?.userId || currentUser?.id || currentUser?.studentId}
+                currentUser={currentUser}
+                onOpenDiagnostic={() => setActiveTab('diagnostic')}
+                onOpenRoadmap={openRoadmap}
+              />
               <StudentParentLinkCard currentUser={currentUser} />
             </div>
           </div>
@@ -1099,6 +1161,7 @@ export default function App() {
   const portalMetrics = {
     currentUser,
     studentDashboard,
+    academicTerms,
     parentPortalData,
     parentActiveChildId,
     setParentActiveChildId,
@@ -1196,51 +1259,12 @@ export default function App() {
               onClose={() => setActiveModal(null)}
             />
 
-            {role === 'student' && ['roadmap', 'adaptive-practice', 'foundation-knowledge', 'mistake-notebook', 'quiz-practice'].includes(activeTab) && <StudentBookmarkDrawer />}
-            {/* Sleek Floating AI Tutor FAB (Bottom-Right Corner) */}
             {role === 'student' && (
-              <div
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  e.dataTransfer.dropEffect = 'copy';
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  try {
-                    const rawJson = e.dataTransfer.getData('application/x-veval-question');
-                    if (rawJson) {
-                      handleOpenAiTutorWithQuestion(JSON.parse(rawJson));
-                      return;
-                    }
-                    const plainText = e.dataTransfer.getData('text/plain');
-                    if (plainText && plainText.trim()) {
-                      handleOpenAiTutorWithQuestion({
-                        question: plainText.trim(),
-                        skill: 'Phân tích câu hỏi vừa kéo vào',
-                      });
-                    }
-                  } catch {
-                    // ignore malformed drop
-                  }
-                }}
-                className="fixed bottom-6 right-6 z-40 flex items-center gap-3"
-              >
-                <div className="hidden sm:flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-900/90 text-white text-xs font-bold shadow-xl border border-slate-700/80 backdrop-blur-md pointer-events-none">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                  <span>Hỏi Gia sư AI</span>
-                </div>
-
-                <button
-                  onClick={() => setActiveModal('ai')}
-                  className="relative group p-4 rounded-full bg-gradient-to-tr from-blue-600 via-indigo-600 to-violet-600 text-white shadow-2xl shadow-blue-500/40 hover:shadow-indigo-500/60 hover:scale-110 active:scale-95 transition-all duration-300 cursor-pointer border-2 border-white/20 flex items-center justify-center focus:outline-none focus:ring-4 focus:ring-blue-400/40"
-                  title="Hỏi Gia sư AI giải đáp bài tập 24/7"
-                  aria-label="Hỏi Gia sư AI"
-                >
-                  <span className="absolute -inset-1 rounded-full bg-gradient-to-r from-blue-500 to-indigo-600 opacity-40 blur-sm group-hover:opacity-80 transition duration-300 animate-pulse pointer-events-none" />
-                  <Bot className="w-7 h-7 relative z-10 text-white group-hover:rotate-6 transition-transform" />
-                  <span className="absolute top-0 right-0 w-3.5 h-3.5 bg-emerald-400 border-2 border-white rounded-full z-20 shadow-xs" />
-                </button>
-              </div>
+              <StudentBookmarkDrawer
+                showStudyTools={['roadmap', 'adaptive-practice', 'foundation-knowledge', 'mistake-notebook', 'quiz-practice'].includes(activeTab)}
+                onOpenAiTutor={() => setActiveModal('ai')}
+                onDropQuestionToAi={handleOpenAiTutorWithQuestion}
+              />
             )}
           </div>
           );

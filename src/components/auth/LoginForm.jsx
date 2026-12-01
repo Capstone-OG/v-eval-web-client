@@ -40,13 +40,13 @@ export default function LoginForm({
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: null }));
               }}
               placeholder="Nhập email hoặc số điện thoại đã đăng ký"
-              className={`w-full pl-10 pr-4 py-3 text-xs rounded-xl focus:outline-none transition-all font-semibold ${
+              className={`w-full pl-11 pr-4 py-3 text-xs rounded-2xl focus:outline-none transition-all font-semibold shadow-2xs ${
                 fieldErrors.email
                   ? 'bg-rose-50/50 border border-rose-400 text-rose-900 focus:ring-2 focus:ring-rose-400/30'
-                  : 'bg-slate-50/80 border border-slate-200 text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600'
+                  : 'bg-slate-50/85 border border-slate-200/95 text-slate-800 hover:border-blue-300 focus:bg-white focus:ring-4 focus:ring-blue-500/15 focus:border-blue-600'
               }`}
             />
-            <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Mail className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
           </div>
           {fieldErrors.email && (
             <p className="text-[11px] font-bold text-rose-600 mt-1 flex items-center gap-1 animate-fade">
@@ -70,18 +70,18 @@ export default function LoginForm({
                 if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: null }));
               }}
               placeholder="Nhập mật khẩu của bạn"
-              className={`w-full pl-10 pr-10 py-3 text-xs rounded-xl focus:outline-none transition-all font-semibold ${
+              className={`w-full pl-11 pr-11 py-3 text-xs rounded-2xl focus:outline-none transition-all font-semibold shadow-2xs ${
                 fieldErrors.password
                   ? 'bg-rose-50/50 border border-rose-400 text-rose-900 focus:ring-2 focus:ring-rose-400/30'
-                  : 'bg-slate-50/80 border border-slate-200 text-slate-800 focus:bg-white focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600'
+                  : 'bg-slate-50/85 border border-slate-200/95 text-slate-800 hover:border-blue-300 focus:bg-white focus:ring-4 focus:ring-blue-500/15 focus:border-blue-600'
               }`}
             />
-            <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
 
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
@@ -119,7 +119,7 @@ export default function LoginForm({
         <button
           type="submit"
           disabled={isSubmitting}
-          className="w-full py-3.5 px-6 bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-lg shadow-blue-600/25 hover:shadow-xl hover:shadow-blue-600/30 flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-70 cursor-pointer"
+          className="w-full py-3.5 px-6 bg-gradient-to-r from-blue-600 via-blue-500 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white font-black text-xs uppercase tracking-wider rounded-2xl shadow-[0_12px_28px_-6px_rgba(37,99,235,0.45)] hover:shadow-[0_16px_32px_-6px_rgba(37,99,235,0.55)] flex items-center justify-center gap-2 transition-all active:scale-[0.99] disabled:opacity-70 cursor-pointer"
         >
           {isSubmitting ? (
             <span className="flex items-center gap-2">
