@@ -5,13 +5,25 @@ import { tokenStorage } from '../../services/apiClient';
 import { completedDiagnosticExamIds, DIAGNOSTIC_TARGET } from '../diagnostic/diagnosticEligibility';
 import { readDraft } from '../diagnostic/diagnosticRecovery';
 
-export default function DiagnosticOnboardingCard({ currentUser, onOpenDiagnostic, onOpenRoadmap, activation }) {
+export default function DiagnosticOnboardingCard({
+  currentUser,
+  onOpenDiagnostic,
+  onOpenRoadmap,
+  activation,
+  studentDashboard = null
+}) {
   const studentId = currentUser?.userId || currentUser?.id || currentUser?.studentId;
   const [progress, setProgress] = useState(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [reload, setReload] = useState(0);
   const [isCollapsed, setIsCollapsed] = useState(false);
+
+  const roadmapProgress = studentDashboard?.roadmapProgress || null;
+  const hasUnlockedRoadmap =
+    Number(roadmapProgress?.totalMilestones ?? 0) > 0 ||
+    activation?.step === 'ready' ||
+    Boolean(activation?.roadmapActive);
 
   useEffect(() => {
     let active = true;
@@ -41,10 +53,10 @@ export default function DiagnosticOnboardingCard({ currentUser, onOpenDiagnostic
     return () => { active = false; };
   }, [studentId, reload]);
 
-  const complete = progress?.count >= DIAGNOSTIC_TARGET;
+  const complete = progress?.count >= DIAGNOSTIC_TARGET || hasUnlockedRoadmap;
 
-  // TRƯỜNG HỢP 1: ĐÃ HOÀN THÀNH VÀ BẬT CHẾ ĐỘ THU GỌN (SIÊU TIẾT KIỆM DIỆN TÍCH)
-  if (complete && activation && activation.step !== 'ready') {
+  // TRƯỜNG HỢP 1: ĐÃ LÀM ĐẦU VÀO NHƯNG THỰC SỰ CHƯA CÓ LỘ TRÌNH KÍCH HOẠT
+  if (complete && !hasUnlockedRoadmap && activation && activation.step !== 'ready') {
     return (
       <section className="rounded-[28px] border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-indigo-50 p-6 shadow-sm">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-700"><Check className="h-3.5 w-3.5" />Đã hoàn thành đánh giá đầu vào</span>
@@ -79,7 +91,7 @@ export default function DiagnosticOnboardingCard({ currentUser, onOpenDiagnostic
             onClick={onOpenRoadmap}
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-xs shadow-md shadow-blue-500/20 hover:scale-[1.02] cursor-pointer"
           >
-            <span>Tiếp tục học chặng 1</span>
+            <span>Tiếp tục học lộ trình</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
           <button
@@ -119,19 +131,24 @@ export default function DiagnosticOnboardingCard({ currentUser, onOpenDiagnostic
                 </span>
               </div>
               <h2 className="max-w-xl text-lg font-black tracking-tight text-slate-950 sm:text-xl">
-                Chặng 1: Luyện Tập Chuyên Đề & Vùng Phát Triển ZPD
+                {roadmapProgress?.currentMilestoneTitle || 'Lộ trình học tập cá nhân hóa'}
               </h2>
               <p className="max-w-xl text-xs sm:text-sm leading-relaxed text-slate-600 font-medium">
-                Lộ trình đã được sắp xếp theo kết quả đầu vào của bạn. Hãy bắt đầu với những chuyên đề cần ôn trước.
+                Lộ trình đã được sắp xếp theo kết quả đầu vào và tiến độ thực tế của bạn. Hãy tiếp tục hoàn thành chặng hiện tại.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-semibold text-slate-500">
                 <span className="flex items-center gap-1.5 bg-white/90 px-3 py-1 rounded-xl border border-slate-200/80">
-                  📌 <strong>Nhiệm vụ:</strong> 0/15 bài tập thích ứng
+                  📌 <strong>Tiến độ:</strong> {Number(roadmapProgress?.completedMilestones ?? 0)}/{Number(roadmapProgress?.totalMilestones ?? 0)} chặng ({Number(roadmapProgress?.progressPercentage ?? 0)}%)
                 </span>
-                <span className="flex items-center gap-1.5 bg-white/90 px-3 py-1 rounded-xl border border-slate-200/80 text-emerald-700 font-bold">
-                  ⚡ <strong>Dự báo tăng:</strong> +45 ~ +65 điểm
-                </span>
+                {Number(studentDashboard?.targetScore ?? 0) > 0 && (
+                  <span className="flex items-center gap-1.5 bg-white/90 px-3 py-1 rounded-xl border border-slate-200/80 text-emerald-700 font-bold">
+                    🎯 <strong>Mục tiêu:</strong>{' '}
+                    {Number(studentDashboard?.currentEstimatedScore ?? 0) >= Number(studentDashboard?.targetScore ?? 0)
+                      ? `Đã vượt mục tiêu (${studentDashboard.targetScore}đ)`
+                      : `Cần thêm +${Math.max(0, Number(studentDashboard?.targetScore ?? 0) - Number(studentDashboard?.currentEstimatedScore ?? 0))}đ`}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -142,7 +159,7 @@ export default function DiagnosticOnboardingCard({ currentUser, onOpenDiagnostic
               onClick={onOpenRoadmap}
               className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-black text-slate-950 bg-[#FACC15] hover:bg-[#eab308] shadow-md shadow-yellow-500/20 transition-all hover:-translate-y-0.5 cursor-pointer"
             >
-              <span>Vào học chặng 1</span>
+              <span>Tiếp tục học lộ trình</span>
               <ArrowRight className="h-4 w-4" />
             </button>
 

@@ -477,7 +477,12 @@ export default function ConnectedRoadmapPage({
     const ACTIVE_PLAR_STEPS = new Set(['LEARN', 'APPLY', 'REFLECT', 'REMEDIAL']);
     const firstActiveNode = isRoadmapApproved
       ? sorted.find(
-          (n) => !n.isPruned && n.status !== 'COMPLETED' && n._assessmentStatus !== 'COMPLETED' && n.status !== 'SKIPPED_PRUNED'
+          (n) =>
+            !n.isPruned &&
+            n.status !== 'COMPLETED' &&
+            n._assessmentStatus !== 'COMPLETED' &&
+            n._assessmentStatus !== 'MASTERED' &&
+            n.status !== 'SKIPPED_PRUNED'
         )
       : null;
 

@@ -11,6 +11,7 @@ export default function HeroBanner({
   studentDashboard,
   latestDiagnosticResult,
   academicTerms = [],
+  activation = null,
   onStartMilestone,
   onOpenAdaptiveQuiz,
   onStartMockTest,
@@ -23,7 +24,11 @@ export default function HeroBanner({
   const dashboardScore = Number(studentDashboard?.currentEstimatedScore ?? 0);
   const diagnosticScore = resolveSubmissionEstimatedScore(latestDiagnosticResult);
   const estimatedScore = dashboardScore > 0 ? dashboardScore : diagnosticScore;
-  const hasActiveRoadmap = Number(studentDashboard?.roadmapProgress?.totalMilestones ?? 0) > 0;
+  const hasActiveRoadmap =
+    Number(studentDashboard?.roadmapProgress?.totalMilestones ?? 0) > 0 ||
+    activation?.step === 'ready' ||
+    Boolean(activation?.roadmapActive);
+  const isOverviewLoading = studentDashboard == null && (!activation || activation.step === 'loading');
   const currentStreak = Number(studentDashboard?.streakAnalytics?.currentStreak ?? 0);
   const confidenceInterval = studentDashboard?.confidenceInterval || 'Chưa có dữ liệu';
   const currentMilestone =
@@ -107,9 +112,9 @@ export default function HeroBanner({
             )}
           </div>
 
-          {/* Action Buttons: Tự động đổi ưu tiên theo trạng thái đã làm hay chưa làm bài test */}
+          {/* Action Buttons: Tự động đổi ưu tiên theo trạng thái thực tế */}
           <div className="flex flex-wrap items-center gap-3 pt-2">
-            {estimatedScore === 0 && !hasActiveRoadmap ? (
+            {!isOverviewLoading && estimatedScore === 0 && !hasActiveRoadmap ? (
               <>
                 <button
                   type="button"
@@ -127,7 +132,13 @@ export default function HeroBanner({
                   className="flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/25 backdrop-blur-md text-white font-bold text-sm transition-all hover:scale-[1.02] cursor-pointer"
                 >
                   <FileText className="w-4 h-4 text-[#FACC15]" />
-                  <span>Lộ trình học (Cần kích hoạt)</span>
+                  <span>
+                    {activation?.step === 'profile'
+                      ? 'Hoàn thiện hồ sơ lộ trình'
+                      : activation?.step === 'payment'
+                        ? 'Mở khóa lộ trình học'
+                        : 'Lộ trình học (Cần kích hoạt)'}
+                  </span>
                 </button>
               </>
             ) : (

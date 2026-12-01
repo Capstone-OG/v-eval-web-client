@@ -266,7 +266,11 @@ export default function App() {
     }
   }, [pendingProfileCheck, activationUserId, role, activation.step, activation.missing]);
   const openRoadmap = () => {
-    if (role === 'student' && activation.step !== 'ready') setShowActivationGuide(true);
+    const hasUnlockedRoadmap =
+      activation.step === 'ready' ||
+      Boolean(activation.roadmapActive) ||
+      Number(studentDashboard?.roadmapProgress?.totalMilestones ?? 0) > 0;
+    if (role === 'student' && !hasUnlockedRoadmap) setShowActivationGuide(true);
     else setActiveTab('roadmap');
   };
   useEffect(() => {
@@ -1116,6 +1120,7 @@ export default function App() {
               currentUser={currentUser}
               studentDashboard={studentDashboard}
               academicTerms={academicTerms}
+              activation={activation}
               onOpenAdaptiveQuiz={openRoadmap}
               onOpenDiagnostic={() => setActiveTab('diagnostic')}
               onOpenAiTutor={() => {
@@ -1132,9 +1137,14 @@ export default function App() {
               onOpenAnalytics={() => setActiveTab('analytics')}
             />
             <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
-              <DiagnosticOnboardingCard activation={activation} key={currentUser?.userId || currentUser?.id || currentUser?.studentId}
-                currentUser={currentUser} onOpenDiagnostic={() => setActiveTab('diagnostic')}
-                onOpenRoadmap={openRoadmap} />
+              <DiagnosticOnboardingCard
+                activation={activation}
+                studentDashboard={studentDashboard}
+                key={currentUser?.userId || currentUser?.id || currentUser?.studentId}
+                currentUser={currentUser}
+                onOpenDiagnostic={() => setActiveTab('diagnostic')}
+                onOpenRoadmap={openRoadmap}
+              />
               <StudentParentLinkCard currentUser={currentUser} />
             </div>
           </div>
