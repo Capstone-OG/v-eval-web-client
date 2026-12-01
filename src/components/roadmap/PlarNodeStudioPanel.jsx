@@ -961,10 +961,6 @@ export default function PlarNodeStudioPanel({
             <ArrowLeft className="w-4 h-4 text-blue-600" />
             <span>Quay lại Bản Đồ Kiến Thức</span>
           </button>
-          <div className="flex items-center gap-2 text-xs text-slate-500 font-semibold">
-            <BookOpen className="w-4 h-4 text-indigo-600" />
-            <span>Không gian tự học chuyên sâu P-L-A-R Studio • Toàn màn hình</span>
-          </div>
         </div>
       )}
 
