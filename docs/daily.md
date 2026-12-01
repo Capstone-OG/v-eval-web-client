@@ -21,6 +21,17 @@
 
 ---
 
+## [29/11/2026] - Tinh Gọn Giao Diện Trang Học Phí & Thiết Kế Lại Biên Lai Điện Tử (`TuitionPaymentView.jsx`)
+
+- **Ngôn Ngữ Thân Thiện & Cân Đối Bố Cục ([`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx))**:
+  - Loại bỏ toàn bộ tên cổng thanh toán nội bộ (`PayOS`), mã khóa nội bộ và thuật ngữ chuyên ngành (*P-L-A-R, Socratic, SM-2, K-Means, Standard Adaptive*) trên giao diện học sinh/phụ huynh.
+  - Cân đối thẻ đợt học đang kích hoạt (hàng trên tiêu đề + nút `Vào lộ trình học`, hàng dưới 2 ô chia đều 50/50), tinh gọn khối 6 quyền lợi và chuyển thanh lịch đợt học sang lưới 2 cột bung đầy 100% chiều ngang khớp với 2 thẻ học phí.
+- **Biên Lai Điện Tử Dạng Giấy Có Đường Cắt Khoét Cung**:
+  - Thiết kế lại modal chi tiết giao dịch thành 1 tờ giấy biên lai nền ngà (`#FFFDF9`) có đường cắt `----------` khoét nửa vòng cung trong suốt hai bên bằng `radial-gradient`, phần đầu gọn với tên khóa học & trạng thái, bên dưới bọc khung chi tiết thanh toán kèm dòng số tiền màu hồng ở cuối.
+- **Kiểm Thử**: `node --test tests/*.test.js` pass **127/127**; `npm run build` đạt 0 lỗi.
+
+---
+
 ## [29/11/2026] - Thiết Kế Lại UI Lịch Sử Thi Thử V-ACT, Khử Trùng Lặp Đáp Án (232->116) & Chống Tràn Cụm Câu Hỏi (`MockExamHistoryTab`, `AttemptAnswerReviewList`)
 
 - **Giao Diện Mới Cho Tab Lịch Sử Thi Thử ([`MockExamHistoryTab.jsx`](../src/components/diagnostic/MockExamHistoryTab.jsx), [`StudentHistoryPage.jsx`](../src/components/diagnostic/StudentHistoryPage.jsx))**:
