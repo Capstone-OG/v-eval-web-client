@@ -1,16 +1,14 @@
 import { useState } from 'react';
-import { BookOpen, ClipboardCheck, FileCheck2, ArrowLeft, Brain } from 'lucide-react';
+import { BookOpen, ClipboardCheck, FileCheck2, ArrowLeft } from 'lucide-react';
 import DiagnosticAssessmentPage from './DiagnosticAssessmentPage';
 import MockExamHistoryTab from './MockExamHistoryTab';
-import MistakeNotebookSM2View from '../dashboard/MistakeNotebookSM2View';
 import AttemptAnswerReviewList from '../common/AttemptAnswerReviewList';
 import { practiceService } from '../../services/practiceService';
 
 const categories = [
   { id: 'diagnostic', label: 'Đầu vào', icon: ClipboardCheck },
   { id: 'practice', label: 'Luyện tập', icon: BookOpen },
-  { id: 'mock', label: 'Thi thử', icon: FileCheck2 },
-  { id: 'mistakes', label: 'Sổ tay lỗi sai', icon: Brain }
+  { id: 'mock', label: 'Thi thử', icon: FileCheck2 }
 ];
 
 export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOpenAiTutorWithContext }) {
@@ -47,12 +45,6 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
       subtitle: 'Kết quả các đợt thi thử bấm giờ chuẩn cấu trúc ĐHQG-HCM',
       icon: FileCheck2,
       tag: 'Thi thử chuẩn hóa'
-    },
-    mistakes: {
-      title: 'Sổ tay lỗi sai',
-      subtitle: 'Gắn nhãn nguyên nhân & ôn tập từng dạng bài theo lịch nhắc',
-      icon: Brain,
-      tag: 'Phân tích sai lầm'
     }
   };
 
@@ -62,8 +54,7 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
   const accentMap = {
     diagnostic: { from: 'from-indigo-500', to: 'to-blue-500', light: 'bg-indigo-50', text: 'text-indigo-600', ring: 'ring-indigo-200', active: 'text-indigo-700', indicator: 'bg-indigo-500' },
     practice:   { from: 'from-emerald-500', to: 'to-teal-500', light: 'bg-emerald-50', text: 'text-emerald-600', ring: 'ring-emerald-200', active: 'text-emerald-700', indicator: 'bg-emerald-500' },
-    mock:       { from: 'from-violet-500', to: 'to-purple-500', light: 'bg-violet-50', text: 'text-violet-600', ring: 'ring-violet-200', active: 'text-violet-700', indicator: 'bg-violet-500' },
-    mistakes:   { from: 'from-rose-500', to: 'to-amber-500', light: 'bg-rose-50', text: 'text-rose-600', ring: 'ring-rose-200', active: 'text-rose-700', indicator: 'bg-rose-500' },
+    mock:       { from: 'from-violet-500', to: 'to-purple-500', light: 'bg-violet-50', text: 'text-violet-600', ring: 'ring-violet-200', active: 'text-violet-700', indicator: 'bg-violet-500' }
   };
   const accent = accentMap[category];
 
@@ -98,7 +89,7 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
 
           {/* Right: pill tab switcher */}
           <div
-            className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-2xl bg-slate-100/80 p-1.5"
+            className="grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-100/80 p-1.5"
             role="tablist"
             aria-label="Loại bài làm"
           >
@@ -159,12 +150,6 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
           currentUser={currentUser}
           onOpenAiTutorWithContext={onOpenAiTutorWithContext}
           onDetailChange={setMockDetailOpen}
-        />
-      )}
-      {category === 'mistakes' && (
-        <MistakeNotebookSM2View
-          currentUser={currentUser}
-          onOpenAiTutorWithContext={onOpenAiTutorWithContext}
         />
       )}
     </div>

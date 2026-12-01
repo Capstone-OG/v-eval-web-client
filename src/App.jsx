@@ -95,7 +95,7 @@ const ROLE_PORTAL_DEFINITIONS = {
     tabs: [
       { id: 'dashboard', label: 'Tổng quan Học tập', icon: LayoutGrid },
       { id: 'diagnostic', label: 'Khảo thí & Chẩn đoán', icon: ClipboardCheck },
-      { id: 'history', label: 'Lịch sử & Lỗi sai', icon: History },
+      { id: 'history', label: 'Lịch sử làm bài', icon: History },
       { id: 'roadmap', label: 'Cây tri thức & Lộ trình', icon: Network },
       { id: 'schedule', label: 'Thời khóa biểu & Điểm danh', icon: Calendar },
       { id: 'analytics', label: 'Báo cáo & Dự báo', icon: BarChart3 },
