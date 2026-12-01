@@ -693,12 +693,20 @@ export default function WebLoginPage({
             </section>
 
             {/* RIGHT AUTH COLUMN: Clean Elevated Floating White Card */}
-            <section className="lg:col-span-6 lg:max-w-[450px] w-full mx-auto bg-white/95 backdrop-blur-xl rounded-[28px] border border-blue-200/85 ring-1 ring-blue-900/5 shadow-[0_24px_60px_-14px_rgba(37,99,235,0.22)] p-5 sm:p-7 flex flex-col gap-4 lg:max-h-[calc(100dvh-7.5rem)] lg:overflow-y-auto">
-              {/* Centered Brand Mark + Clean Heading */}
-              <div className="text-center space-y-1.5">
-                <div className="flex justify-center">
-                  <BrandLogo className="w-24" />
-                </div>
+            <section
+              className={`lg:col-span-6 w-full mx-auto bg-white/95 backdrop-blur-xl rounded-[28px] border border-blue-200/85 ring-1 ring-blue-900/5 shadow-[0_24px_60px_-14px_rgba(37,99,235,0.22)] flex flex-col lg:max-h-[calc(100dvh-5.8rem)] lg:overflow-y-auto transition-all ${
+                mode === "register"
+                  ? "lg:max-w-[500px] p-4 sm:p-5 gap-2.5"
+                  : "lg:max-w-[445px] p-5 sm:p-7 gap-4"
+              }`}
+            >
+              {/* Centered Brand Mark (Login) + Clean Heading */}
+              <div className="text-center space-y-1">
+                {mode === "login" && (
+                  <div className="flex justify-center">
+                    <BrandLogo className="w-24" />
+                  </div>
+                )}
 
                 <AnimatePresence mode="wait" initial={false}>
                   <motion.div
@@ -711,10 +719,10 @@ export default function WebLoginPage({
                     <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                       {mode === "login" ? "Chào Mừng Trở Lại" : "Tạo Tài Khoản Mới"}
                     </h2>
-                    <p className="text-xs text-slate-500 font-medium mt-1">
+                    <p className="text-[11.5px] text-slate-500 font-medium mt-0.5">
                       {mode === "login"
                         ? "Đăng nhập để tiếp tục hành trình luyện thi V-Eval"
-                        : "Đăng ký tài khoản dành cho Học sinh và Phụ huynh"}
+                        : "Đăng ký dành cho Học sinh và Phụ huynh"}
                     </p>
                   </motion.div>
                 </AnimatePresence>
@@ -722,24 +730,15 @@ export default function WebLoginPage({
 
               {/* Role Selection Switcher (Register mode only) */}
               {mode === "register" && (
-                <div>
-                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2 flex items-center justify-between">
-                    <span>BẠN LÀ:</span>
-                    <span className="text-blue-600 font-bold">
-                      {role === "student" ? "Học sinh" : "Phụ huynh"}
-                    </span>
-                  </div>
-
-                  <RegistrationRoleSwitch
-                    role={role}
-                    disabled={isSubmitting}
-                    onChange={(nextRole) => {
-                      setRole(nextRole);
-                      setTargetDropdownOpen(false);
-                      setCampusDropdownOpen(false);
-                    }}
-                  />
-                </div>
+                <RegistrationRoleSwitch
+                  role={role}
+                  disabled={isSubmitting}
+                  onChange={(nextRole) => {
+                    setRole(nextRole);
+                    setTargetDropdownOpen(false);
+                    setCampusDropdownOpen(false);
+                  }}
+                />
               )}
 
               {/* Form Alert Feedback */}
