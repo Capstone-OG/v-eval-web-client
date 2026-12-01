@@ -360,14 +360,9 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
             <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
               <BookOpen className="w-5 h-5" />
             </div>
-            <div>
-              <h1 className="text-base sm:text-lg font-black text-slate-900">
-                Kiến Thức Nền Chuẩn SGK (GDPT 2018)
-              </h1>
-              <p className="text-xs text-slate-500 font-medium">
-                Tra cứu nhanh lý thuyết, công thức KaTeX, ví dụ mẫu có lời giải và tự kiểm tra câu hỏi theo từng dạng bài
-              </p>
-            </div>
+            <h1 className="text-base sm:text-lg font-black text-slate-900">
+              Kiến Thức Nền Chuẩn SGK (GDPT 2018)
+            </h1>
           </div>
 
           {/* Grade selector pills */}
