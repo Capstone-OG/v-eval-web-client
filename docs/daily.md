@@ -6,8 +6,8 @@
   - Sửa [`useStudentActivation.js`](../src/hooks/useStudentActivation.js) kiểm tra song song `getMyRoadmap` và `getStudentTuitionStatus`: nếu học sinh đã có lộ trình đang hoạt động/đã duyệt/đã học (`totalMilestones > 0` kèm `isPaid || isTeacherApproved || completedMilestones > 0`) thì công nhận ngay trạng thái `step: 'ready'` thay vì dừng ở bước thiếu trường hồ sơ phụ và khóa nút mở lộ trình.
   - Cập nhật `HeroBanner.jsx`, `App.jsx` (`openRoadmap`) và `DiagnosticOnboardingCard.jsx` không hiển thị trạng thái giả *"Cần kích hoạt"* / *"Chặng 1 (0/15)"* khi đã có lộ trình mở khóa (`hasUnlockedRoadmap`), đồng bộ hiển thị tiến độ thật (`completedMilestones/totalMilestones`, `currentMilestoneTitle`) và chống nháy `"Lộ trình học (Cần kích hoạt)"` trong lúc `studentDashboard` đang tải.
   - Sửa [`ConnectedRoadmapPage.jsx`](../src/components/roadmap/ConnectedRoadmapPage.jsx) loại trừ thêm `_assessmentStatus === 'MASTERED'` khi tìm `firstActiveNode`, tránh việc đã hoàn thành/nắm vững `19/20` chặng nhưng nút chính vẫn chỉ về `"Học ngay Chặng #1"`.
-  - Xóa đếm ngược giả `29/03` (`118 ngày`) dùng [`examCountdown.js`](../src/utils/examCountdown.js) và đồng bộ điểm/mục tiêu thật từ [`studentScore.js`](../src/utils/studentScore.js).
-- **Kiểm Thử**: `node --test tests/*.test.js` đạt **133/133 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **1.84s** (`0` lỗi).
+  - Xóa nút `"Hỏi gia sư AI"` thừa trên [`HeroBanner.jsx`](../src/components/dashboard/HeroBanner.jsx) và thu gọn nút nổi góc dưới phải (`fixed bottom-6 right-6`) vốn che nút `"Hiện mã QR / PIN"` của thẻ Liên kết phụ huynh thành tab bookmark dọc [`Gia sư AI`](../src/components/common/StudentBookmarkDrawer.jsx) gắn gọn mép phải cùng `Tra cứu` và `FX-580` (giữ nguyên kéo-thả câu hỏi), xóa đếm ngược giả `29/03` (`118 ngày`) dùng [`examCountdown.js`](../src/utils/examCountdown.js) và đồng bộ điểm/mục tiêu thật từ [`studentScore.js`](../src/utils/studentScore.js).
+- **Kiểm Thử**: `node --test tests/*.test.js` đạt **133/133 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **1.57s** (`0` lỗi).
 
 ---
 

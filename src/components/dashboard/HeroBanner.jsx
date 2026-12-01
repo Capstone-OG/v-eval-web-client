@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRight, FileText, Bot, Clock, Sparkles, Award, Flame, TrendingUp } from 'lucide-react';
+import { ArrowRight, FileText, Clock, Sparkles, Award, Flame, TrendingUp } from 'lucide-react';
 import studentAvatar from '../../assets/vietnamese_student_real.jpg';
 import { accountGreeting } from '../../utils/accountPresentation';
 import { resolveSubmissionEstimatedScore } from '../../utils/studentScore';
@@ -15,8 +15,7 @@ export default function HeroBanner({
   onStartMilestone,
   onOpenAdaptiveQuiz,
   onStartMockTest,
-  onOpenDiagnostic,
-  onOpenAiTutor
+  onOpenDiagnostic
 }) {
   const handleMilestoneClick = onStartMilestone || onOpenAdaptiveQuiz;
   const handleMockOrDiagnosticClick = onStartMockTest || onOpenDiagnostic;
@@ -162,15 +161,6 @@ export default function HeroBanner({
                 </button>
               </>
             )}
-
-            <button
-              type="button"
-              onClick={onOpenAiTutor}
-              className="flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-blue-950/60 hover:bg-blue-950/80 border border-blue-400/30 backdrop-blur-md text-white font-bold text-sm transition-all hover:scale-[1.02] cursor-pointer"
-            >
-              <Bot className="w-4 h-4 text-[#FACC15]" />
-              <span>Hỏi gia sư AI</span>
-            </button>
           </div>
         </div>
 
