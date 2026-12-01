@@ -349,7 +349,8 @@ export default function WebLoginPage({
 
     if (Object.keys(errs).length > 0) {
       setFieldErrors(errs);
-      notifyFormError(
+      setFormError(null);
+      toast.error(
         errs.regEmail ||
           "Vui lòng kiểm tra và hoàn thiện chính xác các trường thông tin bên dưới.",
       );
@@ -594,7 +595,7 @@ export default function WebLoginPage({
 
       {/* Main Split Illustrated White-Blue Auth Container */}
       <main className="flex-1 min-h-0 flex items-center justify-center p-3 sm:p-4 lg:px-8 lg:py-4 relative overflow-hidden">
-        <div className="w-full max-w-6xl lg:max-h-full rounded-[32px] bg-white border border-blue-100/90 ring-1 ring-slate-900/5 shadow-[0_28px_80px_-20px_rgba(37,99,235,0.22)] relative overflow-hidden p-5 sm:p-6 lg:p-7">
+        <div className="w-full max-w-6xl lg:max-h-full rounded-[32px] bg-white border border-blue-100/90 ring-1 ring-slate-900/5 shadow-[0_28px_80px_-20px_rgba(37,99,235,0.22)] relative overflow-hidden p-5 sm:p-6">
           {/* Expressive White-Blue Brush Streaks Backdrop (Inspired by Ref 1) */}
           <svg
             aria-hidden="true"
@@ -694,14 +695,14 @@ export default function WebLoginPage({
 
             {/* RIGHT AUTH COLUMN: Clean Elevated Floating White Card */}
             <section
-              className={`lg:col-span-6 w-full mx-auto bg-white/95 backdrop-blur-xl rounded-[28px] border border-blue-200/85 ring-1 ring-blue-900/5 shadow-[0_24px_60px_-14px_rgba(37,99,235,0.22)] flex flex-col lg:max-h-[calc(100dvh-5.8rem)] lg:overflow-y-auto transition-all ${
+              className={`lg:col-span-6 w-full mx-auto bg-white/95 backdrop-blur-xl rounded-[28px] border border-blue-200/85 ring-1 ring-blue-900/5 shadow-[0_24px_60px_-14px_rgba(37,99,235,0.22)] flex flex-col lg:max-h-[calc(100dvh-8.5rem)] overflow-hidden transition-all ${
                 mode === "register"
                   ? "lg:max-w-[500px] p-4 sm:p-5 gap-2.5"
-                  : "lg:max-w-[445px] p-5 sm:p-7 gap-4"
+                  : "lg:max-w-[445px] p-5 sm:p-6 gap-3.5"
               }`}
             >
               {/* Centered Brand Mark (Login) + Clean Heading */}
-              <div className="text-center space-y-1">
+              <div className="shrink-0 text-center space-y-1">
                 {mode === "login" && (
                   <div className="flex justify-center">
                     <BrandLogo className="w-24" />
@@ -730,120 +731,125 @@ export default function WebLoginPage({
 
               {/* Role Selection Switcher (Register mode only) */}
               {mode === "register" && (
-                <RegistrationRoleSwitch
-                  role={role}
-                  disabled={isSubmitting}
-                  onChange={(nextRole) => {
-                    setRole(nextRole);
-                    setTargetDropdownOpen(false);
-                    setCampusDropdownOpen(false);
-                  }}
-                />
-              )}
-
-              {/* Form Alert Feedback */}
-              {formError && (
-                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl flex items-center gap-2 animate-fade">
-                  <X className="w-4 h-4 shrink-0 text-rose-600" />
-                  <span>{formError}</span>
+                <div className="shrink-0">
+                  <RegistrationRoleSwitch
+                    role={role}
+                    disabled={isSubmitting}
+                    onChange={(nextRole) => {
+                      setRole(nextRole);
+                      setTargetDropdownOpen(false);
+                      setCampusDropdownOpen(false);
+                    }}
+                  />
                 </div>
               )}
 
-              {submitSuccessMsg && (
-                <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold rounded-xl flex items-center gap-2 animate-fade">
-                  <CheckCircle className="w-4 h-4 shrink-0 text-emerald-600" />
-                  <span>{submitSuccessMsg}</span>
-                </div>
-              )}
+              {/* Scrollable Form Middle Area (keeps header & footer mode toggle always pinned and never clipped) */}
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-0.5">
+                {/* Form Alert Feedback (API / OTP errors) */}
+                {formError && (
+                  <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl flex items-center gap-2 animate-fade">
+                    <X className="w-4 h-4 shrink-0 text-rose-600" />
+                    <span>{formError}</span>
+                  </div>
+                )}
 
-              {/* Auth Forms: Login vs Register */}
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={mode}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.2, ease: "easeOut" }}
-                >
-                  {mode === "login" ? (
-                    <LoginForm
-                      email={email}
-                      setEmail={setEmail}
-                      password={password}
-                      setPassword={setPassword}
-                      showPassword={showPassword}
-                      setShowPassword={setShowPassword}
-                      rememberMe={rememberMe}
-                      setRememberMe={setRememberMe}
-                      isSubmitting={isSubmitting}
-                      fieldErrors={fieldErrors}
-                      setFieldErrors={setFieldErrors}
-                      handleLoginSubmit={handleLoginSubmit}
-                      onOpenForgotPassword={() => {
-                        setModalMode("forgot");
-                        setForgotEmail("");
-                        setOtpCode("");
-                        setNewPassword("");
-                        setConfirmPassword("");
-                        notifyModalError(null);
-                        notifyModalSuccess(null);
-                        setForgotStep(1);
-                        setIsForgotModalOpen(true);
-                      }}
-                    />
-                  ) : (
-                    <RegisterForm
-                      role={role}
-                      regFullName={regFullName}
-                      setRegFullName={setRegFullName}
-                      regEmail={regEmail}
-                      setRegEmail={setRegEmail}
-                      regPhone={regPhone}
-                      setRegPhone={setRegPhone}
-                      regPassword={regPassword}
-                      setRegPassword={setRegPassword}
-                      regConfirmPassword={regConfirmPassword}
-                      setRegConfirmPassword={setRegConfirmPassword}
-                      regGrade={regGrade}
-                      setRegGrade={setRegGrade}
-                      regTargetScore={regTargetScore}
-                      setRegTargetScore={setRegTargetScore}
-                      regAgreeTerms={regAgreeTerms}
-                      setRegAgreeTerms={setRegAgreeTerms}
-                      targetDropdownOpen={targetDropdownOpen}
-                      setTargetDropdownOpen={setTargetDropdownOpen}
-                      regShowPassword={regShowPassword}
-                      setRegShowPassword={setRegShowPassword}
-                      regShowConfirmPassword={regShowConfirmPassword}
-                      setRegShowConfirmPassword={setRegShowConfirmPassword}
-                      passStrength={passStrength}
-                      targetOptions={targetOptions}
-                      campuses={campuses}
-                      selectedCampusId={selectedCampusId}
-                      setSelectedCampusId={setSelectedCampusId}
-                      campusDropdownOpen={campusDropdownOpen}
-                      setCampusDropdownOpen={setCampusDropdownOpen}
-                      isSubmitting={isSubmitting}
-                      fieldErrors={fieldErrors}
-                      setFieldErrors={setFieldErrors}
-                      handleRegisterSubmit={handleRegisterSubmit}
-                      emailValidationStatus={emailValidationStatus}
-                      emailValidationMessage={emailValidationMessage}
-                      emailSuggestedFix={emailSuggestedFix}
-                      onEmailBlur={(val) => runLiveEmailValidation(val)}
-                      onApplySuggestedEmail={(suggested) => {
-                        setRegEmail(suggested);
-                        setEmailSuggestedFix(null);
-                        setFieldErrors((prev) => ({ ...prev, regEmail: null }));
-                        runLiveEmailValidation(suggested);
-                      }}
-                    />
-                  )}
-                </motion.div>
-              </AnimatePresence>
+                {submitSuccessMsg && (
+                  <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold rounded-xl flex items-center gap-2 animate-fade">
+                    <CheckCircle className="w-4 h-4 shrink-0 text-emerald-600" />
+                    <span>{submitSuccessMsg}</span>
+                  </div>
+                )}
 
-              {/* Simple Mode Toggle Link (Login <-> Register) */}
-              <div className="pt-2 border-t border-slate-100 text-center text-xs font-medium text-slate-500">
+                {/* Auth Forms: Login vs Register */}
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={mode}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
+                  >
+                    {mode === "login" ? (
+                      <LoginForm
+                        email={email}
+                        setEmail={setEmail}
+                        password={password}
+                        setPassword={setPassword}
+                        showPassword={showPassword}
+                        setShowPassword={setShowPassword}
+                        rememberMe={rememberMe}
+                        setRememberMe={setRememberMe}
+                        isSubmitting={isSubmitting}
+                        fieldErrors={fieldErrors}
+                        setFieldErrors={setFieldErrors}
+                        handleLoginSubmit={handleLoginSubmit}
+                        onOpenForgotPassword={() => {
+                          setModalMode("forgot");
+                          setForgotEmail("");
+                          setOtpCode("");
+                          setNewPassword("");
+                          setConfirmPassword("");
+                          notifyModalError(null);
+                          notifyModalSuccess(null);
+                          setForgotStep(1);
+                          setIsForgotModalOpen(true);
+                        }}
+                      />
+                    ) : (
+                      <RegisterForm
+                        role={role}
+                        regFullName={regFullName}
+                        setRegFullName={setRegFullName}
+                        regEmail={regEmail}
+                        setRegEmail={setRegEmail}
+                        regPhone={regPhone}
+                        setRegPhone={setRegPhone}
+                        regPassword={regPassword}
+                        setRegPassword={setRegPassword}
+                        regConfirmPassword={regConfirmPassword}
+                        setRegConfirmPassword={setRegConfirmPassword}
+                        regGrade={regGrade}
+                        setRegGrade={setRegGrade}
+                        regTargetScore={regTargetScore}
+                        setRegTargetScore={setRegTargetScore}
+                        regAgreeTerms={regAgreeTerms}
+                        setRegAgreeTerms={setRegAgreeTerms}
+                        targetDropdownOpen={targetDropdownOpen}
+                        setTargetDropdownOpen={setTargetDropdownOpen}
+                        regShowPassword={regShowPassword}
+                        setRegShowPassword={setRegShowPassword}
+                        regShowConfirmPassword={regShowConfirmPassword}
+                        setRegShowConfirmPassword={setRegShowConfirmPassword}
+                        passStrength={passStrength}
+                        targetOptions={targetOptions}
+                        campuses={campuses}
+                        selectedCampusId={selectedCampusId}
+                        setSelectedCampusId={setSelectedCampusId}
+                        campusDropdownOpen={campusDropdownOpen}
+                        setCampusDropdownOpen={setCampusDropdownOpen}
+                        isSubmitting={isSubmitting}
+                        fieldErrors={fieldErrors}
+                        setFieldErrors={setFieldErrors}
+                        handleRegisterSubmit={handleRegisterSubmit}
+                        emailValidationStatus={emailValidationStatus}
+                        emailValidationMessage={emailValidationMessage}
+                        emailSuggestedFix={emailSuggestedFix}
+                        onEmailBlur={(val) => runLiveEmailValidation(val)}
+                        onApplySuggestedEmail={(suggested) => {
+                          setRegEmail(suggested);
+                          setEmailSuggestedFix(null);
+                          setFieldErrors((prev) => ({ ...prev, regEmail: null }));
+                          runLiveEmailValidation(suggested);
+                        }}
+                      />
+                    )}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+
+              {/* Pinned Mode Toggle Link (Login <-> Register) */}
+              <div className="shrink-0 pt-2 border-t border-slate-100 text-center text-xs font-medium text-slate-500">
                 {mode === "login" ? (
                   <span>
                     Chưa có tài khoản?{" "}
