@@ -646,9 +646,19 @@ export default function App() {
           accentBadge: 'bg-purple-50 text-purple-700 border-purple-200'
         }
       : basePortal;
-  const pageTitle = activeTab === 'settings' ? 'Cài đặt tài khoản'
-    : activeTab === 'mock' ? 'Thi thử V-ACT'
-    : currentPortal.tabs.find((tab) => tab.id === activeTab)?.label || 'Tổng quan';
+  const SUB_TAB_TITLES = {
+    'adaptive-practice': 'Luyện tập (P-L-A-R)',
+    'foundation-knowledge': 'Kiến thức nền',
+    'mistake-notebook': 'Sổ tay lỗi sai (SM-2)',
+    'quiz-practice': 'Luyện tập Quiz',
+    live: 'Lớp học trực tuyến',
+    settings: 'Cài đặt tài khoản',
+    mock: 'Thi thử V-ACT'
+  };
+  const pageTitle =
+    SUB_TAB_TITLES[activeTab] ||
+    currentPortal.tabs.find((tab) => tab.id === activeTab)?.label ||
+    'Tổng quan';
 
   const parentChildren = parentPortalData?.children || [];
   const activeChild =

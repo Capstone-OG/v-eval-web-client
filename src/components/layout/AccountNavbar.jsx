@@ -34,7 +34,9 @@ import {
   Building2,
   ShieldCheck,
   Activity,
-  Users
+  Users,
+  Brain,
+  TrendingUp
 } from 'lucide-react';
 import { accountRoleLabel } from '../../utils/accountPresentation';
 import practiceService from '../../services/practiceService';
@@ -46,7 +48,11 @@ const TAB_ICON_MAP = {
   roadmap: { icon: Network, color: 'from-blue-500 to-indigo-600', label: 'Dàn kiến thức & Lộ trình' },
   schedule: { icon: CalendarDays, color: 'from-blue-600 via-indigo-600 to-cyan-500', label: 'Thời khóa biểu' },
   analytics: { icon: BarChart3, color: 'from-emerald-400 to-teal-600', label: 'Báo cáo học tập' },
-  'adaptive-practice': { icon: Zap, color: 'from-yellow-400 to-amber-500', label: 'Luyện tập thích ứng' },
+  outcomes: { icon: TrendingUp, color: 'from-emerald-400 to-teal-600', label: 'Kết quả thi thật ĐGNL' },
+  'adaptive-practice': { icon: Zap, color: 'from-yellow-400 to-amber-500', label: 'Luyện tập (P-L-A-R)' },
+  'foundation-knowledge': { icon: BookOpen, color: 'from-emerald-500 to-teal-600', label: 'Kiến thức nền' },
+  'mistake-notebook': { icon: Brain, color: 'from-rose-500 to-amber-500', label: 'Sổ tay lỗi sai (SM-2)' },
+  'quiz-practice': { icon: ClipboardCheck, color: 'from-indigo-500 to-blue-600', label: 'Luyện tập Quiz' },
   mock: { icon: FileCheck2, color: 'from-cyan-400 to-blue-500', label: 'Thi thử V-ACT' },
   tuition: { icon: CreditCard, color: 'from-indigo-400 to-blue-600', label: 'Học phí & Gói học' },
   settings: { icon: Settings, color: 'from-slate-600 to-slate-800', label: 'Cài đặt tài khoản' },
