@@ -1,12 +1,9 @@
-# [29/11/2026]
+# [01/12/2026]
 
-## [29/11/2026] - Thiết Kế Lại UI Lịch Sử Thi Thử V-ACT, Sửa Toàn Màn Hình Zero-Scroll & Mở Ngay UI Sau Vi Phạm Lần 3
+## [01/12/2026] - Thiết Kế Lại Trang Đăng Nhập Tone Trắng – Xanh Tối Giản Theo `img/picture_login.png`
 
-- **Lịch Sử Thi Thử V-ACT & Xem Lại Đáp Án ([MockExamHistoryTab.jsx](./src/components/diagnostic/MockExamHistoryTab.jsx), [StudentHistoryPage.jsx](./src/components/diagnostic/StudentHistoryPage.jsx), [AttemptAnswerReviewList.jsx](./src/components/common/AttemptAnswerReviewList.jsx), [mockExam.js](./src/utils/mockExam.js))**:
-  - Thiết kế lại toàn bộ tab *Thi thử* trong *Lịch sử làm bài*: đồng bộ cả lịch sử local và Backend (`mergeMockHistoryRecords`), thêm 4 KPI tổng quan, bộ lọc trạng thái (`Tất cả / Đã công nhận / Chờ thẩm định`), thẻ danh sách có badge điểm `/1200` + trạng thái giám sát, và Hero Summary Banner chi tiết kèm ghi chú thẩm định của Giảng viên.
-  - Thêm `dedupeReviewQuestions` và `mapMockDetailAnswersToReview` để khử trùng lặp đáp án (`232` -> `116`), sửa hàng nút cụm câu `flex-wrap` không tràn ngang mép phải, tách dòng chuyên đề khỏi nút `"Hỏi Gia sư AI"` và hiển thị `passageContent` cho câu đọc hiểu.
-- **Phòng Thi Thử V-ACT Toàn Màn Hình & Khóa Lần 3 ([MockAssessmentPage.jsx](./src/components/diagnostic/MockAssessmentPage.jsx), [ExamRoom.jsx](./src/components/diagnostic/ExamRoom.jsx), [DiagnosticAssessmentPage.jsx](./src/components/diagnostic/DiagnosticAssessmentPage.jsx))**:
-  - Render qua `createPortal(..., document.body)`, xin quyền Camera trước `requestFullscreen()`, khóa viewport `flex-1 min-h-0` + `lg:overflow-hidden`, gắn Camera vào `sidebarFooter`, reset debounce khi quay lại toàn màn hình và mở ngay UI đã thu bài khi thoát lần 3 (`buildLockedViolationResult`).
-- **Dashboard & Nhóm Vi Mô Giảng Viên + Post-Exam Outcome Tracking**:
-  - Cập nhật `TeacherDashboardView.jsx` (`—` cho ô chưa dữ liệu), `ClassMicroGroupsModal.jsx` (cảnh báo lệch sĩ số) và `PostExamOutcome*`.
-- **Kiểm thử mới nhất**: `node --test tests/*.test.js` đạt **127/127 Passed** (`0` lỗi); `npm run build` hoàn tất trong **2.08s** (`0` lỗi).
+- **Minh Họa Từ `img/picture_login.png` & Bố Cục Thẻ Nổi ([WebLoginPage.jsx](./src/components/auth/WebLoginPage.jsx), [LoginForm.jsx](./src/components/auth/LoginForm.jsx))**:
+  - Xử lý [picture_login.png](../../img/picture_login.png) thành asset trong suốt [login_exam_illustration.png](./src/assets/login_exam_illustration.png) với sắc xanh dương `#2563EB` đồng bộ tone **Trắng – Xanh**, bỏ viền bìa/đinh tán/chữ tĩnh cũ và giữ nguyên màu da tự nhiên cùng nền trắng tờ đề `EXAM`.
+  - Áp dụng bố cục Phương án 1 (`max-w-6xl`): bên trái đặt tiêu đề *"KỲ THI / ĐÁNH GIÁ NĂNG LỰC"* và vòng cọ sơn xanh SVG ôm hình minh họa; bên phải đặt thẻ đăng nhập trắng nổi có viền rõ, đổ bóng sâu ánh xanh, ô nhập `rounded-2xl` và nút CTA gradient xanh.
+  - Gỡ bỏ toàn bộ thành phần không liên quan đến đăng nhập (Hotline, banner lớp học, 3 thẻ KPI, dải lộ trình 3 bước, 4 thẻ tính năng, ticker hoạt động và footer 4 vai trò), giữ nguyên luồng Đăng nhập, Đăng ký và Quên mật khẩu.
+- **Kiểm thử mới nhất**: `node --test tests/*.test.js` đạt **127/127 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **1.69s** (`0` lỗi).
