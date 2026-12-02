@@ -1,10 +1,13 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
-## [02/12/2026] - Gỡ Mục "Gia Sư AI" Thừa Ở Sidebar Bên Trái Của Học Viên (`Sidebar`)
+## [02/12/2026] - Gỡ Mục "Gia Sư AI" Thừa Ở Sidebar Bên Trái & Tăng Tương Phản / Tách Khối Trang Thời Khóa Biểu (`Sidebar`, `WeeklyScheduleCalendar`, `weeklySchedule`)
 
 - **Tinh Gọn Điều Hướng Bên Trái ([`Sidebar.jsx`](../src/components/layout/Sidebar.jsx))**:
   - Xóa mục `"Gia sư AI"` (`entries.ai`) khỏi menu bên trái của học viên (cả desktop lẫn mobile qua `MobileSidebar`) do tính năng Gia sư AI đã được gắn cố định gọn ở thanh bookmark mép phải (`StudentBookmarkDrawer.jsx`).
-- **Kiểm Thử**: `node --test tests/*.test.js` đạt **133/133 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **2.40s** (`0` lỗi).
+- **Xóa Tiêu Đề Thừa & Làm Rõ Viền Tách Khối Trang Thời Khóa Biểu ([`WeeklyScheduleCalendar.jsx`](../src/components/dashboard/WeeklyScheduleCalendar.jsx), [`weeklySchedule.js`](../src/utils/weeklySchedule.js), [`App.jsx`](../src/App.jsx))**:
+  - Gỡ tiêu đề & mô tả dư (`"Thời khóa biểu & Lớp học Offline — Theo dõi lịch chữa đề..."`) trong trang và `pageSubtitle` trên Header để tránh lặp ngữ cảnh với Navbar chính.
+  - Đóng khung rõ từng chỉ số chuyên cần dạng pill trên thanh KPI (`shadow-xs`, `border-slate-200/90`), tăng viền các ô lọc & nút tuần (`border-slate-300/90 shadow-2xs`), đổi lưới bảng lịch tuần từ `border-slate-100` sang `border-slate-200`, tách nền header thứ (`bg-slate-100/80`) và cột `Ca 1..6` (`bg-slate-50/90`), nhấn rõ cột hôm nay (`bg-blue-100/75` / `bg-blue-50/45`), và thêm viền đầy đủ 4 cạnh theo trạng thái + `border-l-4` + `shadow-xs` cho mỗi thẻ `SessionTile`.
+- **Kiểm Thử**: `node --test tests/*.test.js` đạt **133/133 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **3.31s** (`0` lỗi).
 
 ---
 

@@ -13,7 +13,7 @@ function SessionTile({ session, onSelect, slotNumber }) {
   return (
     <button type="button" onClick={() => onSelect(session)}
       aria-label={`${session.topicTitle || session.skillName || `Buổi ${session.sessionNo}`}, lớp ${session.className || 'chưa cập nhật'}, ${session.startTime} đến ${session.endTime}, ${appearance.label}. Xem chi tiết buổi học.`}
-      className={`flex w-full min-w-0 flex-col gap-1.5 rounded-xl border border-transparent border-l-[3px] p-3 text-left transition-colors hover:border-blue-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 cursor-pointer ${appearance.tone}`}>
+      className={`flex w-full min-w-0 flex-col gap-1.5 rounded-xl border border-l-4 p-3 text-left shadow-xs transition-all hover:shadow-md hover:border-blue-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 cursor-pointer ${appearance.tone}`}>
       <p className="text-xs font-extrabold leading-relaxed text-slate-900 break-words">{session.topicTitle || session.skillName || `Buổi ${session.sessionNo}`}</p>
       <p className="text-[10px] font-bold text-indigo-700">{session.isRemedial ? 'Phụ đạo nhóm nhỏ' : 'Chữa đề & sửa lỗi'}</p>
       <p className="text-[11px] text-slate-600">Phòng: {session.room || 'Chưa xếp phòng'}</p>
@@ -48,48 +48,56 @@ export default function WeeklyScheduleCalendar({ timetable, terms, courses, sess
     : timetable?.sessions?.length ? 'Không có buổi học phù hợp bộ lọc đã chọn.'
     : classes.length ? 'Bạn đã có lớp nhưng chưa có buổi học được xếp lịch. Lộ trình tự học được xem riêng tại Lộ trình của tôi.'
     : 'Chưa có lớp được xếp cho tài khoản trong học kỳ đang chọn. Lộ trình cá nhân không tự tạo buổi học trên thời khóa biểu.';
-  const selectClass = 'min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer';
+  const selectClass = 'min-w-0 rounded-xl border border-slate-300/90 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs hover:border-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer';
   return (
-    <div className="space-y-5 pb-10 text-slate-900">
-      <div><h1 className="text-2xl font-extrabold">Thời khóa biểu & Lớp học Offline</h1><p className="mt-2 text-sm text-slate-500">Theo dõi lịch chữa đề và phụ đạo cùng giảng viên. Bạn tự học bài mới tại Lộ trình học tập.</p></div>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-xs text-slate-500">
-        <span className="flex items-center gap-2"><UserCheck className="h-4 w-4 text-emerald-600" />Chuyên cần <strong className="text-slate-800">{timetable?.attendanceRatePct ?? 0}%</strong></span>
-        <span>Đã học <strong className="text-slate-800">{timetable?.completedSessions ?? 0}/{timetable?.totalSessions ?? 0} buổi</strong></span>
-        <span><strong className="text-slate-800">{classes.length}</strong> lớp đang học</span>
-        <span>Đi muộn <strong className="text-slate-800">{timetable?.lateCount ?? 0}</strong> · Vắng <strong className="text-slate-800">{timetable?.absentCount ?? 0}</strong></span>
+    <div className="space-y-4 pb-10 text-slate-900">
+      <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-slate-200/90 bg-white px-4 py-3 text-xs text-slate-600 shadow-xs">
+        <span className="inline-flex items-center gap-2 rounded-xl bg-emerald-50/80 border border-emerald-200/70 px-3 py-1.5 font-medium text-emerald-800">
+          <UserCheck className="h-4 w-4 text-emerald-600" />
+          Chuyên cần <strong className="font-extrabold text-emerald-900">{timetable?.attendanceRatePct ?? 0}%</strong>
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-1.5">
+          Đã học <strong className="font-extrabold text-slate-900">{timetable?.completedSessions ?? 0}/{timetable?.totalSessions ?? 0} buổi</strong>
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-1.5">
+          <strong className="font-extrabold text-slate-900">{classes.length}</strong> lớp đang học
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-1.5">
+          Đi muộn <strong className="font-extrabold text-slate-900">{timetable?.lateCount ?? 0}</strong> · Vắng <strong className="font-extrabold text-slate-900">{timetable?.absentCount ?? 0}</strong>
+        </span>
       </div>
       <div className="flex flex-wrap items-center gap-2.5">
         <select aria-label="Chọn học kỳ" className={selectClass} value={selectedTermId} onChange={(event) => onTermChange(event.target.value)}><option value="ALL">Tất cả học kỳ</option>{terms.map((term) => <option key={term.termId} value={term.termId}>{term.code} — {term.name}</option>)}</select>
         <select aria-label="Chọn khóa học" className={selectClass} value={selectedCourseCode} onChange={(event) => onCourseChange(event.target.value)}><option value="ALL">Tất cả khóa học</option>{courses.map((course) => <option key={course.courseId || course.code} value={course.code}>{course.name || course.code}</option>)}</select>
         <select aria-label="Lọc trạng thái buổi học" className={selectClass} value={statusFilter} onChange={(event) => onStatusChange(event.target.value)}><option value="ALL">Tất cả trạng thái</option><option value="SCHEDULED">Sắp diễn ra</option><option value="COMPLETED">Đã hoàn thành</option><option value="MAKEUP_SUB">Học bù & Dạy thay</option></select>
-        <button type="button" disabled={isLoading} onClick={onRefresh} className="ml-auto flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"><RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />{isLoading ? 'Đang tải…' : 'Làm mới'}</button>
+        <button type="button" disabled={isLoading} onClick={onRefresh} className="ml-auto flex shrink-0 items-center gap-2 rounded-xl border border-slate-300/90 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 shadow-2xs hover:border-slate-400 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"><RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />{isLoading ? 'Đang tải…' : 'Làm mới'}</button>
       </div>
-      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm" aria-label="Thời khóa biểu theo tuần">
-        <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
-          <div><p className="mb-1 text-[10px] font-bold tracking-widest text-slate-400">LỊCH HỌC CỦA BẠN</p><h2 className="text-lg font-extrabold tracking-tight">{dateLabel(dates[0])} – {dateLabel(dates[6])} / {dates[6]?.slice(0, 4)}</h2><p aria-live="polite" className="mt-1 text-xs text-slate-500">{visibleSessions.length} buổi · {hours.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} giờ học</p></div>
+      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-md shadow-slate-200/60" aria-label="Thời khóa biểu theo tuần">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-slate-50/40 p-5 sm:px-6 sm:py-5">
+          <div><p className="mb-1 text-[10px] font-bold tracking-widest text-slate-500">LỊCH HỌC CỦA BẠN</p><h2 className="text-lg font-extrabold tracking-tight text-slate-900">{dateLabel(dates[0])} – {dateLabel(dates[6])} / {dates[6]?.slice(0, 4)}</h2><p aria-live="polite" className="mt-1 text-xs font-medium text-slate-600">{visibleSessions.length} buổi · {hours.toLocaleString('vi-VN', { maximumFractionDigits: 1 })} giờ học</p></div>
           <div className="flex items-center gap-1.5">
-            <button type="button" aria-label="Tuần trước" onClick={() => setWeekAnchor((date) => shiftWeek(date, -1))} className="rounded-xl border border-slate-200 p-2.5 text-slate-600 hover:bg-blue-50 cursor-pointer"><ChevronLeft className="h-4 w-4" /></button>
-            <button type="button" onClick={() => setWeekAnchor(today)} className="rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-bold text-slate-600 hover:bg-blue-50 cursor-pointer">Tuần này</button>
-            <button type="button" aria-label="Tuần sau" onClick={() => setWeekAnchor((date) => shiftWeek(date, 1))} className="rounded-xl border border-slate-200 p-2.5 text-slate-600 hover:bg-blue-50 cursor-pointer"><ChevronRight className="h-4 w-4" /></button>
+            <button type="button" aria-label="Tuần trước" onClick={() => setWeekAnchor((date) => shiftWeek(date, -1))} className="rounded-xl border border-slate-300/90 bg-white p-2.5 text-slate-700 shadow-2xs hover:border-blue-300 hover:bg-blue-50 cursor-pointer"><ChevronLeft className="h-4 w-4" /></button>
+            <button type="button" onClick={() => setWeekAnchor(today)} className="rounded-xl border border-slate-300/90 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 shadow-2xs hover:border-blue-300 hover:bg-blue-50 cursor-pointer">Tuần này</button>
+            <button type="button" aria-label="Tuần sau" onClick={() => setWeekAnchor((date) => shiftWeek(date, 1))} className="rounded-xl border border-slate-300/90 bg-white p-2.5 text-slate-700 shadow-2xs hover:border-blue-300 hover:bg-blue-50 cursor-pointer"><ChevronRight className="h-4 w-4" /></button>
           </div>
         </div>
-        {isLoading ? <div role="status" className="flex items-center justify-center gap-2 border-t border-slate-100 p-16 text-sm text-slate-400"><RefreshCw className="h-4 w-4 animate-spin" />Đang tải thời khóa biểu…</div>
-          : error ? <div role="alert" className="border-t border-slate-100 p-10 text-center text-sm text-rose-600">{error}</div>
+        {isLoading ? <div role="status" className="flex items-center justify-center gap-2 p-16 text-sm text-slate-500"><RefreshCw className="h-4 w-4 animate-spin text-blue-600" />Đang tải thời khóa biểu…</div>
+          : error ? <div role="alert" className="p-10 text-center text-sm text-rose-600">{error}</div>
           : <>
-            {!visibleSessions.length && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-5 py-3 text-xs text-slate-500"><span>{emptyMessage}</span>{nearestSession && <button type="button" onClick={() => setWeekAnchor(scheduleDate(nearestSession.sessionDate))} className="font-bold text-blue-600 hover:underline cursor-pointer">Đến buổi học gần nhất →</button>}</div>}
+            {!visibleSessions.length && <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/90 px-5 py-3 text-xs font-medium text-slate-600"><span>{emptyMessage}</span>{nearestSession && <button type="button" onClick={() => setWeekAnchor(scheduleDate(nearestSession.sessionDate))} className="font-bold text-blue-600 hover:underline cursor-pointer">Đến buổi học gần nhất →</button>}</div>}
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[1000px] table-fixed border-collapse text-left" aria-label="Bảng lịch học từ thứ hai đến chủ nhật">
                 <colgroup><col className="w-24" />{dates.map((date) => <col key={date} />)}</colgroup>
-                <thead><tr className="bg-slate-50"><th scope="col" className="border-t border-slate-100 px-3 py-4 text-[11px] font-semibold text-slate-400">Khung giờ</th>{dates.map((date, index) => <th key={date} scope="col" className={`border-l border-t border-slate-100 py-3 text-center ${date === today ? 'bg-blue-50' : ''}`}><span className={`block text-[11px] font-semibold ${date === today ? 'text-blue-600' : 'text-slate-500'}`}>{DAY_LABELS[index]}</span><span className={`mx-auto mt-1 block w-fit rounded-lg px-2.5 py-1 text-sm font-extrabold ${date === today ? 'bg-blue-600 text-white' : 'text-slate-700'}`}>{dateLabel(date)}</span></th>)}</tr></thead>
-                <tbody>{rows.map((row) => <tr key={row.key}><th scope="row" className="border-t border-slate-100 bg-slate-50/60 px-3 py-4 align-top"><p className="text-xs font-bold">Ca {row.number}</p><p className="mt-2 text-[11px] font-normal leading-relaxed text-slate-400">{row.start}<br />– {row.end}</p></th>{dates.map((date) => <td key={date} className={`h-32 border-l border-t border-slate-100 p-1.5 align-top ${date === today ? 'bg-blue-50/25' : ''}`}><div className="space-y-2">{sessionsForCell(visibleSessions, date, row.key).map((session) => <SessionTile key={session.sessionId} session={session} slotNumber={rows.find((item) => item.key === scheduleTimeKey(session))?.number} onSelect={onSelectSession} />)}</div></td>)}</tr>)}</tbody>
+                <thead><tr className="bg-slate-100/80"><th scope="col" className="border-b border-slate-200 px-3 py-4 text-[11px] font-bold text-slate-600">Khung giờ</th>{dates.map((date, index) => <th key={date} scope="col" className={`border-b border-l border-slate-200 py-3 text-center ${date === today ? 'bg-blue-100/75' : ''}`}><span className={`block text-[11px] font-bold ${date === today ? 'text-blue-700' : 'text-slate-600'}`}>{DAY_LABELS[index]}</span><span className={`mx-auto mt-1 block w-fit rounded-lg px-2.5 py-1 text-sm font-extrabold ${date === today ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-800'}`}>{dateLabel(date)}</span></th>)}</tr></thead>
+                <tbody>{rows.map((row) => <tr key={row.key}><th scope="row" className="border-t border-slate-200 bg-slate-50/90 px-3 py-4 align-top"><p className="text-xs font-extrabold text-slate-800">Ca {row.number}</p><p className="mt-1.5 text-[11px] font-medium leading-relaxed text-slate-500">{row.start}<br />– {row.end}</p></th>{dates.map((date) => <td key={date} className={`h-32 border-l border-t border-slate-200 p-1.5 align-top transition-colors ${date === today ? 'bg-blue-50/45' : 'bg-white hover:bg-slate-50/50'}`}><div className="space-y-2">{sessionsForCell(visibleSessions, date, row.key).map((session) => <SessionTile key={session.sessionId} session={session} slotNumber={rows.find((item) => item.key === scheduleTimeKey(session))?.number} onSelect={onSelectSession} />)}</div></td>)}</tr>)}</tbody>
               </table>
             </div>
             <div className="px-4 pb-4 md:hidden">{dates.map((date, index) => {
               const daySessions = visibleSessions.filter((session) => scheduleDate(session.sessionDate) === date).sort((a, b) => a.startTime.localeCompare(b.startTime));
-              return <div key={date} className="space-y-2 border-t border-slate-100 py-3"><h3 className={`text-xs font-bold ${date === today ? 'text-blue-600' : 'text-slate-700'}`}>{DAY_LABELS[index]} · {dateLabel(date)}{date === today ? ' · Hôm nay' : ''}</h3>{daySessions.length ? daySessions.map((session) => <SessionTile key={session.sessionId} session={session} slotNumber={rows.find((item) => item.key === scheduleTimeKey(session))?.number} onSelect={onSelectSession} />) : <p className="text-xs text-slate-400">Không có lịch học</p>}</div>;
+              return <div key={date} className="space-y-2 border-t border-slate-200 py-3 first:border-t-0"><h3 className={`text-xs font-bold ${date === today ? 'text-blue-600' : 'text-slate-700'}`}>{DAY_LABELS[index]} · {dateLabel(date)}{date === today ? ' · Hôm nay' : ''}</h3>{daySessions.length ? daySessions.map((session) => <SessionTile key={session.sessionId} session={session} slotNumber={rows.find((item) => item.key === scheduleTimeKey(session))?.number} onSelect={onSelectSession} />) : <p className="text-xs text-slate-500">Không có lịch học</p>}</div>;
             })}</div>
           </>}
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3 text-[11px] text-slate-400"><div className="flex flex-wrap gap-4"><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-blue-500" />Sắp học</span><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Có mặt</span><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-amber-500" />Đi muộn</span><span className="flex items-center gap-1.5"><i className="h-1.5 w-1.5 rounded-full bg-rose-500" />Vắng mặt</span></div><span>Chọn một buổi để xem chi tiết</span></footer>
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/70 px-5 py-3 text-[11px] font-medium text-slate-600"><div className="flex flex-wrap gap-4"><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-blue-500" />Sắp học</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-500" />Có mặt</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-amber-500" />Đi muộn</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-rose-500" />Vắng mặt</span></div><span>Chọn một buổi để xem chi tiết</span></footer>
       </section>
       <ScheduleSessionDialog session={selectedSession} slotNumber={selectedRow?.number} onClose={() => onSelectSession(null)} onPractice={onPractice} onAiTutor={onAiTutor} />
     </div>
