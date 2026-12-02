@@ -1,6 +1,6 @@
 # [02/12/2026]
 
-## [02/12/2026] - Đồng Bộ UI Chấm Đáp Án Trực Tiếp Trên Câu Hỏi P-L-A-R, Chống Tràn Sổ Tay Lỗi Sai, Gỡ Sidebar AI & Làm Rõ Viền Thời Khóa Biểu
+## [02/12/2026] - Đồng Bộ UI Chấm Đáp Án Trực Tiếp P-L-A-R, Chống Tràn Sổ Tay Lỗi Sai, Gỡ Sidebar AI, Viền Thời Khóa Biểu & Đồng Bộ Landing Page
 
 - **Hiển thị đáp án trên câu hỏi & Tinh gọn nhãn ở P-L-A-R ([PlarNodeStudioPanel.jsx](./src/components/roadmap/PlarNodeStudioPanel.jsx))**:
   - Áp dụng đồng bộ hiển thị đúng/sai trực tiếp trên chính các lựa chọn của câu hỏi ở cả pha **Preview**, **Remedial** và **Apply** (`(Đáp án đúng)` màu xanh lá, `(Bạn đã chọn)` màu đỏ, kèm badge `Trả lời đúng`/`Trả lời sai` và hộp `Lời giải chi tiết` ngay dưới 4 lựa chọn); bỏ hẳn các khối liệt kê tách rời `"Bạn chọn: ... • Đáp án đúng: ..."`.
@@ -12,4 +12,6 @@
   - Sửa tràn ngang cột 2 ở lưới `"Ôn tập riêng theo từng dạng bài"` & danh sách câu sai bằng `minmax(0, 1fr)` + `minWidth: 0` + `overflow: hidden`, thu gọn mặc định 6 dạng kèm nút `Xem tất cả (N)` / `Thu gọn`, và bọc tên dạng bài qua `<MathText />` để render đúng công thức KaTeX.
 - **Tinh gọn đầu trang & Tăng tương phản viền trang Thời khóa biểu ([WeeklyScheduleCalendar.jsx](./src/components/dashboard/WeeklyScheduleCalendar.jsx), [weeklySchedule.js](./src/utils/weeklySchedule.js), [App.jsx](./src/App.jsx))**:
   - Bỏ cụm tiêu đề `"Thời khóa biểu & Lớp học Offline — Theo dõi lịch chữa đề..."` và `pageSubtitle` trên Navbar; đóng khung từng chip chỉ số chuyên cần, đổi viền lưới bảng từ `border-slate-100` sang `border-slate-200`, tách nền header thứ & cột `Ca`, làm nổi cột hôm nay, và bổ sung viền 4 cạnh theo trạng thái + `border-l-4` + `shadow-xs` cho mỗi thẻ buổi học `SessionTile`.
+- **Đồng Bộ Giao Diện Landing Page Mới (`origin/develop`) ([PublicLandingPage.jsx](./src/components/landing/PublicLandingPage.jsx), [PublicHeader.jsx](./src/components/landing/PublicHeader.jsx), [PublicFooter.jsx](./src/components/landing/PublicFooter.jsx), [landingData.js](./src/components/landing/landingData.js), [WaveDivider.jsx](./src/components/landing/WaveDivider.jsx))**:
+  - Tách `PublicLandingPage.jsx` thành 8 section chuyên biệt trong [sections/](./src/components/landing/sections) kèm 3 ảnh `.webp` mới trong [src/assets/](./src/assets).
 - **Kiểm thử mới nhất**: `node --test tests/*.test.js` đạt **133/133 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **1.65s** (`0` lỗi).

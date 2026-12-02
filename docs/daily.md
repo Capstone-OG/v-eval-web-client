@@ -17,6 +17,15 @@
 
 ---
 
+## [02/12/2026] - Đồng Bộ Giao Diện Landing Page Mới (`PublicLandingPage`, `sections/`, `assets/`)
+
+- **Cập Nhật Module Landing Page ([`PublicLandingPage.jsx`](../src/components/landing/PublicLandingPage.jsx), [`PublicHeader.jsx`](../src/components/landing/PublicHeader.jsx), [`PublicFooter.jsx`](../src/components/landing/PublicFooter.jsx), [`landingData.js`](../src/components/landing/landingData.js), [`WaveDivider.jsx`](../src/components/landing/WaveDivider.jsx))**:
+  - Tách `PublicLandingPage.jsx` thành 8 component trong [`sections/`](../src/components/landing/sections) (`HeroSection.jsx`, `ContrastSection.jsx`, `MethodBentoSection.jsx`, `JourneySection.jsx`, `AudienceStageSection.jsx`, `TestimonialsSection.jsx`, `PhilosophySection.jsx`, `ClosingCtaSection.jsx`), tích hợp `IntersectionObserver` scroll-spy và giữ nguyên toàn bộ props kết nối với [`App.jsx`](../src/App.jsx).
+  - Bổ sung 3 hình ảnh `.webp` mới vào [`src/assets/`](../src/assets) (`landing_hero_study_photo.webp`, `landing_coaching_photo.webp`, `landing_family_studio.webp`).
+- **Kiểm Thử**: `node --test tests/*.test.js` đạt **133/133 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` đạt **0 lỗi** (`4292 modules transformed` trong `5.56s`).
+
+---
+
 ## [01/12/2026] - Đồng Bộ Điểm ĐGNL Ước Tính Giữa `HeroBanner` & `StudentSummaryCards` Sau Thi Đầu Vào 30 Câu (`studentScore`, `App`, `HeroBanner`)
 
 - **Sửa Lỗi Trạng Thái Lộ Trình Ghi "Cần kích hoạt" Dù Đã Mở Full Lộ Trình, Lệch Chặng #1 & Đếm Ngược Giả ([`useStudentActivation.js`](../src/hooks/useStudentActivation.js), [`DiagnosticOnboardingCard.jsx`](../src/components/dashboard/DiagnosticOnboardingCard.jsx), [`ConnectedRoadmapPage.jsx`](../src/components/roadmap/ConnectedRoadmapPage.jsx), [`HeroBanner.jsx`](../src/components/dashboard/HeroBanner.jsx), [`App.jsx`](../src/App.jsx))**:
