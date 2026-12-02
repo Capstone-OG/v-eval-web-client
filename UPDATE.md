@@ -2,8 +2,9 @@
 
 ## [02/12/2026] - Đồng Bộ UI Chấm Đáp Án Trực Tiếp Trên Câu Hỏi P-L-A-R, Chống Tràn Sổ Tay Lỗi Sai, Gỡ Sidebar AI & Làm Rõ Viền Thời Khóa Biểu
 
-- **Hiển thị đáp án & lời giải ngay trên từng câu hỏi + Tinh gọn pha Learn ở P-L-A-R ([PlarNodeStudioPanel.jsx](./src/components/roadmap/PlarNodeStudioPanel.jsx))**:
-  - Áp dụng đồng bộ hiển thị đúng/sai trực tiếp trên chính các lựa chọn của câu hỏi ở cả pha **Preview**, **Remedial** và **Apply** (`(Đáp án đúng)` màu xanh lá, `(Bạn đã chọn)` màu đỏ, kèm badge `Trả lời đúng`/`Trả lời sai` và hộp `Lời giải chi tiết` ngay dưới 4 lựa chọn); bỏ hẳn các khối liệt kê tách rời `"Bạn chọn: ... • Đáp án đúng: ..."` và xóa pill `"Đã học: ... • Tiến độ: ..."` cùng câu hướng dẫn dư khi không có video ở banner pha **Learn**.
+- **Hiển thị đáp án trên câu hỏi & Tinh gọn nhãn ở P-L-A-R ([PlarNodeStudioPanel.jsx](./src/components/roadmap/PlarNodeStudioPanel.jsx))**:
+  - Áp dụng đồng bộ hiển thị đúng/sai trực tiếp trên chính các lựa chọn của câu hỏi ở cả pha **Preview**, **Remedial** và **Apply** (`(Đáp án đúng)` màu xanh lá, `(Bạn đã chọn)` màu đỏ, kèm badge `Trả lời đúng`/`Trả lời sai` và hộp `Lời giải chi tiết` ngay dưới 4 lựa chọn); bỏ hẳn các khối liệt kê tách rời `"Bạn chọn: ... • Đáp án đúng: ..."`.
+  - Xóa pill `"Đã học: ... • Tiến độ: ..."` và câu hướng dẫn dư khi chưa có video ở banner pha **Learn**; rút gọn nút `"Báo lỗi & Đổi câu"` thành `"Báo lỗi"`, bỏ badge `Câu #...` ở pha **Apply**, bỏ ký hiệu Bloom `L1 •`..`L6 •` chỉ giữ nhãn tiếng Việt thuần (`Nhận biết`, `Thông hiểu`, `Vận dụng`, `Vận dụng cao`...), và rút gọn hướng dẫn đầu pha **Apply** còn điều kiện đạt `85%`.
 - **Gỡ mục trùng trong điều hướng ([Sidebar.jsx](./src/components/layout/Sidebar.jsx))**:
   - Xóa mục `"Gia sư AI"` khỏi thanh Sidebar trái của học viên (desktop & `MobileSidebar`) vì Gia sư AI đã được đặt gọn ở tab bookmark mép phải trong [StudentBookmarkDrawer.jsx](./src/components/common/StudentBookmarkDrawer.jsx).
 - **Tinh gọn đầu trang & Chống tràn Sổ Tay Lỗi Sai (SM-2) ([MistakeNotebookSM2View.jsx](./src/components/dashboard/MistakeNotebookSM2View.jsx))**:
@@ -11,4 +12,4 @@
   - Sửa tràn ngang cột 2 ở lưới `"Ôn tập riêng theo từng dạng bài"` & danh sách câu sai bằng `minmax(0, 1fr)` + `minWidth: 0` + `overflow: hidden`, thu gọn mặc định 6 dạng kèm nút `Xem tất cả (N)` / `Thu gọn`, và bọc tên dạng bài qua `<MathText />` để render đúng công thức KaTeX.
 - **Tinh gọn đầu trang & Tăng tương phản viền trang Thời khóa biểu ([WeeklyScheduleCalendar.jsx](./src/components/dashboard/WeeklyScheduleCalendar.jsx), [weeklySchedule.js](./src/utils/weeklySchedule.js), [App.jsx](./src/App.jsx))**:
   - Bỏ cụm tiêu đề `"Thời khóa biểu & Lớp học Offline — Theo dõi lịch chữa đề..."` và `pageSubtitle` trên Navbar; đóng khung từng chip chỉ số chuyên cần, đổi viền lưới bảng từ `border-slate-100` sang `border-slate-200`, tách nền header thứ & cột `Ca`, làm nổi cột hôm nay, và bổ sung viền 4 cạnh theo trạng thái + `border-l-4` + `shadow-xs` cho mỗi thẻ buổi học `SessionTile`.
-- **Kiểm thử mới nhất**: `node --test tests/*.test.js` đạt **133/133 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **1.57s** (`0` lỗi).
+- **Kiểm thử mới nhất**: `node --test tests/*.test.js` đạt **133/133 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **1.65s** (`0` lỗi).

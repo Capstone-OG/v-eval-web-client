@@ -78,12 +78,12 @@ const PLAR_STEPS = [
 ];
 
 const BLOOM_LABELS = {
-  1: 'L1 • Nhận biết',
-  2: 'L2 • Thông hiểu',
-  3: 'L3 • Vận dụng',
-  4: 'L4 • Vận dụng cao',
-  5: 'L5 • Phân tích',
-  6: 'L6 • Sáng tạo'
+  1: 'Nhận biết',
+  2: 'Thông hiểu',
+  3: 'Vận dụng',
+  4: 'Vận dụng cao',
+  5: 'Phân tích',
+  6: 'Sáng tạo'
 };
 
 const CONFIDENCE_LABELS = {
@@ -1228,10 +1228,10 @@ export default function PlarNodeStudioPanel({
                           className="rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 text-[10px] font-bold text-rose-700 inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Flag className="w-3 h-3" />
-                          <span>Báo lỗi &amp; Đổi câu</span>
+                          <span>Báo lỗi</span>
                         </button>
-                        <span className="rounded-lg bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-500">
-                          {BLOOM_LABELS[q.difficultyLevel] || `L${q.difficultyLevel}`}
+                        <span className="rounded-lg bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                          {BLOOM_LABELS[q.difficultyLevel] || 'Thông hiểu'}
                         </span>
                       </div>
                     </div>
@@ -1742,7 +1742,7 @@ export default function PlarNodeStudioPanel({
               <div>
                 <h3 className="text-sm font-black text-cyan-950">Luyện Tập Thích Ứng</h3>
                 <p className="text-xs text-cyan-800 mt-0.5">
-                  Bài tập được chọn theo trình độ của bạn và chấm sau khi trả lời. Khi mức độ nắm vững kiến thức đạt <strong>85%</strong>, bạn có thể chuyển sang bước ôn lại.
+                  Đạt mức độ nắm vững <strong>85%</strong> để hoàn thành luyện tập và chuyển sang bước tổng kết.
                 </p>
               </div>
               {currentQuestion && (
@@ -1754,13 +1754,10 @@ export default function PlarNodeStudioPanel({
                     className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Flag className="w-3.5 h-3.5" />
-                    <span>Báo lỗi &amp; Đổi câu</span>
+                    <span>Báo lỗi</span>
                   </button>
-                  <span className="px-2.5 py-1 rounded-lg bg-white border border-cyan-200 text-cyan-800">
-                    Câu #{currentQuestion.attemptOrder}
-                  </span>
                   <span className="px-2.5 py-1 rounded-lg bg-white border border-cyan-200 text-indigo-700">
-                    {BLOOM_LABELS[currentQuestion.difficultyLevel] || `Mức độ ${currentQuestion.difficultyLevel}`}
+                    {BLOOM_LABELS[currentQuestion.difficultyLevel] || 'Thông hiểu'}
                   </span>
                 </div>
               )}
