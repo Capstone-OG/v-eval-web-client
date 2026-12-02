@@ -4003,3 +4003,9 @@ Resolved the active frontend UPDATE.md conflict with upstream develop 47b7d27. P
 - **Zero-Hardcode API Data Synchronization (`src/utils/studentScore.js`, `src/utils/examCountdown.js`, `practiceService.js`, `AccountNavbar.jsx`, `StudentSummaryCards.jsx`)**:
   - Eliminated cross-page score, target, and countdown discrepancies (`getAcademicTerms`, `getMyForecast`, `outcomeService.getMyOutcome`, `getDiagnosticHistory`), replaced hardcoded `March 29` (`118 ngày`) with `resolveUpcomingExam`, and removed client SEM range fabrication and `320` / `'275 - 365'` fallbacks.
 - **Verification**: `node --test tests/*.test.js` passed **133/133** unit tests (`0` failures, `0` skipped); `npm run build` passed with **0 errors** in **1.59s**.
+
+
+---
+## Update Note [02/12/2026] – Landing Page Modularization
+- Refactored `src/components/landing/PublicLandingPage.jsx` into 8 modular sections under `src/components/landing/sections/` with `landingData.js`, `WaveDivider.jsx`, and 3 `.webp` assets in `src/assets/`.
+- Verified via `vite build` (`4292 modules transformed`, 0 errors) and `node --test tests/*.test.js` (`133/133 Passed`).
