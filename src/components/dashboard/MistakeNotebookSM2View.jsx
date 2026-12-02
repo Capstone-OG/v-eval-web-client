@@ -15,7 +15,6 @@ import {
   ChevronRight,
   Bot,
   BookOpen,
-  NotebookPen,
   Save,
   Edit3,
   Eye,
@@ -759,26 +758,18 @@ export default function MistakeNotebookSM2View({
   // =========================================================================
   return (
     <div className="space-y-4 animate-fade">
-      {/* Slim Header */}
-      <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4 flex flex-wrap items-center justify-between gap-4 shadow-2xs">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-xs shrink-0">
-            <NotebookPen className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-base sm:text-lg font-black text-slate-900">
-              Sổ Tay Lỗi Sai (SM-2)
-            </h1>
-            <p className="text-xs text-slate-500 font-medium">
-              Chọn bất kỳ câu nào bên dưới để mở trang sổ phân tích lỗi sai, công thức áp dụng &amp; ghi chú cá nhân
-            </p>
-          </div>
+      {/* Compact Summary & Review Action Bar */}
+      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="px-3 py-1.5 rounded-xl bg-rose-50/80 border border-rose-200/80 text-xs font-bold text-slate-700">
+            Cần ôn: <strong className="text-rose-600">{unmasteredCount}</strong>
+          </span>
+          <span className="px-3 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-200/80 text-xs font-bold text-slate-700">
+            Đã thuộc: <strong className="text-emerald-600">{masteredCount}</strong>
+          </span>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          <span className="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700">
-            Cần ôn: <strong className="text-rose-600">{unmasteredCount}</strong> • Đã thuộc: <strong className="text-emerald-600">{masteredCount}</strong>
-          </span>
           <button
             type="button"
             onClick={() => handleStartReviewSession(null)}
