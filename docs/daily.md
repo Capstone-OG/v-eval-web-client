@@ -7,9 +7,10 @@
 - **Xóa Tiêu Đề Thừa & Làm Rõ Viền Tách Khối Trang Thời Khóa Biểu ([`WeeklyScheduleCalendar.jsx`](../src/components/dashboard/WeeklyScheduleCalendar.jsx), [`weeklySchedule.js`](../src/utils/weeklySchedule.js), [`App.jsx`](../src/App.jsx))**:
   - Gỡ tiêu đề & mô tả dư (`"Thời khóa biểu & Lớp học Offline — Theo dõi lịch chữa đề..."`) trong trang và `pageSubtitle` trên Header để tránh lặp ngữ cảnh với Navbar chính.
   - Đóng khung rõ từng chỉ số chuyên cần dạng pill trên thanh KPI (`shadow-xs`, `border-slate-200/90`), tăng viền các ô lọc & nút tuần (`border-slate-300/90 shadow-2xs`), đổi lưới bảng lịch tuần từ `border-slate-100` sang `border-slate-200`, tách nền header thứ (`bg-slate-100/80`) và cột `Ca 1..6` (`bg-slate-50/90`), nhấn rõ cột hôm nay (`bg-blue-100/75` / `bg-blue-50/45`), và thêm viền đầy đủ 4 cạnh theo trạng thái + `border-l-4` + `shadow-xs` cho mỗi thẻ `SessionTile`.
-- **Tinh Gọn Thanh Đầu Trang Sổ Tay Lỗi Sai SM-2 ([`MistakeNotebookSM2View.jsx`](../src/components/dashboard/MistakeNotebookSM2View.jsx))**:
+- **Tinh Gọn Thanh Đầu Trang & Sửa Tràn Màn Hình Sổ Tay Lỗi Sai SM-2 ([`MistakeNotebookSM2View.jsx`](../src/components/dashboard/MistakeNotebookSM2View.jsx))**:
   - Gỡ khối icon `NotebookPen`, tiêu đề `"Sổ Tay Lỗi Sai (SM-2)"` và câu mô tả trùng với Header Navbar; giữ lại thanh hành động gọn 2 đầu cân đối (`Cần ôn` & `Đã thuộc` bên trái, `Ôn tập tất cả đến hạn (N)` + `Làm mới` bên phải).
-- **Kiểm Thử**: `node --test tests/*.test.js` đạt **133/133 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **1.52s** (`0` lỗi).
+  - Sửa lỗi lưới `"Ôn tập riêng theo từng dạng bài"` tràn ngang khỏi mép phải bằng `gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }`, `minWidth: 0`/`overflow: hidden` trên thẻ `<Paper>` (cùng `min-w-0 overflow-hidden` cho danh sách câu sai), thu gọn mặc định hiển thị `6` dạng kèm nút `Xem tất cả (N)` / `Thu gọn`, và bọc tên dạng bài qua `<MathText />` để không hiển thị thô ký tự `$`.
+- **Kiểm Thử**: `node --test tests/*.test.js` đạt **133/133 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **1.53s** (`0` lỗi).
 
 ---
 

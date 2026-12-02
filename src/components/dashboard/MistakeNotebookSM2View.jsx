@@ -91,6 +91,7 @@ export default function MistakeNotebookSM2View({
   // Filters
   const [masteryFilter, setMasteryFilter] = useState('ALL');
   const [tagFilter, setTagFilter] = useState('ALL');
+  const [showAllSkillGroups, setShowAllSkillGroups] = useState(false);
 
   // Book Page State: null = Outer List View | mistakeId = Open 2-Page White Book View
   const [openMistakeId, setOpenMistakeId] = useState(null);
@@ -791,22 +792,33 @@ export default function MistakeNotebookSM2View({
 
       {/* Ôn tập riêng theo từng dạng bài (MUI) */}
       {!loading && skillReviewGroups.length > 0 && (
-        <Paper variant="outlined" sx={{ p: 2, borderRadius: 3.5, borderColor: 'divider' }}>
-          <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.4, display: 'block', mb: 1.25 }}>
-            Ôn tập riêng theo từng dạng bài ({skillReviewGroups.length} dạng)
-          </Typography>
-          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' }, gap: 1.25 }}>
-            {skillReviewGroups.map((grp) => (
+        <Paper variant="outlined" sx={{ p: 2, borderRadius: 3.5, borderColor: 'divider', minWidth: 0, overflow: 'hidden' }}>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+              Ôn tập riêng theo từng dạng bài ({skillReviewGroups.length} dạng)
+            </Typography>
+            {skillReviewGroups.length > 6 && (
+              <button
+                type="button"
+                onClick={() => setShowAllSkillGroups((v) => !v)}
+                className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
+              >
+                {showAllSkillGroups ? 'Thu gọn' : `Xem tất cả (${skillReviewGroups.length})`}
+              </button>
+            )}
+          </div>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, gap: 1.25 }}>
+            {(showAllSkillGroups ? skillReviewGroups : skillReviewGroups.slice(0, 6)).map((grp) => (
               <Paper
                 key={grp.skillId || grp.skillName}
                 variant="outlined"
-                sx={{ p: 1.5, borderRadius: 2.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}
+                sx={{ p: 1.5, borderRadius: 2.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, minWidth: 0, overflow: 'hidden' }}
               >
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.primary' }} noWrap title={grp.skillName}>
-                    {grp.skillName}
-                  </Typography>
-                  <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mt: 0.5 }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <div className="text-[13px] font-bold text-slate-900 line-clamp-1 break-words" title={grp.skillName}>
+                    <MathText text={grp.skillName} />
+                  </div>
+                  <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 0.5 }}>
                     <Chip size="small" label={`${grp.unmasteredCount} câu cần ôn`} color={grp.unmasteredCount > 0 ? 'warning' : 'success'} variant="outlined" sx={{ height: 20, fontSize: '0.68rem' }} />
                     {grp.dueItems.length > 0 && (
                       <Chip size="small" label={`${grp.dueItems.length} đến hạn hôm nay`} color="primary" sx={{ height: 20, fontSize: '0.68rem' }} />
@@ -905,9 +917,9 @@ export default function MistakeNotebookSM2View({
                   selectedWrong: item._wrongOption || undefined,
                   correctOption: item._correctOption || undefined,
                 })}
-                className="group text-left bg-white rounded-2xl border border-slate-200 hover:border-blue-400 hover:shadow-md p-4 transition-all cursor-grab active:cursor-grabbing flex flex-col justify-between gap-3"
+                className="group w-full min-w-0 overflow-hidden text-left bg-white rounded-2xl border border-slate-200 hover:border-blue-400 hover:shadow-md p-4 transition-all cursor-grab active:cursor-grabbing flex flex-col justify-between gap-3"
               >
-                <div className="space-y-2">
+                <div className="min-w-0 space-y-2">
                   {/* Top row: Stage # + Subject + Status */}
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -926,8 +938,8 @@ export default function MistakeNotebookSM2View({
                   </div>
 
                   {/* Chapter > Lesson > Pattern */}
-                  <div className="text-xs font-extrabold text-slate-900 leading-snug">
-                    {item._skillName}
+                  <div className="text-xs font-extrabold text-slate-900 leading-snug break-words">
+                    <MathText text={item._skillName} />
                   </div>
                   {(item._chapterName || item._lessonName) && (
                     <div className="text-[11px] text-slate-500 truncate">
