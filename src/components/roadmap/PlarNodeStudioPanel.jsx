@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
   Alert,
   Box,
   Button,
@@ -22,9 +19,7 @@ import {
   BookOpen,
   Bot,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
-  Clock,
   FileText,
   Flag,
   Lock,
@@ -35,7 +30,8 @@ import {
   Star,
   Target,
   Maximize2,
-  Minimize2
+  Minimize2,
+  XCircle
 } from 'lucide-react';
 import { practiceService } from '../../services/practiceService';
 import contentService from '../../services/contentService';
@@ -44,6 +40,17 @@ import MathScratchpadButton from '../common/MathScratchpadButton';
 import FlagQuestionModal from '../common/FlagQuestionModal';
 import { addFlaggedQuestion, getFlaggedQuestionIdSet } from '../../utils/questionFlagStore';
 import { normalizeViText } from '../curriculum/textbookStateBridge';
+
+const resolveOptionReviewState = ({ optionId, selectedOption, correctOption, showResult, isQuestionCorrect }) => {
+  const opt = String(optionId || '').trim().toUpperCase();
+  const chosen = String(selectedOption || '').trim().toUpperCase();
+  const correct = String(correctOption || '').trim().toUpperCase();
+  const isRightOpt = Boolean(showResult && correct && opt === correct);
+  const isChosen = Boolean(chosen && opt === chosen);
+  const isWrongSelected = Boolean(showResult && isChosen && (typeof isQuestionCorrect === 'boolean' ? !isQuestionCorrect : correct ? opt !== correct : true));
+  const isActivePick = Boolean(!showResult && isChosen);
+  return { isRightOpt, isWrongSelected, isActivePick };
+};
 
 const resolveSubjectCode = (subjectName = '', domainCode = '') => {
   const s = normalizeViText(subjectName || '');
@@ -71,12 +78,12 @@ const PLAR_STEPS = [
 ];
 
 const BLOOM_LABELS = {
-  1: 'L1 • Nhận biết',
-  2: 'L2 • Thông hiểu',
-  3: 'L3 • Vận dụng',
-  4: 'L4 • Vận dụng cao',
-  5: 'L5 • Phân tích',
-  6: 'L6 • Sáng tạo'
+  1: 'Nhận biết',
+  2: 'Thông hiểu',
+  3: 'Vận dụng',
+  4: 'Vận dụng cao',
+  5: 'Phân tích',
+  6: 'Sáng tạo'
 };
 
 const CONFIDENCE_LABELS = {
@@ -1169,6 +1176,8 @@ export default function PlarNodeStudioPanel({
                   const fb = Array.isArray(previewResult?.feedbacks)
                     ? previewResult.feedbacks.find((item) => String(item.questionId) === String(q.questionId))
                     : null;
+                  const showReview = Boolean(fb);
+                  const chosenPreview = fb?.selectedOption || previewAnswers[q.questionId];
                   return (
                   <fieldset
                     key={q.questionId}
@@ -1178,10 +1187,16 @@ export default function PlarNodeStudioPanel({
                       skillId: node.skillId || null,
                       question: q.content || '',
                       options: (q.options || []).map((o) => `${o.optionId}. ${o.content}`),
-                      selectedWrong: fb && !fb.isCorrect ? (fb.selectedOption || previewAnswers[q.questionId]) : undefined,
+                      selectedWrong: fb && !fb.isCorrect ? chosenPreview : undefined,
                       correctOption: fb?.correctOption || undefined,
                     })}
-                    className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-3 cursor-grab active:cursor-grabbing"
+                    className={`rounded-2xl border p-4 space-y-3 cursor-grab active:cursor-grabbing ${
+                      showReview
+                        ? fb.isCorrect
+                          ? 'border-emerald-300 bg-emerald-50/35'
+                          : 'border-rose-300 bg-rose-50/35'
+                        : 'border-slate-200 bg-slate-50/60'
+                    }`}
                   >
                     <PassageContextBox
                       title={q.passageTitle}
@@ -1193,7 +1208,19 @@ export default function PlarNodeStudioPanel({
                         <span className="inline-block mr-1.5 text-indigo-700">Câu {q.questionOrder}.</span>
                         <MathText text={q.content} />
                       </legend>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                        {showReview && (
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-extrabold ${
+                              fb.isCorrect
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                                : 'border-rose-300 bg-rose-50 text-rose-700'
+                            }`}
+                          >
+                            {fb.isCorrect ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+                            <span>{fb.isCorrect ? 'Trả lời đúng' : 'Trả lời sai'}</span>
+                          </span>
+                        )}
                         <button
                           type="button"
                           onClick={() => setFlagTarget({ mode: 'preview', question: q })}
@@ -1201,23 +1228,36 @@ export default function PlarNodeStudioPanel({
                           className="rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 text-[10px] font-bold text-rose-700 inline-flex items-center gap-1 cursor-pointer"
                         >
                           <Flag className="w-3 h-3" />
-                          <span>Báo lỗi &amp; Đổi câu</span>
+                          <span>Báo lỗi</span>
                         </button>
-                        <span className="rounded-lg bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-500">
-                          {BLOOM_LABELS[q.difficultyLevel] || `L${q.difficultyLevel}`}
+                        <span className="rounded-lg bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                          {BLOOM_LABELS[q.difficultyLevel] || 'Thông hiểu'}
                         </span>
                       </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {(q.options || []).map((opt) => {
                         const checked = previewAnswers[q.questionId] === opt.optionId;
+                        const { isRightOpt, isWrongSelected, isActivePick } = resolveOptionReviewState({
+                          optionId: opt.optionId,
+                          selectedOption: chosenPreview,
+                          correctOption: fb?.correctOption,
+                          showResult: showReview,
+                          isQuestionCorrect: fb?.isCorrect,
+                        });
                         return (
                           <label
                             key={opt.optionId}
-                            className={`flex items-start gap-2.5 rounded-xl border p-3 text-sm cursor-pointer transition-all ${
-                              checked
-                                ? 'border-indigo-500 bg-indigo-50/80 font-semibold text-indigo-950'
-                                : 'border-slate-200 bg-white hover:border-indigo-300 text-slate-700'
+                            className={`flex items-start gap-2.5 rounded-xl border p-3 text-sm transition-all ${
+                              showReview ? 'cursor-default' : 'cursor-pointer'
+                            } ${
+                              isRightOpt
+                                ? 'border-emerald-500 bg-emerald-50 font-semibold text-emerald-950'
+                                : isWrongSelected
+                                  ? 'border-rose-500 bg-rose-50 font-semibold text-rose-950'
+                                  : isActivePick
+                                    ? 'border-indigo-500 bg-indigo-50/80 font-semibold text-indigo-950'
+                                    : 'border-slate-200 bg-white hover:border-indigo-300 text-slate-700'
                             }`}
                           >
                             <input
@@ -1227,16 +1267,32 @@ export default function PlarNodeStudioPanel({
                               checked={checked}
                               disabled={Boolean(previewResult)}
                               onChange={() => setPreviewAnswers((prev) => ({ ...prev, [q.questionId]: opt.optionId }))}
-                              className="mt-1 accent-indigo-600"
+                              className={`mt-1 ${
+                                isRightOpt ? 'accent-emerald-600' : isWrongSelected ? 'accent-rose-600' : 'accent-indigo-600'
+                              }`}
                             />
-                            <span>
+                            <span className="flex-1 min-w-0 leading-relaxed">
                               <strong className="mr-1.5">{opt.optionId}.</strong>
                               <MathText text={opt.content} />
+                              {isRightOpt && (
+                                <span className="ml-1.5 text-xs font-extrabold text-emerald-700">(Đáp án đúng)</span>
+                              )}
+                              {isWrongSelected && (
+                                <span className="ml-1.5 text-xs font-extrabold text-rose-700">(Bạn đã chọn)</span>
+                              )}
                             </span>
                           </label>
                         );
                       })}
                     </div>
+                    {showReview && fb?.explanation && (
+                      <div className="rounded-xl border border-indigo-200/80 bg-white/95 p-3 text-xs text-slate-700 space-y-1">
+                        <div className="font-extrabold text-indigo-700">Lời giải chi tiết:</div>
+                        <div className="leading-relaxed">
+                          <MathText text={fb.explanation} />
+                        </div>
+                      </div>
+                    )}
                   </fieldset>
                   );
                 })}
@@ -1266,95 +1322,35 @@ export default function PlarNodeStudioPanel({
                   ) : null}
                 </div>
 
-                {/* Kết quả bài khởi động & Dropdown (MUI Accordion) xem lại đáp án ngay trong pha P */}
+                {/* Kết quả bài khởi động */}
                 {previewResult && (
                   <Paper
                     variant="outlined"
                     sx={{
-                      p: 2.5,
+                      p: 2.25,
                       borderRadius: 3,
                       borderColor: 'success.light',
                       bgcolor: 'rgba(16,185,129,0.05)',
                     }}
                   >
-                    <Stack spacing={1.75}>
-                      <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={1}>
-                        <Stack direction="row" spacing={1} alignItems="center">
-                          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                          <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'success.dark' }}>
-                            Hoàn thành bài khởi động: Đúng {previewResult.totalCorrect}/{previewResult.totalQuestions} câu
-                          </Typography>
-                        </Stack>
-                        <Button
-                          variant="contained"
-                          color="primary"
-                          endIcon={<ArrowRight size={16} />}
-                          onClick={() => {
-                            setHoldPreviewReview(false);
-                            setSelectedTab('LEARN');
-                          }}
-                        >
-                          Tiếp tục sang Lý thuyết
-                        </Button>
+                    <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={1}>
+                      <Stack direction="row" spacing={1} alignItems="center">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'success.dark' }}>
+                          Hoàn thành bài khởi động: Đúng {previewResult.totalCorrect}/{previewResult.totalQuestions} câu
+                        </Typography>
                       </Stack>
-
-                      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                        Bạn có thể mở mục bên dưới để xem lại đáp án và lời giải chi tiết của bài khởi động trước khi chuyển sang phần Lý thuyết trọng tâm.
-                      </Typography>
-
-                      {Array.isArray(previewResult.feedbacks) && previewResult.feedbacks.length > 0 && (
-                        <Accordion
-                          disableGutters
-                          elevation={0}
-                          sx={{
-                            border: '1px solid',
-                            borderColor: 'divider',
-                            borderRadius: '12px !important',
-                            bgcolor: '#fff',
-                            '&:before': { display: 'none' },
-                          }}
-                        >
-                          <AccordionSummary expandIcon={<ChevronDown size={18} />}>
-                            <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.primary' }}>
-                              Xem lại chi tiết đáp án &amp; lời giải ({previewResult.feedbacks.length} câu)
-                            </Typography>
-                          </AccordionSummary>
-                          <AccordionDetails>
-                            <Stack spacing={1.25}>
-                              {previewResult.feedbacks.map((fb, idx) => (
-                                <Paper
-                                  key={fb.questionId || idx}
-                                  variant="outlined"
-                                  sx={{
-                                    p: 1.75,
-                                    borderRadius: 2.5,
-                                    borderColor: fb.isCorrect ? 'success.light' : 'error.light',
-                                    bgcolor: fb.isCorrect ? 'rgba(16,185,129,0.04)' : 'rgba(239,68,68,0.04)',
-                                  }}
-                                >
-                                  <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" sx={{ mb: 0.75 }}>
-                                    <Chip
-                                      size="small"
-                                      label={`Câu ${idx + 1}`}
-                                      color={fb.isCorrect ? 'success' : 'error'}
-                                      sx={{ fontWeight: 800, height: 22 }}
-                                    />
-                                    <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>
-                                      Bạn chọn: <strong>{fb.selectedOption || '—'}</strong> • Đáp án đúng:{' '}
-                                      <strong style={{ color: '#047857' }}>{fb.correctOption || '?'}</strong>
-                                    </Typography>
-                                  </Stack>
-                                  {fb.explanation && (
-                                    <Box sx={{ fontSize: '0.82rem', color: 'text.secondary', lineHeight: 1.6 }}>
-                                      <MathText text={fb.explanation} />
-                                    </Box>
-                                  )}
-                                </Paper>
-                              ))}
-                            </Stack>
-                          </AccordionDetails>
-                        </Accordion>
-                      )}
+                      <Button
+                        variant="contained"
+                        color="primary"
+                        endIcon={<ArrowRight size={16} />}
+                        onClick={() => {
+                          setHoldPreviewReview(false);
+                          setSelectedTab('LEARN');
+                        }}
+                      >
+                        Tiếp tục sang Lý thuyết
+                      </Button>
                     </Stack>
                   </Paper>
                 )}
@@ -1369,19 +1365,13 @@ export default function PlarNodeStudioPanel({
         {!loading && !tuitionBlocked && stage && visibleTab === 'LEARN' && (
           <div className="space-y-5">
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-blue-50 border border-blue-100 p-4">
-              <div>
-                <h3 className="text-sm font-black text-blue-950">Pha L — Learn: Lý Thuyết Trọng Tâm SGK &amp; Phương Pháp Giải</h3>
+            <div className="rounded-2xl bg-blue-50 border border-blue-100 p-4">
+              <h3 className="text-sm font-black text-blue-950">Pha L — Learn: Lý Thuyết Trọng Tâm SGK &amp; Phương Pháp Giải</h3>
+              {hasAnyVideo && (
                 <p className="text-xs text-blue-700 mt-0.5">
-                  {hasAnyVideo
-                    ? 'Xem video bài giảng và đọc kỹ lý thuyết đạt tối thiểu 80% để mở khóa pha Luyện tập thích ứng APPLY.'
-                    : 'Đọc kỹ Lý thuyết SGK, công thức & phương pháp giải dưới đây, sau đó xác nhận hoàn thành (≥ 80%) để mở khóa pha APPLY.'}
+                  Xem video bài giảng và đọc kỹ lý thuyết đạt tối thiểu 80% để mở khóa pha Luyện tập thích ứng APPLY.
                 </p>
-              </div>
-              <div className="flex items-center gap-2 text-xs font-bold text-blue-900 bg-white px-3 py-1.5 rounded-xl border border-blue-200">
-                <Clock className="w-3.5 h-3.5 text-blue-600" />
-                <span>Đã học: {Math.floor(learnSeconds / 60)}p {learnSeconds % 60}s • Tiến độ: {Math.round(learnProgressPct)}%</span>
-              </div>
+              )}
             </div>
 
             {/* Video Player if real videoUrl exists */}
@@ -1596,28 +1586,70 @@ export default function PlarNodeStudioPanel({
               <div className="py-6 text-center text-sm text-slate-500">Đang tải gói cứu trợ phụ đạo...</div>
             )}
 
-            {remedialPkg?.questions?.map((q) => (
-              <fieldset key={q.questionId} className="rounded-2xl border border-amber-200 bg-white p-4 space-y-3">
+            {remedialPkg?.questions?.map((q, qIdx) => {
+              const remFb = Array.isArray(remedialResult?.results)
+                ? remedialResult.results.find((r) => String(r.questionId) === String(q.questionId)) || remedialResult.results[qIdx]
+                : null;
+              const showRemReview = Boolean(remFb);
+              const chosenRem = remFb?.selectedOption || remedialAnswers[q.questionId];
+              return (
+              <fieldset
+                key={q.questionId}
+                className={`rounded-2xl border p-4 space-y-3 ${
+                  showRemReview
+                    ? remFb.isCorrect
+                      ? 'border-emerald-300 bg-emerald-50/35'
+                      : 'border-rose-300 bg-rose-50/35'
+                    : 'border-amber-200 bg-white'
+                }`}
+              >
                 <PassageContextBox
                   title={q.passageTitle}
                   content={q.passageContent}
                   imageUrl={q.passageImageUrl}
                 />
-                <legend className="text-sm font-bold text-slate-900">
-                  <span className="text-amber-700 mr-1.5">Câu cứu trợ {q.questionOrder}.</span>
-                  <MathText text={q.content} />
-                </legend>
+                <div className="flex items-start justify-between gap-2">
+                  <legend className="text-sm font-bold text-slate-900">
+                    <span className="text-amber-700 mr-1.5">Câu cứu trợ {q.questionOrder}.</span>
+                    <MathText text={q.content} />
+                  </legend>
+                  {showRemReview && (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-extrabold shrink-0 ${
+                        remFb.isCorrect
+                          ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                          : 'border-rose-300 bg-rose-50 text-rose-700'
+                      }`}
+                    >
+                      {remFb.isCorrect ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+                      <span>{remFb.isCorrect ? 'Trả lời đúng' : 'Trả lời sai'}</span>
+                    </span>
+                  )}
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {(q.options || []).map((opt) => {
                     const optKey = opt.optionId || opt.key;
                     const optText = opt.content || opt.text;
+                    const { isRightOpt, isWrongSelected, isActivePick } = resolveOptionReviewState({
+                      optionId: optKey,
+                      selectedOption: chosenRem,
+                      correctOption: remFb?.correctOption,
+                      showResult: showRemReview,
+                      isQuestionCorrect: remFb?.isCorrect,
+                    });
                     return (
                       <label
                         key={optKey}
-                        className={`flex items-start gap-2 rounded-xl border p-3 text-sm cursor-pointer ${
-                          remedialAnswers[q.questionId] === optKey
-                            ? 'border-amber-500 bg-amber-50 font-semibold'
-                            : 'border-slate-200 hover:border-amber-300'
+                        className={`flex items-start gap-2 rounded-xl border p-3 text-sm ${
+                          showRemReview ? 'cursor-default' : 'cursor-pointer'
+                        } ${
+                          isRightOpt
+                            ? 'border-emerald-500 bg-emerald-50 font-semibold text-emerald-950'
+                            : isWrongSelected
+                              ? 'border-rose-500 bg-rose-50 font-semibold text-rose-950'
+                              : isActivePick
+                                ? 'border-amber-500 bg-amber-50 font-semibold'
+                                : 'border-slate-200 bg-white hover:border-amber-300'
                         }`}
                       >
                         <input
@@ -1625,41 +1657,49 @@ export default function PlarNodeStudioPanel({
                           name={`rem-${q.questionId}`}
                           value={optKey}
                           checked={remedialAnswers[q.questionId] === optKey}
+                          disabled={Boolean(remedialResult)}
                           onChange={() => setRemedialAnswers((prev) => ({ ...prev, [q.questionId]: optKey }))}
-                          className="mt-1 accent-amber-600"
+                          className={`mt-1 ${
+                            isRightOpt ? 'accent-emerald-600' : isWrongSelected ? 'accent-rose-600' : 'accent-amber-600'
+                          }`}
                         />
-                        <span><strong>{optKey}.</strong> <MathText text={optText} /></span>
+                        <span className="flex-1 min-w-0 leading-relaxed">
+                          <strong>{optKey}.</strong> <MathText text={optText} />
+                          {isRightOpt && (
+                            <span className="ml-1.5 text-xs font-extrabold text-emerald-700">(Đáp án đúng)</span>
+                          )}
+                          {isWrongSelected && (
+                            <span className="ml-1.5 text-xs font-extrabold text-rose-700">(Bạn đã chọn)</span>
+                          )}
+                        </span>
                       </label>
                     );
                   })}
                 </div>
+                {showRemReview && remFb?.explanation && (
+                  <div className="rounded-xl border border-indigo-200/80 bg-white/95 p-3 text-xs text-slate-700 space-y-1">
+                    <div className="font-extrabold text-indigo-700">Lời giải chi tiết:</div>
+                    <div className="leading-relaxed">
+                      <MathText text={remFb.explanation} />
+                    </div>
+                  </div>
+                )}
               </fieldset>
-            ))}
+              );
+            })}
 
             {remedialResult && (
-              <div className={`rounded-2xl border p-4 text-sm space-y-3 ${
+              <div className={`rounded-2xl border p-4 text-sm flex flex-wrap items-center justify-between gap-3 ${
                 remedialResult.isRemedialPassed || remedialResult.isPassed || remedialResult.currentStatus === 'IN_PROGRESS' || remedialResult.status === 'IN_PROGRESS'
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                   : 'border-rose-200 bg-rose-50 text-rose-900'
               }`}>
                 <p className="font-bold">{remedialResult.message}</p>
-                {Array.isArray(remedialResult.results) && remedialResult.results.length > 0 && (
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                    {remedialResult.results.map((r, idx) => (
-                      <div key={r.questionId || idx} className={`rounded-xl border p-2.5 text-xs ${r.isCorrect ? 'bg-white border-emerald-200' : 'bg-white border-rose-200'}`}>
-                        <div className="font-bold">
-                          Câu {idx + 1}: Chọn {r.selectedOption || '—'} • Đáp án <strong className="text-emerald-700">{r.correctOption}</strong>
-                        </div>
-                        {r.explanation && <p className="mt-1 text-slate-600"><MathText text={r.explanation} /></p>}
-                      </div>
-                    ))}
-                  </div>
-                )}
                 {(remedialResult.isRemedialPassed || remedialResult.isPassed || remedialResult.currentStatus === 'IN_PROGRESS' || remedialResult.status === 'IN_PROGRESS') ? (
                   <button
                     type="button"
                     onClick={() => loadNextAdaptiveQuestion(stage.stageProgressId)}
-                    className="mt-3 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white cursor-pointer shrink-0"
                   >
                     <span>Quay Lại Pha Luyện Tập APPLY</span>
                     <ArrowRight className="w-4 h-4" />
@@ -1668,7 +1708,7 @@ export default function PlarNodeStudioPanel({
                   <button
                     type="button"
                     onClick={() => loadRemedialPackage(stage.stageProgressId)}
-                    className="mt-3 inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-xs font-extrabold text-white cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-4 py-2 text-xs font-extrabold text-white cursor-pointer shrink-0"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Tải Đợt Biến Thể Cứu Trợ Mới</span>
@@ -1702,7 +1742,7 @@ export default function PlarNodeStudioPanel({
               <div>
                 <h3 className="text-sm font-black text-cyan-950">Luyện Tập Thích Ứng</h3>
                 <p className="text-xs text-cyan-800 mt-0.5">
-                  Bài tập được chọn theo trình độ của bạn và chấm sau khi trả lời. Khi mức độ nắm vững kiến thức đạt <strong>85%</strong>, bạn có thể chuyển sang bước ôn lại.
+                  Đạt mức độ nắm vững <strong>85%</strong> để hoàn thành luyện tập và chuyển sang bước tổng kết.
                 </p>
               </div>
               {currentQuestion && (
@@ -1714,13 +1754,10 @@ export default function PlarNodeStudioPanel({
                     className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Flag className="w-3.5 h-3.5" />
-                    <span>Báo lỗi &amp; Đổi câu</span>
+                    <span>Báo lỗi</span>
                   </button>
-                  <span className="px-2.5 py-1 rounded-lg bg-white border border-cyan-200 text-cyan-800">
-                    Câu #{currentQuestion.attemptOrder}
-                  </span>
                   <span className="px-2.5 py-1 rounded-lg bg-white border border-cyan-200 text-indigo-700">
-                    {BLOOM_LABELS[currentQuestion.difficultyLevel] || `Mức độ ${currentQuestion.difficultyLevel}`}
+                    {BLOOM_LABELS[currentQuestion.difficultyLevel] || 'Thông hiểu'}
                   </span>
                 </div>
               )}
@@ -1768,15 +1805,19 @@ export default function PlarNodeStudioPanel({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {(currentQuestion.options || []).map((opt) => {
-                    const isSelected = selectedOption === opt.optionId;
                     const showResult = Boolean(answerFeedback);
-                    const isRightOpt = showResult && answerFeedback.correctOption === opt.optionId;
-                    const isWrongSelected = showResult && isSelected && !answerFeedback.isCorrect;
+                    const { isRightOpt, isWrongSelected, isActivePick } = resolveOptionReviewState({
+                      optionId: opt.optionId,
+                      selectedOption,
+                      correctOption: answerFeedback?.correctOption,
+                      showResult,
+                      isQuestionCorrect: answerFeedback?.isCorrect,
+                    });
 
                     let cardStyle = 'border-slate-200 bg-slate-50/50 hover:border-blue-400 text-slate-800';
                     if (isRightOpt) cardStyle = 'border-emerald-500 bg-emerald-50 text-emerald-950 font-bold';
                     else if (isWrongSelected) cardStyle = 'border-rose-500 bg-rose-50 text-rose-950 font-bold';
-                    else if (isSelected) cardStyle = 'border-blue-600 bg-blue-50 text-blue-950 font-bold';
+                    else if (isActivePick) cardStyle = 'border-blue-600 bg-blue-50 text-blue-950 font-bold';
 
                     return (
                       <button
@@ -1787,12 +1828,18 @@ export default function PlarNodeStudioPanel({
                         className={`flex items-start gap-2.5 rounded-2xl border p-3.5 text-left text-sm transition-all cursor-pointer disabled:cursor-default ${cardStyle}`}
                       >
                         <span className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
-                          isRightOpt ? 'bg-emerald-600 text-white' : isWrongSelected ? 'bg-rose-600 text-white' : isSelected ? 'bg-blue-600 text-white' : 'bg-white border border-slate-300 text-slate-700'
+                          isRightOpt ? 'bg-emerald-600 text-white' : isWrongSelected ? 'bg-rose-600 text-white' : isActivePick ? 'bg-blue-600 text-white' : 'bg-white border border-slate-300 text-slate-700'
                         }`}>
                           {opt.optionId}
                         </span>
-                        <span className="leading-relaxed">
+                        <span className="flex-1 min-w-0 leading-relaxed">
                           <MathText text={opt.content} />
+                          {isRightOpt && (
+                            <span className="ml-1.5 text-xs font-extrabold text-emerald-700">(Đáp án đúng)</span>
+                          )}
+                          {isWrongSelected && (
+                            <span className="ml-1.5 text-xs font-extrabold text-rose-700">(Bạn đã chọn)</span>
+                          )}
                         </span>
                       </button>
                     );
@@ -1817,7 +1864,7 @@ export default function PlarNodeStudioPanel({
                   }`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className={`text-sm font-black ${answerFeedback.isCorrect ? 'text-emerald-800' : 'text-rose-800'}`}>
-                        {answerFeedback.isCorrect ? '✓ Chính xác!' : `✗ Chưa chính xác (Đáp án đúng: ${answerFeedback.correctOption})`}
+                        {answerFeedback.isCorrect ? '✓ Chính xác!' : '✗ Chưa chính xác'}
                       </span>
                       <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-white border border-slate-200 text-slate-700">
                         Mức độ nắm vững: {(answerFeedback.priorPlt * 100).toFixed(0)}% → <strong>{(answerFeedback.posteriorPlt * 100).toFixed(0)}%</strong>

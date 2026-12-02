@@ -58,11 +58,11 @@ export function sessionsForCell(sessions, date, rowKey) {
 }
 
 export function sessionPresentation(session) {
-  if (session.status === 'CANCELLED') return { label: 'Tạm hoãn', tone: 'border-l-slate-400 bg-slate-50', text: 'text-slate-500' };
+  if (session.status === 'CANCELLED') return { label: 'Tạm hoãn', tone: 'border-slate-300 border-l-slate-500 bg-slate-50', text: 'text-slate-600' };
   const status = session.attendanceStatus;
-  if (status === 'PRESENT') return { label: 'Có mặt', tone: 'border-l-emerald-500 bg-emerald-50/80', text: 'text-emerald-700' };
-  if (status === 'LATE') return { label: 'Đi muộn', tone: 'border-l-amber-500 bg-amber-50/80', text: 'text-amber-700' };
-  if (status === 'ABSENT') return { label: 'Vắng mặt', tone: 'border-l-rose-500 bg-rose-50/80', text: 'text-rose-700' };
-  if (status === 'EXCUSED') return { label: 'Nghỉ có phép', tone: 'border-l-purple-500 bg-purple-50/80', text: 'text-purple-700' };
-  return { label: session.status === 'COMPLETED' ? 'Chưa điểm danh' : session.status === 'RESCHEDULED' ? 'Đã dời lịch' : 'Sắp học', tone: 'border-l-blue-500 bg-blue-50/80', text: 'text-blue-600' };
+  if (status === 'PRESENT') return { label: 'Có mặt', tone: 'border-emerald-200 border-l-emerald-500 bg-emerald-50/75', text: 'text-emerald-700' };
+  if (status === 'LATE') return { label: 'Đi muộn', tone: 'border-amber-200 border-l-amber-500 bg-amber-50/80', text: 'text-amber-700' };
+  if (status === 'ABSENT') return { label: 'Vắng mặt', tone: 'border-rose-200 border-l-rose-500 bg-rose-50/80', text: 'text-rose-700' };
+  if (status === 'EXCUSED') return { label: 'Nghỉ có phép', tone: 'border-purple-200 border-l-purple-500 bg-purple-50/80', text: 'text-purple-700' };
+  return { label: session.status === 'COMPLETED' ? 'Chưa điểm danh' : session.status === 'RESCHEDULED' ? 'Đã dời lịch' : 'Sắp học', tone: 'border-blue-200 border-l-blue-500 bg-blue-50/80', text: 'text-blue-700' };
 }

@@ -501,17 +501,6 @@ export default function Sidebar({
                 activeGlow: 'shadow-cyan-500/30',
                 active: activeTab === 'mock' || activeTab === 'mock-exam',
                 onClick: onOpenMockExam
-              },
-              {
-                id: 'ai',
-                label: 'AI Socratic Tutor 24/7',
-                sublabel: 'Gợi mở tư duy & Không giải hộ',
-                icon: Bot,
-                iconColor: 'from-violet-500 to-purple-600',
-                activeGlow: 'shadow-purple-500/30',
-                active: false,
-                onClick: onOpenAiTutor,
-                badge: 'AI'
               }
             ]
           },
@@ -604,8 +593,7 @@ export default function Sidebar({
             }
           ]
         },
-        { ...entries.schedule, label: 'Thời khóa biểu & Điểm danh' },
-        { ...entries.ai, label: 'Gia sư AI' }
+        { ...entries.schedule, label: 'Thời khóa biểu & Điểm danh' }
       ] },
       { sectionTitle: 'Đánh giá', items: [
         { id: 'exams', label: 'Kiểm tra & Thi thử', icon: ClipboardCheck, iconColor: 'from-orange-400 to-rose-500',

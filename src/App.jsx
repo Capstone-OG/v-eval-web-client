@@ -1214,7 +1214,6 @@ export default function App() {
                   isSidebarCollapsed={isSidebarCollapsed}
                   onToggleSidebar={() => setIsSidebarCollapsed(prev => !prev)}
                   onSelectChildId={setParentActiveChildId}
-                  pageSubtitle={activeTab === 'schedule' && role === 'student' ? 'Theo dõi lịch tuần và chọn từng buổi học để xem chi tiết.' : undefined}
                   onOpenNavigation={() => setMobileNavigation(true)}
                   currentUser={currentUser}
                   portalMetrics={portalMetrics}
