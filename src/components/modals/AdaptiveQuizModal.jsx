@@ -20,6 +20,7 @@ import {
   Flame
 } from 'lucide-react';
 import MathText from '../common/MathText';
+import MathScratchpadButton from '../common/MathScratchpadButton';
 import FlagQuestionModal from '../common/FlagQuestionModal';
 import { addFlaggedQuestion, getFlaggedQuestionIdSet } from '../../utils/questionFlagStore';
 import { practiceService } from '../../services/practiceService';
@@ -211,6 +212,18 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
     });
   };
 
+  const subjectBreakdown = useMemo(() => {
+    if (stage !== 'summary') return [];
+    const bySub = {};
+    quizItems.forEach((it) => {
+      const code = it.subjectCode || 'OTHER';
+      if (!bySub[code]) bySub[code] = { code, label: SUBJECT_LABEL_MAP[code] || 'Tổng hợp', total: 0, correct: 0 };
+      bySub[code].total += 1;
+      if (answerHistory[it.id] === it.correct) bySub[code].correct += 1;
+    });
+    return Object.values(bySub);
+  }, [stage, quizItems, answerHistory]);
+
   if (!isOpen && !isEmbedded) return null;
 
   const handleStartPractice = async () => {
@@ -369,9 +382,13 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
       setQuizItems((prev) => prev.map((it, idx) => (idx === itemIndex ? replacement : it)));
       setSelectedOpt(null);
       setFeedback(null);
-      setFlagNotice('Đã gửi báo lỗi và tự động đổi sang câu hỏi mới.');
+      const msg = 'Đã gửi báo cáo lỗi thành công và tự động đổi sang câu hỏi mới.';
+      setFlagNotice(msg);
+      if (window.toast?.success) window.toast.success(msg, 'Báo cáo lỗi thành công');
     } else {
-      setFlagNotice('Đã gửi báo lỗi tới hệ thống xét duyệt.');
+      const msg = 'Đã gửi báo cáo lỗi thành công tới hệ thống xét duyệt.';
+      setFlagNotice(msg);
+      if (window.toast?.success) window.toast.success(msg, 'Báo cáo lỗi thành công');
     }
     setFlagBusy(false);
     setFlagModalOpen(false);
@@ -467,17 +484,7 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
   const estimatedMinutes = Math.max(5, Math.round(questionCount * 1.1));
   const selectedDiffObj = DIFFICULTY_OPTIONS.find((d) => d.value === selectedDifficulty) || DIFFICULTY_OPTIONS[0];
 
-  const subjectBreakdown = useMemo(() => {
-    if (stage !== 'summary') return [];
-    const bySub = {};
-    quizItems.forEach((it) => {
-      const code = it.subjectCode || 'OTHER';
-      if (!bySub[code]) bySub[code] = { code, label: SUBJECT_LABEL_MAP[code] || 'Tổng hợp', total: 0, correct: 0 };
-      bySub[code].total += 1;
-      if (answerHistory[it.id] === it.correct) bySub[code].correct += 1;
-    });
-    return Object.values(bySub);
-  }, [stage, quizItems, answerHistory]);
+
 
   const content = (
     <div className="w-full space-y-5">
@@ -771,8 +778,24 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
               </div>
             </div>
 
-            {/* Question Stem */}
-            <div className="p-5 rounded-2xl bg-slate-50/70 border border-slate-200/80 text-sm sm:text-[15px] font-medium text-slate-900 leading-relaxed">
+            {/* Question Stem (hỗ trợ kéo thả vào Sổ tay Gia sư AI) */}
+            <div
+              draggable
+              onDragStart={(e) => {
+                const payload = {
+                  questionId: currentItem.id,
+                  skill: currentItem.skillName || selectedSkillObj?.name || 'Luyện tập tự chọn',
+                  question: currentItem.question || '',
+                  options: (currentItem.options || []).map((opt, idx) => `${['A', 'B', 'C', 'D'][idx]}. ${opt}`),
+                  selectedWrong: selectedOpt !== null && selectedOpt !== currentItem.correct ? ['A', 'B', 'C', 'D'][selectedOpt] : undefined,
+                  correctOption: selectedOpt !== null ? ['A', 'B', 'C', 'D'][currentItem.correct] : undefined,
+                };
+                e.dataTransfer.setData('application/x-veval-question', JSON.stringify(payload));
+                e.dataTransfer.setData('text/plain', payload.question);
+              }}
+              title="Kéo thả câu hỏi này sang Sổ tay Gia sư AI để được phân tích từng bước"
+              className="p-5 rounded-2xl bg-slate-50/70 border border-slate-200/80 text-sm sm:text-[15px] font-medium text-slate-900 leading-relaxed cursor-grab active:cursor-grabbing"
+            >
               <MathText text={currentItem.question} />
             </div>
 
@@ -869,6 +892,11 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                   <Flag className="w-3.5 h-3.5" />
                   <span>Báo lỗi &amp; Đổi câu</span>
                 </button>
+                <MathScratchpadButton
+                  text={`${currentItem.skill || ''} ${currentItem.lessonName || ''} ${currentItem.question || ''}`}
+                  subjectHint={SUBJECT_LABEL_MAP[currentItem.subjectCode] || ''}
+                  className="py-2"
+                />
                 {onOpenAiTutorWithContext && (
                   <button
                     type="button"

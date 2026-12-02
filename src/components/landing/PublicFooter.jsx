@@ -1,141 +1,92 @@
-import BrandLogo from '../common/BrandLogo';
 import React from 'react';
-import { Sparkles, ShieldCheck, Mail, Phone, MapPin, Globe, ArrowRight, Lock, Award, Heart } from 'lucide-react';
+import BrandLogo from '../common/BrandLogo';
+import { CAMPUSES, NAV_LINKS } from './landingData';
 
 export default function PublicFooter({ onOpenLogin, onOpenDiagnostic }) {
   return (
-    <footer className="bg-slate-950 text-white py-16 px-6 lg:px-14 border-t border-slate-900 relative overflow-hidden font-sans">
-      
-      {/* Decorative Orbs */}
-      <div className="absolute top-0 right-0 w-96 h-96 rounded-full bg-blue-600/10 blur-3xl pointer-events-none"></div>
-      <div className="absolute bottom-0 left-0 w-96 h-96 rounded-full bg-indigo-600/10 blur-3xl pointer-events-none"></div>
-
-      <div className="max-w-7xl mx-auto space-y-12 relative z-10">
-        
-        {/* Top CTA Bar inside Footer */}
-        <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-blue-900/80 via-slate-900 to-indigo-950/80 border border-slate-800 flex flex-col md:flex-row items-center justify-between gap-6 shadow-xl">
-          <div className="space-y-1 text-center md:text-left">
-            <div className="text-xs font-extrabold uppercase tracking-wider text-[#FACC15] flex items-center justify-center md:justify-start gap-1.5">
-              <Sparkles className="w-4 h-4 text-[#FACC15]" />
-              <span>Sẵn Sàng Chinh Phục Điểm 900+ ĐGNL ĐHQG-HCM?</span>
-            </div>
-            <div className="text-lg sm:text-xl font-black text-white">
-              Bắt Đầu Bài Khảo Sát Chẩn Đoán Năng Lực 15 Phút Ngay Hôm Nay
-            </div>
-          </div>
-
-          <button
-            onClick={onOpenDiagnostic}
-            className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white font-black text-xs transition-all shadow-lg shadow-blue-500/20 hover:scale-105 shrink-0 flex items-center gap-2"
-          >
-            <span>🚀 Khảo Sát Năng Lực Miễn Phí</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Main 4 Column Links */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-10 text-xs">
-          
-          {/* Column 1: Brand Info */}
-          <div className="space-y-4 md:col-span-1">
-            <BrandLogo className="w-44" inverted />
-
-            <p className="text-slate-400 leading-relaxed font-medium">
-              Hệ thống khảo thí & luyện thi thích ứng ĐGNL ĐHQG TP.HCM hàng đầu Việt Nam. Tự động hóa lộ trình cá nhân hóa bằng thuật toán <strong className="text-white">IRT 3PL</strong>, cây tri thức <strong className="text-white">DAG Topo</strong> và trợ lý <strong className="text-[#FACC15]">AI Socratic 24/7</strong>.
+    <footer className="bg-white text-zinc-600">
+      <div className="max-w-[1380px] mx-auto px-5 sm:px-8 lg:px-12 py-16 lg:py-20">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-12 pb-14 border-b border-zinc-200/80">
+          {/* Column 1: Brand & Plain Vietnamese Mission (5 cols) */}
+          <div className="md:col-span-5 space-y-4">
+            <BrandLogo className="w-32" />
+            <p className="text-sm text-zinc-600 leading-relaxed max-w-[38ch]">
+              Nền tảng ôn luyện Đánh giá năng lực ĐHQG TP.HCM giúp học sinh học đúng điểm yếu và giúp phụ huynh theo sát tiến độ mỗi tuần.
             </p>
-
-            <div className="flex flex-wrap items-center gap-2 pt-1 text-slate-400">
-              <span className="px-2.5 py-1 bg-slate-900 rounded-xl border border-slate-800 text-[10px] font-bold flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                <span>ISO 27001 Certified</span>
-              </span>
-              <span className="px-2.5 py-1 bg-slate-900 rounded-xl border border-slate-800 text-[10px] font-bold flex items-center gap-1">
-                <Lock className="w-3.5 h-3.5 text-blue-400" />
-                <span>SSL 256-bit Encryption</span>
-              </span>
+            <div className="text-xs font-semibold text-zinc-700 pt-1">
+              Email: <span className="text-[#1D4ED8] font-bold">contact@veval.edu.vn</span>
             </div>
           </div>
 
-          {/* Column 2: Exams & Assessment */}
-          <div className="space-y-3">
-            <div className="font-black text-white text-sm tracking-wide uppercase border-b border-slate-800 pb-2">
-              Khảo Thí & Luyện Thi
-            </div>
-            <ul className="space-y-2.5 text-slate-400 font-semibold">
-              <li><a href="#exam-matrix" className="hover:text-blue-400 transition-colors flex items-center gap-1.5">➔ Đề thi thử IRT 120 câu chuẩn ĐHQG</a></li>
-              <li><a href="#exam-matrix" className="hover:text-blue-400 transition-colors flex items-center gap-1.5">➔ Bài khảo sát chẩn đoán 30 câu</a></li>
-              <li><a href="#tech-grid" className="hover:text-blue-400 transition-colors flex items-center gap-1.5">➔ Luyện tập ZPD thích ứng theo năng lực</a></li>
-              <li><a href="#tech-grid" className="hover:text-blue-400 transition-colors flex items-center gap-1.5">➔ Ma trận lỗ hổng kiến thức 5 miền</a></li>
+          {/* Column 2: Quick Navigation (3 cols) */}
+          <div className="md:col-span-3 space-y-3.5">
+            <h4 className="text-xs font-extrabold text-zinc-950">
+              Khám phá
+            </h4>
+            <ul className="space-y-2.5 text-sm">
+              {NAV_LINKS.map((link) => (
+                <li key={link.id}>
+                  <a
+                    href={`#${link.id}`}
+                    className="text-zinc-600 hover:text-[#1D4ED8] transition-colors"
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ))}
               <li>
-                <button onClick={onOpenDiagnostic} className="hover:text-blue-400 text-left transition-colors flex items-center gap-1.5">
-                  ➔ Thi thử Azota Fullscreen Lockdown Exam
-                </button>
-              </li>
-            </ul>
-          </div>
-
-          {/* Column 3: Proprietary Technologies */}
-          <div className="space-y-3">
-            <div className="font-black text-white text-sm tracking-wide uppercase border-b border-slate-800 pb-2">
-              Công Nghệ Độc Quyền
-            </div>
-            <ul className="space-y-2.5 text-slate-400 font-semibold">
-              <li><a href="#tech-grid" className="hover:text-blue-400 transition-colors flex items-center gap-1.5">➔ Mô hình Tâm trắc học IRT 3PL</a></li>
-              <li><a href="#tech-grid" className="hover:text-blue-400 transition-colors flex items-center gap-1.5">➔ Cây tri thức định hướng Đồ thị DAG</a></li>
-              <li><a href="#tech-grid" className="hover:text-blue-400 transition-colors flex items-center gap-1.5">➔ Trợ lý AI Socratic Tutor 24/7</a></li>
-              <li><a href="#tech-grid" className="hover:text-blue-400 transition-colors flex items-center gap-1.5">➔ Chuỗi kỹ năng Bayesian Knowledge Tracing</a></li>
-              <li><a href="#tech-grid" className="hover:text-blue-400 transition-colors flex items-center gap-1.5">➔ Dự báo dải điểm & Tỷ lệ trúng tuyển NV1</a></li>
-            </ul>
-          </div>
-
-          {/* Column 4: Support & Contact */}
-          <div className="space-y-3">
-            <div className="font-black text-white text-sm tracking-wide uppercase border-b border-slate-800 pb-2">
-              Hỗ Trợ Thí Sinh 24/7
-            </div>
-            <ul className="space-y-2.5 text-slate-400 font-semibold">
-              <li className="flex items-center gap-2">
-                <Phone className="w-4 h-4 text-blue-400 shrink-0" />
-                <span>Hotline: <strong className="text-white font-mono text-sm">0909.888.999</strong></span>
-              </li>
-              <li className="flex items-center gap-2">
-                <Mail className="w-4 h-4 text-blue-400 shrink-0" />
-                <span>Email: <strong className="text-white font-mono">academic@dgnl.edu.vn</strong></span>
-              </li>
-              <li className="flex items-start gap-2">
-                <MapPin className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
-                <span>Địa chỉ: Cơ sở 1 - ĐHQG TP.HCM, Phường Linh Trung, TP. Thủ Đức, TP.HCM</span>
-              </li>
-              <li className="pt-2">
-                <button 
-                  onClick={onOpenDiagnostic} 
-                  className="w-full py-2.5 px-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-xl font-bold hover:from-blue-700 hover:to-indigo-700 transition-all shadow-md flex items-center justify-center gap-2"
+                <button
+                  type="button"
+                  onClick={onOpenDiagnostic}
+                  className="text-zinc-600 hover:text-[#1D4ED8] transition-colors cursor-pointer"
                 >
-                  <span>🎧 Trợ Lý AI Trực Tuyến 24/7</span>
+                  Đánh giá năng lực
                 </button>
               </li>
+              {onOpenLogin && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => onOpenLogin('login')}
+                    className="text-zinc-600 hover:text-[#1D4ED8] transition-colors cursor-pointer"
+                  >
+                    Đăng nhập tài khoản
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
 
+          {/* Column 3: Campuses (4 cols) */}
+          <div className="md:col-span-4 space-y-3.5">
+            <h4 className="text-xs font-extrabold text-zinc-950">
+              Hệ thống cơ sở đào tạo
+            </h4>
+            <div className="space-y-4 text-sm">
+              {CAMPUSES.map((campus) => (
+                <div key={campus.code} className="border-l-2 border-[#2563EB] pl-3.5">
+                  <div className="font-bold text-zinc-900">{campus.name}</div>
+                  <div className="text-xs text-zinc-500 mt-0.5">{campus.address}</div>
+                  <div className="text-xs font-semibold text-zinc-700 mt-0.5 tabular-nums">
+                    Điện thoại: {campus.phone}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
 
-        {/* Bottom Copyright & Terms Bar */}
-        <div className="border-t border-slate-900 pt-6 flex flex-col sm:flex-row items-center justify-between text-slate-500 text-[11px] font-medium gap-4">
-          <div className="flex items-center gap-2">
-            <span>© 2026 ĐGNL AI. Trung tâm Đào tạo & Khảo thí ĐGNL ĐHQG TP.HCM. Bảo lưu mọi quyền.</span>
+        {/* Minimal Bottom Bar */}
+        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+          <div>
+            © 2026 V-Eval · Nền tảng luyện thi Đánh giá năng lực ĐHQG TP.HCM
           </div>
-
-          <div className="flex items-center gap-4 text-slate-400 font-bold">
-            <a href="#hero" className="hover:text-white transition-colors">Quy định bản quyền</a>
-            <span>•</span>
-            <a href="#hero" className="hover:text-white transition-colors">Chính sách bảo mật</a>
-            <span>•</span>
-            <a href="#hero" className="hover:text-white transition-colors">Điều khoản dịch vụ</a>
+          <div className="flex items-center gap-5">
+            <a href="#hero" className="hover:text-zinc-950 transition-colors">Bảo mật thông tin</a>
+            <a href="#hero" className="hover:text-zinc-950 transition-colors">Điều khoản sử dụng</a>
           </div>
         </div>
-
       </div>
-
     </footer>
   );
 }

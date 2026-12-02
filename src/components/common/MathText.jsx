@@ -36,6 +36,27 @@ export function renderKatexHtml(latex, displayMode = false) {
       .trim();
     if (!clean) return '';
 
+    // Chuyển đổi ký tự Unicode toán học (dấu trừ, mũi tên, nhân, chia) và công thức hóa học \ce{...} sang chuẩn KaTeX
+    clean = clean
+      .replace(/\u2212/g, '-')
+      .replace(/→/g, '\\rightarrow ')
+      .replace(/↔|⇌/g, '\\rightleftharpoons ')
+      .replace(/⇒/g, '\\Rightarrow ')
+      .replace(/⇔/g, '\\Leftrightarrow ')
+      .replace(/≤/g, '\\le ')
+      .replace(/≥/g, '\\ge ')
+      .replace(/≠/g, '\\neq ')
+      .replace(/±/g, '\\pm ')
+      .replace(/×/g, '\\times ')
+      .replace(/·/g, '\\cdot ')
+      .replace(/\\ce\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g, (_, chem) => {
+        return chem
+          .replace(/<->|<=>/g, ' \\rightleftharpoons ')
+          .replace(/->/g, ' \\rightarrow ')
+          .replace(/([A-Za-z\)])(\d+)/g, '$1_{$2}')
+          .replace(/\^(\d*[+-])/g, '^{$1}');
+      });
+
     // Chuẩn hóa khoảng trắng trong \frac và \text
     clean = clean.replace(/\\(text|mathrm|mathbf|mathit|mathsf|mathtt|mathbb|frac|sqrt)\s+\{/g, '\\$1{');
     clean = clean.replace(/(\\frac\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})\s+(\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})/g, '$1$2');
@@ -199,7 +220,7 @@ export function normalizeMathString(text) {
     '$1$2 - $3$4'
   );
   str = str.replace(
-    /([àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ])\s*\$([bcdfghjklmnpqrstvwxz])\$/gi,
+    /([àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ])\s*\$([cmnptgh])\$/g,
     '$1$2'
   );
 
@@ -257,6 +278,20 @@ export function normalizeMathString(text) {
       return inner;
     }
     return match;
+  });
+
+  // Tự động bọc từ nối tiếng Việt ngắn (hoặc, và, với, nếu, khi) nằm trần trong công thức LaTeX $...$
+  str = str.replace(/\$([^\$\r\n]+?)\$/g, (match, inner) => {
+    if (!/\\[a-zA-Z]+/.test(inner)) return match;
+    const segments = inner.split(/(\\text\{[^{}]*\})/g);
+    const fixed = segments
+      .map((seg, idx) =>
+        idx % 2 === 1
+          ? seg
+          : seg.replace(/(?<![A-Za-zÀ-ỹ\\])(hoặc|và|với|nếu|khi|hay)(?![A-Za-zÀ-ỹ])/gi, '\\text{ $1 }')
+      )
+      .join('');
+    return `$${fixed}$`;
   });
 
   str = str.replace(/\$([^\$\r\n]+?)\$/g, (match, inner) => {
@@ -582,6 +617,9 @@ export function normalizeMathString(text) {
         return part;
       }
     }
+
+    // Loại bỏ mọi dấu $ mồ côi còn sót trong textChunk trước khi auto-wrap để tuyệt đối không bị đảo cặp $...$
+    textChunk = textChunk.replace(/(?<!\\)\$/g, '');
 
     function wrapUntouchedMath(s, regex, replacer) {
       const chunks = s.split(/(\$[^\$\r\n]+?\$)/);

@@ -142,25 +142,34 @@ export default function TeacherScheduleView({ currentUser }) {
 
   const teacherId = currentUser?.id || currentUser?.userId;
 
-  // 1. Fetch available classes for filtering
+  // 1. Fetch ONLY classes assigned to this teacher (không kéo toàn bộ lớp các cơ sở khác)
   useEffect(() => {
+    if (!teacherId) {
+      setClassesList([]);
+      return;
+    }
     let active = true;
-    practiceService.getClasses()
+    practiceService.getClasses({
+      teacherId,
+      termId: selectedTermId !== 'ALL' ? selectedTermId : null
+    })
       .then((res) => {
         if (!active) return;
         const raw = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
-        const mapped = raw.map((c) => ({
-          ...c,
-          id: c.classId || c.id,
-          classId: c.classId || c.id
-        }));
+        const mapped = raw
+          .filter((c) => !c.teacherId || String(c.teacherId).toLowerCase() === String(teacherId).toLowerCase())
+          .map((c) => ({
+            ...c,
+            id: c.classId || c.id,
+            classId: c.classId || c.id
+          }));
         setClassesList(mapped);
       })
       .catch((err) => {
         console.warn('[TeacherScheduleView] Error loading classes:', err.message);
       });
     return () => { active = false; };
-  }, []);
+  }, [teacherId, selectedTermId]);
 
   // 2. Load Teacher Schedule (Kết hợp lịch chính khóa & các buổi phụ đạo nhóm vi mô đã lên)
   const loadSchedule = useCallback(async () => {
@@ -192,7 +201,7 @@ export default function TeacherScheduleView({ currentUser }) {
           skillName: rawSkill,
           focusSkill: rawSkill,
           focusSkillId: rs.focusSkillId || null,
-          room: rs.room || (rs.format === 'ONLINE' ? 'Trực tuyến (Live Q&A)' : 'Phòng phụ đạo P.204'),
+          room: rs.room || (rs.format === 'ONLINE' ? 'Trực tuyến (Live Q&A)' : 'Chưa xếp phòng'),
           deliveryMode: rs.format === 'ONLINE' ? 'ONLINE' : 'OFFLINE',
           sessionStatus: 'SCHEDULED',
           isRemedial: true,
@@ -212,6 +221,8 @@ export default function TeacherScheduleView({ currentUser }) {
       });
 
       let regularSessions = [];
+      let assignedFromSchedule = [];
+      let availableTermsFromSchedule = [];
 
       if (selectedClassId && selectedClassId !== 'ALL') {
         const classSessions = await practiceService.getClassSessions(selectedClassId);
@@ -229,19 +240,21 @@ export default function TeacherScheduleView({ currentUser }) {
           termId: selectedTermId !== 'ALL' ? selectedTermId : null
         });
 
+        assignedFromSchedule = Array.isArray(data?.assignedClassesByTermAndCourse)
+          ? data.assignedClassesByTermAndCourse
+          : [];
+        availableTermsFromSchedule = Array.isArray(data?.availableTerms) ? data.availableTerms : [];
+
         if (data?.sessions && data.sessions.length > 0) {
           regularSessions = data.sessions.map((s) => ({
             ...s,
             sessionStatus: s.sessionStatus || s.status || 'SCHEDULED',
             enrolledStudentsCount: s.enrolledStudentsCount ?? s.totalStudentsCount ?? 0
           }));
-        } else {
-          // If teacher has no directly mapped sessions, aggregate sessions from the active classes
-          const allClasses = await practiceService.getClasses();
-          const validClasses = (Array.isArray(allClasses) ? allClasses : []).slice(0, 5);
+        } else if (classesList.length > 0) {
+          // Chỉ tổng hợp lịch từ các lớp thực sự thuộc giảng viên này (không lấy lớp toàn hệ thống)
           const aggregatedSessions = [];
-
-          for (const cls of validClasses) {
+          for (const cls of classesList) {
             const cid = cls.classId || cls.id;
             try {
               const cs = await practiceService.getClassSessions(cid);
@@ -264,13 +277,15 @@ export default function TeacherScheduleView({ currentUser }) {
       }
 
       const combined = [...regularSessions, ...mappedRemedial];
+      const assignedCount = assignedFromSchedule.length > 0 ? assignedFromSchedule.length : classesList.length;
       setScheduleData({
-        totalAssignedClasses: classesList.length || 1,
+        totalAssignedClasses: assignedCount,
         totalSessionsInView: combined.length,
         completedSessionsCount: combined.filter((s) => (s.sessionStatus || s.status) === 'COMPLETED').length,
         substituteSessionsCount: combined.filter((s) => s.isSubstituteTeacher).length,
         upcomingSessionsCount: combined.filter((s) => (s.sessionStatus || s.status) !== 'COMPLETED').length,
-        availableTerms: [],
+        availableTerms: availableTermsFromSchedule,
+        assignedClassesByTermAndCourse: assignedFromSchedule,
         sessions: combined
       });
     } catch (err) {
@@ -865,7 +880,7 @@ export default function TeacherScheduleView({ currentUser }) {
                                         </span>
                                         <span className="flex items-center gap-1 font-semibold truncate max-w-[120px]" title={s.room}>
                                           <MapPin className="w-3 h-3 text-purple-500 shrink-0" />
-                                          <span className="truncate">{s.room || 'Phòng P.204'}</span>
+                                          <span className="truncate">{s.room || (s.deliveryMode === 'ONLINE' ? 'Trực tuyến' : 'Chưa xếp phòng')}</span>
                                         </span>
                                         <span className={`px-1.5 py-0.2 rounded text-[9px] font-black uppercase ${
                                           s.deliveryMode === 'ONLINE' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'
@@ -1084,7 +1099,7 @@ export default function TeacherScheduleView({ currentUser }) {
 
                               <span className="inline-flex items-center gap-1 text-xs font-extrabold text-purple-800 bg-white px-2.5 py-1 rounded-xl border border-purple-100">
                                 <MapPin className="w-3.5 h-3.5 text-purple-500" />
-                                <span>{s.room || 'Phòng P.204'}</span>
+                                <span>{s.room || (s.deliveryMode === 'ONLINE' ? 'Trực tuyến' : 'Chưa xếp phòng')}</span>
                               </span>
                             </div>
 

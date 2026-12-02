@@ -1,4 +1,6 @@
 import apiClient, { tokenStorage } from './apiClient.js';
+import { hasValidForecastScores } from '../utils/prescriptionEligibility.js';
+import { readForecastRange } from '../utils/forecastRange.js';
 
 const GUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -161,6 +163,21 @@ const buildRichSocraticFallback = ({ questionLatex, options, studentWrongOption,
 
 const HISTORY_STORAGE_KEY = 'veval_submission_history_v1';
 
+// Short-TTL + in-flight deduplication cache to stop duplicate Dashboard/Roadmap bursts
+const PRACTICE_READ_CACHE_TTL_MS = 30 * 1000;
+const roadmapReadCache = new Map(); // studentId -> { data, expiresAt, promise }
+const dashboardReadCache = new Map(); // studentId -> { data, expiresAt, promise }
+
+const invalidatePracticeReadCaches = (studentId = null) => {
+  if (studentId) {
+    roadmapReadCache.delete(String(studentId));
+    dashboardReadCache.delete(String(studentId));
+  } else {
+    roadmapReadCache.clear();
+    dashboardReadCache.clear();
+  }
+};
+
 // =========================================================================
 // Core Flow 5 Standard Seed Identifiers & Fallback Builders (Offline-Resilient)
 // =========================================================================
@@ -246,10 +263,8 @@ const normalizePrescriptionItem = (item, idx = 0) => {
 const normalizeForecastResponse = (raw, fallbackStudentId) => {
   const studentId = ensureGuid(raw?.studentId, fallbackStudentId);
   const predictedScore = Number(raw?.forecast?.predictedScore ?? raw?.predictedScore ?? 845);
-  const sem = Number(raw?.forecast?.sem ?? raw?.semScore ?? 24.5);
-  const margin = Math.round(1.96 * sem);
-  const minScore = Number(raw?.forecast?.scoreRange?.min ?? Math.max(0, predictedScore - margin));
-  const maxScore = Number(raw?.forecast?.scoreRange?.max ?? Math.min(1200, predictedScore + margin));
+  const sem = raw?.forecast?.sem ?? raw?.semScore ?? null;
+  const scoreRange = readForecastRange(raw);
   const targetScore = Number(raw?.balanceSheet?.targetScore ?? raw?.targetScore ?? 920);
   const deficitScore = Number(
     raw?.balanceSheet?.deficitScore ?? raw?.deficitScore ?? Math.max(0, targetScore - predictedScore)
@@ -265,9 +280,10 @@ const normalizeForecastResponse = (raw, fallbackStudentId) => {
 
   return {
     studentId,
+    _hasValidScores: hasValidForecastScores(raw),
     forecast: {
       predictedScore,
-      scoreRange: { min: minScore, max: maxScore },
+      scoreRange,
       sem,
       confidenceRate: Number(raw?.forecast?.confidenceRate ?? raw?.confidenceRate ?? 0.95),
       lastUpdated: raw?.forecast?.lastUpdated || raw?.createdAt || new Date().toISOString(),
@@ -1278,6 +1294,16 @@ export const practiceService = {
         weakSkills: record.weakSkills || [],
         skillBreakdowns: record.skillBreakdowns || [],
         ai_commentary: record.ai_commentary || '',
+        totalScore: record.totalScore ?? null,
+        totalCorrect: record.totalCorrect ?? null,
+        totalQuestions: record.totalQuestions ?? null,
+        totalTimeSpentSeconds: record.totalTimeSpentSeconds ?? null,
+        status: record.status || null,
+        isUnderReview: Boolean(record.isUnderReview),
+        tabDepartureCount: record.tabDepartureCount ?? null,
+        integrityStatus: record.integrityStatus || null,
+        mentorVerdict: record.mentorVerdict || null,
+        mentorNotes: record.mentorNotes || null,
         reviewedQuestions: record.reviewedQuestions || [],
         backendSynced: Boolean(record.backendSynced),
         backendSubmissionId: record.backendSubmissionId || null,
@@ -1719,13 +1745,13 @@ export const practiceService = {
         ? localEstimatedScore
         : (backendValid && baseDashboard.currentEstimatedScore > 0)
           ? baseDashboard.currentEstimatedScore
-          : (baseDashboard?.currentEstimatedScore > 0 ? baseDashboard.currentEstimatedScore : (latest ? 320 : 0)),
+          : (baseDashboard?.currentEstimatedScore > 0 ? baseDashboard.currentEstimatedScore : 0),
       targetScore,
       confidenceInterval: preferLocalSnapshot && localEstimatedScore > 0
         ? localConfidenceInterval
-        : (baseDashboard?.confidenceInterval && baseDashboard.confidenceInterval !== 'Chưa có dữ liệu'
+        : (baseDashboard?.confidenceInterval && baseDashboard.confidenceInterval !== 'Chưa có dữ liệu' && baseDashboard.confidenceInterval !== '0 - 25'
           ? baseDashboard.confidenceInterval
-          : (localEstimatedScore > 0 ? localConfidenceInterval : '275 - 365')),
+          : (localEstimatedScore > 0 ? localConfidenceInterval : 'Chưa có dữ liệu')),
       theta0: latest.theta_0 ?? baseDashboard?.theta0 ?? 0,
       placementClass: latest.placement_class || baseDashboard?.placementClass || 'ACCELERATION',
       radarCompetency: preferLocalSnapshot
@@ -1749,19 +1775,55 @@ export const practiceService = {
   // Core Flow 2: Quy Hoạch Lộ Trình & Máy Trạng Thái FSM (APIs 1 - 7)
   // =========================================================================
 
-  async generateRoadmap(data) {
-    return (await apiClient.post('/api/practice/roadmaps/generate', data)).data;
+  invalidateStudentCaches(studentId = null) {
+    invalidatePracticeReadCaches(studentId);
   },
 
-  async getMyRoadmap(studentId = null) {
+  async generateRoadmap(data) {
+    const res = (await apiClient.post('/api/practice/roadmaps/generate', data)).data;
+    invalidatePracticeReadCaches(data?.studentId);
+    return res;
+  },
+
+  async getMyRoadmap(studentId = null, options = {}) {
     const resolvedStudentId =
       studentId ||
       tokenStorage.getUser()?.id ||
       tokenStorage.getUser()?.userId ||
       FLOW5_DEFAULTS.STUDENT_ID;
+    const cacheKey = String(resolvedStudentId || 'default');
+    const forceRefresh = Boolean(options?.forceRefresh);
+    const now = Date.now();
+    const entry = roadmapReadCache.get(cacheKey);
+
+    if (!forceRefresh && entry) {
+      if (entry.data !== undefined && entry.expiresAt > now) {
+        return entry.data;
+      }
+      if (entry.promise) {
+        return entry.promise;
+      }
+    }
+
     const query = resolvedStudentId ? `?studentId=${resolvedStudentId}` : '';
     const headers = resolvedStudentId ? { 'X-User-Id': resolvedStudentId } : {};
-    return (await apiClient.get(`/api/practice/roadmaps/my-roadmap${query}`, { headers })).data;
+    const promise = apiClient
+      .get(`/api/practice/roadmaps/my-roadmap${query}`, { headers })
+      .then((res) => {
+        roadmapReadCache.set(cacheKey, {
+          data: res.data,
+          expiresAt: Date.now() + PRACTICE_READ_CACHE_TTL_MS,
+          promise: null
+        });
+        return res.data;
+      })
+      .catch((err) => {
+        roadmapReadCache.delete(cacheKey);
+        throw err;
+      });
+
+    roadmapReadCache.set(cacheKey, { data: undefined, expiresAt: 0, promise });
+    return promise;
   },
 
   async getRoadmapNodeDetail(nodeId, studentId = null) {
@@ -1772,6 +1834,45 @@ export const practiceService = {
       tokenStorage.getUser()?.studentId;
     const headers = resolvedStudentId ? { 'X-User-Id': resolvedStudentId } : {};
     return (await apiClient.get(`/api/practice/roadmaps/nodes/${nodeId}`, { headers })).data;
+  },
+
+  async getRoadmapReviewQueue(status = 'ALL', { campusId = null } = {}) {
+    const params = new URLSearchParams();
+    if (status) params.set('status', status);
+    if (campusId && campusId !== 'ALL') params.set('campusId', campusId);
+    const qs = params.toString();
+    return (await apiClient.get(`/api/practice/roadmaps/review-queue${qs ? `?${qs}` : ''}`)).data;
+  },
+
+  async getRoadmapById(roadmapId) {
+    return (await apiClient.get(`/api/practice/roadmaps/${encodeURIComponent(roadmapId)}`)).data;
+  },
+
+  async submitTeacherRoadmapReview(roadmapId, payload) {
+    const res = (await apiClient.put(`/api/practice/roadmaps/${encodeURIComponent(roadmapId)}/teacher-review`, payload)).data;
+    invalidatePracticeReadCaches();
+    return res;
+  },
+
+  async submitDirectorRoadmapDecision(roadmapId, payload) {
+    const res = (await apiClient.post(`/api/practice/roadmaps/${encodeURIComponent(roadmapId)}/director-decision`, payload)).data;
+    invalidatePracticeReadCaches();
+    return res;
+  },
+
+  async approveRoadmap(roadmapId, payload) {
+    try {
+      const res = (await apiClient.put(`/api/v1/roadmaps/${encodeURIComponent(roadmapId)}/approve`, payload)).data;
+      invalidatePracticeReadCaches();
+      return res;
+    } catch (err) {
+      if (err?.status === 404) {
+        const res = (await apiClient.put(`/api/practice/roadmaps/${encodeURIComponent(roadmapId)}/approve`, payload)).data;
+        invalidatePracticeReadCaches();
+        return res;
+      }
+      throw err;
+    }
   },
 
   // =========================================================================
@@ -1918,6 +2019,7 @@ export const practiceService = {
     const resolvedClassId = ensureGuid(classId, FLOW5_DEFAULTS.CLASS_ID);
     const payload = {
       preferredGroupSize,
+      ...(options.domainCode ? { domainCode: options.domainCode } : {}),
       ...(options.focusSkillId ? { focusSkillId: options.focusSkillId } : {}),
       ...(options.focusSkillName ? { focusSkillName: options.focusSkillName } : {}),
       ...(Array.isArray(options.targetStudentIds) && options.targetStudentIds.length > 0
@@ -2193,20 +2295,45 @@ export const practiceService = {
   // Core Flow 5: Phân Tích Học Tập, Ma Trận Nhiệt Lớp Học & Cổng Phụ Huynh
   // =========================================================================
 
-  async getStudentDashboard(studentId) {
+  async getStudentDashboard(studentId, options = {}) {
     const currentUser = tokenStorage.getUser();
     const resolvedStudentId = ensureGuid(
       studentId || currentUser?.id || currentUser?.userId,
       FLOW5_DEFAULTS.STUDENT_ID
     );
+    const cacheKey = String(resolvedStudentId);
+    const forceRefresh = Boolean(options?.forceRefresh);
+    const now = Date.now();
+    const entry = dashboardReadCache.get(cacheKey);
 
-    try {
-      const data = (await apiClient.get(`/api/practice/analytics/student/${resolvedStudentId}/dashboard`)).data;
-      return { ...data, _source: 'backend' };
-    } catch (err) {
-      console.warn('[Core Flow 5] getStudentDashboard backend error (returning clean empty state, zero mock):', err?.message);
-      return buildEmptyStudentDashboard(resolvedStudentId);
+    if (!forceRefresh && entry) {
+      if (entry.data !== undefined && entry.expiresAt > now) {
+        return entry.data;
+      }
+      if (entry.promise) {
+        return entry.promise;
+      }
     }
+
+    const promise = apiClient
+      .get(`/api/practice/analytics/student/${resolvedStudentId}/dashboard`)
+      .then((res) => {
+        const result = { ...res.data, _source: 'backend' };
+        dashboardReadCache.set(cacheKey, {
+          data: result,
+          expiresAt: Date.now() + PRACTICE_READ_CACHE_TTL_MS,
+          promise: null
+        });
+        return result;
+      })
+      .catch((err) => {
+        dashboardReadCache.delete(cacheKey);
+        console.warn('[Core Flow 5] getStudentDashboard backend error (returning clean empty state, zero mock):', err?.message);
+        return buildEmptyStudentDashboard(resolvedStudentId);
+      });
+
+    dashboardReadCache.set(cacheKey, { data: undefined, expiresAt: 0, promise });
+    return promise;
   },
 
   async getClassHeatmap(classId, { domainCode = '', minMastery = null } = {}) {

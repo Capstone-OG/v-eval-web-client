@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import katex from 'katex';
 import {
   Bookmark,
@@ -20,7 +20,8 @@ import {
   Layers,
   Globe2,
   Calculator,
-  ExternalLink
+  ExternalLink,
+  Bot
 } from 'lucide-react';
 import InteractiveMathRenderer from './InteractiveMathRenderer';
 import MathText from './MathText';
@@ -116,10 +117,21 @@ const GRAPH_KEYPAD = [
 
 const SHAPES_2D_LIST = Object.values(SHAPES_2D_META);
 
-export default function StudentBookmarkDrawer() {
+export default function StudentBookmarkDrawer({
+  showStudyTools = true,
+  onOpenAiTutor = null,
+  onDropQuestionToAi = null,
+} = {}) {
   const [isOpen, setIsOpen] = useState(false);
   const [isWide, setIsWide] = useState(false);
+  const [isAiDragOver, setIsAiDragOver] = useState(false);
   const [mainTab, setMainTab] = useState('formulas'); // 'formulas' | 'simulations'
+
+  useEffect(() => {
+    if (!showStudyTools && isOpen) {
+      setIsOpen(false);
+    }
+  }, [showStudyTools, isOpen]);
 
   // Tab 1 (Formulas) state
   const [formulaSubject, setFormulaSubject] = useState('math');
@@ -175,6 +187,33 @@ export default function StudentBookmarkDrawer() {
   // Graph state (student-friendly input!)
   const [graphInput, setGraphInput] = useState('x³ - 3x + 1');
   const [graphFormula, setGraphFormula] = useState('y = x^3 - 3x + 1');
+
+  // Listen for 1-click "Mở bảng nháp trực quan" shortcuts from Math questions & theory pages
+  useEffect(() => {
+    const handleOpenScratchpad = (event) => {
+      const detail = event?.detail || {};
+      setIsOpen(true);
+      setMainTab('simulations');
+      if (detail.simMode) setSimMode(detail.simMode);
+      if (detail.shape3D) {
+        setSelected3D(detail.shape3D);
+        setExtraPoints([]);
+        setAuxLines([]);
+        setAuxPolygons([]);
+      }
+      if (detail.shape2D) setSelected2D(detail.shape2D);
+      if (detail.graphPreset) {
+        const preset = GRAPH_2D_PRESETS.find((g) => g.id === detail.graphPreset);
+        if (preset) {
+          setGraphInput(preset.input);
+          setGraphFormula(preset.formula);
+        }
+      }
+    };
+
+    window.addEventListener('veval:open-math-scratchpad', handleOpenScratchpad);
+    return () => window.removeEventListener('veval:open-math-scratchpad', handleOpenScratchpad);
+  }, []);
 
   // 3D derived config
   const active3DMeta = useMemo(
@@ -369,64 +408,127 @@ export default function StudentBookmarkDrawer() {
     );
   };
 
+  const hasAiBookmark = typeof onOpenAiTutor === 'function';
+  if (!showStudyTools && !hasAiBookmark) return null;
+
+  const handleAiDrop = (e) => {
+    e.preventDefault();
+    setIsAiDragOver(false);
+    if (typeof onDropQuestionToAi !== 'function') return;
+    try {
+      const rawJson = e.dataTransfer.getData('application/x-veval-question');
+      if (rawJson) {
+        onDropQuestionToAi(JSON.parse(rawJson));
+        return;
+      }
+      const plainText = e.dataTransfer.getData('text/plain');
+      if (plainText && plainText.trim()) {
+        onDropQuestionToAi({
+          question: plainText.trim(),
+          skill: 'Phân tích câu hỏi vừa kéo vào',
+        });
+      }
+    } catch {
+      // ignore malformed drop
+    }
+  };
+
   return (
     <>
-      {/* Right-Edge Vertical Bookmark Tabs (Tra cứu + Casio 580) */}
+      {/* Right-Edge Vertical Bookmark Tabs (Tra cứu + Casio 580 + Gia sư AI) */}
       <div
-        className={`fixed right-0 top-1/2 -translate-y-1/2 z-40 flex flex-col gap-2 transition-all duration-200 ${
-          isOpen ? 'translate-x-full opacity-0 pointer-events-none' : 'translate-x-0 opacity-100'
-        }`}
+        className={`fixed right-0 top-1/2 -translate-y-1/2 z-40 flex flex-col gap-2 transition-all duration-200 ${showStudyTools && isOpen ? 'translate-x-full opacity-0 pointer-events-none' : 'translate-x-0 opacity-100'
+          }`}
       >
-        <button
-          type="button"
-          onClick={() => {
-            if (mainTab === 'calculator') setMainTab('formulas');
-            setIsOpen(true);
-          }}
-          aria-label="Mở Sổ tay Công thức & Mô phỏng"
-          title="Sổ tay Công thức & Phòng Mô phỏng (Toán · Lý · Hóa · Anh · Sinh · Sử · Địa)"
-          className="group flex flex-col items-center gap-2 rounded-l-2xl border border-r-0 border-indigo-200/90 bg-white/95 backdrop-blur-md px-2.5 py-3.5 shadow-lg shadow-slate-900/10 hover:bg-indigo-600 hover:border-indigo-600 transition-all duration-200 cursor-pointer"
-        >
-          <Bookmark className="w-4.5 h-4.5 text-indigo-600 fill-indigo-100 group-hover:text-white group-hover:fill-white/20 transition-colors" />
-          <span
-            className="text-[11px] font-bold tracking-wide text-slate-700 group-hover:text-white transition-colors select-none"
-            style={{ writingMode: 'vertical-rl' }}
-          >
-            Tra cứu
-          </span>
-        </button>
+        {showStudyTools && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                if (mainTab === 'calculator') setMainTab('formulas');
+                setIsOpen(true);
+              }}
+              aria-label="Mở Sổ tay Công thức & Mô phỏng"
+              title="Sổ tay Công thức & Phòng Mô phỏng (Toán · Lý · Hóa · Anh · Sinh · Sử · Địa)"
+              className="group flex flex-col items-center gap-2 rounded-l-2xl border border-r-0 border-indigo-200/90 bg-white/95 backdrop-blur-md px-2.5 py-3.5 shadow-lg shadow-slate-900/10 hover:bg-indigo-600 hover:border-indigo-600 transition-all duration-200 cursor-pointer"
+            >
+              <Bookmark className="w-4.5 h-4.5 text-indigo-600 fill-indigo-100 group-hover:text-white group-hover:fill-white/20 transition-colors" />
+              <span
+                className="text-[11px] font-bold tracking-wide text-slate-700 group-hover:text-white transition-colors select-none"
+                style={{ writingMode: 'vertical-rl' }}
+              >
+                Tra cứu
+              </span>
+            </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            setMainTab('calculator');
-            setIsOpen(true);
-          }}
-          aria-label="Mở Máy tính Casio 580"
-          title="Máy tính khoa học Casio fx-580VN X (MathDA)"
-          className="group flex flex-col items-center gap-1.5 rounded-l-2xl border border-r-0 border-slate-200/90 bg-white/95 backdrop-blur-md px-2.5 py-3 shadow-lg shadow-slate-900/10 hover:bg-slate-900 hover:border-slate-900 transition-all duration-200 cursor-pointer"
-        >
-          <Calculator className="w-4 h-4 text-slate-700 group-hover:text-white transition-colors" />
-          <span
-            className="text-[10px] font-bold tracking-wide text-slate-700 group-hover:text-white transition-colors select-none"
-            style={{ writingMode: 'vertical-rl' }}
+            <button
+              type="button"
+              onClick={() => {
+                setMainTab('calculator');
+                setIsOpen(true);
+              }}
+              aria-label="Mở Máy tính Casio 580"
+              title="Máy tính khoa học Casio fx-580VN X (MathDA)"
+              className="group flex flex-col items-center gap-1.5 rounded-l-2xl border border-r-0 border-slate-200/90 bg-white/95 backdrop-blur-md px-2.5 py-3 shadow-lg shadow-slate-900/10 hover:bg-slate-900 hover:border-slate-900 transition-all duration-200 cursor-pointer"
+            >
+              <Calculator className="w-4 h-4 text-slate-700 group-hover:text-white transition-colors" />
+              <span
+                className="text-[10px] font-bold tracking-wide text-slate-700 group-hover:text-white transition-colors select-none"
+                style={{ writingMode: 'vertical-rl' }}
+              >
+                FX-580
+              </span>
+            </button>
+          </>
+        )}
+
+        {hasAiBookmark && (
+          <button
+            type="button"
+            onClick={onOpenAiTutor}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'copy';
+              if (!isAiDragOver) setIsAiDragOver(true);
+            }}
+            onDragLeave={() => setIsAiDragOver(false)}
+            onDrop={handleAiDrop}
+            aria-label="Hỏi Gia sư AI"
+            title="Hỏi Gia sư AI giải đáp bài tập 24/7"
+            className={`group relative flex flex-col items-center gap-1.5 rounded-l-2xl border border-r-0 backdrop-blur-md px-2.5 py-3 shadow-lg shadow-slate-900/10 transition-all duration-200 cursor-pointer ${
+              isAiDragOver
+                ? 'bg-blue-600 border-blue-600 text-white scale-105'
+                : 'border-blue-200/90 bg-white/95 hover:bg-gradient-to-b hover:from-blue-600 hover:to-indigo-600 hover:border-blue-600'
+            }`}
           >
-            FX-580
-          </span>
-        </button>
+            <span className="absolute top-1.5 left-1.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-white" />
+            <Bot
+              className={`w-4 h-4 transition-colors ${
+                isAiDragOver ? 'text-white' : 'text-blue-600 group-hover:text-white'
+              }`}
+            />
+            <span
+              className={`text-[11px] font-bold tracking-wide transition-colors select-none ${
+                isAiDragOver ? 'text-white' : 'text-slate-700 group-hover:text-white'
+              }`}
+              style={{ writingMode: 'vertical-rl' }}
+            >
+              Gia sư AI
+            </span>
+          </button>
+        )}
       </div>
 
       {/* Slide-over Drawer */}
-      {isOpen && (
+      {showStudyTools && isOpen && (
         <div
           className="fixed inset-0 z-50 flex justify-end bg-slate-900/35 backdrop-blur-[2px] animate-in fade-in duration-150"
           onClick={() => setIsOpen(false)}
         >
           <aside
             onClick={(e) => e.stopPropagation()}
-            className={`relative h-full bg-white shadow-2xl border-l border-slate-200 flex flex-col transition-all duration-200 ${
-              isWide ? 'w-full max-w-[97vw]' : 'w-full max-w-5xl'
-            }`}
+            className={`relative h-full bg-white shadow-2xl border-l border-slate-200 flex flex-col transition-all duration-200 ${isWide ? 'w-full max-w-[97vw]' : 'w-full max-w-5xl'
+              }`}
           >
             {/* Header */}
             <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 bg-white shrink-0">
@@ -469,11 +571,10 @@ export default function StudentBookmarkDrawer() {
               <button
                 type="button"
                 onClick={() => setMainTab('formulas')}
-                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                  mainTab === 'formulas'
+                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${mainTab === 'formulas'
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'bg-white text-slate-600 border border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
-                }`}
+                  }`}
               >
                 <BookMarked className="w-4 h-4" />
                 <span>1. Công thức &amp; Tra cứu</span>
@@ -481,11 +582,10 @@ export default function StudentBookmarkDrawer() {
               <button
                 type="button"
                 onClick={() => setMainTab('simulations')}
-                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                  mainTab === 'simulations'
+                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${mainTab === 'simulations'
                     ? 'bg-indigo-600 text-white shadow-xs'
                     : 'bg-white text-slate-600 border border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
-                }`}
+                  }`}
               >
                 <Cpu className="w-4 h-4" />
                 <span>2. Mô phỏng (Toán · Lý · Hóa)</span>
@@ -493,11 +593,10 @@ export default function StudentBookmarkDrawer() {
               <button
                 type="button"
                 onClick={() => setMainTab('calculator')}
-                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                  mainTab === 'calculator'
+                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${mainTab === 'calculator'
                     ? 'bg-slate-900 text-white shadow-xs'
                     : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-400 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 <Calculator className="w-4 h-4" />
                 <span>3. Máy tính Casio 580</span>
@@ -525,11 +624,10 @@ export default function StudentBookmarkDrawer() {
                       key={s.id}
                       type="button"
                       onClick={() => { setFormulaSubject(s.id); setFormulaSearch(''); }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                        formulaSubject === s.id
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${formulaSubject === s.id
                           ? 'bg-slate-900 text-white border-slate-900'
                           : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
-                      }`}
+                        }`}
                     >
                       {s.label}
                     </button>
@@ -567,9 +665,8 @@ export default function StudentBookmarkDrawer() {
                           key={t.id}
                           type="button"
                           onClick={() => setChemSubTab(t.id)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                            chemSubTab === t.id ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                          }`}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${chemSubTab === t.id ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                            }`}
                         >
                           {t.label}
                         </button>
@@ -606,9 +703,8 @@ export default function StudentBookmarkDrawer() {
                         {selectedElement && (
                           <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs flex flex-col sm:flex-row items-start sm:items-center gap-4">
                             <div
-                              className={`w-20 h-20 rounded-2xl border-2 flex flex-col items-center justify-center shrink-0 ${
-                                (ELEMENT_CATEGORIES[selectedElement.category] || ELEMENT_CATEGORIES.nonmetal).bg
-                              } ${(ELEMENT_CATEGORIES[selectedElement.category] || ELEMENT_CATEGORIES.nonmetal).border}`}
+                              className={`w-20 h-20 rounded-2xl border-2 flex flex-col items-center justify-center shrink-0 ${(ELEMENT_CATEGORIES[selectedElement.category] || ELEMENT_CATEGORIES.nonmetal).bg
+                                } ${(ELEMENT_CATEGORIES[selectedElement.category] || ELEMENT_CATEGORIES.nonmetal).border}`}
                             >
                               <span className="text-[10px] font-bold text-slate-500">{selectedElement.z}</span>
                               <span className={`text-2xl font-black leading-none ${(ELEMENT_CATEGORIES[selectedElement.category] || ELEMENT_CATEGORIES.nonmetal).text}`}>
@@ -758,9 +854,8 @@ export default function StudentBookmarkDrawer() {
                             key={cat.id}
                             type="button"
                             onClick={() => setEngCategory(cat.id)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                              engCategory === cat.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
-                            }`}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${engCategory === cat.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                              }`}
                           >
                             {cat.label}
                           </button>
@@ -914,9 +1009,8 @@ export default function StudentBookmarkDrawer() {
                         key={m.id}
                         type="button"
                         onClick={() => setSimMode(m.id)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                          simMode === m.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
-                        }`}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-all cursor-pointer ${simMode === m.id ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                          }`}
                       >
                         <Icon className="w-3.5 h-3.5" />
                         <span>{m.label}</span>
@@ -934,9 +1028,8 @@ export default function StudentBookmarkDrawer() {
                           key={m.id}
                           type="button"
                           onClick={() => handleSelect3DModel(m.id)}
-                          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-                            selected3D === m.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
-                          }`}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${selected3D === m.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                            }`}
                         >
                           {m.label}
                         </button>
@@ -1093,9 +1186,8 @@ export default function StudentBookmarkDrawer() {
                           key={s.id}
                           type="button"
                           onClick={() => setSelected2D(s.id)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
-                            selected2D === s.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
-                          }`}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${selected2D === s.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                            }`}
                         >
                           {s.label}
                         </button>
@@ -1147,9 +1239,8 @@ export default function StudentBookmarkDrawer() {
                           key={g.id}
                           type="button"
                           onClick={() => { setGraphInput(g.input); setGraphFormula(g.formula); }}
-                          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
-                            graphInput === g.input ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
-                          }`}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${graphInput === g.input ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
+                            }`}
                         >
                           {g.label}
                         </button>

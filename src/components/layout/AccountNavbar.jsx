@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { formatExamDate, resolveUpcomingExam } from '../../utils/examCountdown';
 import {
   AlertCircle,
   AlertTriangle,
@@ -20,17 +21,56 @@ import {
   Sparkles,
   Target,
   UserCheck,
-  X
+  X,
+  History,
+  LayoutGrid,
+  ClipboardCheck,
+  Network,
+  BarChart3,
+  Zap,
+  FileCheck2,
+  CreditCard,
+  BookOpen,
+  Building2,
+  ShieldCheck,
+  Activity,
+  Users,
+  Brain,
+  TrendingUp
 } from 'lucide-react';
 import { accountRoleLabel } from '../../utils/accountPresentation';
 import practiceService from '../../services/practiceService';
 
-function formatExamDate(dateInput) {
-  if (!dateInput) return '';
-  const d = new Date(dateInput);
-  if (Number.isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(d);
-}
+const TAB_ICON_MAP = {
+  dashboard: { icon: LayoutGrid, color: 'from-slate-700 to-slate-900', label: 'Tổng quan' },
+  diagnostic: { icon: ClipboardCheck, color: 'from-orange-400 to-rose-500', label: 'Khảo thí & Chẩn đoán' },
+  history: { icon: History, color: 'from-amber-400 to-orange-500', label: 'Lịch sử làm bài' },
+  roadmap: { icon: Network, color: 'from-blue-500 to-indigo-600', label: 'Dàn kiến thức & Lộ trình' },
+  schedule: { icon: CalendarDays, color: 'from-blue-600 via-indigo-600 to-cyan-500', label: 'Thời khóa biểu' },
+  analytics: { icon: BarChart3, color: 'from-emerald-400 to-teal-600', label: 'Báo cáo học tập' },
+  outcomes: { icon: TrendingUp, color: 'from-emerald-400 to-teal-600', label: 'Kết quả thi thật ĐGNL' },
+  'adaptive-practice': { icon: Zap, color: 'from-yellow-400 to-amber-500', label: 'Luyện tập (P-L-A-R)' },
+  'foundation-knowledge': { icon: BookOpen, color: 'from-emerald-500 to-teal-600', label: 'Kiến thức nền' },
+  'mistake-notebook': { icon: Brain, color: 'from-rose-500 to-amber-500', label: 'Sổ tay lỗi sai (SM-2)' },
+  'quiz-practice': { icon: ClipboardCheck, color: 'from-indigo-500 to-blue-600', label: 'Luyện tập Quiz' },
+  mock: { icon: FileCheck2, color: 'from-cyan-400 to-blue-500', label: 'Thi thử V-ACT' },
+  tuition: { icon: CreditCard, color: 'from-indigo-400 to-blue-600', label: 'Học phí & Gói học' },
+  settings: { icon: Settings, color: 'from-slate-600 to-slate-800', label: 'Cài đặt tài khoản' },
+  user_roles: { icon: ShieldCheck, color: 'from-purple-600 to-indigo-700', label: 'Vai trò & Phân quyền' },
+  campuses: { icon: Building2, color: 'from-amber-500 to-orange-600', label: 'Cơ sở đào tạo' },
+  system_settings: { icon: Sparkles, color: 'from-indigo-500 to-violet-600', label: 'Cấu hình hệ thống' },
+  operations: { icon: Activity, color: 'from-rose-500 to-red-600', label: 'Giám sát & Ops' },
+  provision: { icon: Users, color: 'from-emerald-500 to-teal-600', label: 'Cấp tài khoản' },
+};
+
+const ROLE_BREADCRUMB_MAP = {
+  student: 'Học viên ĐGNL',
+  teacher: 'Giảng viên Cơ sở',
+  parent: 'Phụ huynh Học sinh',
+  admin: 'Quản trị viên Hệ thống',
+  manager: 'Quản lý Học vụ',
+  director: 'Giám đốc Học thuật',
+};
 
 function formatRelativeTime(dateString) {
   if (!dateString) return '';
@@ -49,89 +89,11 @@ function formatRelativeTime(dateString) {
   return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit' }).format(d);
 }
 
-function getUpcomingExam(terms = [], studentDash = null, user = null) {
-  const now = new Date();
-  const currentYear = now.getFullYear();
-
-  // 1. Explicit target date from student profile or dashboard
-  const explicitDate = studentDash?.targetExamDate || studentDash?.examDate || user?.examDate;
-  if (explicitDate) {
-    const d = new Date(explicitDate);
-    if (!Number.isNaN(d.getTime())) {
-      return {
-        name: studentDash?.targetExamName || 'Kỳ thi Mục tiêu',
-        date: d,
-        formattedDate: formatExamDate(d),
-        type: 'custom',
-        round: 1,
-        description: 'Ngày thi do bạn / học sinh tự thiết lập theo kế hoạch học tập cá nhân.'
-      };
-    }
-  }
-
-  // 2. Active or upcoming Academic Term from backend CSDL
-  if (Array.isArray(terms) && terms.length > 0) {
-    const upcomingTerms = terms
-      .map((t) => ({
-        ...t,
-        targetDate: new Date(t.endDate || t.startDate)
-      }))
-      .filter((t) => !Number.isNaN(t.targetDate.getTime()) && t.targetDate >= now)
-      .sort((a, b) => a.targetDate - b.targetDate);
-
-    if (upcomingTerms.length > 0) {
-      const t = upcomingTerms[0];
-      return {
-        name: t.name || t.code || 'Học kỳ Khảo thí',
-        date: t.targetDate,
-        formattedDate: formatExamDate(t.targetDate),
-        type: 'academic_term',
-        termCode: t.code,
-        academicYear: t.academicYear,
-        description: `Học kỳ ${t.academicYear || `${currentYear}-${currentYear + 1}`} - Hệ thống tổ chức lớp học và kiểm định năng lực.`
-      };
-    }
-  }
-
-  // 3. Official VNU-HCM Examination Schedule (Kỳ thi ĐGNL ĐHQG TP.HCM)
-  let examYear = currentYear;
-  let dot1 = new Date(examYear, 2, 28, 8, 0, 0); // Late March
-  let dot2 = new Date(examYear, 4, 23, 8, 0, 0); // Late May
-
-  if (now > dot2) {
-    examYear = currentYear + 1;
-    dot1 = new Date(examYear, 2, 28, 8, 0, 0);
-    dot2 = new Date(examYear, 4, 23, 8, 0, 0);
-  }
-
-  if (now <= dot1) {
-    return {
-      name: `ĐGNL Đợt 1 (${examYear})`,
-      date: dot1,
-      formattedDate: formatExamDate(dot1),
-      type: 'vact_dot1',
-      round: 1,
-      examYear,
-      regPeriod: `20/01/${examYear} - 05/03/${examYear}`,
-      description: `Kỳ thi Đánh giá Năng lực ĐHQG TP.HCM Đợt 1 năm ${examYear}`
-    };
-  }
-
-  return {
-    name: `ĐGNL Đợt 2 (${examYear})`,
-    date: dot2,
-    formattedDate: formatExamDate(dot2),
-    type: 'vact_dot2',
-    round: 2,
-    examYear,
-    regPeriod: `15/04/${examYear} - 08/05/${examYear}`,
-    description: `Kỳ thi Đánh giá Năng lực ĐHQG TP.HCM Đợt 2 năm ${examYear}`
-  };
-}
-
 export default function AccountNavbar({
   role = 'student',
+  activeTab = 'dashboard',
   pageTitle = 'Tổng quan',
+  pageSubtitle,
   currentUser,
   portalMetrics = {},
   onLogout,
@@ -142,6 +104,9 @@ export default function AccountNavbar({
   onToggleSidebar,
   onSelectChildId
 }) {
+  const tabMeta = TAB_ICON_MAP[activeTab] || { icon: LayoutGrid, color: 'from-blue-600 to-indigo-600' };
+  const TabIcon = tabMeta.icon;
+
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [examModalOpen, setExamModalOpen] = useState(false);
@@ -307,17 +272,16 @@ export default function AccountNavbar({
     };
   }, [accountMenuOpen, alertsOpen]);
 
-  // Calculate upcoming exam & remaining days dynamically
+  // Calculate upcoming exam & remaining days strictly from real backend data
   const upcomingExam = useMemo(() => {
-    return getUpcomingExam(academicTerms, portalMetrics.studentDashboard, currentUser);
-  }, [academicTerms, portalMetrics.studentDashboard, currentUser]);
+    const termsSource =
+      Array.isArray(portalMetrics?.academicTerms) && portalMetrics.academicTerms.length > 0
+        ? portalMetrics.academicTerms
+        : academicTerms;
+    return resolveUpcomingExam(termsSource, portalMetrics.studentDashboard, currentUser);
+  }, [portalMetrics?.academicTerms, academicTerms, portalMetrics.studentDashboard, currentUser]);
 
-  const daysLeft = useMemo(() => {
-    if (!upcomingExam?.date) return 0;
-    const now = new Date();
-    const diff = upcomingExam.date.getTime() - now.getTime();
-    return Math.ceil(diff / (1000 * 60 * 60 * 24));
-  }, [upcomingExam]);
+  const daysLeft = upcomingExam?.daysLeft ?? 0;
 
   const runAccountAction = (action) => {
     setAccountMenuOpen(false);
@@ -339,40 +303,63 @@ export default function AccountNavbar({
     <>
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/95 backdrop-blur-md transition-all">
         <div className="flex h-14 items-center justify-between gap-3 px-4 sm:h-16 sm:gap-4 sm:px-6 lg:px-8">
-          {/* 1. LEFT: Minimal Page Title */}
+          {/* 1. LEFT: Executive Breadcrumb & Styled Page Title */}
           <div className="flex items-center gap-3 shrink-0 min-w-0">
             <button
               type="button"
               onClick={onOpenNavigation}
               aria-label="Mở menu điều hướng"
-              className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
+              className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-100 lg:hidden cursor-pointer"
             >
               <Menu className="h-5 w-5" />
             </button>
 
-            <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg whitespace-nowrap truncate">
-              {pageTitle}
-            </h1>
+            {/* Plain minimalist Page Icon (no colored background) */}
+            <div className="hidden sm:flex h-8 w-8 shrink-0 items-center justify-center text-slate-600">
+              <TabIcon className="h-5 w-5" />
+            </div>
+
+            <div className="min-w-0 flex flex-col justify-center">
+              {/* Breadcrumb line */}
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 leading-none mb-1">
+                <span className="hover:text-slate-600 transition-colors">V-Eval</span>
+                <ChevronRight className="h-2.5 w-2.5 text-slate-300" />
+                <span className="text-slate-500 font-medium">{ROLE_BREADCRUMB_MAP[role] || 'Cổng thông tin'}</span>
+              </div>
+
+              {/* Main Title */}
+              <h1 className="text-sm sm:text-base font-black tracking-tight text-slate-900 leading-tight truncate">
+                {pageTitle}
+              </h1>
+              {pageSubtitle && <p className="mt-0.5 text-[11px] text-slate-500">{pageSubtitle}</p>}
+            </div>
           </div>
 
           {/* 2. RIGHT: Streamlined Controls */}
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            {/* Compact Exam Countdown Pill */}
-            <button
-              type="button"
-              onClick={() => setExamModalOpen(true)}
-              className="hidden md:inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50/90 hover:bg-indigo-50/70 hover:border-indigo-200 px-3 py-1.5 text-xs text-slate-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              title={`${upcomingExam.name} (${upcomingExam.formattedDate}) — Nhấn để xem lịch thi chi tiết`}
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 shrink-0" />
-              <span className="font-semibold text-slate-700 whitespace-nowrap">
-                {String(upcomingExam.name || '').replace(/\s*\(\d{4}\)/, '')}
-              </span>
-              <span className="text-slate-300">·</span>
-              <span className="font-bold text-indigo-600 whitespace-nowrap">
-                {daysLeft > 0 ? `Còn ${daysLeft} ngày` : daysLeft === 0 ? 'Hôm nay thi!' : 'Đã diễn ra'}
-              </span>
-            </button>
+            {/* Real Academic Term / Exam Countdown Pill */}
+            {upcomingExam && (
+              <button
+                type="button"
+                onClick={() => setExamModalOpen(true)}
+                className="hidden md:inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50/90 hover:bg-indigo-50/70 hover:border-indigo-200 px-3 py-1.5 text-xs text-slate-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                title={`${upcomingExam.name} (${upcomingExam.formattedDate}) — Nhấn để xem lịch thi chi tiết`}
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 shrink-0" />
+                <span className="font-semibold text-slate-700 whitespace-nowrap">
+                  {(() => {
+                    const base = String(upcomingExam.name || '').replace(/\s*\(\d{4}\)/, '');
+                    return role === 'director' || role === 'admin'
+                      ? base.replace(/\s*\(Cơ sở[^)]*\)/i, '')
+                      : base;
+                  })()}
+                </span>
+                <span className="text-slate-300">·</span>
+                <span className="font-bold text-indigo-600 whitespace-nowrap">
+                  {daysLeft > 0 ? `Còn ${daysLeft} ngày` : daysLeft === 0 ? 'Hôm nay thi!' : 'Đã diễn ra'}
+                </span>
+              </button>
+            )}
 
             {/* Parent Role: Compact Student Switcher */}
             {role === 'parent' && activeChild && (

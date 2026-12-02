@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
+import { Box, Button, Chip, Paper, Stack, Typography } from '@mui/material';
 import confetti from 'canvas-confetti';
 import {
   CalendarClock,
@@ -13,7 +15,6 @@ import {
   ChevronRight,
   Bot,
   BookOpen,
-  NotebookPen,
   Save,
   Edit3,
   Eye,
@@ -24,6 +25,7 @@ import {
   X
 } from 'lucide-react';
 import MathText from '../common/MathText';
+import MathScratchpadButton from '../common/MathScratchpadButton';
 import { practiceService } from '../../services/practiceService';
 import contentService from '../../services/contentService';
 import { toast } from '../../context/ToastContext';
@@ -89,6 +91,7 @@ export default function MistakeNotebookSM2View({
   // Filters
   const [masteryFilter, setMasteryFilter] = useState('ALL');
   const [tagFilter, setTagFilter] = useState('ALL');
+  const [showAllSkillGroups, setShowAllSkillGroups] = useState(false);
 
   // Book Page State: null = Outer List View | mistakeId = Open 2-Page White Book View
   const [openMistakeId, setOpenMistakeId] = useState(null);
@@ -105,6 +108,8 @@ export default function MistakeNotebookSM2View({
 
   // Active SM-2 Review Runner State
   const [isReviewMode, setIsReviewMode] = useState(false);
+  const [reviewQueue, setReviewQueue] = useState([]);
+  const [reviewSkillLabel, setReviewSkillLabel] = useState('');
   const [reviewIdx, setReviewIdx] = useState(0);
   const [selectedOption, setSelectedOption] = useState(null);
   const [submittingReview, setSubmittingReview] = useState(false);
@@ -226,7 +231,43 @@ export default function MistakeNotebookSM2View({
   }, [notebookData, roadmapNodeBySkill, questionDetailsById]);
 
   const dueQuestions = dailyReviewData?.questions || [];
-  const activeReviewQ = dueQuestions[reviewIdx] || null;
+  const activeReviewList = reviewQueue.length > 0 ? reviewQueue : dueQuestions;
+  const activeReviewQ = activeReviewList[reviewIdx] || null;
+
+  const skillReviewGroups = useMemo(() => {
+    const map = new Map();
+    enrichedItems.forEach((item) => {
+      const key = item.skillId || item._skillName;
+      if (!map.has(key)) {
+        map.set(key, {
+          skillId: item.skillId,
+          skillName: item._skillName,
+          subjectName: item._subjectName,
+          totalCount: 0,
+          unmasteredCount: 0,
+          dueItems: [],
+        });
+      }
+      const g = map.get(key);
+      g.totalCount += 1;
+      if (!item.isMastered) g.unmasteredCount += 1;
+    });
+    dueQuestions.forEach((dq) => {
+      const key = dq.skillId || dq.skillName;
+      if (!map.has(key)) {
+        map.set(key, {
+          skillId: dq.skillId,
+          skillName: dq.skillName || 'Dạng bài trọng tâm',
+          subjectName: 'Chuyên đề ĐGNL',
+          totalCount: 0,
+          unmasteredCount: 0,
+          dueItems: [],
+        });
+      }
+      map.get(key).dueItems.push(dq);
+    });
+    return Array.from(map.values()).sort((a, b) => b.dueItems.length - a.dueItems.length || b.unmasteredCount - a.unmasteredCount);
+  }, [enrichedItems, dueQuestions]);
 
   const openIndex = enrichedItems.findIndex((i) => i.id === openMistakeId);
   const activeBookItem = openIndex >= 0 ? enrichedItems[openIndex] : null;
@@ -289,11 +330,20 @@ export default function MistakeNotebookSM2View({
     }
   };
 
-  const handleStartReviewSession = () => {
-    if (dueQuestions.length === 0) {
-      toast.info('Hôm nay chưa có câu hỏi nào đến lịch ôn lại!');
+  const handleStartReviewSession = (specificSkillGroup = null) => {
+    const targetList = specificSkillGroup
+      ? specificSkillGroup.dueItems
+      : dueQuestions;
+    if (!targetList || targetList.length === 0) {
+      toast.info(
+        specificSkillGroup
+          ? `Dạng "${specificSkillGroup.skillName}" hiện chưa có câu nào đến hạn ôn tập hôm nay!`
+          : 'Hôm nay chưa có câu hỏi nào đến lịch ôn lại!'
+      );
       return;
     }
+    setReviewQueue(targetList);
+    setReviewSkillLabel(specificSkillGroup ? specificSkillGroup.skillName : '');
     setReviewIdx(0);
     setSelectedOption(null);
     setReviewFeedback(null);
@@ -406,6 +456,11 @@ export default function MistakeNotebookSM2View({
               <span>{isBookFullscreen ? 'Thu nhỏ sổ' : 'Phóng to sổ'}</span>
             </button>
 
+            <MathScratchpadButton
+              text={`${activeBookItem._skillName || ''} ${activeBookItem._content || ''}`}
+              subjectHint={activeBookItem._subjectName || ''}
+            />
+
             {onOpenAiTutorWithContext && (
               <button
                 type="button"
@@ -439,7 +494,18 @@ export default function MistakeNotebookSM2View({
         {/* PURE WHITE 2-PAGE OPEN BOOK SPREAD */}
         <div className={`bg-white rounded-3xl border border-slate-200 shadow-lg overflow-hidden grid grid-cols-1 lg:grid-cols-2 ${isBookFullscreen ? 'flex-1 min-h-0' : 'min-h-[600px]'}`}>
           {/* ==================== MẶT TRÁI (TRANG ĐỀ BÀI) ==================== */}
-          <div className="bg-white p-5 sm:p-6 border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col overflow-y-auto">
+          <div
+            {...makeQuestionDragProps({
+              questionId: activeBookItem.questionId,
+              skillId: activeBookItem.skillId,
+              skill: activeBookItem._skillName,
+              question: activeBookItem._content || '',
+              options: (activeBookItem._options || []).map((o) => `${o.key}. ${o.text || o.content || ''}`),
+              selectedWrong: activeBookItem._wrongOption || undefined,
+              correctOption: activeBookItem._correctOption || undefined,
+            })}
+            className="bg-white p-5 sm:p-6 border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col overflow-y-auto cursor-grab active:cursor-grabbing"
+          >
             {/* 1/4 TRANG ĐẦU TIÊN: ĐẦU MỤC CHƯƠNG, BÀI, DẠNG & CHẶNG */}
             <div className="pb-4 mb-4 border-b border-slate-200 space-y-1.5 min-h-[115px] flex flex-col justify-center">
               <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -693,33 +759,25 @@ export default function MistakeNotebookSM2View({
   // =========================================================================
   return (
     <div className="space-y-4 animate-fade">
-      {/* Slim Header */}
-      <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4 flex flex-wrap items-center justify-between gap-4 shadow-2xs">
-        <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-xs shrink-0">
-            <NotebookPen className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-base sm:text-lg font-black text-slate-900">
-              Sổ Tay Lỗi Sai (SM-2)
-            </h1>
-            <p className="text-xs text-slate-500 font-medium">
-              Chọn bất kỳ câu nào bên dưới để mở trang sổ phân tích lỗi sai, công thức áp dụng &amp; ghi chú cá nhân
-            </p>
-          </div>
+      {/* Compact Summary & Review Action Bar */}
+      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="px-3 py-1.5 rounded-xl bg-rose-50/80 border border-rose-200/80 text-xs font-bold text-slate-700">
+            Cần ôn: <strong className="text-rose-600">{unmasteredCount}</strong>
+          </span>
+          <span className="px-3 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-200/80 text-xs font-bold text-slate-700">
+            Đã thuộc: <strong className="text-emerald-600">{masteredCount}</strong>
+          </span>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          <span className="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-700">
-            Cần ôn: <strong className="text-rose-600">{unmasteredCount}</strong> • Đã thuộc: <strong className="text-emerald-600">{masteredCount}</strong>
-          </span>
           <button
             type="button"
-            onClick={handleStartReviewSession}
+            onClick={() => handleStartReviewSession(null)}
             className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
           >
             <Play className="w-3.5 h-3.5 fill-white" />
-            <span>Ôn tập đến hạn hôm nay ({dueQuestions.length})</span>
+            <span>Ôn tập tất cả đến hạn ({dueQuestions.length})</span>
           </button>
           <button
             type="button"
@@ -731,6 +789,57 @@ export default function MistakeNotebookSM2View({
           </button>
         </div>
       </div>
+
+      {/* Ôn tập riêng theo từng dạng bài (MUI) */}
+      {!loading && skillReviewGroups.length > 0 && (
+        <Paper variant="outlined" sx={{ p: 2, borderRadius: 3.5, borderColor: 'divider', minWidth: 0, overflow: 'hidden' }}>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.4 }}>
+              Ôn tập riêng theo từng dạng bài ({skillReviewGroups.length} dạng)
+            </Typography>
+            {skillReviewGroups.length > 6 && (
+              <button
+                type="button"
+                onClick={() => setShowAllSkillGroups((v) => !v)}
+                className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
+              >
+                {showAllSkillGroups ? 'Thu gọn' : `Xem tất cả (${skillReviewGroups.length})`}
+              </button>
+            )}
+          </div>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, gap: 1.25 }}>
+            {(showAllSkillGroups ? skillReviewGroups : skillReviewGroups.slice(0, 6)).map((grp) => (
+              <Paper
+                key={grp.skillId || grp.skillName}
+                variant="outlined"
+                sx={{ p: 1.5, borderRadius: 2.5, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, minWidth: 0, overflow: 'hidden' }}
+              >
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <div className="text-[13px] font-bold text-slate-900 line-clamp-1 break-words" title={grp.skillName}>
+                    <MathText text={grp.skillName} />
+                  </div>
+                  <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 0.5 }}>
+                    <Chip size="small" label={`${grp.unmasteredCount} câu cần ôn`} color={grp.unmasteredCount > 0 ? 'warning' : 'success'} variant="outlined" sx={{ height: 20, fontSize: '0.68rem' }} />
+                    {grp.dueItems.length > 0 && (
+                      <Chip size="small" label={`${grp.dueItems.length} đến hạn hôm nay`} color="primary" sx={{ height: 20, fontSize: '0.68rem' }} />
+                    )}
+                  </Stack>
+                </Box>
+                <Button
+                  size="small"
+                  variant={grp.dueItems.length > 0 ? 'contained' : 'outlined'}
+                  color="primary"
+                  disabled={grp.dueItems.length === 0}
+                  onClick={() => handleStartReviewSession(grp)}
+                  sx={{ flexShrink: 0, fontSize: '0.74rem' }}
+                >
+                  Ôn tập dạng này
+                </Button>
+              </Paper>
+            ))}
+          </Box>
+        </Paper>
+      )}
 
       {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
@@ -799,9 +908,18 @@ export default function MistakeNotebookSM2View({
                 key={item.id || idx}
                 type="button"
                 onClick={() => setOpenMistakeId(item.id)}
-                className="group text-left bg-white rounded-2xl border border-slate-200 hover:border-blue-400 hover:shadow-md p-4 transition-all cursor-pointer flex flex-col justify-between gap-3"
+                {...makeQuestionDragProps({
+                  questionId: item.questionId,
+                  skillId: item.skillId,
+                  skill: item._skillName,
+                  question: item._content || '',
+                  options: (item._options || []).map((o) => `${o.key}. ${o.text || o.content || ''}`),
+                  selectedWrong: item._wrongOption || undefined,
+                  correctOption: item._correctOption || undefined,
+                })}
+                className="group w-full min-w-0 overflow-hidden text-left bg-white rounded-2xl border border-slate-200 hover:border-blue-400 hover:shadow-md p-4 transition-all cursor-grab active:cursor-grabbing flex flex-col justify-between gap-3"
               >
-                <div className="space-y-2">
+                <div className="min-w-0 space-y-2">
                   {/* Top row: Stage # + Subject + Status */}
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -820,8 +938,8 @@ export default function MistakeNotebookSM2View({
                   </div>
 
                   {/* Chapter > Lesson > Pattern */}
-                  <div className="text-xs font-extrabold text-slate-900 leading-snug">
-                    {item._skillName}
+                  <div className="text-xs font-extrabold text-slate-900 leading-snug break-words">
+                    <MathText text={item._skillName} />
                   </div>
                   {(item._chapterName || item._lessonName) && (
                     <div className="text-[11px] text-slate-500 truncate">
@@ -864,9 +982,9 @@ export default function MistakeNotebookSM2View({
             <div className="px-6 py-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm sm:text-base font-black text-slate-900">
-                  Ôn Tập Biến Thể SM-2 • Câu {reviewIdx + 1} / {dueQuestions.length}
+                  Ôn Tập Lỗi Sai • Câu {reviewIdx + 1} / {activeReviewList.length}
                 </h3>
-                <p className="text-xs text-slate-500">{activeReviewQ.skillName}</p>
+                <p className="text-xs text-slate-500">{reviewSkillLabel || activeReviewQ.skillName}</p>
               </div>
               <button
                 type="button"

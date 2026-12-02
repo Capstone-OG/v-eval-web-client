@@ -19,6 +19,8 @@ import {
 import aiService from '../../services/aiService';
 import contentService from '../../services/contentService';
 import MathText from '../common/MathText';
+import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
+import MathScratchpadButton from '../common/MathScratchpadButton';
 import {
   isNonPedagogical,
   cleanPrefix,
@@ -351,23 +353,9 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
 
   return (
     <div className="space-y-4 animate-fade">
-      {/* 1. CLEAN STUDENT KNOWLEDGE HEADER & FILTER BAR */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
-              <BookOpen className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-base sm:text-lg font-black text-slate-900">
-                Kiến Thức Nền Chuẩn SGK (GDPT 2018)
-              </h1>
-              <p className="text-xs text-slate-500 font-medium">
-                Tra cứu nhanh lý thuyết, công thức KaTeX, ví dụ mẫu có lời giải và tự kiểm tra câu hỏi theo từng dạng bài
-              </p>
-            </div>
-          </div>
-
+      {/* 1. COMPACT STUDENT KNOWLEDGE FILTER BAR */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           {/* Grade selector pills */}
           <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
             {[10, 11, 12].map((g) => (
@@ -385,29 +373,6 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
               </button>
             ))}
           </div>
-        </div>
-
-        {/* Subject Pill Strip + Search */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {SUBJECTS.map((sub) => {
-              const active = selectedSubject === sub.code;
-              return (
-                <button
-                  key={sub.code}
-                  type="button"
-                  onClick={() => handleSelectSubjectOrGrade(sub.code, selectedGrade)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                    active
-                      ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40'
-                  }`}
-                >
-                  {sub.label}
-                </button>
-              );
-            })}
-          </div>
 
           <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
             {matchingSources.length > 1 && (
@@ -423,7 +388,7 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
                 ))}
               </select>
             )}
-            <div className="relative min-w-[200px] flex-1 sm:w-56 sm:flex-initial">
+            <div className="relative min-w-[200px] flex-1 sm:w-64 sm:flex-initial">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -434,6 +399,27 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
               />
             </div>
           </div>
+        </div>
+
+        {/* Subject Pill Strip */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-slate-100">
+          {SUBJECTS.map((sub) => {
+            const active = selectedSubject === sub.code;
+            return (
+              <button
+                key={sub.code}
+                type="button"
+                onClick={() => handleSelectSubjectOrGrade(sub.code, selectedGrade)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  active
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40'
+                }`}
+              >
+                {sub.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -595,22 +581,29 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
                       </h2>
                     </div>
 
-                    {onOpenAiTutorWithContext && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onOpenAiTutorWithContext({
-                            topic: activePattern.name,
-                            subject: `${subjectLabel} Lớp ${selectedGrade}`,
-                            questionContent: `Giải thích chi tiết kiến thức nền & ví dụ cho dạng bài: ${activePattern.name}`
-                          })
-                        }
-                        className="px-3.5 py-2 rounded-xl border border-violet-200 bg-violet-50 hover:bg-violet-100 text-violet-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
-                      >
-                        <Bot className="w-4 h-4" />
-                        <span>Hỏi Gia sư AI</span>
-                      </button>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <MathScratchpadButton
+                        text={`${activePattern.name || ''} ${activePattern.lessonName || ''} ${activePattern.chapterName || ''}`}
+                        subjectHint={subjectLabel}
+                        className="py-2"
+                      />
+                      {onOpenAiTutorWithContext && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenAiTutorWithContext({
+                              topic: activePattern.name,
+                              subject: `${subjectLabel} Lớp ${selectedGrade}`,
+                              questionContent: `Giải thích chi tiết kiến thức nền & ví dụ cho dạng bài: ${activePattern.name}`
+                            })
+                          }
+                          className="px-3.5 py-2 rounded-xl border border-violet-200 bg-violet-50 hover:bg-violet-100 text-violet-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                        >
+                          <Bot className="w-4 h-4" />
+                          <span>Hỏi Gia sư AI</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {/* 3 Clean Reading Tabs */}
@@ -706,7 +699,18 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
                             const picked = selfCheckAnswers[q.id];
                             const showSol = Boolean(expandedSolutions[q.id] || picked);
                             return (
-                              <div key={q.id} className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
+                              <div
+                                key={q.id}
+                                {...makeQuestionDragProps({
+                                  questionId: q.id,
+                                  skill: activePattern?.name || subjectLabel,
+                                  question: q.stem || '',
+                                  options: (q.options || []).map((o) => `${o.key}. ${o.content}`),
+                                  selectedWrong: picked && picked !== q.correct ? picked : undefined,
+                                  correctOption: picked ? q.correct : undefined,
+                                })}
+                                className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3 cursor-grab active:cursor-grabbing"
+                              >
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="flex items-center gap-2">
                                     <span className="w-6 h-6 rounded-lg bg-emerald-700 text-white text-[11px] font-black flex items-center justify-center">
