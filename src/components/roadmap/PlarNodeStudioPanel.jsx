@@ -20,7 +20,6 @@ import {
   Bot,
   CheckCircle2,
   ChevronRight,
-  Clock,
   FileText,
   Flag,
   Lock,
@@ -1366,19 +1365,13 @@ export default function PlarNodeStudioPanel({
         {!loading && !tuitionBlocked && stage && visibleTab === 'LEARN' && (
           <div className="space-y-5">
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-blue-50 border border-blue-100 p-4">
-              <div>
-                <h3 className="text-sm font-black text-blue-950">Pha L — Learn: Lý Thuyết Trọng Tâm SGK &amp; Phương Pháp Giải</h3>
+            <div className="rounded-2xl bg-blue-50 border border-blue-100 p-4">
+              <h3 className="text-sm font-black text-blue-950">Pha L — Learn: Lý Thuyết Trọng Tâm SGK &amp; Phương Pháp Giải</h3>
+              {hasAnyVideo && (
                 <p className="text-xs text-blue-700 mt-0.5">
-                  {hasAnyVideo
-                    ? 'Xem video bài giảng và đọc kỹ lý thuyết đạt tối thiểu 80% để mở khóa pha Luyện tập thích ứng APPLY.'
-                    : 'Đọc kỹ Lý thuyết SGK, công thức & phương pháp giải dưới đây, sau đó xác nhận hoàn thành (≥ 80%) để mở khóa pha APPLY.'}
+                  Xem video bài giảng và đọc kỹ lý thuyết đạt tối thiểu 80% để mở khóa pha Luyện tập thích ứng APPLY.
                 </p>
-              </div>
-              <div className="flex items-center gap-2 text-xs font-bold text-blue-900 bg-white px-3 py-1.5 rounded-xl border border-blue-200">
-                <Clock className="w-3.5 h-3.5 text-blue-600" />
-                <span>Đã học: {Math.floor(learnSeconds / 60)}p {learnSeconds % 60}s • Tiến độ: {Math.round(learnProgressPct)}%</span>
-              </div>
+              )}
             </div>
 
             {/* Video Player if real videoUrl exists */}

@@ -12,8 +12,8 @@
   - Sửa lỗi lưới `"Ôn tập riêng theo từng dạng bài"` tràn ngang khỏi mép phải bằng `gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }`, `minWidth: 0`/`overflow: hidden` trên thẻ `<Paper>` (cùng `min-w-0 overflow-hidden` cho danh sách câu sai), thu gọn mặc định hiển thị `6` dạng kèm nút `Xem tất cả (N)` / `Thu gọn`, và bọc tên dạng bài qua `<MathText />` để không hiển thị thô ký tự `$`.
 - **Hiển Thị Đáp Án Đúng/Sai & Lời Giải Ngay Trên Từng Câu Hỏi Ở P-L-A-R ([`PlarNodeStudioPanel.jsx`](../src/components/roadmap/PlarNodeStudioPanel.jsx))**:
   - Đồng nhất giao diện chấm bài trên các pha **Preview**, **Remedial** và **Apply** giống trang Thi thử / Quiz qua helper `resolveOptionReviewState`: tô xanh đáp án đúng (`(Đáp án đúng)`), tô đỏ lựa chọn sai (`(Bạn đã chọn)`), gắn chip `Trả lời đúng` / `Trả lời sai` ở tiêu đề câu và đặt hộp `Lời giải chi tiết` ngay dưới 4 lựa chọn trong chính thẻ câu hỏi.
-  - Gỡ bỏ các khối liệt kê tách rời `"Bạn chọn: ... • Đáp án đúng: ..."` (Accordion ở pha Preview và các ô nhỏ tách rời ở pha Remedial).
-- **Kiểm Thử**: `node --test tests/*.test.js` đạt **133/133 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **2.75s** (`0` lỗi).
+  - Gỡ bỏ các khối liệt kê tách rời `"Bạn chọn: ... • Đáp án đúng: ..."` (Accordion ở pha Preview và các ô nhỏ tách rời ở pha Remedial), đồng thời xóa pill thừa `"Đã học: ... • Tiến độ: ..."` (và icon `Clock`) cùng câu mô tả `"Đọc kỹ Lý thuyết SGK, công thức & phương pháp giải dưới đây..."` ở header pha **Learn**.
+- **Kiểm Thử**: `node --test tests/*.test.js` đạt **133/133 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **1.57s** (`0` lỗi).
 
 ---
 
