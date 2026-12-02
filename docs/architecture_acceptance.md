@@ -4003,3 +4003,7 @@ Resolved the active frontend UPDATE.md conflict with upstream develop 47b7d27. P
 - **Zero-Hardcode API Data Synchronization (`src/utils/studentScore.js`, `src/utils/examCountdown.js`, `practiceService.js`, `AccountNavbar.jsx`, `StudentSummaryCards.jsx`)**:
   - Eliminated cross-page score, target, and countdown discrepancies (`getAcademicTerms`, `getMyForecast`, `outcomeService.getMyOutcome`, `getDiagnosticHistory`), replaced hardcoded `March 29` (`118 ngày`) with `resolveUpcomingExam`, and removed client SEM range fabrication and `320` / `'275 - 365'` fallbacks.
 - **Verification**: `node --test tests/*.test.js` passed **133/133** unit tests (`0` failures, `0` skipped); `npm run build` passed with **0 errors** in **1.59s**.
+
+## [02/12/2026] Student Left Sidebar AI Tutor Deduplication
+- **Navigation Consolidation (`Sidebar.jsx`)**: Removed the redundant `"Gia sư AI"` (`entries.ai`) entry from the student left navigation panel (affecting both desktop `Sidebar` and `MobileSidebar`), directing students exclusively to the always-accessible right-edge `"Gia sư AI"` bookmark tab (`StudentBookmarkDrawer.jsx`) and contextual in-question AI buttons.
+- **Verification**: `node --test tests/*.test.js` passed **133/133** unit tests (`0` failures, `0` skipped); `npm run build` passed with **0 errors** in **2.40s**.

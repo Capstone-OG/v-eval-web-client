@@ -1,5 +1,13 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [02/12/2026] - Gỡ Mục "Gia Sư AI" Thừa Ở Sidebar Bên Trái Của Học Viên (`Sidebar`)
+
+- **Tinh Gọn Điều Hướng Bên Trái ([`Sidebar.jsx`](../src/components/layout/Sidebar.jsx))**:
+  - Xóa mục `"Gia sư AI"` (`entries.ai`) khỏi menu bên trái của học viên (cả desktop lẫn mobile qua `MobileSidebar`) do tính năng Gia sư AI đã được gắn cố định gọn ở thanh bookmark mép phải (`StudentBookmarkDrawer.jsx`).
+- **Kiểm Thử**: `node --test tests/*.test.js` đạt **133/133 Passed** (`0` lỗi, `0` bỏ qua); `npm run build` hoàn tất trong **2.40s** (`0` lỗi).
+
+---
+
 ## [01/12/2026] - Đồng Bộ Điểm ĐGNL Ước Tính Giữa `HeroBanner` & `StudentSummaryCards` Sau Thi Đầu Vào 30 Câu (`studentScore`, `App`, `HeroBanner`)
 
 - **Sửa Lỗi Trạng Thái Lộ Trình Ghi "Cần kích hoạt" Dù Đã Mở Full Lộ Trình, Lệch Chặng #1 & Đếm Ngược Giả ([`useStudentActivation.js`](../src/hooks/useStudentActivation.js), [`DiagnosticOnboardingCard.jsx`](../src/components/dashboard/DiagnosticOnboardingCard.jsx), [`ConnectedRoadmapPage.jsx`](../src/components/roadmap/ConnectedRoadmapPage.jsx), [`HeroBanner.jsx`](../src/components/dashboard/HeroBanner.jsx), [`App.jsx`](../src/App.jsx))**:
