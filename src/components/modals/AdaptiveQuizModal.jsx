@@ -212,6 +212,18 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
     });
   };
 
+  const subjectBreakdown = useMemo(() => {
+    if (stage !== 'summary') return [];
+    const bySub = {};
+    quizItems.forEach((it) => {
+      const code = it.subjectCode || 'OTHER';
+      if (!bySub[code]) bySub[code] = { code, label: SUBJECT_LABEL_MAP[code] || 'Tổng hợp', total: 0, correct: 0 };
+      bySub[code].total += 1;
+      if (answerHistory[it.id] === it.correct) bySub[code].correct += 1;
+    });
+    return Object.values(bySub);
+  }, [stage, quizItems, answerHistory]);
+
   if (!isOpen && !isEmbedded) return null;
 
   const handleStartPractice = async () => {
@@ -472,17 +484,7 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
   const estimatedMinutes = Math.max(5, Math.round(questionCount * 1.1));
   const selectedDiffObj = DIFFICULTY_OPTIONS.find((d) => d.value === selectedDifficulty) || DIFFICULTY_OPTIONS[0];
 
-  const subjectBreakdown = useMemo(() => {
-    if (stage !== 'summary') return [];
-    const bySub = {};
-    quizItems.forEach((it) => {
-      const code = it.subjectCode || 'OTHER';
-      if (!bySub[code]) bySub[code] = { code, label: SUBJECT_LABEL_MAP[code] || 'Tổng hợp', total: 0, correct: 0 };
-      bySub[code].total += 1;
-      if (answerHistory[it.id] === it.correct) bySub[code].correct += 1;
-    });
-    return Object.values(bySub);
-  }, [stage, quizItems, answerHistory]);
+
 
   const content = (
     <div className="w-full space-y-5">
