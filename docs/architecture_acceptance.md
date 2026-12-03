@@ -4124,6 +4124,12 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
 - Added the concise `Đầu vào, Thi thử & Quiz` sublabel to `Kiểm tra & Thi thử` for uniform two-line visual rhythm across the student sidebar.
 - Validation: `npx oxlint src/components/layout/Sidebar.jsx` passed with 0 errors (8 pre-existing warnings), and `npm run build` succeeded in 2.33s. No backend modifications.
 
+## [03/12/2026] - Remove Sidebar Footer Status Card Across All Roles
+
+- Removed the bottom gradient Role-Specific Footer Card (both expanded and collapsed variants) from `src/components/layout/Sidebar.jsx` across all roles (`student`, `parent`, `teacher`, `manager`, `director`, `admin`), eliminating the student IRT profile card, linked-student card, teaching status card, campus/council card, and admin IAM card.
+- Cleaned up derived helper variables exclusively used by the removed card while preserving the component props interface for backward compatibility with `App.jsx`.
+- Validation: `npx oxlint src/components/layout/Sidebar.jsx` passed with 0 errors (8 pre-existing warnings), and `npm run build` succeeded in 2.35s. No backend modifications.
+
 
 ## [03/12/2026] - Read-only student formula section
 

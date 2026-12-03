@@ -1830,6 +1830,13 @@ Cards, detail selection and local filters use mistakeTag for consistent effectiv
 | Cỡ chữ mục nhóm (`src/components/layout/Sidebar.jsx`) | Hoàn thành | Đồng bộ nhãn các mục nhóm mở rộng (`Kiểm tra & Thi thử`, `Lộ trình của tôi`, `SGK`, `Kho Đề Thi`) sang `text-xs sm:text-sm` khớp các mục menu khác, bổ sung phụ đề `Đầu vào, Thi thử & Quiz` cho `Kiểm tra & Thi thử` |
 | Kiểm thử | Đạt | `oxlint` 0 lỗi (8 cảnh báo sẵn có), `vite build` thành công `2.33s` |
 
+## [03/12/2026] - Gỡ bỏ thẻ chân Sidebar cho mọi vai trò (`Sidebar.jsx`)
+
+| Hạng mục | Trạng thái | Chi tiết |
+| --- | --- | --- |
+| Xóa Footer Card Sidebar (`src/components/layout/Sidebar.jsx`) | Hoàn thành | Gỡ bỏ toàn bộ thẻ chân trang màu xanh gradient (cả khi mở rộng và thu gọn) ở mọi vai trò (`student`, `parent`, `teacher`, `manager`, `director`, `admin`) và dọn sạch biến tính toán thừa |
+| Kiểm thử | Đạt | `oxlint` 0 lỗi (8 cảnh báo sẵn có), `vite build` thành công `2.35s` |
+
 
 ## [03/12/2026] - Student knowledge display
 

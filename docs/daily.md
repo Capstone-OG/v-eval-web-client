@@ -4123,6 +4123,12 @@ Resolved the active frontend UPDATE.md conflict with upstream develop 47b7d27. P
 - Bổ sung phụ đề gọn `Đầu vào, Thi thử & Quiz` cho mục **`Kiểm tra & Thi thử`** để đồng đều bố cục 2 dòng với toàn bộ menu học viên.
 - **Kiểm thử**: `npx oxlint src/components/layout/Sidebar.jsx` (0 lỗi, giữ nguyên cảnh báo sẵn có), `npm run build` thành công trong `2.33s` (0 lỗi). Không sửa Backend.
 
+## [03/12/2026] - Gỡ bỏ thẻ chân Sidebar trên toàn bộ các vai trò (`Sidebar.jsx`)
+
+- Xóa hoàn toàn khối **Role-Specific Footer Card** (cả chế độ mở rộng lẫn chế độ thu gọn `isCollapsed`) ở đáy `src/components/layout/Sidebar.jsx` trên tất cả 6 vai trò (`student`, `parent`, `teacher`, `manager`, `director`, `admin`), bao gồm thẻ `Hồ Sơ Năng Lực IRT` của học sinh, thẻ `Học Sinh Liên Kết` của phụ huynh, thẻ `Trạng Thái Giảng Dạy` của giáo viên, thẻ `Điều Phối Cơ Sở / Hội Đồng Học Thuật` và thẻ `Bảo Mật IAM & CSDL` của admin.
+- Dọn sạch các biến tính toán chỉ phục vụ thẻ chân trang này (`thetaDisplay`, `placementLabel`, `studentTarget`, `studentProgressPct`, `firstChild`, `teacherHeatmap`, `managerPortal`), giữ nguyên props tương thích với `App.jsx`.
+- **Kiểm thử**: `npx oxlint src/components/layout/Sidebar.jsx` (0 lỗi, giữ nguyên 8 cảnh báo sẵn có), `npm run build` thành công trong `2.35s` (0 lỗi). Không sửa Backend.
+
 
 ## [03/12/2026] - Read-only student formula section
 
