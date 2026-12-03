@@ -1,5 +1,25 @@
 export const NOTEBOOK_BATCH_SIZE = 6;
 
+export function mistakeTag(item) {
+  const tag = String(item.cognitiveErrorTag || '').trim().toUpperCase();
+  return ['CARELESS', 'MISREAD_QUESTION', 'MISSING_CONCEPT'].includes(tag) ? tag : 'MISSING_CONCEPT';
+}
+
+export function carelessLabel(subject = '') {
+  const name = subject.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  return /\blich su\b|\bdia ly\b|\bdia li\b/.test(name) ? 'Bất cẩn' : 'Tính ẩu';
+}
+
+export function filterMistakes(items, mastery = 'ALL', tag = 'ALL') {
+  return items.filter((item) =>
+    (mastery === 'ALL' || (mastery === 'MASTERED' ? item.isMastered : !item.isMastered)) &&
+    (tag === 'ALL' ||
+      (tag === 'CARELESS_GENERAL' || tag === 'CARELESS_CALCULATION'
+        ? mistakeTag(item) === 'CARELESS' &&
+          carelessLabel(item._subjectName) === (tag === 'CARELESS_GENERAL' ? 'Bất cẩn' : 'Tính ẩu')
+        : mistakeTag(item) === tag)));
+}
+
 export function groupMistakesBySubject(items) {
   const groups = new Map();
   for (const item of items) {

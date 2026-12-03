@@ -1780,3 +1780,56 @@ MistakeNotebookSM2View uses subject metadata and utility grouping, with independ
 | Notebook records beyond 50 | Complete | 113-item paging and incomplete-page tests passed |
 | Validation | Passed with warnings | Three tests; production build; targeted lint has five existing React warnings |
 | Live browser/API acceptance | Pending | Not exercised in this session |
+
+
+## [03/12/2026] - Client-side notebook filtering
+
+Architecture: one complete notebook dataset feeds pure local mastery/cause filters and subject sections. The loading callback depends only on student identity, so filter changes do not trigger fetch effects. Existing refresh/write/sync operations retain server synchronization. CARELESS labels depend on subject metadata while saved API values remain unchanged.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Local mastery and cause filters | Complete | Combined-filter tests; full source preserved |
+| Subject-aware CARELESS label | Complete | History, Geography and other-subject tests |
+| Six-item expansion and full summary counts | Implemented | Production build passed |
+| Validation | Passed with warnings | Five focused tests; build; targeted lint has five existing warnings |
+| Browser/network acceptance | Pending | Not exercised |
+
+
+## [03/12/2026] - Separate CARELESS display filters
+
+The local filter utility partitions CARELESS by the same subject-label resolver used on question cards. These are frontend filter keys only; saved tags remain CARELESS.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Separate History/Geography and other-subject careless buttons | Complete | Subject partition and combined mastery test passed |
+| Validation | Passed | Six tests, production build, utility/test lint |
+| Browser acceptance | Pending | Not exercised |
+
+
+## [03/12/2026] - Shared notebook cause resolution
+
+Cards, detail selection and local filters use mistakeTag for consistent effective causes. This retains the established missing-concept fallback without writing a diagnosis to the backend.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Missing-concept filter matches visible cards | Complete | Null/empty/unknown/normalized tag regression test |
+| Validation | Passed | Seven focused tests; production build; utility/test lint |
+| Browser acceptance | Pending | Not exercised |
+
+## [03/12/2026] - Tinh gọn tiêu đề nhóm môn học Sổ tay lỗi sai (`MistakeNotebookSM2View.jsx`)
+
+| Hạng mục | Trạng thái | Chi tiết |
+| --- | --- | --- |
+| Tiêu đề nhóm môn học (`MistakeNotebookSM2View.jsx`) | Hoàn thành | Bố cục `inline-flex` ngắn gọn ôm vừa chữ (bỏ khung dài tràn ngang/hộp icon/glow), vạch nhấn `w-1.5 h-7` theo màu môn (`subjectAccentBar`), chữ lớn nổi bật `text-2xl sm:text-[26px] font-black`, badge `X câu` (`text-sm`) và đường gạch chân |
+| Kiểm thử | Đạt | `oxlint` 0 lỗi (5 cảnh báo sẵn có), `7/7` unit tests `mistakeNotebook.test.js` đạt, `vite build` thành công `2.51s` |
+
+
+## [03/12/2026] - Student knowledge display
+
+The student notebook renders skill-material formulas read-only. Formula editor state and local override persistence are removed from the view; personal note saving remains available.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Read-only formula and knowledge section | Complete | Edit button, editor and click handler removed; build passed |
+| Validation | Passed with existing warnings | Seven tests; build; component lint |
+| Browser acceptance | Pending | Not exercised |

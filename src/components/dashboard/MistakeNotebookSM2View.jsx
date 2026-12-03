@@ -16,8 +16,6 @@ import {
   Bot,
   BookOpen,
   Save,
-  Edit3,
-  Eye,
   Maximize2,
   Minimize2,
   ChevronDown,
@@ -29,7 +27,7 @@ import MathScratchpadButton from '../common/MathScratchpadButton';
 import { practiceService } from '../../services/practiceService';
 import contentService from '../../services/contentService';
 import { toast } from '../../context/ToastContext';
-import { groupMistakesBySubject, loadAllNotebookPages, NOTEBOOK_BATCH_SIZE } from '../../utils/mistakeNotebook';
+import { carelessLabel, filterMistakes, groupMistakesBySubject, loadAllNotebookPages, mistakeTag, NOTEBOOK_BATCH_SIZE } from '../../utils/mistakeNotebook';
 
 const COGNITIVE_TAG_META = {
   CARELESS: {
@@ -48,6 +46,21 @@ const COGNITIVE_TAG_META = {
     cls: 'bg-rose-50 text-rose-700 border-rose-200'
   }
 };
+
+function subjectAccentBar(subject = '') {
+  const normalized = String(subject || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd');
+
+  if (/\btoan\b|dinh luong|logic/.test(normalized)) return 'bg-blue-600';
+  if (/tieng viet|ngu van|\bvan\b/.test(normalized)) return 'bg-amber-500';
+  if (/tieng anh|ngoai ngu|english/.test(normalized)) return 'bg-indigo-600';
+  if (/khoa hoc|vat ly|vat li|hoa hoc|sinh hoc|\bly\b|\bhoa\b|\bsinh\b/.test(normalized)) return 'bg-emerald-600';
+  if (/lich su|dia ly|dia li|kinh te|phap luat|xa hoi|\bsu\b|\bdia\b/.test(normalized)) return 'bg-violet-600';
+  return 'bg-slate-500';
+}
 
 const LOCAL_BOOK_STORAGE_KEY = 'veval_mistake_book_custom_v1';
 
@@ -103,7 +116,6 @@ export default function MistakeNotebookSM2View({
   const [editTag, setEditTag] = useState('MISSING_CONCEPT');
   const [editWrongDetail, setEditWrongDetail] = useState('');
   const [editFormula, setEditFormula] = useState('');
-  const [isEditingFormula, setIsEditingFormula] = useState(false);
   const [editNotes, setEditNotes] = useState('');
   const [savingBookPage, setSavingBookPage] = useState(false);
   const [isNotesOpen, setIsNotesOpen] = useState(false);
@@ -129,14 +141,9 @@ export default function MistakeNotebookSM2View({
         setVisibleBySubject({});
       }
       try {
-        const isMasteredParam =
-          masteryFilter === 'UNMASTERED' ? false : masteryFilter === 'MASTERED' ? true : null;
-
         const [nbRes, dueRes, rmRes] = await Promise.all([
           loadAllNotebookPages((params) => practiceService.getMistakeNotebook(params), {
             studentId,
-            cognitiveErrorTag: tagFilter === 'ALL' ? null : tagFilter,
-            isMastered: isMasteredParam,
           }),
           practiceService.getDailyMistakeReview({ studentId }).catch(() => ({ questions: [] })),
           studentId ? practiceService.getMyRoadmap(studentId).catch(() => null) : Promise.resolve(null)
@@ -193,7 +200,7 @@ export default function MistakeNotebookSM2View({
         setLoading(false);
       }
     },
-    [studentId, masteryFilter, tagFilter]
+    [studentId]
   );
 
   useEffect(() => {
@@ -207,7 +214,7 @@ export default function MistakeNotebookSM2View({
   }, [loadNotebookAndDue]);
 
   // Enrich every mistake item with its Roadmap stage order + Chapter/Lesson/Pattern + Real Question Content
-  const enrichedItems = useMemo(() => {
+  const allItems = useMemo(() => {
     const rawItems = notebookData?.items || [];
     const customMap = readCustomBookMap();
     return rawItems.map((item) => {
@@ -242,6 +249,14 @@ export default function MistakeNotebookSM2View({
     });
   }, [notebookData, roadmapNodeBySkill, questionDetailsById]);
 
+  const enrichedItems = useMemo(() => filterMistakes(allItems, masteryFilter, tagFilter), [allItems, masteryFilter, tagFilter]);
+
+  const changeFilter = (setter, value) => {
+    setter(value);
+    setVisibleSkillCount(NOTEBOOK_BATCH_SIZE);
+    setVisibleBySubject({});
+  };
+
   const subjectGroups = useMemo(() => groupMistakesBySubject(enrichedItems), [enrichedItems]);
 
   const dueQuestions = dailyReviewData?.questions || [];
@@ -267,6 +282,8 @@ export default function MistakeNotebookSM2View({
       if (!item.isMastered) g.unmasteredCount += 1;
     });
     dueQuestions.forEach((dq) => {
+      if ((masteryFilter !== 'ALL' || tagFilter !== 'ALL') &&
+          !enrichedItems.some((item) => item.id === dq.mistakeNotebookId)) return;
       const key = dq.skillId || dq.skillName;
       if (!map.has(key)) {
         map.set(key, {
@@ -281,7 +298,7 @@ export default function MistakeNotebookSM2View({
       map.get(key).dueItems.push(dq);
     });
     return Array.from(map.values()).sort((a, b) => b.dueItems.length - a.dueItems.length || b.unmasteredCount - a.unmasteredCount);
-  }, [enrichedItems, dueQuestions]);
+  }, [enrichedItems, dueQuestions, masteryFilter, tagFilter]);
 
   const openIndex = enrichedItems.findIndex((i) => i.id === openMistakeId);
   const activeBookItem = openIndex >= 0 ? enrichedItems[openIndex] : null;
@@ -289,17 +306,11 @@ export default function MistakeNotebookSM2View({
   // Populate Right-Page fields & fetch suggested SGK formula whenever a book page is opened
   useEffect(() => {
     if (!activeBookItem) return;
-    setEditTag(activeBookItem.cognitiveErrorTag || 'MISSING_CONCEPT');
+    setEditTag(mistakeTag(activeBookItem));
     setEditWrongDetail(activeBookItem._customWrongDetail || '');
     setEditNotes(activeBookItem.studentNotes || '');
-    setIsEditingFormula(false);
 
     const sid = String(activeBookItem.skillId || '');
-    if (activeBookItem._customFormula) {
-      setEditFormula(activeBookItem._customFormula);
-      return;
-    }
-
     if (sid && formulaBySkill[sid] !== undefined) {
       setEditFormula(formulaBySkill[sid]);
       return;
@@ -327,15 +338,13 @@ export default function MistakeNotebookSM2View({
     setSavingBookPage(true);
     try {
       writeCustomBookEntry(activeBookItem.id, {
-        wrongDetail: editWrongDetail,
-        formula: editFormula
+        wrongDetail: editWrongDetail
       });
       await practiceService.tagMistakeCognitiveError(activeBookItem.id, {
         cognitiveErrorTag: editTag,
         studentNotes: editNotes
       });
-      setIsEditingFormula(false);
-      toast.success('Đã lưu đầy đủ trang sổ (lỗi sai, công thức & ghi chú cá nhân)!');
+      toast.success('Đã lưu lỗi sai và ghi chú cá nhân!');
       await loadNotebookAndDue(true);
     } catch (err) {
       toast.error(err?.message || 'Không thể lưu trang sổ.');
@@ -405,8 +414,8 @@ export default function MistakeNotebookSM2View({
     }
   };
 
-  const unmasteredCount = enrichedItems.filter((i) => !i.isMastered).length;
-  const masteredCount = enrichedItems.filter((i) => i.isMastered).length;
+  const unmasteredCount = allItems.filter((i) => !i.isMastered).length;
+  const masteredCount = allItems.filter((i) => i.isMastered).length;
 
   // =========================================================================
   // VIEW 2: OPEN 2-PAGE PURE WHITE BOOK FOR 1 SELECTED MISTAKE
@@ -659,7 +668,7 @@ export default function MistakeNotebookSM2View({
                   >
                     {Object.entries(COGNITIVE_TAG_META).map(([key, meta]) => (
                       <option key={key} value={key}>
-                        {meta.label}
+                        {key === 'CARELESS' && carelessLabel(activeBookItem._subjectName) === 'Bất cẩn' ? 'Bất cẩn / Sơ suất khi làm bài' : meta.label}
                       </option>
                     ))}
                   </select>
@@ -683,52 +692,20 @@ export default function MistakeNotebookSM2View({
               />
             </div>
 
-            {/* 2. PHẦN CHÍNH: CÔNG THỨC & KIẾN THỨC ÁP DỤNG (CÓ THỂ SỬA TAY) */}
+            {/* 2. PHẦN CHÍNH: CÔNG THỨC & KIẾN THỨC ÁP DỤNG (CHỈ ĐỌC) */}
             <div className="flex-1 flex flex-col min-h-[340px] space-y-2">
               <div className="flex items-center justify-between gap-2 shrink-0">
                 <div className="text-xs font-black uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>2. Công thức &amp; Kiến thức áp dụng cho dạng này</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsEditingFormula((v) => !v)}
-                  className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1 cursor-pointer"
-                >
-                  {isEditingFormula ? (
-                    <>
-                      <Eye className="w-3 h-3" /> Xem hiển thị
-                    </>
-                  ) : (
-                    <>
-                      <Edit3 className="w-3 h-3" /> Chỉnh sửa tay
-                    </>
-                  )}
-                </button>
               </div>
 
-              {isEditingFormula ? (
-                <textarea
-                  value={editFormula}
-                  onChange={(e) => setEditFormula(e.target.value)}
-                  placeholder="Nhập hoặc chỉnh sửa công thức áp dụng theo cách hiểu của bạn (hỗ trợ LaTeX $...$)..."
-                  className="flex-1 min-h-[310px] w-full p-4 rounded-2xl border border-emerald-300 bg-white text-xs sm:text-sm font-mono text-slate-800 leading-relaxed outline-none focus:border-emerald-500 resize-y"
-                />
-              ) : (
-                <div
-                  onClick={() => setIsEditingFormula(true)}
-                  title="Nhấn để chỉnh sửa tay công thức"
-                  className="flex-1 min-h-[310px] p-4 rounded-2xl border border-slate-200 bg-slate-50/30 hover:border-emerald-300 text-sm text-slate-800 leading-relaxed overflow-y-auto cursor-text"
-                >
-                  {editFormula ? (
-                    <MathText text={editFormula} />
-                  ) : (
-                    <span className="text-slate-400 italic">
-                      Nhấn vào đây hoặc bấm "Chỉnh sửa tay" để tự ghi công thức trọng tâm cho dạng bài này...
-                    </span>
-                  )}
-                </div>
-              )}
+              <div className="flex-1 min-h-[310px] p-4 rounded-2xl border border-slate-200 bg-slate-50/30 text-sm text-slate-800 leading-relaxed overflow-y-auto">
+                {editFormula ? <MathText text={editFormula} /> : (
+                  <span className="text-slate-400 italic">Chưa có công thức và kiến thức cho dạng bài này.</span>
+                )}
+              </div>
             </div>
 
             {/* 3. GHI CHÚ CÁ NHÂN (CÓ THỂ THU GỌN / MỞ RỘNG ĐỂ DÀNH KHÔNG GIAN CHO KIẾN THỨC) */}
@@ -859,14 +836,14 @@ export default function MistakeNotebookSM2View({
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200 text-xs font-bold">
           {[
-            { id: 'ALL', label: `Tất cả (${enrichedItems.length})` },
+            { id: 'ALL', label: `Tất cả (${allItems.length})` },
             { id: 'UNMASTERED', label: `Cần ôn (${unmasteredCount})` },
             { id: 'MASTERED', label: `Đã thuộc (${masteredCount})` }
           ].map((f) => (
             <button
               key={f.id}
               type="button"
-              onClick={() => setMasteryFilter(f.id)}
+              onClick={() => changeFilter(setMasteryFilter, f.id)}
               className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
                 masteryFilter === f.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
@@ -881,12 +858,13 @@ export default function MistakeNotebookSM2View({
             { id: 'ALL', label: 'Mọi nguyên nhân' },
             { id: 'MISSING_CONCEPT', label: 'Chưa vững lý thuyết' },
             { id: 'MISREAD_QUESTION', label: 'Đọc sót đề' },
-            { id: 'CARELESS', label: 'Tính ẩu' }
+            { id: 'CARELESS_GENERAL', label: 'Bất cẩn' },
+            { id: 'CARELESS_CALCULATION', label: 'Tính ẩu' }
           ].map((t) => (
             <button
               key={t.id}
               type="button"
-              onClick={() => setTagFilter(t.id)}
+              onClick={() => changeFilter(setTagFilter, t.id)}
               className={`px-2.5 py-1.5 rounded-lg border font-bold cursor-pointer ${
                 tagFilter === t.id
                   ? 'bg-rose-600 text-white border-rose-600'
@@ -908,21 +886,30 @@ export default function MistakeNotebookSM2View({
       ) : enrichedItems.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-12 text-center space-y-2">
           <BookOpen className="w-9 h-9 text-slate-300 mx-auto" />
-          <h3 className="text-base font-black text-slate-800">Chưa có câu làm sai nào trong sổ tay</h3>
+          <h3 className="text-base font-black text-slate-800">{allItems.length ? 'Không có câu sai phù hợp bộ lọc' : 'Chưa có câu làm sai nào trong sổ tay'}</h3>
           <p className="text-xs text-slate-500 max-w-md mx-auto">
-            Các câu bạn làm sai trong quá trình học P-L-A-R sẽ tự động được lưu tại đây kèm thứ tự Chặng, Chương, Bài và Dạng bài.
+            {allItems.length ? 'Hãy chọn bộ lọc khác để xem các câu trong sổ tay.' : 'Các câu bạn làm sai trong quá trình học P-L-A-R sẽ tự động được lưu tại đây kèm thứ tự Chặng, Chương, Bài và Dạng bài.'}
           </p>
         </div>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-6">
           {subjectGroups.map((group) => {
             const visibleCount = visibleBySubject[group.key] || NOTEBOOK_BATCH_SIZE;
             return (
-            <section key={group.key} aria-label={`Sổ tay môn ${group.subject}`} className="space-y-3">
-              <h3 className="text-sm font-extrabold text-slate-900">{group.subject} <span className="text-xs font-medium text-slate-500">({group.items.length} câu)</span></h3>
+            <section key={group.key} aria-label={`Sổ tay môn ${group.subject}`} className="space-y-3.5">
+              <div className="inline-flex items-center gap-3 pb-2.5 border-b-2 border-slate-200/90 max-w-full">
+                <span aria-hidden="true" className={`w-1.5 h-7 rounded-full ${subjectAccentBar(group.subject)} shrink-0`} />
+                <h3 className="text-2xl sm:text-[26px] font-black text-slate-900 tracking-tight leading-tight">
+                  {group.subject}
+                </h3>
+                <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold tabular-nums shrink-0">
+                  {group.items.length} câu
+                </span>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {group.items.slice(0, visibleCount).map((item, idx) => {
-            const tagMeta = COGNITIVE_TAG_META[item.cognitiveErrorTag] || COGNITIVE_TAG_META.MISSING_CONCEPT;
+            const tag = mistakeTag(item);
+            const tagMeta = COGNITIVE_TAG_META[tag];
             return (
               <button
                 key={item.id || idx}
@@ -953,7 +940,7 @@ export default function MistakeNotebookSM2View({
                       </span>
                     </div>
                     <span className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${tagMeta.cls}`}>
-                      {tagMeta.shortLabel}
+                      {tag === 'CARELESS' ? carelessLabel(item._subjectName) : tagMeta.shortLabel}
                     </span>
                   </div>
 
@@ -993,12 +980,12 @@ export default function MistakeNotebookSM2View({
             );
           })}
               </div>
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <span aria-live="polite" className="text-xs text-slate-500">Đang hiện {Math.min(visibleCount, group.items.length)}/{group.items.length} câu</span>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <span aria-live="polite" className="text-xs font-medium text-slate-500">Đang hiện {Math.min(visibleCount, group.items.length)}/{group.items.length} câu</span>
                 {visibleCount < group.items.length && (
                   <button type="button"
                     onClick={() => setVisibleBySubject((counts) => ({ ...counts, [group.key]: visibleCount + NOTEBOOK_BATCH_SIZE }))}
-                    className="rounded-xl border border-blue-200 bg-white px-4 py-2 text-xs font-bold text-blue-600 hover:bg-blue-50 cursor-pointer"
+                    className="rounded-xl border border-blue-200 bg-white px-4 py-2 text-xs font-extrabold text-blue-700 hover:bg-blue-50 shadow-2xs transition-colors cursor-pointer"
                     aria-label={`Xem thêm câu sai môn ${group.subject}`}>
                     Xem thêm ({Math.min(NOTEBOOK_BATCH_SIZE, group.items.length - visibleCount)} câu)
                   </button>

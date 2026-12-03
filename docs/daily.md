@@ -4089,3 +4089,36 @@ Resolved the active frontend UPDATE.md conflict with upstream develop 47b7d27. P
 - Show six questions per subject initially, append six per click, and hide Show more after the final batch. Skill-review groups also expand six at a time. Reset limits on filter changes and refresh.
 - Follow all notebook API pages beyond the former 50-item limit. Hydrate question details in batches of ten instead of truncating at 40. Incomplete notebook loads report an error.
 - Validation: 3 focused Node tests passed (subject grouping, 113 entries across three pages, incomplete-page failure); production build passed; targeted Oxlint reports no errors and five existing React warnings. Existing build bundle-size/JSXGraph eval warnings remain. Live browser/API acceptance has not been performed.
+
+
+## [03/12/2026] - Local notebook filters and subject-aware labels
+
+- Load all notebook pages without cause/mastery API filters. Filter the complete enriched dataset locally; changing filters no longer reloads notebook, roadmap, daily-review or question-detail APIs. Refresh, saves, review completion and existing sync events still reload data.
+- Keep full-dataset summary counts and six-item display limits reset on filter changes. Filter skill-review entries consistently; show a dedicated empty-filter message.
+- Display CARELESS as a general carelessness label for History/Geography and retain the calculation-oriented label for other subjects. The detail selector uses the same subject distinction; backend tag values and defaults are unchanged.
+- Validation: five focused Node tests passed; production build passed. Targeted Oxlint has no errors and five existing React warnings. Existing bundle-size and JSXGraph eval warnings remain. Live browser/network acceptance has not been performed.
+
+
+## [03/12/2026] - Separate carelessness filter buttons
+
+- Split the combined CARELESS filter into two local choices: general carelessness for History/Geography and calculation carelessness for other subjects. Both operate on the original CARELESS records, combined with mastery filtering, without API requests or backend tag changes.
+- Validation: six focused Node tests and production build passed; utility/test Oxlint passed. Existing build bundle-size and JSXGraph eval warnings remain; browser acceptance pending.
+
+
+## [03/12/2026] - Align notebook filters with displayed cause
+
+- Fixed a mismatch: missing cause values appeared as missing-concept cards but were excluded by the missing-concept filter. A shared mistakeTag resolver now drives local filtering, card labels and the detail selector. It trims/normalizes known tags and preserves the existing missing-concept display fallback for missing or unknown values without modifying stored data.
+- Validation: seven focused tests passed, including null/blank/unknown cause regression coverage; production build and utility/test lint passed. Existing build warnings remain. Live browser acceptance pending.
+
+## [03/12/2026] - Tinh gọn tiêu đề nhóm môn học trong Sổ tay lỗi sai Học sinh (`MistakeNotebookSM2View.jsx`)
+
+- Nâng cấp tiêu đề từng nhóm môn học trong `src/components/dashboard/MistakeNotebookSM2View.jsx` theo phong cách **gọn, ngắn vừa chữ, tự nhiên (không đóng khung dài tràn ngang, không hộp icon/glow cầu kỳ)**:
+  - Sử dụng bố cục `inline-flex` ôm gọn nội dung với vạch nhấn đứng `w-1.5 h-7` theo màu môn (`subjectAccentBar`), **tiêu đề môn học cỡ lớn nổi bật (`text-2xl sm:text-[26px] font-black text-slate-900`)**, nhãn đếm `X câu` (`text-sm`) xám trung tính gọn ngay bên cạnh và gạch chân `border-b-2 border-slate-200/90`.
+  - Giữ nguyên `aria-label`, logic lọc/gom nhóm và phân trang từng 6 câu.
+- **Kiểm thử**: `npx oxlint src/components/dashboard/MistakeNotebookSM2View.jsx` (0 lỗi, giữ nguyên 5 cảnh báo cũ), `node --test tests/mistakeNotebook.test.js` (**7/7 tests đạt**), `npm run build` thành công trong `2.51s` (0 lỗi). Không sửa Backend.
+
+
+## [03/12/2026] - Read-only student formula section
+
+- Removed the manual formula edit button, click-to-edit action and formula textarea from the student notebook. Formula content now comes from skill materials/cache; legacy local formula overrides are no longer displayed. Saving a notebook page no longer writes a formula override; personal notes and cause details remain editable.
+- Validation: production build and seven notebook utility tests passed. Component lint has no errors and five existing React warnings; existing build warnings remain. Browser acceptance pending.
