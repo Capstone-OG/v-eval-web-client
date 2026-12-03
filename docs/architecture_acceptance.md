@@ -4077,3 +4077,8 @@ Resolved the active frontend UPDATE.md conflict with upstream develop 47b7d27. P
 Merged develop b746248 while retaining local documentation history and upstream frontend changes. All four conflicted documentation files are resolved. No backend or lowercase-client changes were made. AdaptiveQuizModal summary memoization was moved before its closed-modal return so hook ordering is stable across renders.
 
 Production build passed with Vite native config loading. All 167 Node tests passed under isolated test processes. Lint passed with existing warnings; build reports dependency eval and large-bundle warnings. Browser and live API checks remain pending.
+
+
+## [03/12/2026] - Compact weekly timetable cards
+
+SessionTile no longer renders the micro-group name or its unassigned fallback. Schedule data, session selection and the detail dialog remain unchanged. Production build and component Oxlint passed. Existing bundle-size and JSXGraph eval warnings remain. Browser appearance has not been verified.

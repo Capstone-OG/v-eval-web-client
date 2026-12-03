@@ -1758,3 +1758,12 @@ Architecture: retain the auto-merged client application and both branches' docum
 | Quiz hook order | Fixed | Unconditional summary hook; lint passes |
 | Validation | Passed with warnings | Production build; 167 Node tests; existing lint/build warnings remain |
 | Browser and live API | Pending | Not exercised during merge resolution |
+
+
+## [03/12/2026] - Weekly timetable cards
+
+SessionTile displays session, room, teacher, class, time and status without a group row. Schedule data and the detail dialog remain unchanged.
+
+| Item | Status | Progress |
+| --- | --- | --- |
+| Remove group row from timetable cards | Complete | Component updated; production build and Oxlint passed |

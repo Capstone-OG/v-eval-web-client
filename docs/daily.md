@@ -4075,3 +4075,9 @@ Resolved the active frontend UPDATE.md conflict with upstream develop 47b7d27. P
 - Resolved four documentation conflicts by preserving both sides' history; UPDATE retains only today's upstream entry and this merge result.
 - Integrated pending develop b746248 into the local branch. Moved AdaptiveQuizModal's summary useMemo before the closed-modal early return to preserve hook order.
 - Validation: production build with --configLoader native passed; 167 Node tests passed with per-file process isolation; lint passed with existing warnings. Build retains dependency eval and bundle-size warnings. Live browser/API acceptance remains pending.
+
+
+## [03/12/2026] - Compact timetable cards
+
+- Removed the group row and unassigned-group fallback from WeeklyScheduleCalendar session cards. Session data and detail actions remain unchanged.
+- Production build and component Oxlint passed; existing bundle-size and JSXGraph eval warnings remain.
