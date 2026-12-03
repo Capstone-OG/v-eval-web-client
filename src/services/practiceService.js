@@ -1248,6 +1248,11 @@ export const practiceService = {
   // Core Flow 1: Khảo Thí & Chẩn Đoán Ban Đầu (IRT 2PL) & Lịch Sử Làm Bài
   // =========================================================================
 
+  /**
+   * Nộp bài thi chẩn đoán để Practice Service chấm bằng đáp án máy chủ, lưu bài nộp
+   * và trả kết quả điểm, kỹ năng yếu, IRT/BKT, phân lớp cùng chi tiết từng câu.
+   * @param {Object} submission - { examId, studentId, startedAt, answers: [{ questionId, selectedOption, timeSpentSeconds }] }
+   */
   async submitDiagnosticTest(submission) {
     return (await apiClient.post('/api/practice/diagnostic-submissions', submission)).data;
   },

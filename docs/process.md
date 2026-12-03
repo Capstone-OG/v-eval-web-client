@@ -388,7 +388,7 @@
 | 15 | **Tích Hợp System-Repo & Runner** | `docker-compose.yml`, `run_local.bat` | 🟢 Hoàn thành | 100% | Đồng bộ khởi chạy local cổng 5173 và Docker compose |
 | 16 | **Kết Nối Real API Gateway YARP** | `src/services/` | 🟢 Hoàn thành | 100% | Hoàn thành `apiClient.js`, `authService.js`, `contentService.js`, `practiceService.js` |
 | 17 | **Móc Nối Đầy Đủ 14+ API AI Engine** | `src/services/aiService.js` | 🟢 Hoàn thành | 100% | Tích hợp OCR đề thi, nạp SGK 250MB, sinh đề AI Bloom, chẩn đoán IRT/BKT, SSE Streaming |
-| 18 | **Trang Khảo Sát 30 Câu Thật Với AI** | `src/components/diagnostic/DiagnosticAssessmentPage.jsx` | 🟢 Hoàn thành | 100% | Trang làm bài 30 câu fetch từ AI Engine/Content Service, đồng hồ, điều hướng, Radar Chart, AI Tutor Drawer |
+| 18 | **Flow 1: Thi Chẩn Đoán, Chấm Điểm & Trả Kết Quả** | `src/components/diagnostic/DiagnosticAssessmentPage.jsx`, `src/services/contentService.js`, `src/services/practiceService.js` | 🟡 Đã đấu nối, chờ kiểm thử submit có tài khoản | 90% | Lấy đề chính thức qua `GET /api/content/diagnostic-test`; gửi `examId`, `studentId`, đáp án và thời gian lên `POST /api/v1/practice/diagnostic-submissions`. UI hiển thị điểm, đáp án, IRT/BKT, radar và phân lớp từ phản hồi máy chủ; chưa chạy POST E2E vì endpoint lưu bài và có thể ghi danh lớp thật. |
 | 19 | **Động Cơ Render Toán Học KaTeX** | `src/components/common/MathText.jsx` | 🟢 Hoàn thành | 100% | Phân tích và render công thức LaTeX, phân số, số mũ, căn thức, khoảng vô cực cho câu hỏi, đáp án, gia sư AI |
 | 20 | **Luồng Đăng Nhập, Đăng Ký & Kích Hoạt OTP Thực Tế** | `src/components/auth/WebLoginPage.jsx`, `src/services/authService.js`, `src/App.jsx` | 🟢 Hoàn thành | 100% | Móc nối trực tiếp Identity Service qua Gateway: Đăng nhập JWT/Refresh Token, Đăng ký học sinh chuẩn FluentValidation, Xác thực OTP 6 số kích hoạt tài khoản, Quên/Đặt lại mật khẩu, Header xác thực trang chủ |
 | 21 | **Móc Nối Lộ Trình Học Cá Nhân Hóa Dashboard** | `src/components/dashboard/MilestoneCard.jsx` | 🟢 Hoàn thành | 100% | Gọi `practiceService.getMyRoadmap()`, hiển thị chặng học thực tế từ PostgreSQL, tự động điều hướng sang Khảo sát 30 câu khi chưa có lộ trình |
@@ -536,6 +536,31 @@
 | 158 | **Bảo Toàn Dấu `$` Đóng Trước Dấu Phẩy, Tự Động Đóng Công Thức Trước Tiếng Việt & Thiết Kế 2 Chế Độ Bóc Tách Chuyên Biệt** | `src/components/common/MathText.jsx`, `src/components/curriculum/CurriculumExplorerView.jsx` | 🟢 Hoàn thành | 100% | Loại bỏ regex `\$,` bảo vệ dấu `$` đóng của danh sách công thức hóa học; tự động đóng `$` trước từ tiếng Việt; thiết kế rõ ràng 2 chế độ `EXAM_PATTERNS` vs `THEORY_EXTENDED`; modal widescreen 1650px; `npm run build` hoàn thành trong 6.67s |
 | 159 | **Cơ Chế `wrapUntouchedMath` Chống Lồng Dấu `$`, Toán Tử `\Rightarrow` KaTeX & Chuẩn Hóa Số Thập Phân** | `src/components/common/MathText.jsx` | 🟢 Hoàn thành | 100% | Bổ sung hàm `wrapUntouchedMath` bọc an toàn từng phân đoạn phi-math, triệt tiêu hoàn toàn lỗi lồng dấu `$` bên trong ngoặc đơn như `$(C_{17}H_{35}COO)_3C_3H_5$`; thêm toán tử `\Rightarrow` vào `opPattern` liên kết biểu thức suy luận; tự động dọn khoảng trắng số thập phân `9, 18` -> `9,18`; `npm run build` hoàn thành trong 2.37s |
 
+
+
+## [17/11/2026] - Luồng OTP đăng ký
+
+| Hạng mục | Trạng thái | Ghi chú |
+| --- | --- | --- |
+| Đóng modal sau OTP thành công | Hoàn tất | Chuyển giao diện về chế độ đăng nhập trong `WebLoginPage`. |
+
+## [19/11/2026] - Forgot password email validation
+
+| Hạng mục | Trạng thái | Ghi chú |
+| --- | --- | --- |
+| Validate email trước khi gửi OTP | Hoàn tất | Chặn email rỗng/sai định dạng; hiển thị lỗi email không tồn tại. |
+
+### [21/11/2026] - Legacy frontend documentation conflict resolution
+Preserved upstream and stashed documentation and removed conflict markers. No application code changes; existing staged source and untracked files were preserved. Validation: documentation conflict-marker scan.
+
+
+## [23/11/2026] - Checkpoint status
+
+| Component | Status | Detail |
+| --- | --- | --- |
+| Existing local implementation | Saved for review | Checkpoint existing diagnostic API integration, content/practice service changes and account settings files. |
+| Verification | Recorded | Build attempted: blocked by unresolved installed jsxgraph dependency. No dependency or application changes made for this checkpoint. |
+| Next remote integration | Pending | User will pull after this local checkpoint. |
 
 ### [12/11/2026] - Merge develop into diagnostic frontend branch
 
@@ -1557,6 +1582,27 @@ All roles require full name, login email, contact phone and initial password. Sh
 | **Gom Nhóm Chuẩn Xác Theo Focus Skill (Fix Lệch Chuyên Đề)** | `ClassMicroGroupsModal.jsx`, `practiceService.js`, `tests/classMicroGroups.test.js` | 🟢 Hoàn thành | Thuật toán `partitionStudentsForFocusSkill` tự động gom nhóm học sinh bám sát 100% chuyên đề Hóa học khi mở từ cảnh báo; đặt tên nhóm, thẻ chuyên đề và phiếu bài tập 5 câu trúng đích; tự động tái xếp nhóm khi chọn quy mô 3, 4, 5 bạn/bàn; 32/32 tests passed 100%. |
 | **Lọc Chuẩn Xác Đối Tượng Bồi Dưỡng Chuyên Đề & Đồng Bộ Thống Kê** | `ClassMicroGroupsModal.jsx`, `TeacherDashboardView.jsx`, `tests/classMicroGroups.test.js` | 🟢 Hoàn thành | Lọc chuẩn xác theo `targetStudentIds` / học sinh < 50%, xếp đúng 1 bàn học vi mô (4 bạn) chuyên đề Hóa học thay vì gom cả lớp 7 em; chuyển đổi phạm vi `Chỉ học sinh chưa đạt` vs `Cả lớp`; đồng bộ con số thống kê tiêu đề 57% (4 học sinh); 33/33 tests passed 100%. |
 
+## [24/11/2026] - Student offline timetable architecture and progress
+
+The student timetable API supplies enrollments, sessions and attendance. A student-specific projection overlays existing saved teacher plans and filters remedial schedules by enrollment and explicit membership. Weekly calendar and native dialog render this projection; no curriculum content is generated as an offline assignment.
+
+| Component | Status | Detail |
+| --- | --- | --- |
+| Weekly timetable and mobile cards | Implemented | Six slots, week navigation, filters, empty/error states and session dialog. |
+| Teacher-plan presentation | Implemented locally | Uses saved topics, student-specific group, worksheet and preparation note. |
+| Membership isolation | Tested | Excludes other students and unenrolled classes from local remedial sessions. |
+| Teacher names and cross-device plans | Pending backend support | API does not provide teacher names; existing plans remain browser-local. |
+| Verification | Partial | 9 targeted tests pass; lint zero errors, one warning; build blocked by local dependencies; browser verification pending. |
+
+## [26/11/2026] Merge architecture and implementation
+
+Diagnostic submission and recovery use the upstream server-validated flow; account settings confirm persisted profile data. Timetable mapping retains teacher names. Independent local calendar edits remain in the working tree.
+
+| Component | Status | Evidence / remaining work |
+| --- | --- | --- |
+| Pending develop merge ed26426 | Complete | Eight conflicted files resolved; local history retained in documentation |
+| Build and unit tests | Passed | Native config production build; 81/81 Node tests |
+| Browser and live API acceptance | Pending | Not exercised in this task |
 
 ## [23/11/2026] - Frontend integration progress
 
@@ -1701,4 +1747,122 @@ Reminder messages in StudentEarlyWarningsCard come from getMyAlerts; repeated da
 | [01/12/2026] Đồng Bộ Dữ Liệu Thật Tổng Quan Học Sinh, Mục Tiêu Lộ Trình & Tinh Gọn UI Học Viên | `useStudentActivation.js`, `DiagnosticOnboardingCard.jsx`, `ConnectedRoadmapPage.jsx`, `AccountSettingsPage.jsx`, `PlarNodeStudioPanel.jsx`, `StudentFoundationKnowledgeView.jsx`, `StudentBookmarkDrawer.jsx`, `StudentHistoryPage.jsx`, `Sidebar.jsx`, `studentScore.js`, `examCountdown.js`, `App.jsx`, `HeroBanner.jsx`, `AccountNavbar.jsx` | 🟢 Hoàn thành (100%) | Xác thực trạng thái mở lộ trình thật từ `getMyRoadmap` + `getStudentTuitionStatus`, bỏ nút `"Hỏi gia sư AI"` trên `HeroBanner`, thu gọn FAB `"Hỏi Gia sư AI"` thành tab bookmark mép phải trong `StudentBookmarkDrawer.jsx`, đặt tab mặc định Lộ trình cá nhân hóa là `Ưu tiên` (`WEAK`), bỏ nhãn dư trên `PlarNodeStudioPanel.jsx` & bỏ phần tiêu đề `"Kiến Thức Nền Chuẩn SGK (GDPT 2018)"` ở `StudentFoundationKnowledgeView.jsx` chỉ giữ bộ lọc, sửa `App.jsx` (`SUB_TAB_TITLES`) & `AccountNavbar.jsx` hiển thị đúng tên/icon các trang con của lộ trình học thay vì `"Tổng quan"`, gỡ tab `"Sổ tay lỗi sai"` trùng trong `StudentHistoryPage.jsx`, đồng bộ `targetScore` thật từ `getStudentProfile` trên header Lộ trình & P-L-A-R + cập nhật `tokenStorage`, sửa `firstActiveNode` bỏ qua node `MASTERED`, đồng bộ điểm + mục tiêu + ngày thi thật từ DB; `133/133` tests & `vite build` (1.59s) pass |
 | [02/12/2026] Gỡ Mục "Gia Sư AI" Trùng Ở Sidebar Trái, Sửa Tràn Sổ Tay SM-2, Tách Khối Thời Khóa Biểu & Chuẩn Hóa P-L-A-R | `Sidebar.jsx`, `MistakeNotebookSM2View.jsx`, `PlarNodeStudioPanel.jsx`, `WeeklyScheduleCalendar.jsx`, `weeklySchedule.js`, `App.jsx` | 🟢 Hoàn thành (100%) | Xóa mục `"Gia sư AI"` khỏi Sidebar trái; tinh gọn `MistakeNotebookSM2View.jsx` & sửa tràn 2 cột; chuẩn hóa `PlarNodeStudioPanel.jsx` (đáp án đúng/sai & lời giải ngay trên từng câu ở 3 pha, bỏ pill & mô tả dư ở pha Learn, đổi nút `"Báo lỗi & Đổi câu"` thành `"Báo lỗi"`, bỏ `Câu #...` ở pha Apply, bỏ mã `L1..L6` giữ nhãn Bloom thuần Việt và rút gọn hướng dẫn Apply còn điều kiện đạt `85%`); nâng viền & tách khối Thời khóa biểu; `133/133` tests & `vite build` (1.65s) pass |
 | [02/12/2026] Landing Page Modularization (`origin/develop`) | `PublicLandingPage.jsx`, `sections/`, `landingData.js`, `WaveDivider.jsx`, `src/assets/*.webp` | 🟢 Hoàn thành (100%) | Tách `PublicLandingPage.jsx` thành 8 section (`HeroSection`, `ContrastSection`, `MethodBentoSection`, `JourneySection`, `AudienceStageSection`, `TestimonialsSection`, `PhilosophySection`, `ClosingCtaSection`) kèm 3 ảnh `.webp`; `133/133` tests pass |
-| [03/12/2026] Chụp Ảnh Webcam Tức Thì/Theo Sự Kiện & Trích Xuất Minh Chứng Thi Thử Cho Giáo Viên | `MockAssessmentPage.jsx`, `TeacherDashboardView.jsx`, `TeacherSubmissionHistoryView.jsx`, `TeacherProctoringReviewModal.jsx`, `ProctoringSnapshotsGallery.jsx`, `proctoringEvidence.js`, `mockExamService.js`, `practiceService.js`, `tests/proctoringEvidence.test.js` | 🟢 Hoàn thành (100%) | Chụp check-in ngay khi `<video>` sẵn sàng, chụp ngay khi rời tab/thoát fullscreen & trước nộp bài, khôi phục camera khi resume; nối `teacher-submissions` & `snapshots`, thêm bộ lọc lớp + cột số ảnh, trích xuất từng ảnh/`.zip`/`biên bản PDF`; `139/139` tests & `vite build` (3.08s) pass |
+
+## [02/12/2026] Develop merge completion
+
+Architecture: retain the auto-merged client application and both branches' documentation history. Quiz summary memoization now executes before the closed-modal early return.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Four documentation conflicts | Resolved | Combined history; current-day UPDATE |
+| Quiz hook order | Fixed | Unconditional summary hook; lint passes |
+| Validation | Passed with warnings | Production build; 167 Node tests; existing lint/build warnings remain |
+| Browser and live API | Pending | Not exercised during merge resolution |
+
+
+## [03/12/2026] - Weekly timetable cards
+
+SessionTile displays session, room, teacher, class, time and status without a group row. Schedule data and the detail dialog remain unchanged.
+
+| Item | Status | Progress |
+| --- | --- | --- |
+| Remove group row from timetable cards | Complete | Component updated; production build and Oxlint passed |
+
+
+## [03/12/2026] - Notebook subject sections
+
+MistakeNotebookSM2View uses subject metadata and utility grouping, with independent six-item display limits per subject. Skill groups expand by six as well. The utility follows the existing paginated API until totalCount is reached; question hydration uses batches of ten. No backend contracts change.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Subject grouping and unknown-subject fallback | Complete | Metadata-based grouping test passed |
+| Incremental display per subject and skill groups | Implemented | Six-item increments; final button hidden; build passed |
+| Notebook records beyond 50 | Complete | 113-item paging and incomplete-page tests passed |
+| Validation | Passed with warnings | Three tests; production build; targeted lint has five existing React warnings |
+| Live browser/API acceptance | Pending | Not exercised in this session |
+
+
+## [03/12/2026] - Client-side notebook filtering
+
+Architecture: one complete notebook dataset feeds pure local mastery/cause filters and subject sections. The loading callback depends only on student identity, so filter changes do not trigger fetch effects. Existing refresh/write/sync operations retain server synchronization. CARELESS labels depend on subject metadata while saved API values remain unchanged.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Local mastery and cause filters | Complete | Combined-filter tests; full source preserved |
+| Subject-aware CARELESS label | Complete | History, Geography and other-subject tests |
+| Six-item expansion and full summary counts | Implemented | Production build passed |
+| Validation | Passed with warnings | Five focused tests; build; targeted lint has five existing warnings |
+| Browser/network acceptance | Pending | Not exercised |
+
+
+## [03/12/2026] - Separate CARELESS display filters
+
+The local filter utility partitions CARELESS by the same subject-label resolver used on question cards. These are frontend filter keys only; saved tags remain CARELESS.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Separate History/Geography and other-subject careless buttons | Complete | Subject partition and combined mastery test passed |
+| Validation | Passed | Six tests, production build, utility/test lint |
+| Browser acceptance | Pending | Not exercised |
+
+
+## [03/12/2026] - Shared notebook cause resolution
+
+Cards, detail selection and local filters use mistakeTag for consistent effective causes. This retains the established missing-concept fallback without writing a diagnosis to the backend.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Missing-concept filter matches visible cards | Complete | Null/empty/unknown/normalized tag regression test |
+| Validation | Passed | Seven focused tests; production build; utility/test lint |
+| Browser acceptance | Pending | Not exercised |
+
+## [03/12/2026] - Tinh gọn tiêu đề nhóm môn học Sổ tay lỗi sai (`MistakeNotebookSM2View.jsx`)
+
+| Hạng mục | Trạng thái | Chi tiết |
+| --- | --- | --- |
+| Tiêu đề nhóm môn học (`MistakeNotebookSM2View.jsx`) | Hoàn thành | Bố cục `inline-flex` ngắn gọn ôm vừa chữ (bỏ khung dài tràn ngang/hộp icon/glow), vạch nhấn `w-1.5 h-7` theo màu môn (`subjectAccentBar`), chữ lớn nổi bật `text-2xl sm:text-[26px] font-black`, badge `X câu` (`text-sm`) và đường gạch chân |
+| Kiểm thử | Đạt | `oxlint` 0 lỗi (5 cảnh báo sẵn có), `7/7` unit tests `mistakeNotebook.test.js` đạt, `vite build` thành công `2.51s` |
+
+## [03/12/2026] - Đồng bộ cỡ chữ mục nhóm trên Sidebar (`Sidebar.jsx`)
+
+| Hạng mục | Trạng thái | Chi tiết |
+| --- | --- | --- |
+| Cỡ chữ mục nhóm (`src/components/layout/Sidebar.jsx`) | Hoàn thành | Đồng bộ nhãn các mục nhóm mở rộng (`Kiểm tra & Thi thử`, `Lộ trình của tôi`, `SGK`, `Kho Đề Thi`) sang `text-xs sm:text-sm` khớp các mục menu khác, bổ sung phụ đề `Đầu vào, Thi thử & Quiz` cho `Kiểm tra & Thi thử` |
+| Kiểm thử | Đạt | `oxlint` 0 lỗi (8 cảnh báo sẵn có), `vite build` thành công `2.33s` |
+
+## [03/12/2026] - Gỡ bỏ thẻ chân Sidebar cho mọi vai trò (`Sidebar.jsx`)
+
+| Hạng mục | Trạng thái | Chi tiết |
+| --- | --- | --- |
+| Xóa Footer Card Sidebar (`src/components/layout/Sidebar.jsx`) | Hoàn thành | Gỡ bỏ toàn bộ thẻ chân trang màu xanh gradient (cả khi mở rộng và thu gọn) ở mọi vai trò (`student`, `parent`, `teacher`, `manager`, `director`, `admin`) và dọn sạch biến tính toán thừa |
+| Kiểm thử | Đạt | `oxlint` 0 lỗi (8 cảnh báo sẵn có), `vite build` thành công `2.35s` |
+
+
+## [03/12/2026] - Student knowledge display
+
+The student notebook renders skill-material formulas read-only. Formula editor state and local override persistence are removed from the view; personal note saving remains available.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Read-only formula and knowledge section | Complete | Edit button, editor and click handler removed; build passed |
+| Validation | Passed with existing warnings | Seven tests; build; component lint |
+| Browser acceptance | Pending | Not exercised |
+
+
+## [03/12/2026] - PLAR remedial navigation gate
+
+PlarNodeStudioPanel retains the remedial screen until explicit resume. A server-result helper requires confirmed 3/3 completion before offering resume; ordinary theory progress and later-phase tabs cannot bypass the required package. Backend scoring/contracts remain unchanged.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Hide ordinary APPLY action during rescue | Complete | Conditional actions and progress guard |
+| Lock later phase tabs | Complete | REMEDIAL_REQUIRED navigation guard |
+| Show resume after confirmed 3/3 | Complete | Passing/partial/status-only result test; build passed |
+| Browser/API acceptance | Pending | Not exercised |
+
+## [03/12/2026] - Chụp Ảnh Webcam Tức Thì/Theo Sự Kiện & Trích Xuất Minh Chứng Thi Thử Cho Giáo Viên
+
+| Hạng mục | Trạng thái | Chi tiết |
+| --- | --- | --- |
+| Chụp ảnh tức thì & khôi phục camera (`MockAssessmentPage.jsx`) | Hoàn thành (100%) | Chụp check-in ngay khi `<video>` sẵn sàng, chụp ngay khi rời tab/thoát fullscreen & trước nộp bài, khôi phục camera khi resume |
+| Xem mọi bài thi lớp phụ trách & Trích xuất minh chứng (`TeacherDashboardView.jsx`, `TeacherSubmissionHistoryView.jsx`, `TeacherProctoringReviewModal.jsx`, `ProctoringSnapshotsGallery.jsx`, `proctoringEvidence.js`) | Hoàn thành (100%) | Nối `teacher-submissions` & `snapshots`, thêm bộ lọc lớp + cột số ảnh, đồng bộ ngưỡng `>= 3`, trích xuất từng ảnh/`.zip`/`biên bản PDF` |

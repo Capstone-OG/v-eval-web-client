@@ -1940,6 +1940,47 @@
   - `src/services/aiService.js`: Kết nối AI Engine (`/api/ai-engine`) phục vụ tải lên đề thi PDF phân tích bằng Gemini OCR, theo dõi tiến trình nền và khung chat gia sư AI Socratic Tutor.
   - `src/services/index.js`: Tập hợp và tái xuất (re-export) toàn bộ dịch vụ, sẵn sàng cho các component trong UI sử dụng trực tiếp.
 
+## [22/10/2026] - Đấu Nối API Chấm Bài Thật Cho Flow 1
+
+- Tải đề chẩn đoán chính thức từ Content Service qua Gateway; kiểm tra mã đề, đủ 30 câu và mã câu hỏi GUID duy nhất.
+- Nộp lựa chọn và thời gian làm từng câu tới Practice Service; kết quả giao diện lấy từ phản hồi chấm/lưu phía máy chủ, không tự chấm hoặc dùng dữ liệu giả khi API lỗi.
+- Sửa đường dẫn lấy đề sang Gateway route `/api/content/diagnostic-test`; API trả HTTP 200 và 30 mã câu hỏi duy nhất trong kiểm tra cục bộ.
+- Chạy `npm run build` thành công; Vite còn cảnh báo bundle JavaScript lớn. Oxlint mục tiêu hoàn tất không lỗi, còn các cảnh báo có sẵn trong source.
+- Chưa gửi bài POST kiểm thử vì endpoint sẽ ghi bài thi và có thể tự động ghi danh lớp cho học sinh thật.
+
+---
+
+## [17/11/2026] - Fix đăng nhập sau khi xác thực OTP đăng ký
+
+- Khi đóng màn hình OTP sau khi xác thực tài khoản thành công (bước 4), giao diện chuyển từ chế độ đăng ký sang đăng nhập.
+- Trước đây modal chỉ đóng nên `WebLoginPage` vẫn giữ `mode = register`, khiến người dùng thấy lại form đăng ký.
+
+## [19/11/2026] - Validate email khi yêu cầu OTP quên mật khẩu
+
+- Thêm kiểm tra email rỗng, định dạng và giới hạn 150 ký tự trước khi gọi API.
+- Chuẩn hóa email trước khi gửi; hiển thị thông báo riêng khi backend trả `Auth.UserNotFound`.
+
+## Historical UPDATE content retained during conflict resolution
+
+# NHẬT KÝ CẬP NHẬT (UPDATE LOG) - WEB CLIENT
+
+## [22/10/2026] - Hộp Thoại Xác Nhận Xóa In-App, Tinh Gọn Modal Sửa Nhanh (Icon Cây Bút), Tự Động Nạp Dạng Bài Khi Mở Chương & Hệ Thống Toast Toàn Cục
+
+- **Hộp Thoại Xác Nhận Xóa In-App Hiện Đại (Zero Native Browser Confirm / Alert)**:
+  - Loại bỏ hoàn toàn hộp thoại chặn luồng `window.confirm()` của trình duyệt khi xóa Chương, Bài học hoặc Dạng bài trong [`CurriculumExplorerView.jsx`](./src/components/curriculum/CurriculumExplorerView.jsx).
+  - Triển khai modal xác nhận in-app `confirmDeleteDialog` đồng bộ ngôn ngữ thiết kế Glassmorphism, hiển thị cảnh báo đỏ (`rose-500`), icon `<AlertTriangle />`, chi tiết các nội dung con bị xóa cascade và nút "Xác Nhận Xóa" chuyên nghiệp.
+  - Trong [`CurriculumStudioEditor.jsx`](./src/components/curriculum/CurriculumStudioEditor.jsx), cơ chế xóa câu hỏi được thay thế bằng xác nhận 2 chạm (Two-Tap Confirmation) đếm ngược 3 giây an toàn.
+
+- **Tinh Gọn Modal Sửa Nhanh (Metadata-Only) & Chuyển Nút Sửa Nhanh Sang Icon Cây Bút**:
+  - Chuyển đổi nút bấm văn bản "Sửa nhanh" trên thanh công cụ thành icon button `<Pencil className="w-4 h-4" />` tinh gọn kèm tooltip "Sửa thông tin nhanh".
+  - Tái cấu trúc modal `isEditModalOpen`:
+    - Chỉ cho phép chỉnh sửa siêu dữ liệu định danh: Tên Dạng bài / Tiêu đề, Chương học trực thuộc, Khối lớp (Lớp 10, 11, 12), Mức độ nhận thức chuẩn Bloom (Nhận biết, Thông hiểu, Vận dụng, Vận dụng cao), và Trọng số năng lực (%).
+    - Loại bỏ toàn bộ 4 tab biên soạn nội dung bên trong (lý thuyết, phương pháp, video, câu hỏi mẫu) để tránh trùng lặp tính năng.
+    - Bổ sung banner điều hướng trực quan: "Cần chỉnh sửa nội dung bài học chuyên sâu? Mở Studio Biên Soạn Sư Phạm".
+
+- **Tự Động Nạp & Mở Dạng Bài Đầu Tiên Khi Chọn Chương / Bài Học**:
+  - Cập nhật `toggleChapter` và `toggleLesson` trong [`CurriculumExplorerView.jsx`](./src/components/curriculum/CurriculumExplorerView.jsx): Khi người dùng nhấp vào tiêu đề Chương hoặc Bài học, hệ thống tự động tìm và chọn dạng bài đầu tiên (`selectedPattern`), đảm bảo khung bài học bên phải luôn hiển thị nội dung tức thì.
+
 ---
 
 ### [12/10/2026] - Hoàn Thiện Tích Hợp Kết Quả Khảo Thí Chẩn Đoán Core Flow 1 & Đồng Bộ Chỉ Số Năng Lực Trực Quan
@@ -3257,6 +3298,30 @@
 - **Khắc Phục Cảnh Báo KaTeX Strict Mode Đối Với Ký Tự Tiếng Việt (`MathText.jsx`)**:
   - Bổ sung cấu hình `strict: 'ignore'` trong trình dựng `renderKatexHtml` của [`MathText.jsx`](./src/components/common/MathText.jsx), triệt tiêu hoàn toàn cảnh báo `LaTeX-incompatible input Unicode text character "Đ" used in math mode`.
 
+- **Hệ Thống Thông Báo Toàn Cục (Global Toast Notification System)**:
+  - Triển khai `ToastContext.jsx` & `GlobalToastContainer.jsx` thay thế triệt để `window.alert()`.
+  - Hỗ trợ 4 nhóm trạng thái (Success, Error, Warning, Info), thanh đếm ngược tự động dừng khi rê chuột, và cơ chế bọc tự động chặn `window.alert()` toàn hệ thống.
+
+- **Kiểm Thử Vận Hành (Build Verification)**:
+  - `npm run build` hoàn thành 100% (**0 Error, 0 Warning**, hoàn tất trong 940ms trên Vite 8 và React 19).
+
+## [22/10/2026] - Đấu Nối API Chấm Bài Thật Cho Flow 1
+
+- Flow 1 nạp đề chính thức qua `GET /api/content/diagnostic-test` và xác thực đủ 30 câu với mã câu hỏi duy nhất.
+- Bài làm được gửi tới `POST /api/v1/practice/diagnostic-submissions`; điểm số, đáp án, IRT/BKT, phân lớp và radar hiển thị từ kết quả Practice Service.
+- Gỡ bỏ chấm điểm cục bộ, đáp án mặc định và fallback tạo kết quả giả; lỗi API được báo cho người dùng.
+- Kiểm tra: `npm run build` thành công; targeted Oxlint không có lỗi nhưng còn cảnh báo hiện hữu. API GET đề qua Gateway trả 200 và 30 câu; chưa POST bài thật do có tác dụng ghi dữ liệu.
+
+
+### [21/11/2026] - Legacy frontend documentation conflict resolution
+Preserved upstream and stashed documentation and removed conflict markers. No application code changes; existing staged source and untracked files were preserved. Validation: documentation conflict-marker scan.
+
+
+## [23/11/2026] - Local checkpoint before pull
+
+- Checkpoint existing diagnostic API integration, content/practice service changes and account settings files.
+- Verification: Build attempted: blocked by unresolved installed jsxgraph dependency. No dependency or application changes made for this checkpoint.
+
 ---
 
 ## [21/10/2026] - Nền Ô Ly Vở Học Sinh 2D Phẳng Cho Hình Học Không Gian 3D, Mở Quyền Xóa Chương/Bài Học (Cascade Delete), Thêm Chương/Bài Mới & Bộ Lọc Phân Loại Tri Thức Đa Chiều
@@ -3853,3 +3918,240 @@ Resolved the active frontend UPDATE.md conflict with upstream develop 47b7d27. P
 - Added searchable/filterable student outcome breakdown table, interactive course drill-down, and Student Outcome Detail Modal in `PostExamOutcomeReportPanel.jsx`.
 - Verified 31/31 xUnit tests and 121/121 frontend unit tests with 0 build warnings/errors.
 
+- **Phân tách và trực quan hóa 2 chế độ Lộ trình học tập (`StudentCurriculumView.jsx`, `curriculumAccess.js`)**:
+  - **Lớp Học Chung (Chương trình đào tạo chuẩn)**: Cung cấp cây tri thức chuẩn hóa 5 miền ĐGNL V-ACT theo cấu trúc Chương -> Bài học -> Dạng bài (patterns).
+  - **Lộ Trình Cá Nhân Riêng (Theo kết quả khảo sát)**: Tự động phân cụm dạng bài học dựa trên kết quả thi chẩn đoán (IRT Theta & điểm 4 miền) thành 3 chặng thích ứng:
+    - *Chặng 1*: Bù lỗ hổng kiến thức & Trọng tâm bứt phá (ZPD Priority - ưu tiên cao nhất, tiềm năng hồi phục `+75 - +110` điểm).
+    - *Chặng 2*: Nâng cao năng lực vận dụng & logic ĐGNL (`+50 - +70` điểm).
+    - *Chặng 3*: Thực chiến bấm giờ & Chinh phục điểm 900+ (`+35 - +50` điểm).
+  - Tích hợp bộ chuyển tab trực quan giữa *🏫 Lớp Học Chung* và *🎯 Lộ Trình Cá Nhân Riêng*.
+- **Thiết lập Ràng buộc Học phí & Chế độ Xem Tổng Quát (Paywall & Overview Mode)**:
+  - Học sinh sau khi hoàn thành bài thi khảo sát năng lực được **xem toàn bộ khung cấu trúc tổng quát** của cả 2 lộ trình (mục tiêu đầu ra, độ khó, dạng bài cần bù điểm, thời lượng ôn tập dự kiến).
+  - **Ràng buộc vào học**: Nếu chưa đóng học phí (`!isPaid`), các bài học chi tiết, phương pháp giải từng bước, video bài giảng độc quyền và bài tập luyện tập thích ứng củng cố sẽ ở trạng thái khóa.
+  - Khi học sinh bấm "Vào học" hoặc "Luyện tập củng cố", hệ thống hiển thị `TuitionRequiredModal` nhắc nhở hoàn tất học phí, kèm nút dẫn trực tiếp sang màn hình thanh toán PayOS VietQR (`onNavigateTuition`) và nút xem trước tóm tắt tổng quát.
+- **Tích hợp liên kết sau thi & thanh toán (`DiagnosticAssessmentPage.jsx`, `TuitionPaymentView.jsx`, `App.jsx`)**:
+  - Tại màn hình kết quả sau khi thi (`stage === 'result'`), bổ sung banner thông báo và các nút hành động trực tiếp: "Xem Lộ Trình (Lớp Chung & Cá Nhân)" và "Kích Hoạt Học Phí".
+  - Trong `TuitionPaymentView.jsx`, tích hợp lưu vết trạng thái đóng tiền (`veval_tuition_paid_${studentId}`), phát sự kiện `veval:tuition-paid`, và cung cấp nút kích hoạt test nhanh phục vụ nghiệm thu.
+- **Kiểm thử & Đảm bảo chất lượng**:
+  - Viết mới test suite `tests/curriculumAccess.test.js`: kiểm thử trạng thái học phí, phân cụm 3 chặng học thích ứng và xử lý an toàn dữ liệu đầu vào rỗng.
+  - Chạy `node --test tests/*.test.js src/**/*.test.js`: toàn bộ **31/31 tests pass** 100%.
+  - Chạy `npm run lint` đạt 0 errors, `npm run build` thành công trong 1.15s.
+
+---
+
+## [13/11/2026] - Gia Cố Cơ Chế Tự Hồi Phục (Graceful Fallback) Màn Hình Lịch Sử Làm Bài
+
+- **Bảo Vệ Luồng Nạp Lịch Sử Khảo Sát Năng Lực Đầu Vào (`src/components/diagnostic/DiagnosticAssessmentPage.jsx`)**:
+  - Tái cấu trúc cơ chế nạp chi tiết các bài thi đã làm trong `Promise.all`: bọc từng lời gọi `practiceService.getDiagnosticResult` trong `try/catch` độc lập.
+  - Khi một bài thi trong lịch sử gặp lỗi hoặc là đề thi cũ không còn dữ liệu câu hỏi chi tiết từ Backend, hệ thống tự động fallback trích xuất dữ liệu tóm tắt (`theta0`, `totalScore`, `totalCorrect`, `totalQuestions`, `placementClass`, `totalTimeSpentSeconds`).
+  - Triệt tiêu 100% nguy cơ 1 bài thi cũ làm sập toàn bộ danh sách lịch sử thi của học sinh, ngăn chặn lỗi hiển thị *"Không tải được lịch sử: Đã xảy ra lỗi nội bộ trên hệ thống máy chủ Practice Service"*.
+- **Kiểm Thử & Biên Dịch**:
+  - Toàn bộ 31/31 kiểm thử đơn vị node test vượt qua 100%.
+  - Lệnh `npm run lint` và `npm run build` chạy thành công, không phát sinh bất kỳ lỗi bundle nào.
+
+---
+
+## [13/11/2026] - Tối Giản Hóa Màn Hình Tổng Quan Học Tập (Dashboard UX Clean-up) & Loại Bỏ Khối Chặng Học Giả Lập
+
+- **Loại Bỏ Khối Chặng Học & Lịch Phụ Đạo Giả Lập (`src/App.jsx`)**:
+  - Gỡ bỏ hoàn toàn cụm `MilestoneCard` ("Chặng 01 (Tổng hợp) : Luyện tập chuyên đề thích ứng...") và `LiveQnACard` ("Phòng Giải Đáp Chuyên Đề ĐGNL & Sửa Bài Socratic...").
+  - Xóa bỏ tình trạng hiển thị dữ liệu giả lập chặng học và buổi học không có thực, ngăn chặn xung đột thông tin với tính năng Lộ trình học tập (`StudentCurriculumView`) vừa xây dựng.
+- **Tinh Chỉnh HeroBanner & Bỏ Thuật Ngữ Kỹ Thuật (`src/components/dashboard/HeroBanner.jsx`)**:
+  - Tinh gọn các thông điệp truyền cảm hứng học tập: thay thế toàn bộ từ ngữ nội bộ ("ZPD", "DAG", "IRT 2PL", "Core Flow 5") bằng ngôn ngữ sư phạm dễ hiểu, tự nhiên cho học sinh và phụ huynh.
+  - Chuẩn hóa 3 nút hành động chính: *Vào học theo lộ trình* (điều hướng thẳng vào cây bài học chuẩn hoặc lộ trình thích ứng), *Đánh giá năng lực đầu vào*, *Hỏi Gia sư AI 24/7*.
+- **Chuẩn Hóa Lưới Chỉ Số Năng Lực Trọng Tâm (`src/components/dashboard/MetricsGrid.jsx`)**:
+  - Thay thế các nhãn hệ thống ("Flow 5", "Flow 2", "Flow 3", "Lộ trình DAG") bằng các chỉ số thiết thực: *Điểm năng lực ước tính (Thang 1200)*, *Kỷ luật chuyên cần*, *Tiến độ lộ trình học*, *Trọng tâm cần cải thiện*.
+- **Kiểm Thử & Biên Dịch**:
+  - Toàn bộ 31/31 unit tests đạt pass 100%.
+  - `npm run lint` đạt 0 lỗi, `npm run build` thành công trong 1.17s (giảm kích thước bundle sạch sẽ).
+
+---
+
+## [13/11/2026] - Tái Cấu Trúc Bố Cục Trang Tổng Quan Học Tập Hài Hòa & Nâng Cấp Nhận Diện Ảnh Học Sinh
+
+- **Tái Cấu Trúc Thứ Tự Thị Giác (Dashboard Layout Hierarchy Optimization - `src/App.jsx`)**:
+  - Đưa `HeroBanner` lên vị trí đầu trang làm khối chào đón và truyền cảm hứng chủ đạo, loại bỏ tình trạng hai thẻ thông báo đầu vào và liên kết phụ huynh đè lên trên lời chào.
+  - Sắp xếp lưới 4 chỉ số `MetricsGrid` ở vị trí trung tâm, giúp học sinh nắm bắt ngay 4 KPI cốt lõi (Điểm dự báo 1200, Streak chuyên cần, Tiến độ lộ trình, Trọng tâm cần ôn tập).
+  - Đặt khối hành động kép (`DiagnosticOnboardingCard` 70% + `StudentParentLinkCard` 30%) ở phần dưới trang, tạo điểm tựa thị giác vững chắc, cân đối và liền mạch trước footer thay vì để trang bị cụt đột ngột.
+- **Nâng Cấp Thẻ Ảnh Học Sinh Thực Tế (`src/components/dashboard/HeroBanner.jsx`)**:
+  - Chuyển đổi từ ảnh mẫu ghép gỗ (`students_cutout_badge.jpg`) sang ảnh chân dung học sinh THPT Việt Nam ôn tập thực tế (`vietnamese_student_real.jpg`).
+  - Thiết kế khung thẻ kính Glassmorphism bán trong suốt (`bg-white/10 backdrop-blur-md border border-white/20`) hài hòa với nền chuyển sắc xanh hoàng gia của HeroBanner.
+- **Kiểm Thử & Biên Dịch**:
+  - Toàn bộ 31/31 unit tests đạt pass 100%.
+  - `npm run lint` 0 lỗi, `npm run build` thành công trong 1.05s.
+
+---
+
+## [14/11/2026] - Bảo Vệ Tuyệt Đối Khối Hình Học 3D (`[MATH_GRAPH_3D]`), Bảng Biến Thiên (`[VARIATION_TABLE]`) & Đồ Thị 2D (`[MATH_GRAPH]`), Sửa Lỗi Tiêu Đề `**Phân tích & Lời giải:**` & Chuẩn Hóa Thẻ Chọn Chế Độ Bóc Tách AI Không Hardcode
+
+- **Chuẩn Hóa Giao Diện Thẻ Chọn Độ Sâu Bóc Tách AI (`src/components/curriculum/CurriculumExplorerView.jsx`)**:
+  - Loại bỏ hoàn toàn văn bản hardcode chuyên đề Hóa học ("Bài 1 Ester (4 dạng) & Bài 2 Lipid (3 dạng)", "quên bảo toàn O, quên tỉ lệ 1:3", "mùi thơm hoa quả, Ester của phenol...") trên cả 2 thẻ chế độ `Chuyên Dạng Đề & Bài Toán Thực Chiến` và `Chuyên Lý Thuyết Thuần & Dạng Mở Rộng`.
+  - Thay thế ký hiệu LaTeX trần `$\rightarrow$` (bị hiển thị thô trong thẻ JSX) bằng mũi tên Unicode chuẩn `→`, đồng bộ mô tả tổng quát cho mọi môn học (Toán, Lý, Hóa, Sinh, Văn, Anh...).
+
+- **Khắc Phục Lỗi `[ $MATH_GRAPH_3D$ ]` Bị Biến Thành Chuỗi KaTeX & Lỗi Dư `**` Ở `Phân tích & Lời giải:**` (`src/components/common/MathText.jsx`)**:
+  - **Giải pháp Lá Chắn Sớm (`@@mathlabblocka@@`) & Tự Chữa Lành (Auto-Heal)**:
+    + Ngay đầu hàm `normalizeMathString(text)`, tự động sửa các thẻ bị biến dạng (`[\s*\$?(\/?)\s*\$?(MATH_GRAPH_3D|MATH_GRAPH|VARIATION_TABLE|MATH_GEOMETRY_2D)\$?\s*]` -> `[$1$2]`).
+    + Trích xuất toàn bộ các khối `[MATH_GRAPH_3D]...[/MATH_GRAPH_3D]`, `[MATH_GRAPH]...[/MATH_GRAPH]`, `[VARIATION_TABLE]...[/VARIATION_TABLE]`, `[MATH_GEOMETRY_2D]...[/MATH_GEOMETRY_2D]`, `[GRAPH:...]` ra khỏi chuỗi, dọn sạch mọi dấu `$` bên trong khối, thay thế bằng placeholder chữ thường `@@mathlabblocka@@` trước mọi regex toán/hóa, và khôi phục nguyên vẹn ở cuối hàm `normalizeMathString`.
+  - **Khắc phục lỗi `Phân tích & Lời giải:**`**: Neo regex sửa nhãn `: **` vào đầu dòng/bullet `(^|[\r\n•\-]\s*)(?!\*)` và tự phục hồi chuỗi bị lồng `**Phân tích & **Lời giải:****` về `**Phân tích & Lời giải:**`.
+- **Kiểm Thử & Biên Dịch**:
+  - Chạy `npm run build` thành công 100% trong 1.41s, 0 lỗi biên dịch.
+
+---
+
+## [15/11/2026] - Tách Riêng Trang Thời Khóa Biểu & Điểm Danh (`StudentScheduleView` - `schedule`) Khỏi Trang Lớp Học & Live Q&A (`LiveClassQnAView` - `live`), Loại Bỏ 100% Mock Data & Hardcode Và Hiển Thị Đầy Đủ `radarChart` + `skillPriors` Trong Lịch Sử Bài Làm
+
+- **Tách Biệt Rạch Ròi Trang "Thời Khóa Biểu & Điểm Danh" (`schedule`) Và Trang "Lớp Học & Live Q&A" (`live`) ([`Sidebar.jsx`](./src/components/layout/Sidebar.jsx), [`App.jsx`](./src/App.jsx), [`StudentScheduleView.jsx`](./src/components/dashboard/StudentScheduleView.jsx), [`LiveClassQnAView.jsx`](./src/components/dashboard/LiveClassQnAView.jsx), [`practiceService.js`](./src/services/practiceService.js))**:
+  - Bổ sung mục menu độc lập **`id: 'schedule'` ("Thời khóa biểu & Điểm danh")** trong nhóm *Không Gian Học Viên* của `Sidebar.jsx` và `App.jsx`, tách biệt hoàn toàn với mục **`id: 'live'` ("Lớp học & Live Q&A")** trong nhóm *Luyện Tập & Gia Sư AI*.
+  - **`StudentScheduleView.jsx` (`activeTab === 'schedule'`)**: Chuyên biệt 100% cho tra cứu Thời khóa biểu theo Học kỳ (`AcademicTerms`) & Khóa học (`Courses`), Khung lịch định kỳ tuần (`ClassSchedules`), danh sách Buổi học (`ClassSessions` kèm nhãn Giảng viên dạy thay & Buổi học bù) và thống kê Điểm danh chuyên cần cá nhân thực tế (`PRESENT`, `LATE`, `EXCUSED`, `ABSENT`, `UNRECORDED`).
+  - **`LiveClassQnAView.jsx` (`activeTab === 'live'`)**: Không gian chuyên biệt cho Lớp học phần đang tham gia, Nhóm vi mô tại bàn, lịch Phụ đạo trực tuyến (`LiveQnACard`), danh sách Giảng viên hỗ trợ từ `userService` và kết nối nhanh Gia sư AI Socratic 24/7.
+  - **Loại Bỏ 100% Mock Data & Hardcode**: Xóa toàn bộ dữ liệu giả lập và giá trị gán cứng trên cả tầng Service lẫn Component; hiển thị Empty State trung thực khi dữ liệu chưa được khởi tạo từ Backend.
+
+- **Đồng Bộ & Hiển Thị Đầy Đủ `radarChart` Và `skillPriors` Khi Thi Xong Lẫn Khi Xem Lại Lịch Sử Bài Làm ([`DiagnosticAssessmentPage.jsx`](./src/components/diagnostic/DiagnosticAssessmentPage.jsx), [`SubmissionHistoryView.jsx`](./src/components/diagnostic/SubmissionHistoryView.jsx), [`practiceService.js`](./src/services/practiceService.js))**:
+  - Chuẩn hóa `normalizeRadarChart` và `normalizeSkillPriors` thuần túy từ dữ liệu API thực cho cả luồng nộp bài (`executeSubmitExam`) lẫn luồng mở lại lịch sử (`openHistoryExam`, `handleSelectSubmission`).
+  - Hiển thị đầy đủ **Biểu Đồ Radar Năng Lực (`radarChart`)** cùng **Ma Trận Tiên Nghiệm Kỹ Năng BKT `` `P(L_0)` `` & Tham Số `` `\theta_{\text{skill}}` `` (`skillPriors`)** cả ngay sau khi thi xong lẫn khi bấm vào xem lại bất kỳ bài thi nào trong Lịch sử làm bài.
+
+- **Đồng Bộ Trạng Thái Học Phí Thực Tế & Mở Khóa Khóa Học Tự Động Từ Database ([`curriculumAccess.js`](./src/components/curriculum/curriculumAccess.js), [`StudentCurriculumView.jsx`](./src/components/curriculum/StudentCurriculumView.jsx), [`paymentService.js`](./src/services/paymentService.js))**:
+  - Mở rộng `paymentService.getStudentTuitionStatus(studentId)` và `paymentService.getStudentPayments(studentId)` kết nối API Gateway (`:5212`) truy vấn trực tiếp cơ sở dữ liệu Practice Service (`:5261`).
+  - Hiện thực hóa hàm `syncTuitionStatusFromServer(studentId)` trong `curriculumAccess.js`: tự động đồng bộ trạng thái thanh toán từ PostgreSQL, ghi nhận vào `localStorage` và bắn sự kiện `veval:tuition-paid`.
+  - Trong `StudentCurriculumView.jsx`, tự động kích hoạt `syncTuitionStatusFromServer` khi mở trang, giúp học sinh đã chuyển khoản thành công vào học ngay lập tức mà không bị chặn bởi `TuitionRequiredModal`.
+
+- **Nâng Cấp Toàn Diện Phân Hệ Quản Lý Học Phí & Hóa Đơn ([`TuitionPaymentView.jsx`](./src/components/payment/TuitionPaymentView.jsx), [`App.jsx`](./src/App.jsx))**:
+  - **Khối Gói Đào Tạo Đang Kích Hoạt (Active Course Package Card)**: Hiển thị tên khóa học thực tế (`courseName`), mã khóa (`courseCode`), trạng thái `ĐANG HOẠT ĐỘNG (ACTIVE)`, thời hạn hiệu lực (từ ngày - đến ngày, số tuần học) và lớp học phần chuyên đề được xếp (`assignedClassName`).
+  - **Danh Mục 6 Phân Hệ & Quyền Lợi Đã Mở Khóa 100%**: Lộ trình cá nhân PLAR, Bài giảng & video, Kho luyện tập thích ứng ZPD, Gia sư AI Socratic 24/7, Thời khóa biểu & Điểm danh, Lớp học phần & Live Q&A.
+  - **Bảng Lịch Sử Thanh Toán & Hóa Đơn Điện Tử Thực Tế**: Hiển thị bảng giao dịch đối soát từ DB gồm Mã đơn hàng PayOS (`#orderCode`), Khóa học, Số tiền (VNĐ), Ngân hàng đối ứng (`counterAccountBankName`), Thời gian nộp, Mã giao dịch ngân hàng (`transactionRef`), Trạng thái `ĐÃ HOÀN TẤT` và nút "Xem chi tiết".
+  - **Modal Biên Lai Thu Học Phí Điện Tử & Kiểm Toán Bảo Mật**: Hiển thị chi tiết hóa đơn, người nộp, ngân hàng, mã tham chiếu ngân hàng, kiểm toán chữ ký số `HMAC-SHA512 Verified` và nút in biên lai (`window.print()`).
+
+- **Kiểm Thử & Biên Dịch**:
+  - Vượt qua 31/31 unit tests (`node --test`), `npm run build` (`vite v8.3.0`) thành công 100% với 0 lỗi.
+
+
+
+
+
+## [16/11/2026] - Synced student curriculum, payment, diagnostic, and classroom features
+
+- Integrated the incoming curriculum access and MathText updates, database-backed tuition/payment views, diagnostic result/history rendering, and Live Q&A plus schedule/attendance pages into the TNhan branch.
+- Preserved branch-specific work and fixed the missing `GUID_REGEX` declaration used by practice service normalization.
+- Kept `.env.bak` out of the merge; build and runtime behavior were not verified.
+
+- Follow-up repair: removed an incomplete duplicate trend-chart wrapper in DiagnosticAssessmentPage.jsx that caused Vite JSX parse errors. Vite production build now succeeds (existing bundle-size and dependency eval warnings only).
+
+- API-only result handling: stopped supplying an 80% benchmark or default prior values when the API omits them; the benchmark series and mastery values now appear only when the response includes those values. Also removed two unresolved runtime references in the diagnostic report.
+
+---
+
+## [18/11/2026] - Thu Gọn Thanh Mục Lục Cấu Trúc SGK, Thu Nhỏ Ô Lý Thuyết Còn 3/5, Tích Hợp Phân Hệ Xem Câu Hỏi & Bài Tập SGK Trực Tiếp Và Đồng Bộ Câu Hỏi Theo `sourceId` CSDL Supabase Giữa Trang Xem & Trang Nạp
+
+- **Thu Gọn Thanh Mục Lục Cấu Trúc SGK Linh Hoạt Tương Tự Sidebar ([`TextbookStandardView.jsx`](../src/components/curriculum/TextbookStandardView.jsx))**:
+  - Tích hợp trạng thái `isTocCollapsed`: Cho phép người dùng bấm nút thu gọn (`ChevronLeft`) trên header cây mục lục bên trái.
+  - Khi thu gọn: Cột mục lục co lại thành dải thanh dọc tinh tế (`lg:col-span-1`) hiển thị nút mở rộng (`ChevronRight`) và tiêu đề xoay dọc `Mục Lục SGK ({count} Chương)`, đồng thời giải phóng toàn bộ không gian ngang cho cột nội dung bên phải mở rộng lên `lg:col-span-11`.
+  - Khi mở rộng: Cột mục lục khôi phục kích thước `lg:col-span-4`, cột nội dung chiếm `lg:col-span-8`.
+  - Trên header bài học cột phải: Tích hợp nút shortcut `[Mục lục]` với icon `ChevronRight` giúp người dùng mở lại nhanh cây mục lục bất kỳ lúc nào mà không cần kéo chuột sang mép trái màn hình.
+  - Tự động đồng bộ số trang OCR hiển thị song song: Khi thanh mục lục hoặc thanh sidebar thu gọn (`isSidebarCollapsed || isTocCollapsed`), bộ trích xuất OCR tự động chuyển sang chế độ hiển thị 2 trang song song (`pageSize = 2`), tận dụng triệt để màn hình widescreen.
+
+- **Thu Nhỏ Kích Thước Ô View Lý Thuyết Còn 3/5 Tỉ Lệ Chuẩn ([`TextbookStandardView.jsx`](../src/components/curriculum/TextbookStandardView.jsx))**:
+  - Cắt giảm chiều cao tối thiểu và tối đa của ô hiển thị lý thuyết chuẩn từ `min-h-[920px] max-h-[140vh]` xuống còn `min-h-[380px] max-h-[550px] overflow-y-auto` (khoảng 3/5 so với kích thước cũ ~550px, làm tròn xuống số chẵn), đảm bảo nội dung lý thuyết gọn gàng, thanh thoát và cuộn mượt mà.
+  - Ở chế độ chỉnh sửa trực tiếp lý thuyết (`isEditingTheory`): Điều chỉnh ô nhập liệu `textarea` từ `rows={16}` xuống `rows={10}` tương ứng với tỉ lệ 3/5.
+
+- **Bổ Sung Phân Hệ Ngân Hàng Câu Hỏi & Bài Tập SGK Ngay Dưới Ô Lý Thuyết ([`TextbookStandardView.jsx`](../src/components/curriculum/TextbookStandardView.jsx))**:
+  - Bố trí khối giao diện độc lập chuẩn sư phạm ngay bên dưới ô lý thuyết:
+    + **Header Phân Hệ**: Huy hiệu đếm số câu hỏi thực tế (`{activeLessonExercises.length} câu hỏi`), tiêu đề định danh bài học kèm phân hóa theo Bloom Taxonomy L1–L6.
+    + **Bộ Lọc Phạm Vi & Cấp Độ**: Cho phép chuyển đổi giữa `[Cả bài ({count})]` và `[Dạng bài đang chọn ({count})]`, kèm thanh lọc nhanh theo 6 cấp độ Bloom (Tất cả, L1. Nhớ, L2. Hiểu, L3. Vận dụng, L4. Phân tích, L5. Đánh giá, L6. Sáng tạo).
+    + **Thẻ Bài Tập Chi Tiết**: Hiển thị số thứ tự câu hỏi, huy hiệu màu Bloom, tên dạng bài, đề bài kết xuất công thức toán học qua `<MathText />`, 4 phương án trắc nghiệm A/B/C/D với đáp án đúng được làm nổi bật viền xanh ngọc `ring-1 ring-emerald-400` kèm icon tích xanh `CheckCircle2`.
+    + **Phương Pháp & Lời Giải Chi Tiết**: Nút mở rộng/thu gọn kèm icon bóng đèn `Lightbulb`, kết xuất lời giải sư phạm chi tiết với công thức KaTeX.
+    + **Empty State Thân Thiện**: Nếu bài học chưa có câu hỏi, hiển thị banner hướng dẫn kèm nút CTA `[Đến Trang Nạp SGK để sinh câu hỏi]` kết nối trực tiếp tab `ingest`.
+
+- **Đồng Bộ Câu Hỏi Dưới Database Theo `sourceId` Giữa Trang Nạp & Trang Xem SGK ([`TextbookStandardView.jsx`](../src/components/curriculum/TextbookStandardView.jsx), [`TextbookIngestView.jsx`](../src/components/curriculum/TextbookIngestView.jsx))**:
+  - Chuẩn hóa cơ chế lưu trữ và phục hồi dữ liệu bài tập thông qua mã định danh tài liệu CSDL Supabase `sourceId` (`veval_textbook_saved_${sourceId}`).
+  - Trong `TextbookStandardView.jsx`: Khi chọn sách (`handleSelectSource`), hệ thống tự động đọc bộ nhớ cache theo `sourceId` (và `fileName`), bóc tách `savedPatternData` và gán bài tập `pat.exercises` cho từng dạng bài tương ứng của bài học.
+  - Trong `TextbookIngestView.jsx`: Cập nhật hàm `saveToStorage` lưu song song dưới cả khóa `sourceId` và `fileName`. Mọi câu hỏi sinh ra hoặc chỉnh sửa tại Trang Nạp SGK đều tự động hiển thị đầy đủ, nguyên vẹn khi người dùng chuyển sang Trang Xem SGK và ngược lại.
+
+- **Kiểm Thử & Biên Dịch**:
+  - `npm run build` (`vite v8.3.0`) biên dịch thành công 100% trong 1.35s với 3053 modules sạch sẽ, 0 lỗi cú pháp hay cảnh báo render.
+
+## [24/11/2026] - Student offline timetable
+
+- Replaced the long student session list with a weekly calendar, six standard slots, mobile daily cards, week navigation and session detail dialog.
+- Each session shows classroom, teacher availability, class and the student's micro-group. Saved teacher preparation topics replace curriculum titles; absent plans explicitly wait for teacher assignment.
+- Remedial sessions require both class enrollment and explicit student membership. Local plan/scheduling events refresh the view.
+- Verification: 3 new schedule tests and 6 existing offline/remedial tests passed; targeted Oxlint has zero errors and one effect warning. Production build blocked by existing Vite/Tailwind dependency/config loading errors; browser/live API not verified.
+- Limits: teacher plans and remedial schedules currently use existing browser localStorage; cross-device synchronization is not implemented. Current timetable API has teacher IDs but does not supply names; missing names remain explicit.
+- Existing frontend merge conflicts predate this task; no Git staging/commit performed.
+
+## [26/11/2026] - Complete pending develop merge
+
+- Resolved the existing develop merge with ed26426, retaining upstream diagnostic recovery, server-side grading, account profile confirmation and local timetable teacher-name mapping.
+- Preserved independent local weekly-calendar work and .env.bak outside the merge commit.
+- Validation: production build passed with --configLoader native after installing the already-declared jsxgraph dependency; all 81 Node tests passed. Browser/live API acceptance remains pending.
+
+## [02/12/2026] Complete pending develop merge
+
+- Resolved four documentation conflicts by preserving both sides' history; UPDATE retains only today's upstream entry and this merge result.
+- Integrated pending develop b746248 into the local branch. Moved AdaptiveQuizModal's summary useMemo before the closed-modal early return to preserve hook order.
+- Validation: production build with --configLoader native passed; 167 Node tests passed with per-file process isolation; lint passed with existing warnings. Build retains dependency eval and bundle-size warnings. Live browser/API acceptance remains pending.
+
+
+## [03/12/2026] - Compact timetable cards
+
+- Removed the group row and unassigned-group fallback from WeeklyScheduleCalendar session cards. Session data and detail actions remain unchanged.
+- Production build and component Oxlint passed; existing bundle-size and JSXGraph eval warnings remain.
+
+
+## [03/12/2026] - Notebook subject groups and progressive disclosure
+
+- Group wrong-question cards by existing subject metadata from roadmap, notebook or question details; missing metadata goes into an explicit unknown-subject group.
+- Show six questions per subject initially, append six per click, and hide Show more after the final batch. Skill-review groups also expand six at a time. Reset limits on filter changes and refresh.
+- Follow all notebook API pages beyond the former 50-item limit. Hydrate question details in batches of ten instead of truncating at 40. Incomplete notebook loads report an error.
+- Validation: 3 focused Node tests passed (subject grouping, 113 entries across three pages, incomplete-page failure); production build passed; targeted Oxlint reports no errors and five existing React warnings. Existing build bundle-size/JSXGraph eval warnings remain. Live browser/API acceptance has not been performed.
+
+
+## [03/12/2026] - Local notebook filters and subject-aware labels
+
+- Load all notebook pages without cause/mastery API filters. Filter the complete enriched dataset locally; changing filters no longer reloads notebook, roadmap, daily-review or question-detail APIs. Refresh, saves, review completion and existing sync events still reload data.
+- Keep full-dataset summary counts and six-item display limits reset on filter changes. Filter skill-review entries consistently; show a dedicated empty-filter message.
+- Display CARELESS as a general carelessness label for History/Geography and retain the calculation-oriented label for other subjects. The detail selector uses the same subject distinction; backend tag values and defaults are unchanged.
+- Validation: five focused Node tests passed; production build passed. Targeted Oxlint has no errors and five existing React warnings. Existing bundle-size and JSXGraph eval warnings remain. Live browser/network acceptance has not been performed.
+
+
+## [03/12/2026] - Separate carelessness filter buttons
+
+- Split the combined CARELESS filter into two local choices: general carelessness for History/Geography and calculation carelessness for other subjects. Both operate on the original CARELESS records, combined with mastery filtering, without API requests or backend tag changes.
+- Validation: six focused Node tests and production build passed; utility/test Oxlint passed. Existing build bundle-size and JSXGraph eval warnings remain; browser acceptance pending.
+
+
+## [03/12/2026] - Align notebook filters with displayed cause
+
+- Fixed a mismatch: missing cause values appeared as missing-concept cards but were excluded by the missing-concept filter. A shared mistakeTag resolver now drives local filtering, card labels and the detail selector. It trims/normalizes known tags and preserves the existing missing-concept display fallback for missing or unknown values without modifying stored data.
+- Validation: seven focused tests passed, including null/blank/unknown cause regression coverage; production build and utility/test lint passed. Existing build warnings remain. Live browser acceptance pending.
+
+## [03/12/2026] - Tinh gọn tiêu đề nhóm môn học trong Sổ tay lỗi sai Học sinh (`MistakeNotebookSM2View.jsx`)
+
+- Nâng cấp tiêu đề từng nhóm môn học trong `src/components/dashboard/MistakeNotebookSM2View.jsx` theo phong cách **gọn, ngắn vừa chữ, tự nhiên (không đóng khung dài tràn ngang, không hộp icon/glow cầu kỳ)**:
+  - Sử dụng bố cục `inline-flex` ôm gọn nội dung với vạch nhấn đứng `w-1.5 h-7` theo màu môn (`subjectAccentBar`), **tiêu đề môn học cỡ lớn nổi bật (`text-2xl sm:text-[26px] font-black text-slate-900`)**, nhãn đếm `X câu` (`text-sm`) xám trung tính gọn ngay bên cạnh và gạch chân `border-b-2 border-slate-200/90`.
+  - Giữ nguyên `aria-label`, logic lọc/gom nhóm và phân trang từng 6 câu.
+- **Kiểm thử**: `npx oxlint src/components/dashboard/MistakeNotebookSM2View.jsx` (0 lỗi, giữ nguyên 5 cảnh báo cũ), `node --test tests/mistakeNotebook.test.js` (**7/7 tests đạt**), `npm run build` thành công trong `2.51s` (0 lỗi). Không sửa Backend.
+
+## [03/12/2026] - Đồng bộ cỡ chữ mục nhóm trên Sidebar (`Sidebar.jsx`)
+
+- Sửa lệch cỡ chữ ở các mục nhóm có menu con (`Kiểm tra & Thi thử`, `Lộ trình của tôi`, `Sách giáo khoa (SGK)`, `Kho Đề Thi`) trong `src/components/layout/Sidebar.jsx`: nâng nhãn từ `text-xs` lên **`text-xs sm:text-sm`** (`font-bold text-slate-800` khi thường, `font-extrabold` khi đang chọn) khớp 100% với các mục điều hướng cùng cấp (`Tổng quan Học tập`, `Thời khóa biểu & Điểm danh`, `Lịch sử làm bài`...).
+- Bổ sung phụ đề gọn `Đầu vào, Thi thử & Quiz` cho mục **`Kiểm tra & Thi thử`** để đồng đều bố cục 2 dòng với toàn bộ menu học viên.
+- **Kiểm thử**: `npx oxlint src/components/layout/Sidebar.jsx` (0 lỗi, giữ nguyên cảnh báo sẵn có), `npm run build` thành công trong `2.33s` (0 lỗi). Không sửa Backend.
+
+## [03/12/2026] - Gỡ bỏ thẻ chân Sidebar trên toàn bộ các vai trò (`Sidebar.jsx`)
+
+- Xóa hoàn toàn khối **Role-Specific Footer Card** (cả chế độ mở rộng lẫn chế độ thu gọn `isCollapsed`) ở đáy `src/components/layout/Sidebar.jsx` trên tất cả 6 vai trò (`student`, `parent`, `teacher`, `manager`, `director`, `admin`), bao gồm thẻ `Hồ Sơ Năng Lực IRT` của học sinh, thẻ `Học Sinh Liên Kết` của phụ huynh, thẻ `Trạng Thái Giảng Dạy` của giáo viên, thẻ `Điều Phối Cơ Sở / Hội Đồng Học Thuật` và thẻ `Bảo Mật IAM & CSDL` của admin.
+- Dọn sạch các biến tính toán chỉ phục vụ thẻ chân trang này (`thetaDisplay`, `placementLabel`, `studentTarget`, `studentProgressPct`, `firstChild`, `teacherHeatmap`, `managerPortal`), giữ nguyên props tương thích với `App.jsx`.
+- **Kiểm thử**: `npx oxlint src/components/layout/Sidebar.jsx` (0 lỗi, giữ nguyên 8 cảnh báo sẵn có), `npm run build` thành công trong `2.35s` (0 lỗi). Không sửa Backend.
+
+
+## [03/12/2026] - Read-only student formula section
+
+- Removed the manual formula edit button, click-to-edit action and formula textarea from the student notebook. Formula content now comes from skill materials/cache; legacy local formula overrides are no longer displayed. Saving a notebook page no longer writes a formula override; personal notes and cause details remain editable.
+- Validation: production build and seven notebook utility tests passed. Component lint has no errors and five existing React warnings; existing build warnings remain. Browser acceptance pending.
+
+
+## [03/12/2026] - Gate APPLY during required remedial work
+
+- Confirmed earlier PLAR tabs allow returning from APPLY to LEARN. While REMEDIAL_REQUIRED, hide the normal theory-to-practice actions, lock APPLY/REFLECT tabs and guard theory progress reporting from advancing the stage. Default to the theory view alongside the rescue package.
+- Keep the submitted rescue result visible instead of immediately hiding the package. Only server-confirmed isRemedialPassed with score=3 and totalQuestions=3 reveals the resume button. Clicking it loads the next adaptive question and synchronizes server stage status. Failed attempts retain the retry action.
+- Validation: focused rescue gate test passed, including partial-score and status-only rejection. Production build passed; targeted lint has no errors and existing warnings. Existing build warnings remain. Live browser/API acceptance pending.

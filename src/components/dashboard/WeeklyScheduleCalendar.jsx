@@ -18,7 +18,6 @@ function SessionTile({ session, onSelect, slotNumber }) {
       <p className="text-[10px] font-bold text-indigo-700">{session.isRemedial ? 'Phụ đạo nhóm nhỏ' : 'Chữa đề & sửa lỗi'}</p>
       <p className="text-[11px] text-slate-600">Phòng: {session.room || 'Chưa xếp phòng'}</p>
       <p className="text-[11px] text-slate-600">GV: {session.teacherName || 'Chưa cập nhật'}</p>
-      <p className="text-[11px] text-slate-600">Nhóm: {session.microGroupName || 'Chưa phân nhóm'}</p>
       <p className="flex items-start gap-1 text-[11px] font-semibold leading-relaxed text-slate-600"><GraduationCap className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span className="break-words">{session.className || 'Chưa cập nhật lớp'}</span></p>
       <p className="flex flex-wrap items-center gap-1 text-[11px] text-slate-500"><Clock className="h-3 w-3" />{slotNumber ? `Ca ${slotNumber} · ` : ''}{session.startTime}–{session.endTime}</p>
       <p className={`flex items-center gap-1 text-[11px] font-bold ${appearance.text}`}><StatusIcon className="h-3 w-3 shrink-0" />{appearance.label}</p>

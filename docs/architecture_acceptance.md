@@ -58,6 +58,16 @@ V-Eval-Web_Client/
 
 ### 4.1. Flow 1: Diagnostic Assessment (IRT 2PL Model & 30-Question Real Test Page)
 - Implemented in `DiagnosticAssessmentPage.jsx` and quick modal `DiagnosticTestModal.jsx`.
+- Fetches the official 30-question exam from `GET /api/content/diagnostic-test` through the Gateway. The client validates the exam GUID and 30 unique question GUIDs; answer keys are not exposed by Content Service.
+- Submits authenticated student ID, exam ID, start time, selected options, and per-question time to `POST /api/v1/practice/diagnostic-submissions`.
+- Uses Practice Service's response as the sole source for score, correct answers, skill/domain breakdown, IRT placement, radar chart, and commentary. Failed submissions do not fall back to locally generated results.
+- AI-generated exams are not offered in this official flow until generated questions are persisted in Content Service and can be graded against the server-side answer key.
+- Features in-exam question navigator, 45-minute timer, flagging, and embedded AI Socratic Tutor guidance.
+- Evaluates student ability across 5 core evaluation domains (Mathematics, Logic Reasoning, Language Arts, Natural Sciences, Social Sciences).
+- Employs 2-Parameter Logistic (IRT 2PL) probability scoring and Bayesian Knowledge Tracing initial mastery estimation `P(L_0)`.
+- Generates 5-axis Recharts Radar Chart and pedagogically calibrated Socratic AI Commentary.
+- The target score is read by Practice Service from the saved student profile; the test page does not pretend to persist a temporary target selection.
+
 - **Architectural Decoupling from Curriculum Explorer**:
   - Removed legacy mock redirect `if (activeTab === 'diagnostic' && role !== 'student') return <CurriculumExplorerView />` in `App.jsx`. Navigating to `diagnostic` consistently serves `DiagnosticAssessmentPage` across all roles (Student, Instructor, Admin, and Guest), eliminating unexpected cross-routing to the Curriculum Explorer.
   - Normalized tab labels in `App.jsx` and `Sidebar.jsx` to `Khảo thí & Chẩn đoán`, clearly delineating between the 30-question diagnostic exam and the 5-question pattern reinforcement quizzes in `UnifiedNodeDetailView.jsx`.
@@ -482,6 +492,7 @@ V-Eval-Web_Client/
 - Centralized Axios client (`apiClient.js`) routing all traffic through V-Eval YARP API Gateway (`http://localhost:5212`).
 - JWT authentication management with automatic request decoration and silent refresh handling via `X-Token-Refresh-Required` Gateway response header.
 - Clean separation of microservice concerns: `authService.js` (Identity), `contentService.js` (Content), `practiceService.js` (Practice), and `aiService.js` (AI Engine).
+- Diagnostic Content requests use the Gateway's `/api/content/...` route, matching the Content Service controller route. Diagnostic submissions use the versioned Practice route, which the Practice controller exposes directly.
 - **AI Engine Multi-Platform Integration (`aiService.js`)**:
   - Exam OCR & Background Jobs: `uploadPdfExam()`, `getExamJobStatus()`, `getViewExamUrl()`.
   - Textbook Ingestion & Vector Chunks (250MB): `uploadTextbookPdf()`, `getActiveTextbookJob()`, `getTextbookCheckpoint()`, `getTextbookChunks()`, `saveTextbookChunksToDb()`, `pingVisionModels()`.
@@ -1334,6 +1345,41 @@ pm run build completes in 905ms (3,013 modules transformed, 0 errors).
 3. **Docker Multi-Stage Validation**: `docker compose config` passes with 0 syntax errors across the entire 6-service microservices constellation.
 4. **Repository Sync Automation**: Standalone `Scripts/push.bat` and root `Scripts/` correctly recognize `V-Eval-Web_Client` as a first-class project service.
 5. **API Gateway Connectivity**: Full client suite structured and verified to consume all microservices endpoints via API Gateway (`:5212`) entry point.
+
+1. **Clean Production Build**: `npm run build` succeeds with no syntax or bundle errors. Vite reports the existing large JavaScript chunk warning.
+2. **Linter & Code Health**: Targeted Oxlint completes without errors; existing unused-variable and hook warnings remain in the diagnostic page and project files.
+3. **Docker Multi-Stage Validation**: `docker compose config` passes with 0 syntax errors across the entire 6-service microservices constellation.
+4. **Repository Sync Automation**: Standalone `Scripts/push.bat` and root `Scripts/` correctly recognize `V-Eval-Web_Client` as a first-class project service.
+5. **Diagnostic API Gateway Connectivity**: Local `GET /api/content/diagnostic-test` returns HTTP 200 with 30 unique question IDs; a GET to the POST-only Practice submission route returns HTTP 405 through the Gateway. A real submission was not sent because it would persist student data and may enroll the student.
+
+## 6. FLOW 1 REMAINING WORK
+
+- Perform an authorized end-to-end POST and verify the persisted submission, AI result, and enrollment side effects with a designated test student.
+- Add target school/major and preference 1-3, parent support/learning environment, and prior academic record to the persisted student profile and diagnostic context.
+- Add the reviewed `Pattern` taxonomy and Pattern-level result breakdown; the current response is organized by skill and difficulty.
+- Add explicit mentor ownership/review and score prediction confidence intervals.
+- Select a different eligible exam on retakes; the current backend rejects a second completed submission for the same exam.
+
+
+## 12. Registration OTP Completion Navigation
+
+After successful account activation, closing the OTP modal switches `WebLoginPage` to login mode. This prevents the registration form from remaining visible after the user selects the login action.
+
+## 13. Forgot Password Email Validation
+
+The forgot-password form validates a trimmed email before making the API request. Backend `Auth.UserNotFound` responses now produce a direct account-not-found message rather than a generic error.
+
+### [21/11/2026] - Legacy frontend documentation conflict resolution
+Preserved upstream and stashed documentation and removed conflict markers. No application code changes; existing staged source and untracked files were preserved. Validation: documentation conflict-marker scan.
+
+
+## [23/11/2026] - Local checkpoint acceptance
+
+Checkpoint existing diagnostic API integration, content/practice service changes and account settings files.
+
+Verification: Build attempted: blocked by unresolved installed jsxgraph dependency. No dependency or application changes made for this checkpoint.
+
+This checkpoint preserves the existing implementation before further remote integration; it does not claim live API or browser acceptance.
 
 ### 4.38. Single-Column Visual Formula Card Palette Architecture (`HierarchicalMathPalette.jsx`)
 - **Single-Item-Per-Row Layout Architecture**:
@@ -3832,6 +3878,17 @@ This checkpoint preserves the existing implementation before further remote inte
       - Unit test suite: Added 3 new test cases verifying `STANDARD_ACADEMIC_SLOTS`, cross-class aggregation `getAllRemedialSessions`, and schedule collision prevention between Chemistry and Biology; 36/36 tests passed 100% (`node --test tests/*.test.js`).
       - Production build: `npm run build` completed in 1.13s with 3086 modules transformed and 0 errors.
 
+## [24/11/2026] - Student offline timetable acceptance
+
+The student screen now separates scheduled classroom remediation from online self-study. The weekly calendar supports Monday-to-Sunday navigation, all six academic slots, multiple sessions per cell and mobile daily cards. Session details expose room, teacher availability, class, micro-group, attendance and teacher preparation notes.
+
+Only explicitly saved teacher focus topics are displayed as classroom assignments; curriculum titles are not treated as teacher preparation. Local remedial schedules require both enrollment and matching student membership. Three new projection/calendar tests and six existing store tests pass. Targeted Oxlint reports zero errors and one effect warning.
+
+Acceptance is limited to source and unit validation. Production build remains blocked by existing Vite/Tailwind config/dependency loading failures; no browser or live account verification was performed. The current API does not return teacher names, and teacher plans/remedial schedules use existing localStorage, so cross-device delivery requires backend work. Pre-existing frontend merge conflicts remain outside this implementation.
+
+## [26/11/2026] Merge acceptance
+
+The pending merge with ed26426 is resolved. Diagnostic flows retain upstream draft recovery, ownership checks, server grading and wall-clock timing; account settings require server confirmation. Local timetable teacher-name mapping is retained. The production build passed using the native config loader and all 81 Node tests passed. Existing weekly-calendar working-tree changes remain uncommitted. Browser and live API acceptance are pending.
 
 ## [23/11/2026] - Frontend develop merge resolution
 
@@ -4014,6 +4071,77 @@ Resolved the active frontend UPDATE.md conflict with upstream develop 47b7d27. P
 ## Update Note [02/12/2026] – Landing Page Modularization
 - Refactored `src/components/landing/PublicLandingPage.jsx` into 8 modular sections under `src/components/landing/sections/` with `landingData.js`, `WaveDivider.jsx`, and 3 `.webp` assets in `src/assets/`.
 - Verified via `vite build` (`4292 modules transformed`, 0 errors) and `node --test tests/*.test.js` (`133/133 Passed`).
+
+## [02/12/2026] Pending develop merge acceptance
+
+Merged develop b746248 while retaining local documentation history and upstream frontend changes. All four conflicted documentation files are resolved. No backend or lowercase-client changes were made. AdaptiveQuizModal summary memoization was moved before its closed-modal return so hook ordering is stable across renders.
+
+Production build passed with Vite native config loading. All 167 Node tests passed under isolated test processes. Lint passed with existing warnings; build reports dependency eval and large-bundle warnings. Browser and live API checks remain pending.
+
+
+## [03/12/2026] - Compact weekly timetable cards
+
+SessionTile no longer renders the micro-group name or its unassigned fallback. Schedule data, session selection and the detail dialog remain unchanged. Production build and component Oxlint passed. Existing bundle-size and JSXGraph eval warnings remain. Browser appearance has not been verified.
+
+
+## [03/12/2026] - Notebook subject groups and progressive disclosure
+
+- Group wrong-question cards by existing subject metadata from roadmap, notebook or question details; missing metadata goes into an explicit unknown-subject group.
+- Show six questions per subject initially, append six per click, and hide Show more after the final batch. Skill-review groups also expand six at a time. Reset limits on filter changes and refresh.
+- Follow all notebook API pages beyond the former 50-item limit. Hydrate question details in batches of ten instead of truncating at 40. Incomplete notebook loads report an error.
+- Validation: 3 focused Node tests passed (subject grouping, 113 entries across three pages, incomplete-page failure); production build passed; targeted Oxlint reports no errors and five existing React warnings. Existing build bundle-size/JSXGraph eval warnings remain. Live browser/API acceptance has not been performed.
+
+
+## [03/12/2026] - Local notebook filters and subject-aware labels
+
+- Load all notebook pages without cause/mastery API filters. Filter the complete enriched dataset locally; changing filters no longer reloads notebook, roadmap, daily-review or question-detail APIs. Refresh, saves, review completion and existing sync events still reload data.
+- Keep full-dataset summary counts and six-item display limits reset on filter changes. Filter skill-review entries consistently; show a dedicated empty-filter message.
+- Display CARELESS as a general carelessness label for History/Geography and retain the calculation-oriented label for other subjects. The detail selector uses the same subject distinction; backend tag values and defaults are unchanged.
+- Validation: five focused Node tests passed; production build passed. Targeted Oxlint has no errors and five existing React warnings. Existing bundle-size and JSXGraph eval warnings remain. Live browser/network acceptance has not been performed.
+
+
+## [03/12/2026] - Separate carelessness filter buttons
+
+- Split the combined CARELESS filter into two local choices: general carelessness for History/Geography and calculation carelessness for other subjects. Both operate on the original CARELESS records, combined with mastery filtering, without API requests or backend tag changes.
+- Validation: six focused Node tests and production build passed; utility/test Oxlint passed. Existing build bundle-size and JSXGraph eval warnings remain; browser acceptance pending.
+
+
+## [03/12/2026] - Align notebook filters with displayed cause
+
+- Fixed a mismatch: missing cause values appeared as missing-concept cards but were excluded by the missing-concept filter. A shared mistakeTag resolver now drives local filtering, card labels and the detail selector. It trims/normalizes known tags and preserves the existing missing-concept display fallback for missing or unknown values without modifying stored data.
+- Validation: seven focused tests passed, including null/blank/unknown cause regression coverage; production build and utility/test lint passed. Existing build warnings remain. Live browser acceptance pending.
+
+## [03/12/2026] - Compact Subject Group Headings in Student Mistake Notebook
+
+- Refined subject group headings in `src/components/dashboard/MistakeNotebookSM2View.jsx` into a compact, content-hugging `inline-flex` heading (removing the full-width card, icon boxes, glow effects, and redundant count labels):
+  - Crisp `w-1.5 h-7` subject color accent (`subjectAccentBar`), bold display typography (`text-2xl sm:text-[26px] font-black text-slate-900`), clean neutral count tag (`X câu`, `text-sm`), and a bottom underline (`border-b-2`) spanning only the heading width.
+  - Preserved all subject grouping, local filtering, progressive batch disclosure (`NOTEBOOK_BATCH_SIZE = 6`), and accessibility attributes.
+- Validation: `npx oxlint src/components/dashboard/MistakeNotebookSM2View.jsx` passed with 0 errors (5 pre-existing warnings), `node --test tests/mistakeNotebook.test.js` passed 7/7 tests, and `npm run build` succeeded in 2.51s. No backend modifications.
+
+## [03/12/2026] - Sidebar Expandable Group Typography Parity
+
+- Synchronized expandable group item labels (`Kiểm tra & Thi thử`, `Lộ trình của tôi`, `Sách giáo khoa (SGK)`, `Kho Đề Thi`) in `src/components/layout/Sidebar.jsx` from `text-xs` to `text-xs sm:text-sm` (`font-bold text-slate-800` when inactive, `font-extrabold` when active) to match all sibling top-level navigation items.
+- Added the concise `Đầu vào, Thi thử & Quiz` sublabel to `Kiểm tra & Thi thử` for uniform two-line visual rhythm across the student sidebar.
+- Validation: `npx oxlint src/components/layout/Sidebar.jsx` passed with 0 errors (8 pre-existing warnings), and `npm run build` succeeded in 2.33s. No backend modifications.
+
+## [03/12/2026] - Remove Sidebar Footer Status Card Across All Roles
+
+- Removed the bottom gradient Role-Specific Footer Card (both expanded and collapsed variants) from `src/components/layout/Sidebar.jsx` across all roles (`student`, `parent`, `teacher`, `manager`, `director`, `admin`), eliminating the student IRT profile card, linked-student card, teaching status card, campus/council card, and admin IAM card.
+- Cleaned up derived helper variables exclusively used by the removed card while preserving the component props interface for backward compatibility with `App.jsx`.
+- Validation: `npx oxlint src/components/layout/Sidebar.jsx` passed with 0 errors (8 pre-existing warnings), and `npm run build` succeeded in 2.35s. No backend modifications.
+
+
+## [03/12/2026] - Read-only student formula section
+
+- Removed the manual formula edit button, click-to-edit action and formula textarea from the student notebook. Formula content now comes from skill materials/cache; legacy local formula overrides are no longer displayed. Saving a notebook page no longer writes a formula override; personal notes and cause details remain editable.
+- Validation: production build and seven notebook utility tests passed. Component lint has no errors and five existing React warnings; existing build warnings remain. Browser acceptance pending.
+
+
+## [03/12/2026] - Gate APPLY during required remedial work
+
+- Confirmed earlier PLAR tabs allow returning from APPLY to LEARN. While REMEDIAL_REQUIRED, hide the normal theory-to-practice actions, lock APPLY/REFLECT tabs and guard theory progress reporting from advancing the stage. Default to the theory view alongside the rescue package.
+- Keep the submitted rescue result visible instead of immediately hiding the package. Only server-confirmed isRemedialPassed with score=3 and totalQuestions=3 reveals the resume button. Clicking it loads the next adaptive question and synchronizes server stage status. Failed attempts retain the retry action.
+- Validation: focused rescue gate test passed, including partial-score and status-only rejection. Production build passed; targeted lint has no errors and existing warnings. Existing build warnings remain. Live browser/API acceptance pending.
 
 ## [03/12/2026] Event-Driven Mock Exam Webcam Capture & Teacher Evidence Extraction
 - **Event-Driven Student Camera Capture & Session Recovery (`MockAssessmentPage.jsx`)**: Replaced the fixed 30s initial delay and 5-minute polling with immediate video-readiness (`readyState >= 2`) check-in capture, synchronous canvas snapshot extraction on tab-switch/fullscreen-exit warnings, pre-submit snapshot upload, and `requestCameraAccess()` recovery when resuming from `sessionStorage`. On the 3rd violation (`count >= 3`), awaits `Promise.allSettled([snapshotPromise, logPromise])` before calling `submit()` so proctoring snapshots and departure logs persist prior to submission lock.

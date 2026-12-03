@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { passedRemedial } from '../../utils/remedialGate';
 import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import {
   Alert,
@@ -700,7 +701,7 @@ export default function PlarNodeStudioPanel({
 
   // Phase L: Report Learn progress (Video watching OR SGK Theory mastery confirmation >= 80%)
   const reportLearnProgress = async (watchedSeconds, totalSeconds) => {
-    if (!stage?.stageProgressId || learnBusy) return;
+    if (!stage?.stageProgressId || learnBusy || stage.status === 'REMEDIAL_REQUIRED') return;
     setLearnBusy(true);
     setError('');
     try {
@@ -833,16 +834,8 @@ export default function PlarNodeStudioPanel({
         studentId,
         answers
       });
+      // Keep the rescue result visible until the student chooses to resume APPLY.
       setRemedialResult(res);
-
-      if (res.isRemedialPassed || res.isPassed || res.currentStatus === 'IN_PROGRESS' || res.status === 'IN_PROGRESS') {
-        setStage((prev) => prev ? {
-          ...prev,
-          status: 'IN_PROGRESS',
-          currentStep: 'APPLY',
-          consecutiveIncorrect: 0
-        } : prev);
-      }
     } catch (err) {
       setError(err?.data?.detail || err?.message || 'Không thể nộp gói cứu trợ phụ đạo.');
     } finally {
@@ -885,7 +878,11 @@ export default function PlarNodeStudioPanel({
     ? 'REFLECT'
     : (stage?.currentStep || 'PREVIEW');
   const activeStepIndex = Math.max(0, PLAR_STEPS.findIndex((s) => s.key === activeStepKey));
-  const visibleTab = selectedTab || activeStepKey;
+  const remedialRequired = stage?.status === 'REMEDIAL_REQUIRED';
+  const remedialPassed = passedRemedial(remedialResult);
+  const visibleTab = remedialRequired
+    ? (selectedTab === 'PREVIEW' ? 'PREVIEW' : 'LEARN')
+    : selectedTab || activeStepKey;
   const masteryPct = Math.round(Number(stage?.bktMasteryPlt ?? node?.masteryPlt ?? 0) * 100);
 
   // Tự động đồng bộ tab khi học sinh mở khóa pha mới (trừ khi vừa nộp Khởi động và đang xem lại đáp án ở pha P)
@@ -1015,7 +1012,7 @@ export default function PlarNodeStudioPanel({
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
           {PLAR_STEPS.map((step, idx) => {
             const isDone = stage?.status === 'COMPLETED' || idx < activeStepIndex;
-            const isUnlocked = stage?.status === 'COMPLETED' || idx <= activeStepIndex;
+            const isUnlocked = (!remedialRequired || idx <= 1) && (stage?.status === 'COMPLETED' || idx <= activeStepIndex);
             const isViewing = visibleTab === step.key;
             return (
               <button
@@ -1532,7 +1529,7 @@ export default function PlarNodeStudioPanel({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+            {!remedialRequired && (<div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
               {stage.status === 'COMPLETED' || node.status === 'COMPLETED' || node.assessmentStatus === 'MASTERED' ? (
                 <>
                   <span className="text-xs font-semibold text-emerald-700">
@@ -1558,7 +1555,7 @@ export default function PlarNodeStudioPanel({
                   </button>
                 </>
               )}
-            </div>
+            </div>)}
           </div>
         )}
 
@@ -1690,15 +1687,20 @@ export default function PlarNodeStudioPanel({
 
             {remedialResult && (
               <div className={`rounded-2xl border p-4 text-sm flex flex-wrap items-center justify-between gap-3 ${
-                remedialResult.isRemedialPassed || remedialResult.isPassed || remedialResult.currentStatus === 'IN_PROGRESS' || remedialResult.status === 'IN_PROGRESS'
+                remedialPassed
                   ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
                   : 'border-rose-200 bg-rose-50 text-rose-900'
               }`}>
                 <p className="font-bold">{remedialResult.message}</p>
-                {(remedialResult.isRemedialPassed || remedialResult.isPassed || remedialResult.currentStatus === 'IN_PROGRESS' || remedialResult.status === 'IN_PROGRESS') ? (
+                {(remedialPassed) ? (
                   <button
                     type="button"
-                    onClick={() => loadNextAdaptiveQuestion(stage.stageProgressId)}
+                    onClick={async () => {
+                      if (!remedialPassed || applyBusy) return;
+                      await loadNextAdaptiveQuestion(stage.stageProgressId);
+                      setSelectedTab('APPLY');
+                    }}
+                    disabled={applyBusy}
                     className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white cursor-pointer shrink-0"
                   >
                     <span>Quay Lại Pha Luyện Tập APPLY</span>
