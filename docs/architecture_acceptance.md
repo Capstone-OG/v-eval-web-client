@@ -4135,3 +4135,10 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
 
 - Removed the manual formula edit button, click-to-edit action and formula textarea from the student notebook. Formula content now comes from skill materials/cache; legacy local formula overrides are no longer displayed. Saving a notebook page no longer writes a formula override; personal notes and cause details remain editable.
 - Validation: production build and seven notebook utility tests passed. Component lint has no errors and five existing React warnings; existing build warnings remain. Browser acceptance pending.
+
+
+## [03/12/2026] - Gate APPLY during required remedial work
+
+- Confirmed earlier PLAR tabs allow returning from APPLY to LEARN. While REMEDIAL_REQUIRED, hide the normal theory-to-practice actions, lock APPLY/REFLECT tabs and guard theory progress reporting from advancing the stage. Default to the theory view alongside the rescue package.
+- Keep the submitted rescue result visible instead of immediately hiding the package. Only server-confirmed isRemedialPassed with score=3 and totalQuestions=3 reveals the resume button. Clicking it loads the next adaptive question and synchronizes server stage status. Failed attempts retain the retry action.
+- Validation: focused rescue gate test passed, including partial-score and status-only rejection. Production build passed; targeted lint has no errors and existing warnings. Existing build warnings remain. Live browser/API acceptance pending.

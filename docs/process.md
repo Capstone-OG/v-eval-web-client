@@ -1847,3 +1847,15 @@ The student notebook renders skill-material formulas read-only. Formula editor s
 | Read-only formula and knowledge section | Complete | Edit button, editor and click handler removed; build passed |
 | Validation | Passed with existing warnings | Seven tests; build; component lint |
 | Browser acceptance | Pending | Not exercised |
+
+
+## [03/12/2026] - PLAR remedial navigation gate
+
+PlarNodeStudioPanel retains the remedial screen until explicit resume. A server-result helper requires confirmed 3/3 completion before offering resume; ordinary theory progress and later-phase tabs cannot bypass the required package. Backend scoring/contracts remain unchanged.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Hide ordinary APPLY action during rescue | Complete | Conditional actions and progress guard |
+| Lock later phase tabs | Complete | REMEDIAL_REQUIRED navigation guard |
+| Show resume after confirmed 3/3 | Complete | Passing/partial/status-only result test; build passed |
+| Browser/API acceptance | Pending | Not exercised |
