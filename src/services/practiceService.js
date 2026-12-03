@@ -3361,6 +3361,20 @@ export const practiceService = {
     return Array.isArray(res) ? res : Array.isArray(res?.value) ? res.value : Array.isArray(res?.data) ? res.data : [];
   },
 
+  async getTeacherMockSubmissions(classId = null, { flaggedOnly = false } = {}) {
+    const params = new URLSearchParams();
+    if (classId && classId !== 'ALL') params.set('classId', classId);
+    if (flaggedOnly) params.set('flaggedOnly', 'true');
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    const res = (await apiClient.get(`/api/practice/mock-exams/teacher-submissions${qs}`)).data;
+    return Array.isArray(res) ? res : Array.isArray(res?.value) ? res.value : Array.isArray(res?.data) ? res.data : [];
+  },
+
+  async getMockExamSnapshots(submissionId) {
+    const res = (await apiClient.get(`/api/practice/mock-exams/${encodeURIComponent(submissionId)}/snapshots`)).data;
+    return res?.value || res?.data || res;
+  },
+
   async getMockExamSubmissionDetail(submissionId) {
     const res = (await apiClient.get(`/api/practice/mock-exams/${encodeURIComponent(submissionId)}`)).data;
     return res?.value || res?.data || res;

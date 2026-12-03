@@ -1,5 +1,19 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [03/12/2026] - Chụp Ảnh Webcam Tức Thì/Theo Sự Kiện & Trích Xuất Minh Chứng Thi Thử Cho Giáo Viên (`MockAssessmentPage`, `TeacherDashboardView`, `ProctoringSnapshotsGallery`)
+
+- **Nâng Cấp Luồng Chụp Ảnh Phòng Thi Thử 120 Câu ([`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx))**:
+  - Thêm helper đồng bộ `captureFrameDataUrl` kiểm tra `video.readyState >= 2`, `uploadCapturedSnapshot` ghi nhận log cảnh báo khi lỗi thay vì nuốt im lặng, và kích hoạt chụp check-in ngay khi `<video>` sẵn sàng thay vì đợi 30 giây, kèm chu kỳ mỗi 3 phút.
+  - Bắt chụp frame ngay lập tức khi học sinh vi phạm rời tab/thoát fullscreen (`warn`) và trước khi nộp bài (`submit`); ở lần vi phạm thứ 3 (`count >= 3`), chụp đồng bộ frame rồi `Promise.allSettled([snapshotPromise, logPromise])` xong mới gọi `submit()` nhằm tránh race condition khóa bài trước khi BE lưu ảnh & `logTabDeparture`.
+  - Gọi lại `requestCameraAccess()` khi thí sinh quay lại phiên thi từ `resumePrompt` để khôi phục luồng giám sát webcam.
+- **Hiển Thị & Trích Xuất Minh Chứng Cho Giáo Viên ([`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx), [`TeacherSubmissionHistoryView.jsx`](../src/components/dashboard/TeacherSubmissionHistoryView.jsx), [`TeacherProctoringReviewModal.jsx`](../src/components/modals/TeacherProctoringReviewModal.jsx), [`ProctoringSnapshotsGallery.jsx`](../src/components/common/ProctoringSnapshotsGallery.jsx), [`proctoringEvidence.js`](../src/utils/proctoringEvidence.js), [`mockExamService.js`](../src/services/mockExamService.js), [`practiceService.js`](../src/services/practiceService.js))**:
+  - Nối `GET /api/practice/mock-exams/teacher-submissions` và `GET /api/practice/mock-exams/{submissionId}/snapshots`: tab **Giám Sát & Ảnh Thi Thử** của Giáo viên bổ sung bộ lọc *Tất cả bài thi* / *Bài có cảnh báo* và cột **Ảnh webcam (`snapshotsCount ảnh`)**, giúp xem ảnh của mọi bài thi thử thuộc lớp phụ trách (kể cả bài hợp lệ chưa bị gắn cờ).
+  - Sửa [`TeacherSubmissionHistoryView.jsx`](../src/components/dashboard/TeacherSubmissionHistoryView.jsx) nạp bài thi thử từ `getTeacherMockSubmissions` chuẩn hóa `submissionId`, gỡ fallback giả `850`, và gắn component [`ProctoringSnapshotsGallery.jsx`](../src/components/common/ProctoringSnapshotsGallery.jsx) vào cả popup lịch sử lẫn `TeacherProctoringReviewModal` (đồng bộ ngưỡng `>= 3`).
+  - Bổ sung bộ trích xuất không phụ thuộc thư viện ngoài trong [`proctoringEvidence.js`](../src/utils/proctoringEvidence.js): xem ảnh phóng to, tải từng ảnh `.jpg`, tải toàn bộ gói minh chứng `.zip` (`buildZipArchive` kèm `bien-ban-giam-sat.json`) và xuất biên bản PDF/In (`openPrintableProctoringReport`).
+- **Kiểm Thử**: Thêm [`proctoringEvidence.test.js`](../tests/proctoringEvidence.test.js); `node --test tests/*.test.js` đạt **139/139 Passed** (`0` lỗi); `npm run build` hoàn tất trong **3.08s** (`0` lỗi); `npx oxlint` trên 9 file chỉnh sửa đạt **0 errors**.
+
+---
+
 ## [02/12/2026] - Gỡ Mục "Gia Sư AI" Thừa Ở Sidebar Bên Trái & Tăng Tương Phản / Tách Khối Trang Thời Khóa Biểu (`Sidebar`, `WeeklyScheduleCalendar`, `weeklySchedule`)
 
 - **Tinh Gọn Điều Hướng Bên Trái ([`Sidebar.jsx`](../src/components/layout/Sidebar.jsx))**:

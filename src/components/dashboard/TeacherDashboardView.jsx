@@ -30,7 +30,8 @@ import {
   Flame,
   BookOpen,
   BarChart3,
-  SlidersHorizontal
+  SlidersHorizontal,
+  Camera
 } from 'lucide-react';
 import { practiceService } from '../../services/practiceService';
 import contentService from '../../services/contentService';
@@ -39,6 +40,7 @@ import EarlyWarningsMentorPanel from './EarlyWarningsMentorPanel';
 import TeacherProctoringReviewModal from '../modals/TeacherProctoringReviewModal';
 import TeacherStudentDrillDownModal from '../modals/TeacherStudentDrillDownModal';
 import { toast } from '../../context/ToastContext';
+import { isProctoringFlagged } from '../../utils/proctoringEvidence';
 
 const DOMAIN_OPTIONS = [
   { code: 'ALL', label: 'Tất cả 4 miền năng lực' },
@@ -126,12 +128,25 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
   // Student Drill-Down Modal
   const [drillDownStudent, setDrillDownStudent] = useState(null);
 
-  // Proctoring / Thẩm định bài thi thử (Core Flow 3)
+  // Proctoring / Thẩm định & ảnh webcam bài thi thử (Core Flow 3)
   const [flaggedExams, setFlaggedExams] = useState([]);
+  const [proctoringFilter, setProctoringFilter] = useState('all'); // 'all' | 'flagged'
   const [loadingFlagged, setLoadingFlagged] = useState(false);
   const [selectedReviewId, setSelectedReviewId] = useState(null);
   const [selectedReviewMeta, setSelectedReviewMeta] = useState({ studentName: '', examTitle: '' });
   const [examTitleMap, setExamTitleMap] = useState(() => new Map());
+
+  const flaggedOnlyCount = useMemo(
+    () => flaggedExams.filter((item) => isProctoringFlagged(item)).length,
+    [flaggedExams]
+  );
+
+  const displayedProctoringExams = useMemo(() => {
+    if (proctoringFilter === 'flagged') {
+      return flaggedExams.filter((item) => isProctoringFlagged(item));
+    }
+    return flaggedExams;
+  }, [flaggedExams, proctoringFilter]);
 
   const studentNameMap = useMemo(() => {
     const map = new Map();
@@ -230,14 +245,17 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
     loadHeatmap();
   }, [loadHeatmap]);
 
-  // 3. Load Flagged Mock Exams for Proctoring Queue
+  // 3. Load Mock Exams (flagged + all class submissions with webcam snapshots) for Teacher Review
   const loadFlaggedExams = useCallback(async () => {
     setLoadingFlagged(true);
     try {
-      const [data, examsRes] = await Promise.all([
-        practiceService.getFlaggedMockExams(selectedClassId || null),
+      const [submissionsRes, examsRes] = await Promise.all([
+        practiceService
+          .getTeacherMockSubmissions(selectedClassId || null, { flaggedOnly: false })
+          .catch(() => practiceService.getFlaggedMockExams(selectedClassId || null)),
         contentService.getMockExams().catch(() => [])
       ]);
+      const data = Array.isArray(submissionsRes) ? submissionsRes : [];
       const examsList = Array.isArray(examsRes)
         ? examsRes
         : Array.isArray(examsRes?.value)
@@ -525,10 +543,10 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
           }`}
         >
           <ShieldAlert className="w-4 h-4 text-rose-600" />
-          <span>Kiểm Tra Bài Thi Bất Thường</span>
-          {flaggedExams.length > 0 && (
+          <span>Giám Sát &amp; Ảnh Thi Thử</span>
+          {flaggedOnlyCount > 0 && (
             <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">
-              {flaggedExams.length}
+              {flaggedOnlyCount}
             </span>
           )}
         </button>
@@ -1189,39 +1207,70 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-5 h-5 text-rose-600" />
                 <h2 className="text-lg font-extrabold text-slate-900 tracking-tight">
-                  Danh Sách Bài Thi Có Dấu Hiệu Bất Thường Cần Xem Lại
+                  Giám Sát Thi Thử &amp; Ảnh Webcam Học Sinh Phụ Trách
                 </h2>
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                Hệ thống tự động ghi nhận các bài thi thử có dấu hiệu chuyển tab nhiều lần hoặc cần thầy cô kiểm tra lại tính trung thực.
+                Xem và trích xuất ảnh chụp webcam giám sát của học sinh thuộc lớp bạn phụ trách (bao gồm cả bài có cảnh báo rời màn hình lẫn bài thi bình thường).
               </p>
             </div>
 
-            <button
-              onClick={loadFlaggedExams}
-              disabled={loadingFlagged}
-              className="flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all cursor-pointer disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingFlagged ? 'animate-spin' : ''}`} />
-              <span>Làm mới danh sách</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/80">
+                <button
+                  type="button"
+                  onClick={() => setProctoringFilter('all')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
+                    proctoringFilter === 'all'
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Tất cả bài thi ({flaggedExams.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProctoringFilter('flagged')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
+                    proctoringFilter === 'flagged'
+                      ? 'bg-rose-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Bài có cảnh báo ({flaggedOnlyCount})
+                </button>
+              </div>
+
+              <button
+                onClick={loadFlaggedExams}
+                disabled={loadingFlagged}
+                className="flex items-center gap-1.5 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-all cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingFlagged ? 'animate-spin' : ''}`} />
+                <span>Làm mới</span>
+              </button>
+            </div>
           </div>
 
           {loadingFlagged ? (
             <div className="py-16 text-center space-y-3">
               <RotateCw className="w-8 h-8 text-rose-600 animate-spin mx-auto" />
-              <p className="text-xs font-bold text-slate-600">Đang tải danh sách bài thi cần xem lại...</p>
+              <p className="text-xs font-bold text-slate-600">Đang tải danh sách bài thi thử của lớp...</p>
             </div>
-          ) : flaggedExams.length === 0 ? (
+          ) : displayedProctoringExams.length === 0 ? (
             <div className="p-8 text-center bg-emerald-50/60 rounded-3xl border border-emerald-200 space-y-2">
               <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <h3 className="text-sm font-extrabold text-emerald-900">
-                Tuyệt vời! Không có bài thi thử nào có dấu hiệu bất thường
+                {proctoringFilter === 'flagged'
+                  ? 'Không có bài thi thử nào có cảnh báo vi phạm'
+                  : 'Chưa có học sinh nào trong lớp này làm bài thi thử'}
               </h3>
               <p className="text-xs text-emerald-700 max-w-md mx-auto">
-                Tất cả học sinh trong lớp làm bài thi thử trực tuyến nghiêm túc, không có bài thi nào vi phạm quy định làm bài.
+                {proctoringFilter === 'flagged'
+                  ? 'Tất cả bài thi thử trong lớp đang ở trạng thái hợp lệ. Bạn có thể chuyển sang tab "Tất cả bài thi" để xem ảnh webcam từng học sinh.'
+                  : 'Khi học sinh thuộc lớp bạn phụ trách bắt đầu thi thử 120 câu, ảnh webcam giám sát sẽ hiển thị tại đây.'}
               </p>
             </div>
           ) : (
@@ -1232,14 +1281,17 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
                     <th className="p-3.5 font-extrabold">Thí sinh</th>
                     <th className="p-3.5 font-extrabold">Đề thi</th>
                     <th className="p-3.5 font-extrabold text-center">Thời gian nộp</th>
+                    <th className="p-3.5 font-extrabold text-center">Ảnh webcam</th>
                     <th className="p-3.5 font-extrabold text-center">Chuyển tab khi thi</th>
                     <th className="p-3.5 font-extrabold text-center">Trạng thái xét duyệt</th>
                     <th className="p-3.5 font-extrabold text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {flaggedExams.map((exam) => {
+                  {displayedProctoringExams.map((exam) => {
                     const tabDepartures = exam.tabDepartureCount ?? 0;
+                    const snapshotsCount = exam.snapshotsCount ?? 0;
+                    const rowFlagged = isProctoringFlagged(exam);
                     const resolvedStudentName =
                       exam.studentName ||
                       studentNameMap.get(String(exam.studentId || '').toLowerCase()) ||
@@ -1256,10 +1308,10 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
                       ? `#${String(exam.studentId).slice(-6).toUpperCase()}`
                       : '';
                     return (
-                      <tr key={exam.submissionId} className="hover:bg-rose-50/20 transition-all">
+                      <tr key={exam.submissionId} className={`transition-all ${rowFlagged ? 'hover:bg-rose-50/25' : 'hover:bg-indigo-50/20'}`}>
                         <td className="p-3.5 font-bold text-slate-900">
                           <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center font-extrabold text-xs shrink-0">
+                            <div className={`w-7 h-7 rounded-full flex items-center justify-center font-extrabold text-xs shrink-0 ${rowFlagged ? 'bg-rose-100 text-rose-700' : 'bg-indigo-100 text-indigo-700'}`}>
                               {String(resolvedStudentName || 'H').charAt(0).toUpperCase()}
                             </div>
                             <div>
@@ -1278,14 +1330,27 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
                         </td>
 
                         <td className="p-3.5 text-center text-slate-500 font-medium">
-                          {submittedTime ? new Date(submittedTime).toLocaleString('vi-VN') : '—'}
+                          {submittedTime ? new Date(submittedTime).toLocaleString('vi-VN') : 'Đang làm bài'}
                         </td>
 
                         <td className="p-3.5 text-center">
                           <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black ${
-                            tabDepartures > 3
+                            snapshotsCount > 0
+                              ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                              : 'bg-slate-100 text-slate-500 border border-slate-200'
+                          }`}>
+                            <Camera className="w-3.5 h-3.5" />
+                            <span>{snapshotsCount} ảnh</span>
+                          </span>
+                        </td>
+
+                        <td className="p-3.5 text-center">
+                          <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black ${
+                            tabDepartures >= 3
                               ? 'bg-rose-100 text-rose-800 border border-rose-300'
-                              : 'bg-amber-100 text-amber-800 border border-amber-300'
+                              : tabDepartures > 0
+                                ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                                : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                           }`}>
                             <AlertTriangle className="w-3.5 h-3.5" />
                             <span>{tabDepartures} lần</span>
@@ -1293,10 +1358,20 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
                         </td>
 
                         <td className="p-3.5 text-center">
-                          <span className="px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-black">
-                            {exam.integrityStatus === 'FLAGGED_FOR_REVIEW' || exam.integrityStatus === 'UNDER_REVIEW'
+                          <span className={`px-2.5 py-1 rounded-full border text-[11px] font-black ${
+                            rowFlagged
+                              ? 'bg-rose-50 border-rose-200 text-rose-700'
+                              : exam.status === 'DISQUALIFIED'
+                                ? 'bg-slate-200 border-slate-300 text-slate-700'
+                                : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                          }`}>
+                            {rowFlagged
                               ? 'Chờ duyệt'
-                              : exam.integrityStatus || 'Chờ duyệt'}
+                              : exam.status === 'IN_PROGRESS'
+                                ? 'Đang thi'
+                                : exam.status === 'DISQUALIFIED'
+                                  ? 'Đã hủy bài'
+                                  : 'Hợp lệ'}
                           </span>
                         </td>
 
@@ -1309,10 +1384,14 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
                               });
                               setSelectedReviewId(exam.submissionId);
                             }}
-                            className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-xl text-xs transition-all shadow-xs inline-flex items-center gap-1 cursor-pointer"
+                            className={`px-3.5 py-1.5 text-white font-black rounded-xl text-xs transition-all shadow-xs inline-flex items-center gap-1 cursor-pointer ${
+                              rowFlagged
+                                ? 'bg-rose-600 hover:bg-rose-700'
+                                : 'bg-indigo-600 hover:bg-indigo-700'
+                            }`}
                           >
-                            <ShieldAlert className="w-3.5 h-3.5" />
-                            <span>Xem & duyệt bài</span>
+                            {rowFlagged ? <ShieldAlert className="w-3.5 h-3.5" /> : <Camera className="w-3.5 h-3.5" />}
+                            <span>{rowFlagged ? 'Xem ảnh & duyệt' : 'Xem & trích xuất'}</span>
                           </button>
                         </td>
                       </tr>

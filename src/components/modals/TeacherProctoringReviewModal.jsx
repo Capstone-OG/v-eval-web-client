@@ -4,18 +4,15 @@ import {
   CheckCircle2,
   XCircle,
   AlertTriangle,
-  Camera,
-  Eye,
-  RotateCw,
   X,
-  Clock,
-  User,
   FileText,
   AlertOctagon,
-  ExternalLink
+  RotateCw
 } from 'lucide-react';
 import { practiceService } from '../../services/practiceService';
 import { toast } from '../../context/ToastContext';
+import ProctoringSnapshotsGallery from '../common/ProctoringSnapshotsGallery';
+import { isProctoringFlagged } from '../../utils/proctoringEvidence';
 
 export default function TeacherProctoringReviewModal({
   isOpen,
@@ -95,7 +92,9 @@ export default function TeacherProctoringReviewModal({
 
   const snapshots = detail?.visualAuditTrail || detail?.snapshots || [];
   const tabDepartures = detail?.tabDepartureCount ?? 0;
-  const isFlagged = tabDepartures > 3 || detail?.integrityStatus === 'FLAGGED_FOR_REVIEW' || detail?.integrityStatus === 'UNDER_REVIEW';
+  const isFlagged = isProctoringFlagged(detail);
+  const resolvedStudentName = detail?.studentName || fallbackStudentName || detail?.studentId || 'Thí sinh';
+  const resolvedExamTitle = detail?.examTitle || fallbackExamTitle || 'Đề thi thử chuẩn hóa';
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/70 backdrop-blur-md animate-fade-in overflow-y-auto">
@@ -156,14 +155,14 @@ export default function TeacherProctoringReviewModal({
                 <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-2xl">
                   <div className="text-[11px] font-bold text-slate-400 uppercase">Thí sinh</div>
                   <div className="text-sm font-black text-slate-900 mt-1 truncate">
-                    {detail?.studentName || fallbackStudentName || detail?.studentId || 'Thí sinh'}
+                    {resolvedStudentName}
                   </div>
                 </div>
 
                 <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-2xl">
                   <div className="text-[11px] font-bold text-slate-400 uppercase">Đề thi</div>
-                  <div className="text-sm font-black text-slate-900 mt-1 truncate" title={detail?.examTitle || fallbackExamTitle}>
-                    {detail?.examTitle || fallbackExamTitle || 'Đề thi thử chuẩn hóa'}
+                  <div className="text-sm font-black text-slate-900 mt-1 truncate" title={resolvedExamTitle}>
+                    {resolvedExamTitle}
                   </div>
                 </div>
 
@@ -178,87 +177,30 @@ export default function TeacherProctoringReviewModal({
                 </div>
 
                 <div className={`p-3.5 rounded-2xl border ${
-                  tabDepartures > 3
+                  tabDepartures >= 3
                     ? 'bg-rose-50 border-rose-200 text-rose-900'
                     : 'bg-emerald-50 border-emerald-200 text-emerald-900'
                 }`}>
                   <div className="text-[11px] font-bold uppercase opacity-80">Số lần rời tab (BR-20)</div>
                   <div className="text-sm font-black mt-1 flex items-center gap-1.5">
-                    {tabDepartures > 3 && <AlertOctagon className="w-4 h-4 text-rose-600 shrink-0" />}
+                    {tabDepartures >= 3 && <AlertOctagon className="w-4 h-4 text-rose-600 shrink-0" />}
                     <span>{tabDepartures} lần</span>
-                    {tabDepartures > 3 && (
+                    {tabDepartures >= 3 && (
                       <span className="text-[10px] bg-rose-600 text-white px-1.5 py-0.5 rounded font-black">
-                        Vượt ngưỡng (&gt;3)
+                        Đạt ngưỡng (&ge;3)
                       </span>
                     )}
                   </div>
                 </div>
               </div>
 
-              {/* Visual Audit Trail Gallery */}
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Camera className="w-4 h-4 text-indigo-600" />
-                    <h3 className="text-sm font-extrabold text-slate-900">
-                      Chuỗi Bằng Chứng Thị Giác (Webcam Snapshots: {snapshots.length} ảnh)
-                    </h3>
-                  </div>
-                  <span className="text-[11px] text-slate-500 font-medium">
-                    Chụp định kỳ ngẫu nhiên trong suốt 150 phút làm bài
-                  </span>
-                </div>
-
-                {snapshots.length === 0 ? (
-                  <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 text-xs text-slate-500">
-                    Không ghi nhận ảnh chụp webcam bất thường nào trong phiên làm bài này.
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-60 overflow-y-auto p-2 bg-slate-50/50 rounded-2xl border border-slate-200/80">
-                    {snapshots.map((snap, idx) => (
-                      <div
-                        key={idx}
-                        className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs hover:border-indigo-400 transition-all flex flex-col"
-                      >
-                        <div className="relative aspect-video bg-slate-900 flex items-center justify-center overflow-hidden">
-                          {snap.snapshotUrl ? (
-                            <img
-                              src={snap.snapshotUrl}
-                              alt={`Snapshot ${idx + 1}`}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="text-slate-500 text-[10px] text-center p-2">
-                              Ảnh mã hóa an toàn #{idx + 1}
-                            </div>
-                          )}
-                          <div className="absolute top-1 right-1">
-                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-black ${
-                              snap.faceDetected !== false
-                                ? 'bg-emerald-600 text-white'
-                                : 'bg-rose-600 text-white'
-                            }`}>
-                              {snap.faceDetected !== false ? 'Khuôn mặt OK' : 'Vắng mặt'}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="p-2 text-[10px] text-slate-500 flex items-center justify-between">
-                          <span>Ảnh #{idx + 1}</span>
-                          <span>
-                            {snap.capturedAt
-                              ? new Date(snap.capturedAt).toLocaleTimeString('vi-VN', {
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                  second: '2-digit'
-                                })
-                              : '--:--'}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              {/* Visual Audit Trail Gallery & Evidence Export */}
+              <ProctoringSnapshotsGallery
+                snapshots={snapshots}
+                detail={detail}
+                studentName={resolvedStudentName}
+                examTitle={resolvedExamTitle}
+              />
 
               {/* Mentor Verdict Form */}
               <form onSubmit={handleSubmit} className="p-5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-4">

@@ -26,6 +26,16 @@ export function createMockExamService(client = apiClient) {
     },
     async uploadSnapshot(submissionId, payload) {
       return (await client.post(`/api/practice/mock-exams/${encodeURIComponent(submissionId)}/upload-snapshot`, payload)).data;
+    },
+    async getSnapshots(submissionId) {
+      return (await client.get(`/api/practice/mock-exams/${encodeURIComponent(submissionId)}/snapshots`)).data;
+    },
+    async getTeacherSubmissions(classId = null, { flaggedOnly = false } = {}) {
+      const params = new URLSearchParams();
+      if (classId && classId !== 'ALL') params.set('classId', classId);
+      if (flaggedOnly) params.set('flaggedOnly', 'true');
+      const qs = params.toString() ? `?${params.toString()}` : '';
+      return (await client.get(`/api/practice/mock-exams/teacher-submissions${qs}`)).data;
     }
   };
 }
