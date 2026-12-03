@@ -4082,3 +4082,11 @@ Production build passed with Vite native config loading. All 167 Node tests pass
 ## [03/12/2026] - Compact weekly timetable cards
 
 SessionTile no longer renders the micro-group name or its unassigned fallback. Schedule data, session selection and the detail dialog remain unchanged. Production build and component Oxlint passed. Existing bundle-size and JSXGraph eval warnings remain. Browser appearance has not been verified.
+
+
+## [03/12/2026] - Notebook subject groups and progressive disclosure
+
+- Group wrong-question cards by existing subject metadata from roadmap, notebook or question details; missing metadata goes into an explicit unknown-subject group.
+- Show six questions per subject initially, append six per click, and hide Show more after the final batch. Skill-review groups also expand six at a time. Reset limits on filter changes and refresh.
+- Follow all notebook API pages beyond the former 50-item limit. Hydrate question details in batches of ten instead of truncating at 40. Incomplete notebook loads report an error.
+- Validation: 3 focused Node tests passed (subject grouping, 113 entries across three pages, incomplete-page failure); production build passed; targeted Oxlint reports no errors and five existing React warnings. Existing build bundle-size/JSXGraph eval warnings remain. Live browser/API acceptance has not been performed.

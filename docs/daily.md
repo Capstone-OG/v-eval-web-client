@@ -4081,3 +4081,11 @@ Resolved the active frontend UPDATE.md conflict with upstream develop 47b7d27. P
 
 - Removed the group row and unassigned-group fallback from WeeklyScheduleCalendar session cards. Session data and detail actions remain unchanged.
 - Production build and component Oxlint passed; existing bundle-size and JSXGraph eval warnings remain.
+
+
+## [03/12/2026] - Notebook subject groups and progressive disclosure
+
+- Group wrong-question cards by existing subject metadata from roadmap, notebook or question details; missing metadata goes into an explicit unknown-subject group.
+- Show six questions per subject initially, append six per click, and hide Show more after the final batch. Skill-review groups also expand six at a time. Reset limits on filter changes and refresh.
+- Follow all notebook API pages beyond the former 50-item limit. Hydrate question details in batches of ten instead of truncating at 40. Incomplete notebook loads report an error.
+- Validation: 3 focused Node tests passed (subject grouping, 113 entries across three pages, incomplete-page failure); production build passed; targeted Oxlint reports no errors and five existing React warnings. Existing build bundle-size/JSXGraph eval warnings remain. Live browser/API acceptance has not been performed.

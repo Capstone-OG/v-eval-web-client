@@ -1767,3 +1767,16 @@ SessionTile displays session, room, teacher, class, time and status without a gr
 | Item | Status | Progress |
 | --- | --- | --- |
 | Remove group row from timetable cards | Complete | Component updated; production build and Oxlint passed |
+
+
+## [03/12/2026] - Notebook subject sections
+
+MistakeNotebookSM2View uses subject metadata and utility grouping, with independent six-item display limits per subject. Skill groups expand by six as well. The utility follows the existing paginated API until totalCount is reached; question hydration uses batches of ten. No backend contracts change.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Subject grouping and unknown-subject fallback | Complete | Metadata-based grouping test passed |
+| Incremental display per subject and skill groups | Implemented | Six-item increments; final button hidden; build passed |
+| Notebook records beyond 50 | Complete | 113-item paging and incomplete-page tests passed |
+| Validation | Passed with warnings | Three tests; production build; targeted lint has five existing React warnings |
+| Live browser/API acceptance | Pending | Not exercised in this session |

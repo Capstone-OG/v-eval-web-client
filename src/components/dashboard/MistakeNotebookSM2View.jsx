@@ -29,6 +29,7 @@ import MathScratchpadButton from '../common/MathScratchpadButton';
 import { practiceService } from '../../services/practiceService';
 import contentService from '../../services/contentService';
 import { toast } from '../../context/ToastContext';
+import { groupMistakesBySubject, loadAllNotebookPages, NOTEBOOK_BATCH_SIZE } from '../../utils/mistakeNotebook';
 
 const COGNITIVE_TAG_META = {
   CARELESS: {
@@ -91,7 +92,9 @@ export default function MistakeNotebookSM2View({
   // Filters
   const [masteryFilter, setMasteryFilter] = useState('ALL');
   const [tagFilter, setTagFilter] = useState('ALL');
-  const [showAllSkillGroups, setShowAllSkillGroups] = useState(false);
+  const [visibleSkillCount, setVisibleSkillCount] = useState(NOTEBOOK_BATCH_SIZE);
+  const [visibleBySubject, setVisibleBySubject] = useState({});
+
 
   // Book Page State: null = Outer List View | mistakeId = Open 2-Page White Book View
   const [openMistakeId, setOpenMistakeId] = useState(null);
@@ -120,19 +123,21 @@ export default function MistakeNotebookSM2View({
 
   const loadNotebookAndDue = useCallback(
     async (silent = false) => {
-      if (!silent) setLoading(true);
+      if (!silent) {
+        setLoading(true);
+        setVisibleSkillCount(NOTEBOOK_BATCH_SIZE);
+        setVisibleBySubject({});
+      }
       try {
         const isMasteredParam =
           masteryFilter === 'UNMASTERED' ? false : masteryFilter === 'MASTERED' ? true : null;
 
         const [nbRes, dueRes, rmRes] = await Promise.all([
-          practiceService.getMistakeNotebook({
+          loadAllNotebookPages((params) => practiceService.getMistakeNotebook(params), {
             studentId,
             cognitiveErrorTag: tagFilter === 'ALL' ? null : tagFilter,
             isMastered: isMasteredParam,
-            pageIndex: 1,
-            pageSize: 50
-          }).catch(() => ({ items: [], totalCount: 0 })),
+          }),
           practiceService.getDailyMistakeReview({ studentId }).catch(() => ({ questions: [] })),
           studentId ? practiceService.getMyRoadmap(studentId).catch(() => null) : Promise.resolve(null)
         ]);
@@ -155,20 +160,25 @@ export default function MistakeNotebookSM2View({
             }
           });
           setRoadmapNodeBySkill(map);
+        } else {
+          setRoadmapNodeBySkill({});
         }
 
         // Hydrate real question contents (stem, options A-D, correctOption, explanation) from Content Service
         const rawItems = nbRes?.items || [];
         const uniqueQIds = [...new Set(rawItems.map((i) => i.questionId || i.originalQuestionId).filter(Boolean))];
         if (uniqueQIds.length > 0) {
-          const fetched = await Promise.all(
-            uniqueQIds.slice(0, 40).map((qid) =>
+          const fetched = [];
+          for (let offset = 0; offset < uniqueQIds.length; offset += 10) {
+            fetched.push(...await Promise.all(
+            uniqueQIds.slice(offset, offset + 10).map((qid) =>
               contentService
                 .getQuestionById(qid)
                 .then((q) => [String(qid), q])
                 .catch(() => [String(qid), null])
             )
-          );
+            ));
+          }
           setQuestionDetailsById((prev) => {
             const next = { ...prev };
             fetched.forEach(([qid, q]) => {
@@ -177,6 +187,8 @@ export default function MistakeNotebookSM2View({
             return next;
           });
         }
+      } catch {
+        toast.error('Không thể tải đầy đủ sổ tay. Vui lòng thử làm mới.');
       } finally {
         setLoading(false);
       }
@@ -215,7 +227,7 @@ export default function MistakeNotebookSM2View({
       return {
         ...item,
         _stepOrder: rm.stepOrder || null,
-        _subjectName: rm.subjectName || item.subjectName || item.domainName || qDetail?.domainName || 'Chuyên đề ĐGNL',
+        _subjectName: rm.subjectName?.trim() || item.subjectName?.trim() || item.domainName?.trim() || qDetail?.subjectName?.trim() || qDetail?.domainName?.trim() || 'Chưa xác định môn',
         _chapterName: rm.chapterName || item.chapterName || '',
         _lessonName: rm.lessonName || item.lessonName || '',
         _skillName: rm.skillName || item.skillName || qDetail?.skillName || 'Dạng bài trọng tâm',
@@ -229,6 +241,8 @@ export default function MistakeNotebookSM2View({
       };
     });
   }, [notebookData, roadmapNodeBySkill, questionDetailsById]);
+
+  const subjectGroups = useMemo(() => groupMistakesBySubject(enrichedItems), [enrichedItems]);
 
   const dueQuestions = dailyReviewData?.questions || [];
   const activeReviewList = reviewQueue.length > 0 ? reviewQueue : dueQuestions;
@@ -797,18 +811,18 @@ export default function MistakeNotebookSM2View({
             <Typography variant="caption" sx={{ fontWeight: 800, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.4 }}>
               Ôn tập riêng theo từng dạng bài ({skillReviewGroups.length} dạng)
             </Typography>
-            {skillReviewGroups.length > 6 && (
+            {skillReviewGroups.length > visibleSkillCount && (
               <button
                 type="button"
-                onClick={() => setShowAllSkillGroups((v) => !v)}
+                onClick={() => setVisibleSkillCount((count) => count + NOTEBOOK_BATCH_SIZE)}
                 className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
               >
-                {showAllSkillGroups ? 'Thu gọn' : `Xem tất cả (${skillReviewGroups.length})`}
+                Xem thêm ({Math.min(NOTEBOOK_BATCH_SIZE, skillReviewGroups.length - visibleSkillCount)} dạng)
               </button>
             )}
           </div>
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }, gap: 1.25 }}>
-            {(showAllSkillGroups ? skillReviewGroups : skillReviewGroups.slice(0, 6)).map((grp) => (
+            {skillReviewGroups.slice(0, visibleSkillCount).map((grp) => (
               <Paper
                 key={grp.skillId || grp.skillName}
                 variant="outlined"
@@ -900,8 +914,14 @@ export default function MistakeNotebookSM2View({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {enrichedItems.map((item, idx) => {
+        <div className="space-y-5">
+          {subjectGroups.map((group) => {
+            const visibleCount = visibleBySubject[group.key] || NOTEBOOK_BATCH_SIZE;
+            return (
+            <section key={group.key} aria-label={`Sổ tay môn ${group.subject}`} className="space-y-3">
+              <h3 className="text-sm font-extrabold text-slate-900">{group.subject} <span className="text-xs font-medium text-slate-500">({group.items.length} câu)</span></h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {group.items.slice(0, visibleCount).map((item, idx) => {
             const tagMeta = COGNITIVE_TAG_META[item.cognitiveErrorTag] || COGNITIVE_TAG_META.MISSING_CONCEPT;
             return (
               <button
@@ -970,6 +990,21 @@ export default function MistakeNotebookSM2View({
                   </span>
                 </div>
               </button>
+            );
+          })}
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <span aria-live="polite" className="text-xs text-slate-500">Đang hiện {Math.min(visibleCount, group.items.length)}/{group.items.length} câu</span>
+                {visibleCount < group.items.length && (
+                  <button type="button"
+                    onClick={() => setVisibleBySubject((counts) => ({ ...counts, [group.key]: visibleCount + NOTEBOOK_BATCH_SIZE }))}
+                    className="rounded-xl border border-blue-200 bg-white px-4 py-2 text-xs font-bold text-blue-600 hover:bg-blue-50 cursor-pointer"
+                    aria-label={`Xem thêm câu sai môn ${group.subject}`}>
+                    Xem thêm ({Math.min(NOTEBOOK_BATCH_SIZE, group.items.length - visibleCount)} câu)
+                  </button>
+                )}
+              </div>
+            </section>
             );
           })}
         </div>
