@@ -22,7 +22,9 @@ import {
 import apiClient from '../../services/apiClient';
 import { practiceService } from '../../services/practiceService';
 import MathText from '../common/MathText';
+import ProctoringSnapshotsGallery from '../common/ProctoringSnapshotsGallery';
 import { toast } from '../../context/ToastContext';
+import { normalizeTeacherMockSubmission } from '../../utils/proctoringEvidence';
 
 const SUBMISSION_TABS = [
   { id: 'diagnostic', label: '1. Thi Đầu Vào (30 câu)', icon: ClipboardCheck, color: 'text-indigo-600', activeBg: 'bg-indigo-50 border-indigo-200' },
@@ -183,8 +185,10 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate }
         ['ZPD_QUIZ', 'TOPIC_QUIZ'].includes(item.examType)
       );
 
-      // 3. Mock Exam submissions (120 câu) & Flagged Proctoring
-      const flaggedPromise = practiceService.getFlaggedMockExams(selectedClassId)
+      // 3. Mock Exam submissions (120 câu) thuộc lớp giáo viên phụ trách (gồm cả bài bình thường & bài có cảnh báo)
+      const serverMockPromise = practiceService
+        .getTeacherMockSubmissions(selectedClassId, { flaggedOnly: false })
+        .catch(() => practiceService.getFlaggedMockExams(selectedClassId))
         .then((items) => items.filter((m) => String(m.studentId) === String(selectedStudentId)))
         .catch(() => []);
 
@@ -192,29 +196,25 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate }
         ['MOCK_EXAM', 'EXAM'].includes(item.examType)
       );
 
-      const [diagData, flaggedData] = await Promise.all([diagPromise, flaggedPromise]);
+      const [diagData, serverMockData] = await Promise.all([diagPromise, serverMockPromise]);
 
       setDiagnosticList(diagData);
       setPracticeList(localPractice);
 
-      // Merge mock submissions
-      const mockMerged = [...localMock];
-      flaggedData.forEach((f) => {
-        if (!mockMerged.some((m) => String(m.id) === String(f.submissionId || f.id))) {
-          mockMerged.push({
-            id: f.submissionId || f.id,
-            title: f.examTitle || 'Bài thi thử V-ACT 120 câu',
-            examType: 'MOCK_EXAM',
-            completedAt: f.submittedAt || new Date().toISOString(),
-            score: f.score ?? (f.rawScore != null ? f.rawScore : null),
-            maxScore: 1200,
-            proctoringStatus: f.status || 'FLAGGED',
-            flagReasons: f.flagReasons || ['Rời khỏi tab thi quá 3 lần'],
-            studentName: f.studentName
-          });
+      // Merge mock submissions keeping backend submissionId and snapshotsCount
+      const byId = new Map();
+      serverMockData.forEach((f) => {
+        const normalized = normalizeTeacherMockSubmission(f);
+        if (normalized.submissionId) {
+          byId.set(String(normalized.submissionId), normalized);
         }
       });
-      setMockList(mockMerged);
+      localMock.forEach((m) => {
+        const id = String(m.submissionId || m.id || '');
+        if (!id || byId.has(id)) return;
+        byId.set(id, normalizeTeacherMockSubmission(m));
+      });
+      setMockList(Array.from(byId.values()));
     } catch (err) {
       console.warn('[TeacherSubmissionHistoryView] Error fetching submissions:', err);
     } finally {
@@ -233,11 +233,12 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate }
     setInspectingDetail(null);
 
     try {
-      if (category === 'diagnostic' && sub.submissionId) {
-        const res = await apiClient.get(`/api/practice/diagnostic-submissions/${encodeURIComponent(sub.submissionId)}`);
+      const resolvedMockId = sub.submissionId || sub.id;
+      if (category === 'diagnostic' && resolvedMockId) {
+        const res = await apiClient.get(`/api/practice/diagnostic-submissions/${encodeURIComponent(resolvedMockId)}`);
         setInspectingDetail(res.data?.value || res.data);
-      } else if (category === 'mock' && sub.submissionId) {
-        const res = await practiceService.getMockExamSubmissionDetail(sub.submissionId);
+      } else if (category === 'mock' && resolvedMockId) {
+        const res = await practiceService.getMockExamSubmissionDetail(resolvedMockId);
         setInspectingDetail(res);
       } else {
         // Local practice or mock with reviewedQuestions
@@ -583,9 +584,31 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate }
                       </div>
                     </div>
 
+                    {inspectingSubmission.category === 'mock' && (
+                      <div className="p-4 rounded-2xl border border-slate-200 bg-white">
+                        <ProctoringSnapshotsGallery
+                          snapshots={inspectingDetail?.visualAuditTrail || inspectingDetail?.snapshots || []}
+                          detail={inspectingDetail || inspectingSubmission}
+                          studentName={inspectingDetail?.studentName || inspectingSubmission?.studentName || ''}
+                          examTitle={inspectingSubmission?.title || inspectingSubmission?.examTitle || ''}
+                          compact
+                        />
+                      </div>
+                    )}
+
                     {/* Danh sách câu hỏi */}
                     {(() => {
-                      const questions = inspectingDetail?.questions || inspectingDetail?.reviewedQuestions || inspectingSubmission?.questions || [];
+                      const rawQuestions =
+                        inspectingDetail?.answers ||
+                        inspectingDetail?.questions ||
+                        inspectingDetail?.reviewedQuestions ||
+                        inspectingSubmission?.questions ||
+                        [];
+                      const questions = rawQuestions.map((q) => ({
+                        ...q,
+                        studentChoice: q.studentChoice ?? q.selectedOption ?? q.studentAnswer,
+                        correctChoice: q.correctChoice ?? q.correctOption,
+                      }));
                       if (questions.length === 0) {
                         return (
                           <div className="p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
@@ -782,8 +805,13 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate }
                             </div>
 
                             <div className="flex items-center gap-3">
+                              {item.snapshotsCount > 0 && (
+                                <span className="px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-[11px] border border-indigo-200">
+                                  {item.snapshotsCount} ảnh webcam
+                                </span>
+                              )}
                               <span className="px-3 py-1 rounded-xl bg-purple-50 text-purple-700 font-black text-xs border border-purple-200">
-                                {item.score || 850} / 1200đ
+                                {item.score != null ? `${item.score} / 1200đ` : 'Đang chấm / Chờ duyệt'}
                               </span>
                               <button
                                 type="button"

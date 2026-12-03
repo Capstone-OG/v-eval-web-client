@@ -1,6 +1,13 @@
 # [03/12/2026]
 
-- Gỡ bỏ hoàn toàn **thẻ chân trang Sidebar** (Role-Specific Footer Card, cả chế độ mở rộng lẫn thu gọn) trong `src/components/layout/Sidebar.jsx` trên tất cả các vai trò (`student`, `parent`, `teacher`, `manager`, `director`, `admin`) và dọn sạch biến tính toán thừa.
-- Kiểm thử: `oxlint src/components/layout/Sidebar.jsx` 0 lỗi (8 cảnh báo sẵn có), `npm run build` thành công (`2.35s`). Không sửa Backend.
+## [03/12/2026] - Chụp Ảnh Webcam Thi Thử Tức Thì & Trích Xuất Minh Chứng Cho Giáo Viên (`MockAssessmentPage`, `TeacherDashboardView`, `ProctoringSnapshotsGallery`)
 
-- PLAR: lock practice navigation and hide normal theory advancement during required rescue. Show resume only after server-confirmed 3/3; preserve result screen until explicit resume. Gate test and production build passed; lint has existing warnings. Browser/API acceptance pending.
+- **Chụp ảnh webcam ngay lúc vào thi, lúc vi phạm & khi nộp bài ([MockAssessmentPage.jsx](./src/components/diagnostic/MockAssessmentPage.jsx))**:
+  - Bỏ độ trễ 30s ban đầu; chụp check-in ngay khi `<video>` sẵn sàng (`readyState >= 2`), chụp định kỳ mỗi 3 phút, chụp tức thì khi rời tab / thoát fullscreen (`warn`), chụp trước khi nộp (`submit`) và tự xin lại camera khi tiếp tục phiên từ `resumePrompt`.
+  - Ở lần vi phạm thứ 3 (`count >= 3`), đợi gửi `captureFrameDataUrl` + `logTabDeparture` xong rồi mới `submit()` để BE lưu đủ ảnh & đếm vi phạm trước khi chuyển `UNDER_REVIEW`.
+- **Role Giáo viên xem mọi bài thi lớp phụ trách & Trích xuất minh chứng ([TeacherDashboardView.jsx](./src/components/dashboard/TeacherDashboardView.jsx), [TeacherSubmissionHistoryView.jsx](./src/components/dashboard/TeacherSubmissionHistoryView.jsx), [TeacherProctoringReviewModal.jsx](./src/components/modals/TeacherProctoringReviewModal.jsx), [ProctoringSnapshotsGallery.jsx](./src/components/common/ProctoringSnapshotsGallery.jsx), [proctoringEvidence.js](./src/utils/proctoringEvidence.js), [mockExamService.js](./src/services/mockExamService.js), [practiceService.js](./src/services/practiceService.js))**:
+  - Kết nối `getTeacherMockSubmissions` & `getMockExamSnapshots`: tab **Giám Sát & Ảnh Thi Thử** hỗ trợ xem *Tất cả bài thi* hoặc *Bài có cảnh báo*, hiện cột **Ảnh webcam (`snapshotsCount ảnh`)**, và hiển thị lưới ảnh cả trong màn **Lịch sử làm bài** của từng học sinh (gỡ fallback giả `850`).
+  - Đồng bộ ngưỡng cảnh báo `>= 3` (`isProctoringFlagged`) và hỗ trợ Giáo viên **phóng to, lọc ảnh vắng mặt, tải từng ảnh `.jpg`, tải gói `.zip` minh chứng kèm `bien-ban-giam-sat.json` và xuất biên bản PDF/In**.
+- **Cập nhật khác trong ngày (`origin/develop` #63)**:
+  - Gỡ bỏ thẻ chân trang Sidebar ([Sidebar.jsx](./src/components/layout/Sidebar.jsx)) trên tất cả các vai trò và khóa chuyển pha P-L-A-R khi cần làm bài phục hồi remedial ([PlarNodeStudioPanel.jsx](./src/components/roadmap/PlarNodeStudioPanel.jsx)).
+- **Kiểm thử**: `node --test tests/*.test.js` đạt **100%** sau merge; `npm run build` thành công (`0` lỗi).

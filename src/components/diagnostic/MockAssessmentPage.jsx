@@ -53,6 +53,7 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const owner = useRef(studentId);
+  const initialSnapshotForSubmissionRef = useRef(null);
   useEffect(() => { owner.current = studentId; }, [studentId]);
   const takingExam = Boolean(session && !result);
 
@@ -94,22 +95,39 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     }
   };
 
-  const captureAndUploadSnapshot = async (submissionId) => {
-    if (!submissionId || !videoRef.current || !streamRef.current) return;
+  const captureFrameDataUrl = () => {
+    const video = videoRef.current;
+    if (!video || !streamRef.current || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+      return null;
+    }
     try {
-      const video = videoRef.current;
       const canvas = document.createElement('canvas');
       canvas.width = video.videoWidth || 320;
       canvas.height = video.videoHeight || 240;
       const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      const snapshotUrl = canvas.toDataURL('image/jpeg', 0.55);
-      await mockExamService.uploadSnapshot(submissionId, { snapshotUrl, faceDetected: true });
-      setSnapshotCount((c) => c + 1);
+      return canvas.toDataURL('image/jpeg', 0.55);
     } catch {
-      // Snapshot failure should not interrupt exam
+      return null;
     }
   };
+
+  const uploadCapturedSnapshot = async (submissionId, preCapturedDataUrl = null) => {
+    if (!submissionId) return false;
+    const snapshotUrl = preCapturedDataUrl || captureFrameDataUrl();
+    if (!snapshotUrl) return false;
+    try {
+      await mockExamService.uploadSnapshot(submissionId, { snapshotUrl, faceDetected: true });
+      setSnapshotCount((c) => c + 1);
+      return true;
+    } catch (err) {
+      console.warn('[MockAssessmentPage] Snapshot upload failed:', err?.message || err);
+      return false;
+    }
+  };
+
+  const captureAndUploadSnapshot = async (submissionId) => uploadCapturedSnapshot(submissionId);
 
   const persist = () => {
     if (!draft.current || !clock.current) return;
@@ -239,6 +257,7 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
       setTabSwitchCount(count);
       setViolationReason(reason);
       persist();
+      const violationFrame = captureFrameDataUrl();
       try {
         const Audio = window.AudioContext || window.webkitAudioContext;
         if (Audio) {
@@ -251,15 +270,25 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
       if (count >= 3) {
         stopTitleBlink();
         setShowViolation(false);
+        const currentAnswers = draft.current?.answers || answersRef.current || {};
+        const snapshotPromise = violationFrame
+          ? uploadCapturedSnapshot(session.submissionId, violationFrame)
+          : Promise.resolve(false);
+        const logPromise = mockExamService.logTabDeparture(
+          session.submissionId,
+          reason === 'exit_fullscreen' ? 'Học sinh thoát chế độ toàn màn hình.' : undefined
+        ).catch(() => { /* Background violation log failure must not block lockout UI. */ });
         if (!autoSubmitAttempted.current) {
           autoSubmitAttempted.current = true;
-          const currentAnswers = draft.current?.answers || answersRef.current || {};
           setResult(buildLockedViolationResult(session, currentAnswers, clock.current?.snapshot(Date.now())));
-          void submit(currentAnswers);
+          void Promise.allSettled([snapshotPromise, logPromise]).finally(() => {
+            void submit(currentAnswers, { skipPreSubmitSnapshot: true });
+          });
         }
-        mockExamService.logTabDeparture(session.submissionId, reason === 'exit_fullscreen' ? 'Học sinh thoát chế độ toàn màn hình.' : undefined)
-          .catch(() => { /* Background violation log failure must not block lockout UI. */ });
         return;
+      }
+      if (violationFrame) {
+        void uploadCapturedSnapshot(session.submissionId, violationFrame);
       }
       setShowViolation(true);
       stopTitleBlink();
@@ -290,20 +319,41 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     };
   }, [takingExam, session, studentId, busy, confirmSubmit, resumePrompt, needsFullscreenEntry]);
 
-  // Gắn stream vào thẻ video khi camera active + chụp ảnh giám sát lần đầu ở giây thứ 30 và định kỳ mỗi 5 phút
+  // Gắn stream vào thẻ video khi camera active, chụp ngay check-in khi video sẵn sàng và định kỳ mỗi 3 phút
   useEffect(() => {
     if (!takingExam || cameraStatus !== 'active' || !session?.submissionId) return;
-    if (videoRef.current && streamRef.current && videoRef.current.srcObject !== streamRef.current) {
-      videoRef.current.srcObject = streamRef.current;
+    const videoEl = videoRef.current;
+    if (videoEl && streamRef.current && videoEl.srcObject !== streamRef.current) {
+      videoEl.srcObject = streamRef.current;
     }
-    const firstTimer = setTimeout(() => {
-      void captureAndUploadSnapshot(session.submissionId);
-    }, 30000);
+    let cancelled = false;
+    let retryTimer = null;
+    const tryInitialCapture = () => {
+      if (cancelled || initialSnapshotForSubmissionRef.current === session.submissionId) return;
+      const frame = captureFrameDataUrl();
+      if (frame) {
+        initialSnapshotForSubmissionRef.current = session.submissionId;
+        void uploadCapturedSnapshot(session.submissionId, frame);
+      } else {
+        retryTimer = setTimeout(tryInitialCapture, 500);
+      }
+    };
+    const handleLoadedData = () => {
+      tryInitialCapture();
+    };
+    if (videoEl) {
+      videoEl.addEventListener('loadeddata', handleLoadedData);
+    }
+    tryInitialCapture();
     const periodicTimer = setInterval(() => {
       void captureAndUploadSnapshot(session.submissionId);
-    }, 300000);
+    }, 180000);
     return () => {
-      clearTimeout(firstTimer);
+      cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (videoEl) {
+        videoEl.removeEventListener('loadeddata', handleLoadedData);
+      }
       clearInterval(periodicTimer);
     };
   }, [takingExam, cameraStatus, session?.submissionId]);
@@ -381,7 +431,7 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     window.dispatchEvent(new CustomEvent('veval:submission-updated', { detail: { studentId } }));
     toast.success(data.isUnderReview || data.status === 'UNDER_REVIEW' ? 'Đã nộp bài. Kết quả đang chờ thẩm định.' : 'Đã nộp bài thi thử thành công!');
   };
-  const submit = async (overrideAnswers) => {
+  const submit = async (overrideAnswers, { skipPreSubmitSnapshot = false } = {}) => {
     if (submitBusy.current || !session || (result && !result.pendingServerSync) || owner.current !== session.studentId) return;
     const validOverride =
       overrideAnswers && typeof overrideAnswers === 'object' && !('nativeEvent' in overrideAnswers) && typeof overrideAnswers.preventDefault !== 'function'
@@ -390,6 +440,15 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     const answersPayloadSource = validOverride || draft.current?.answers || answersRef.current || answers;
     submitBusy.current = true; setBusy(true); setError(''); persist();
     try {
+      if (!skipPreSubmitSnapshot && cameraStatus === 'active') {
+        const finalFrame = captureFrameDataUrl();
+        if (finalFrame) {
+          await Promise.race([
+            uploadCapturedSnapshot(session.submissionId, finalFrame),
+            new Promise((resolve) => setTimeout(resolve, 1200))
+          ]);
+        }
+      }
       const data = await mockExamService.submit(session.submissionId, mockExamAnswers(session.questions, answersPayloadSource, clock.current.snapshot(Date.now())));
       if (owner.current === studentId) acceptResult(data);
     } catch (err) {
@@ -414,6 +473,7 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
   const start = async (exam) => {
     if (submitBusy.current) return;
     lastViolation.current = 0;
+    initialSnapshotForSubmissionRef.current = null;
     stopTitleBlink();
     submitBusy.current = true; setBusy(true); setError(''); setSnapshotCount(0); setReviewQuestions([]); setNeedsFullscreenEntry(false);
 
@@ -616,6 +676,9 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
               }
               lastViolation.current = 0;
               stopTitleBlink();
+              if (resumePrompt || cameraStatus === 'idle') {
+                void requestCameraAccess();
+              }
               const entered = await requestFullscreen();
               setShowViolation(false);
               setResumePrompt(false);

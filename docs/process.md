@@ -1859,3 +1859,10 @@ PlarNodeStudioPanel retains the remedial screen until explicit resume. A server-
 | Lock later phase tabs | Complete | REMEDIAL_REQUIRED navigation guard |
 | Show resume after confirmed 3/3 | Complete | Passing/partial/status-only result test; build passed |
 | Browser/API acceptance | Pending | Not exercised |
+
+## [03/12/2026] - Chụp Ảnh Webcam Tức Thì/Theo Sự Kiện & Trích Xuất Minh Chứng Thi Thử Cho Giáo Viên
+
+| Hạng mục | Trạng thái | Chi tiết |
+| --- | --- | --- |
+| Chụp ảnh tức thì & khôi phục camera (`MockAssessmentPage.jsx`) | Hoàn thành (100%) | Chụp check-in ngay khi `<video>` sẵn sàng, chụp ngay khi rời tab/thoát fullscreen & trước nộp bài, khôi phục camera khi resume |
+| Xem mọi bài thi lớp phụ trách & Trích xuất minh chứng (`TeacherDashboardView.jsx`, `TeacherSubmissionHistoryView.jsx`, `TeacherProctoringReviewModal.jsx`, `ProctoringSnapshotsGallery.jsx`, `proctoringEvidence.js`) | Hoàn thành (100%) | Nối `teacher-submissions` & `snapshots`, thêm bộ lọc lớp + cột số ảnh, đồng bộ ngưỡng `>= 3`, trích xuất từng ảnh/`.zip`/`biên bản PDF` |
