@@ -25,11 +25,25 @@ import {
   HelpCircle,
   Lightbulb,
   Filter,
-  RefreshCw
+  RefreshCw,
+  Send,
+  History,
+  Eye,
+  AlertCircle
 } from 'lucide-react';
 import aiService from '../../services/aiService';
 import contentService from '../../services/contentService';
+import { tokenStorage } from '../../services/apiClient';
 import MathText from '../common/MathText';
+import TextbookRevisionModal from './TextbookRevisionModal';
+import {
+  buildTextbookTargetKey,
+  resolveRevisionSourceId,
+  normalizeNullableGuid,
+  indexRevisionsByTarget,
+  resolveEffectiveRevisionContent,
+  getRevisionStatusMeta
+} from '../../utils/textbookRevisions';
 import { useToast } from '../../context/ToastContext';
 import {
   getStoredTextbookContext,
@@ -229,6 +243,20 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
   const [skillLookupMap, setSkillLookupMap] = useState(() => ({ byPair: new Map(), byName: new Map() }));
   const [dbQuestionsBySkill, setDbQuestionsBySkill] = useState({});
   const [loadingDbQuestions, setLoadingDbQuestions] = useState(false);
+
+  // Quy trình Bản nháp chỉnh sửa SGK (Teacher) & Phê duyệt / Lịch sử phiên bản (Academic Director)
+  const [activeRevisions, setActiveRevisions] = useState([]);
+  const [myDrafts, setMyDrafts] = useState([]);
+  const [revisionQueue, setRevisionQueue] = useState([]);
+  const [queueFilter, setQueueFilter] = useState('PENDING_REVIEW');
+  const [revisionHistory, setRevisionHistory] = useState([]);
+  const [revisionModalOpen, setRevisionModalOpen] = useState(false);
+  const [revisionModalTab, setRevisionModalTab] = useState(isReadOnly ? 'my-drafts' : 'queue');
+  const [loadingRevisions, setLoadingRevisions] = useState(false);
+  const [revisionActionBusyId, setRevisionActionBusyId] = useState('');
+  const [draftChangeSummary, setDraftChangeSummary] = useState('');
+  const [previewMyDraft, setPreviewMyDraft] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
 
   // Tải cây khung chương trình 1 lần từ GET /api/content/curriculum để map chính xác pattern -> skillId dưới CSDL
   useEffect(() => {
@@ -495,9 +523,88 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
     ? activePatternTheory
     : activeTheoryContent;
 
+  const revisionSourceId = useMemo(
+    () => resolveRevisionSourceId(selectedSourceId, skeleton.fileName),
+    [selectedSourceId, skeleton.fileName]
+  );
+
+  const currentTargetKey = useMemo(
+    () => buildTextbookTargetKey(activeChapter?.title, activeLesson?.title, activePattern?.name),
+    [activeChapter?.title, activeLesson?.title, activePattern?.name]
+  );
+
+  const activeRevisionMap = useMemo(() => indexRevisionsByTarget(activeRevisions), [activeRevisions]);
+  const myDraftMap = useMemo(() => indexRevisionsByTarget(myDrafts), [myDrafts]);
+  const activeRevisionForTarget = activeRevisionMap.get(currentTargetKey) || null;
+  const myDraftForTarget = isReadOnly ? (myDraftMap.get(currentTargetKey) || null) : null;
+
+  const revisionResolution = useMemo(
+    () => resolveEffectiveRevisionContent({
+      baseTheory: displayedTheoryContent,
+      baseMethod: activePatternMethod,
+      activeRevision: activeRevisionForTarget,
+      myDraftRevision: myDraftForTarget,
+      previewMyDraft: isReadOnly && previewMyDraft
+    }),
+    [displayedTheoryContent, activePatternMethod, activeRevisionForTarget, myDraftForTarget, isReadOnly, previewMyDraft]
+  );
+
+  const effectiveTheoryContent = revisionResolution.theoryContent;
+  const effectiveMethodContent = revisionResolution.methodContent;
+  const officialTheoryContent = revisionResolution.officialTheory;
+  const officialMethodContent = revisionResolution.officialMethod;
+  const activeVersionNumber = revisionResolution.activeVersionNumber;
+  const isShowingDraftPreview = revisionResolution.isShowingDraftPreview;
+
+  const loadRevisionsForSource = async (revSid = revisionSourceId, qStatus = queueFilter) => {
+    if (!revSid) return;
+    setLoadingRevisions(true);
+    try {
+      const [activeRes, roleRes] = await Promise.all([
+        contentService.getActiveTextbookRevisions(revSid).catch(() => []),
+        isReadOnly
+          ? contentService.getMyTextbookDrafts(revSid).catch(() => [])
+          : contentService.getTextbookRevisionQueue(revSid, qStatus).catch(() => [])
+      ]);
+      setActiveRevisions(Array.isArray(activeRes) ? activeRes : []);
+      if (isReadOnly) {
+        setMyDrafts(Array.isArray(roleRes) ? roleRes : []);
+      } else {
+        setRevisionQueue(Array.isArray(roleRes) ? roleRes : []);
+      }
+    } finally {
+      setLoadingRevisions(false);
+    }
+  };
+
+  useEffect(() => {
+    loadRevisionsForSource(revisionSourceId, queueFilter);
+  }, [revisionSourceId, queueFilter, isReadOnly]);
+
+  const loadHistoryForCurrentTarget = async () => {
+    if (!revisionSourceId || !currentTargetKey) {
+      setRevisionHistory([]);
+      return;
+    }
+    try {
+      const list = await contentService.getTextbookRevisionHistory(revisionSourceId, currentTargetKey);
+      setRevisionHistory(Array.isArray(list) ? list : []);
+    } catch {
+      setRevisionHistory([]);
+    }
+  };
+
+  useEffect(() => {
+    if (revisionModalOpen && revisionModalTab === 'history') {
+      loadHistoryForCurrentTarget();
+    }
+  }, [revisionModalOpen, revisionModalTab, revisionSourceId, currentTargetKey]);
+
   useEffect(() => {
     setIsEditingTheory(false);
     setIsEditingMethod(false);
+    setPreviewMyDraft(false);
+    setDraftChangeSummary('');
   }, [selectedChapterIdx, selectedLessonIdx, selectedPatternIdx]);
 
   // Tải danh sách nguồn SGK từ CSDL Supabase
@@ -825,7 +932,8 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
   };
 
   const updateLesson = (updater) => {
-    if (isLocked || !activeChapter || !activeLesson) return;
+    // Giảng viên không được phép ghi đè trực tiếp vào bản SGK chính thức / cache dùng chung
+    if (isReadOnly || isLocked || !activeChapter || !activeLesson) return;
     setSkeleton(prev => {
       const chapters = prev.chapters.map(ch => {
         if (ch.chapterNumber !== activeChapter.chapterNumber && ch.title !== activeChapter.title) {
@@ -1017,7 +1125,140 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
     }
   };
 
+  const resolveCallerDisplayName = () => {
+    const user = tokenStorage.getUser();
+    return user?.fullName || user?.name || user?.displayName || user?.email || (isReadOnly ? 'Giảng viên' : 'Giám đốc Học thuật');
+  };
+
+  const handleSaveTeacherDraft = async (section, submitForReview = false) => {
+    if (!activeLesson) return;
+    setSavingDraft(true);
+    try {
+      const isTheorySection = section === 'THEORY';
+      const draftPayload = {
+        sourceId: revisionSourceId,
+        fileName: skeleton.fileName || '',
+        subjectCode: skeleton.subjectCode || 'PHYS',
+        grade: Number(skeleton.grade || 12),
+        chapterTitle: activeChapter?.title || '',
+        lessonTitle: activeLesson?.title || '',
+        patternName: activePattern?.name || '',
+        targetKey: currentTargetKey,
+        skillId: normalizeNullableGuid(resolvePatternSkillId(activeLesson, activePattern)),
+        targetSection: section,
+        originalTheory: officialTheoryContent,
+        originalMethod: officialMethodContent,
+        proposedTheory: isTheorySection ? editedTheory : (myDraftForTarget?.proposedTheory || officialTheoryContent),
+        proposedMethod: !isTheorySection ? editedMethod : (myDraftForTarget?.proposedMethod || officialMethodContent),
+        changeSummary: draftChangeSummary.trim() || (isTheorySection ? 'Đề xuất chỉnh sửa lý thuyết & công thức' : 'Đề xuất chỉnh sửa ví dụ & phương pháp'),
+        submitForReview,
+        draftRevisionId: normalizeNullableGuid(myDraftForTarget?.revisionId),
+        teacherName: resolveCallerDisplayName()
+      };
+
+      const saved = await contentService.saveTextbookDraft(draftPayload);
+      await loadRevisionsForSource(revisionSourceId, queueFilter);
+      if (isTheorySection) setIsEditingTheory(false);
+      else setIsEditingMethod(false);
+      setPreviewMyDraft(true);
+      toast.success(
+        submitForReview
+          ? 'Đã gửi bản đề xuất tới Giám đốc Học thuật! Bản SGK chính thức vẫn được giữ nguyên cho tới khi được duyệt.'
+          : `Đã lưu bản nháp riêng (${saved?.status || 'DRAFT'}). Chỉ bạn nhìn thấy bản nháp này.`
+      );
+    } catch (err) {
+      toast.error(err?.message || 'Không thể lưu bản nháp chỉnh sửa.');
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const handleSubmitDraftFromModal = async (rev) => {
+    if (!rev?.revisionId) return;
+    setRevisionActionBusyId(rev.revisionId);
+    try {
+      await contentService.submitTextbookRevision(rev.revisionId, rev.changeSummary || null);
+      await loadRevisionsForSource(revisionSourceId, queueFilter);
+      toast.success('Đã gửi bản nháp lên Giám đốc Học thuật duyệt!');
+    } catch (err) {
+      toast.error(err?.message || 'Không thể gửi đề xuất duyệt.');
+    } finally {
+      setRevisionActionBusyId('');
+    }
+  };
+
+  const handleEditDraftInEditor = (rev, preferredSection = 'THEORY') => {
+    setRevisionModalOpen(false);
+    if (preferredSection === 'METHOD') {
+      setActiveContentTab('method');
+      setEditedMethod(rev?.proposedMethod || officialMethodContent || '');
+      setDraftChangeSummary(rev?.changeSummary || '');
+      setIsEditingMethod(true);
+    } else {
+      setActiveContentTab('theory');
+      setEditedTheory(rev?.proposedTheory || officialTheoryContent || '');
+      setDraftChangeSummary(rev?.changeSummary || '');
+      setIsEditingTheory(true);
+    }
+  };
+
+  const handleReviewRevision = async (rev, decision, notes) => {
+    if (!rev?.revisionId || isReadOnly) return;
+    if (decision === 'REJECTED' && !String(notes || '').trim()) {
+      toast.error('Vui lòng nhập ghi chú phản hồi khi từ chối đề xuất.');
+      return;
+    }
+    setRevisionActionBusyId(rev.revisionId);
+    try {
+      const reviewed = await contentService.reviewTextbookRevision(rev.revisionId, {
+        decision,
+        reviewNotes: String(notes || '').trim() || null,
+        directorName: resolveCallerDisplayName()
+      });
+      await Promise.all([
+        loadRevisionsForSource(revisionSourceId, queueFilter),
+        loadHistoryForCurrentTarget()
+      ]);
+      toast.success(
+        decision === 'APPROVED'
+          ? `Đã phê duyệt phiên bản v${reviewed?.versionNumber || 1}! Phiên bản trước đó vẫn được lưu trữ trong Lịch sử (ARCHIVED).`
+          : 'Đã từ chối đề xuất và gửi phản hồi cho Giảng viên.'
+      );
+    } catch (err) {
+      toast.error(err?.message || 'Không thể xử lý phê duyệt đề xuất.');
+    } finally {
+      setRevisionActionBusyId('');
+    }
+  };
+
+  const handleRollbackRevision = async (rev, useOriginalSnapshot = false, reason = '') => {
+    if (!rev?.revisionId || isReadOnly) return;
+    setRevisionActionBusyId(rev.revisionId);
+    try {
+      const rolled = await contentService.rollbackTextbookRevision(rev.revisionId, {
+        reason: String(reason || '').trim() || null,
+        useOriginalSnapshot,
+        directorName: resolveCallerDisplayName()
+      });
+      await Promise.all([
+        loadRevisionsForSource(revisionSourceId, queueFilter),
+        loadHistoryForCurrentTarget()
+      ]);
+      toast.success(
+        `Đã khôi phục thành phiên bản v${rolled?.versionNumber || 1}. Bản trước đó đã được lưu an toàn vào kho ARCHIVED.`
+      );
+    } catch (err) {
+      toast.error(err?.message || 'Không thể khôi phục phiên bản.');
+    } finally {
+      setRevisionActionBusyId('');
+    }
+  };
+
   const handleSaveTheory = () => {
+    if (isReadOnly) {
+      handleSaveTeacherDraft('THEORY', false);
+      return;
+    }
     updateLesson(les => {
       const patterns = [...(les.patterns || [])];
       if (activePattern && patterns[selectedPatternIdx]) {
@@ -1040,6 +1281,10 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
   };
 
   const handleSaveMethod = () => {
+    if (isReadOnly) {
+      handleSaveTeacherDraft('METHOD', false);
+      return;
+    }
     if (!activePattern) return;
     updateLesson(les => {
       const patterns = [...(les.patterns || [])];
@@ -1312,12 +1557,57 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
 
         <div className="flex items-center gap-2 flex-wrap">
           {isReadOnly ? (
-            <div className="px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold flex items-center gap-2 shadow-2xs">
-              <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
-              <span>Tra cứu SGK chuẩn GDPT 2018</span>
-            </div>
+            <>
+              <div className="px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold flex items-center gap-2 shadow-2xs">
+                <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
+                <span>Tra cứu SGK chuẩn GDPT 2018</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setRevisionModalTab('my-drafts');
+                  setRevisionModalOpen(true);
+                }}
+                className="px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+              >
+                <Edit3 className="w-3.5 h-3.5 text-amber-700" />
+                <span>Đề xuất của tôi ({myDrafts.length})</span>
+              </button>
+            </>
           ) : (
             <>
+              <button
+                type="button"
+                onClick={() => {
+                  setQueueFilter('PENDING_REVIEW');
+                  setRevisionModalTab('queue');
+                  setRevisionModalOpen(true);
+                }}
+                title="Kiểm duyệt các bản nháp chỉnh sửa SGK do Giảng viên gửi lên"
+                className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+              >
+                <Clock className="w-3.5 h-3.5 text-amber-700" />
+                <span>Duyệt đề xuất SGK</span>
+                {revisionQueue.filter((q) => q.status === 'PENDING_REVIEW').length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black">
+                    {revisionQueue.filter((q) => q.status === 'PENDING_REVIEW').length}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setRevisionModalTab('history');
+                  setRevisionModalOpen(true);
+                }}
+                title="Xem lịch sử các phiên bản cũ đã lưu (ARCHIVED) và khôi phục nếu cần"
+                className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+              >
+                <History className="w-3.5 h-3.5 text-indigo-600" />
+                <span>Lịch sử phiên bản</span>
+              </button>
+
               <button
                 type="button"
                 disabled={syncingCurriculum || validChapters.length === 0}
@@ -1823,33 +2113,54 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
                       <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10.5px] font-bold">
                         {validPatterns.length} Dạng bài
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => toggleLessonStatus(activeLesson)}
-                        className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1 ${
-                          (activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED')
-                            ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                            : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
-                        }`}
-                      >
-                        {(activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED') ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                        <span>{(activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED') ? 'Đã duyệt' : 'Chờ duyệt'}</span>
-                      </button>
+                      {activeVersionNumber > 0 && (
+                        <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[10.5px] font-bold inline-flex items-center gap-1">
+                          <History className="w-3 h-3" />
+                          <span>Phiên bản v{activeVersionNumber}</span>
+                        </span>
+                      )}
+                      {isReadOnly ? (
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold inline-flex items-center gap-1 ${
+                            (activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED')
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {(activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED') ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+                          <span>{(activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED') ? 'Đã duyệt' : 'Chờ duyệt'}</span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => toggleLessonStatus(activeLesson)}
+                          className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1 ${
+                            (activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED')
+                              ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                              : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
+                          }`}
+                        >
+                          {(activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED') ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+                          <span>{(activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED') ? 'Đã duyệt' : 'Chờ duyệt'}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {/* NÚT AI MỞ RỘNG & SINH LÝ THUYẾT & PHƯƠNG PHÁP */}
-                    <button
-                      type="button"
-                      disabled={enrichingKnowledge}
-                      onClick={() => handleAiEnrichTheory(selectedPatternIdx)}
-                      title="AI sinh & mở rộng lý thuyết, phương pháp giải chuyên sâu chuẩn GDPT 2018"
-                      className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs hover:scale-105 transition-all disabled:opacity-50"
-                    >
-                      <Sparkles className={`w-3.5 h-3.5 ${enrichingKnowledge ? 'animate-spin' : ''}`} />
-                      <span>{enrichingKnowledge ? 'Đang phân tích...' : '✨ AI Mở Rộng Dạng Này'}</span>
-                    </button>
+                    {/* NÚT AI MỞ RỘNG & SINH LÝ THUYẾT & PHƯƠNG PHÁP (Chỉ Giám đốc Học thuật) */}
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        disabled={enrichingKnowledge}
+                        onClick={() => handleAiEnrichTheory(selectedPatternIdx)}
+                        title="AI sinh & mở rộng lý thuyết, phương pháp giải chuyên sâu chuẩn GDPT 2018"
+                        className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs hover:scale-105 transition-all disabled:opacity-50"
+                      >
+                        <Sparkles className={`w-3.5 h-3.5 ${enrichingKnowledge ? 'animate-spin' : ''}`} />
+                        <span>{enrichingKnowledge ? 'Đang phân tích...' : '✨ AI Mở Rộng Dạng Này'}</span>
+                      </button>
+                    )}
 
                     {/* Nút mở Studio biên soạn */}
                     {!isReadOnly && (
@@ -1916,41 +2227,113 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
                   <button
                     type="button"
                     onClick={() => {
-                      setEditedTheory(displayedTheoryContent);
+                      if (isReadOnly) {
+                        setEditedTheory(myDraftForTarget?.proposedTheory?.trim() ? myDraftForTarget.proposedTheory : officialTheoryContent);
+                        setDraftChangeSummary(myDraftForTarget?.changeSummary || '');
+                      } else {
+                        setEditedTheory(officialTheoryContent);
+                      }
                       setIsEditingTheory(true);
                     }}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5 text-emerald-700" />
-                    <span>Chỉnh sửa</span>
+                    <span>
+                      {isReadOnly
+                        ? (myDraftForTarget ? 'Sửa bản nháp của tôi' : 'Đề xuất chỉnh sửa (Nháp)')
+                        : 'Chỉnh sửa'}
+                    </span>
                   </button>
                 )}
                 {!isLocked && activeContentTab === 'method' && !isEditingMethod && (
                   <button
                     type="button"
                     onClick={() => {
-                      setEditedMethod(activePatternMethod || '');
+                      if (isReadOnly) {
+                        setEditedMethod(myDraftForTarget?.proposedMethod?.trim() ? myDraftForTarget.proposedMethod : (officialMethodContent || ''));
+                        setDraftChangeSummary(myDraftForTarget?.changeSummary || '');
+                      } else {
+                        setEditedMethod(officialMethodContent || '');
+                      }
                       setIsEditingMethod(true);
                     }}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5 text-amber-600" />
-                    <span>Chỉnh sửa</span>
+                    <span>
+                      {isReadOnly
+                        ? (myDraftForTarget ? 'Sửa bản nháp của tôi' : 'Đề xuất chỉnh sửa (Nháp)')
+                        : 'Chỉnh sửa'}
+                    </span>
                   </button>
                 )}
               </div>
+
+              {/* BANNER TRẠNG THÁI BẢN NHÁP / PHIÊN BẢN CHÍNH THỨC */}
+              {isReadOnly && myDraftForTarget && ['DRAFT', 'PENDING_REVIEW', 'REJECTED'].includes(String(myDraftForTarget.status).toUpperCase()) && activeContentTab !== 'questions' && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${getRevisionStatusMeta(myDraftForTarget.status).badgeClass}`}>
+                        {getRevisionStatusMeta(myDraftForTarget.status).label}
+                      </span>
+                      <span className="font-bold text-slate-800">
+                        {isShowingDraftPreview
+                          ? 'Bạn đang xem trước bản nháp của riêng mình (chưa áp dụng lên SGK chính thức).'
+                          : 'Bạn đang có bản nháp chỉnh sửa chưa duyệt cho mục này; màn hình hiện vẫn hiển thị SGK chính thức.'}
+                      </span>
+                    </div>
+                    {myDraftForTarget.reviewNotes && (
+                      <p className="text-rose-700 font-medium">
+                        Góp ý của GĐ Học thuật: {myDraftForTarget.reviewNotes}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewMyDraft((v) => !v)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 font-bold hover:bg-amber-100 cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      {isShowingDraftPreview ? 'Về bản SGK chính thức' : 'Xem thử bản nháp'}
+                    </button>
+                    {['DRAFT', 'REJECTED'].includes(String(myDraftForTarget.status).toUpperCase()) && (
+                      <button
+                        type="button"
+                        disabled={revisionActionBusyId === myDraftForTarget.revisionId}
+                        onClick={() => handleSubmitDraftFromModal(myDraftForTarget)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        Gửi GĐ duyệt
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* TAB 1: LÝ THUYẾT & CÔNG THỨC (Full-height, Zero nested scrollbar) */}
               {activeContentTab === 'theory' && (
               <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs">
                 {isEditingTheory ? (
                       <div className="space-y-3 p-4 rounded-2xl bg-emerald-50/40 border border-emerald-300">
-                        <div className="flex items-center justify-between">
+                        {isReadOnly && (
+                          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 flex items-start gap-2">
+                            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                            <span>
+                              <strong>Chế độ Bản nháp Giảng viên:</strong> Nội dung bạn sửa sẽ chỉ lưu thành bản nháp riêng hoặc gửi lên Giám đốc Học thuật duyệt — tuyệt đối không ghi đè ngay lên tài liệu SGK chính thức.
+                            </span>
+                          </div>
+                        )}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
                             <Edit3 className="w-4 h-4 text-emerald-600" />
-                            Chỉnh sửa lý thuyết dạng bài / bài học
+                            {isReadOnly
+                              ? 'Soạn bản nháp chỉnh sửa lý thuyết (gửi Giám đốc Học thuật duyệt)'
+                              : 'Chỉnh sửa lý thuyết dạng bài / bài học'}
                           </span>
-                          <div className="flex gap-2">
+                          <div className="flex flex-wrap gap-2">
                             <button
                               type="button"
                               onClick={() => setIsEditingTheory(false)}
@@ -1958,15 +2341,45 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
                             >
                               Hủy
                             </button>
-                            <button
-                              type="button"
-                              onClick={handleSaveTheory}
-                              className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-xs font-bold text-white cursor-pointer shadow-xs flex items-center gap-1"
-                            >
-                              <Save className="w-3.5 h-3.5" /> Lưu lý thuyết
-                            </button>
+                            {isReadOnly ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={savingDraft}
+                                  onClick={() => handleSaveTeacherDraft('THEORY', false)}
+                                  className="px-3 py-1 rounded-xl bg-white border border-emerald-300 hover:bg-emerald-50 text-xs font-bold text-emerald-800 cursor-pointer flex items-center gap-1 disabled:opacity-50"
+                                >
+                                  <Save className="w-3.5 h-3.5" /> Lưu bản nháp
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={savingDraft}
+                                  onClick={() => handleSaveTeacherDraft('THEORY', true)}
+                                  className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-xs font-bold text-white cursor-pointer shadow-xs flex items-center gap-1 disabled:opacity-50"
+                                >
+                                  <Send className="w-3.5 h-3.5" /> Gửi GĐ Học thuật duyệt
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={handleSaveTheory}
+                                className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-xs font-bold text-white cursor-pointer shadow-xs flex items-center gap-1"
+                              >
+                                <Save className="w-3.5 h-3.5" /> Lưu lý thuyết
+                              </button>
+                            )}
                           </div>
                         </div>
+                        {isReadOnly && (
+                          <input
+                            type="text"
+                            value={draftChangeSummary}
+                            onChange={(e) => setDraftChangeSummary(e.target.value)}
+                            placeholder="Tóm tắt ngắn gọn nội dung bạn đề xuất chỉnh sửa (ví dụ: Bổ sung công thức chuẩn & ví dụ minh họa)..."
+                            className="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white text-xs text-slate-800 outline-none focus:ring-2 focus:ring-emerald-400"
+                          />
+                        )}
                         <textarea
                           rows={12}
                           value={editedTheory}
@@ -1976,7 +2389,7 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
                         />
                       </div>
                     ) : (
-                      <CleanTextbookRenderer content={displayedTheoryContent} />
+                      <CleanTextbookRenderer content={effectiveTheoryContent} />
                     )}
               </div>
               )}
@@ -1986,12 +2399,22 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
               <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs">
                 {isEditingMethod ? (
                       <div className="space-y-3 p-4 rounded-2xl bg-amber-50/40 border border-amber-300">
-                        <div className="flex items-center justify-between">
+                        {isReadOnly && (
+                          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 flex items-start gap-2">
+                            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                            <span>
+                              <strong>Chế độ Bản nháp Giảng viên:</strong> Thay đổi chỉ lưu thành bản nháp riêng hoặc gửi lên Giám đốc Học thuật phê duyệt.
+                            </span>
+                          </div>
+                        )}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-xs font-black text-amber-950 flex items-center gap-1.5">
                             <Edit3 className="w-4 h-4 text-amber-600" />
-                            Chỉnh sửa ví dụ &amp; phương pháp giải
+                            {isReadOnly
+                              ? 'Soạn bản nháp chỉnh sửa ví dụ & phương pháp (gửi GĐ Học thuật duyệt)'
+                              : 'Chỉnh sửa ví dụ & phương pháp giải'}
                           </span>
-                          <div className="flex gap-2">
+                          <div className="flex flex-wrap gap-2">
                             <button
                               type="button"
                               onClick={() => setIsEditingMethod(false)}
@@ -1999,15 +2422,45 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
                             >
                               Hủy
                             </button>
-                            <button
-                              type="button"
-                              onClick={handleSaveMethod}
-                              className="px-3 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-bold text-white cursor-pointer shadow-xs flex items-center gap-1"
-                            >
-                              <Save className="w-3.5 h-3.5" /> Lưu phương pháp
-                            </button>
+                            {isReadOnly ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={savingDraft}
+                                  onClick={() => handleSaveTeacherDraft('METHOD', false)}
+                                  className="px-3 py-1 rounded-xl bg-white border border-amber-300 hover:bg-amber-50 text-xs font-bold text-amber-900 cursor-pointer flex items-center gap-1 disabled:opacity-50"
+                                >
+                                  <Save className="w-3.5 h-3.5" /> Lưu bản nháp
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={savingDraft}
+                                  onClick={() => handleSaveTeacherDraft('METHOD', true)}
+                                  className="px-3 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-bold text-white cursor-pointer shadow-xs flex items-center gap-1 disabled:opacity-50"
+                                >
+                                  <Send className="w-3.5 h-3.5" /> Gửi GĐ Học thuật duyệt
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={handleSaveMethod}
+                                className="px-3 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-bold text-white cursor-pointer shadow-xs flex items-center gap-1"
+                              >
+                                <Save className="w-3.5 h-3.5" /> Lưu phương pháp
+                              </button>
+                            )}
                           </div>
                         </div>
+                        {isReadOnly && (
+                          <input
+                            type="text"
+                            value={draftChangeSummary}
+                            onChange={(e) => setDraftChangeSummary(e.target.value)}
+                            placeholder="Tóm tắt ngắn gọn lý do chỉnh sửa phương pháp giải..."
+                            className="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white text-xs text-slate-800 outline-none focus:ring-2 focus:ring-amber-400"
+                          />
+                        )}
                         <textarea
                           rows={10}
                           value={editedMethod}
@@ -2016,24 +2469,40 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
                           className="w-full p-4 rounded-xl border border-amber-300 bg-white text-xs font-mono leading-relaxed outline-none focus:ring-2 focus:ring-amber-400"
                         />
                       </div>
-                    ) : activePatternMethod && activePatternMethod.trim() ? (
-                      <CleanTextbookRenderer content={activePatternMethod} />
+                    ) : effectiveMethodContent && effectiveMethodContent.trim() ? (
+                      <CleanTextbookRenderer content={effectiveMethodContent} />
                     ) : (
                       <div className="p-8 rounded-2xl bg-amber-50/40 border border-dashed border-amber-300 text-center space-y-2.5">
                         <Lightbulb className="w-7 h-7 text-amber-500 mx-auto" />
                         <div className="text-sm font-bold text-slate-800">Chưa có ví dụ &amp; phương pháp giải riêng cho dạng bài này</div>
                         <p className="text-xs text-slate-500 max-w-md mx-auto">
-                          Bấm nút bên dưới để AI sinh ngay ví dụ mẫu kèm lời giải chi tiết bám sát SGK GDPT 2018.
+                          {isReadOnly
+                            ? 'Bạn có thể tạo bản nháp bổ sung ví dụ & phương pháp giải và gửi Giám đốc Học thuật phê duyệt.'
+                            : 'Bấm nút bên dưới để AI sinh ngay ví dụ mẫu kèm lời giải chi tiết bám sát SGK GDPT 2018.'}
                         </p>
-                        <button
-                          type="button"
-                          disabled={enrichingKnowledge}
-                          onClick={() => handleAiEnrichTheory(selectedPatternIdx)}
-                          className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
-                        >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>Sinh Ví Dụ &amp; Phương Pháp Bằng AI</span>
-                        </button>
+                        {isReadOnly ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditedMethod('');
+                              setIsEditingMethod(true);
+                            }}
+                            className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                            <span>Đề xuất bổ sung phương pháp (Nháp)</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={enrichingKnowledge}
+                            onClick={() => handleAiEnrichTheory(selectedPatternIdx)}
+                            className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>Sinh Ví Dụ &amp; Phương Pháp Bằng AI</span>
+                          </button>
+                        )}
                       </div>
                     )}
               </div>
@@ -2400,6 +2869,26 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
           </div>
         </div>
       </div>
+
+      <TextbookRevisionModal
+        isOpen={revisionModalOpen}
+        onClose={() => setRevisionModalOpen(false)}
+        role={role}
+        initialTab={revisionModalTab}
+        activeTargetLabel={[activeChapter?.title, activeLesson?.title, activePattern?.name].filter(Boolean).join(' › ')}
+        myDrafts={myDrafts}
+        queueItems={revisionQueue}
+        queueFilter={queueFilter}
+        onChangeQueueFilter={setQueueFilter}
+        historyItems={revisionHistory}
+        loading={loadingRevisions}
+        actionBusyId={revisionActionBusyId}
+        onRefresh={() => Promise.all([loadRevisionsForSource(revisionSourceId, queueFilter), loadHistoryForCurrentTarget()])}
+        onSubmitDraft={handleSubmitDraftFromModal}
+        onEditDraftInEditor={handleEditDraftInEditor}
+        onReviewRevision={handleReviewRevision}
+        onRollbackRevision={handleRollbackRevision}
+      />
     </div>
   );
 }
