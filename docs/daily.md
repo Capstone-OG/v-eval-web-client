@@ -4117,6 +4117,12 @@ Resolved the active frontend UPDATE.md conflict with upstream develop 47b7d27. P
   - Giữ nguyên `aria-label`, logic lọc/gom nhóm và phân trang từng 6 câu.
 - **Kiểm thử**: `npx oxlint src/components/dashboard/MistakeNotebookSM2View.jsx` (0 lỗi, giữ nguyên 5 cảnh báo cũ), `node --test tests/mistakeNotebook.test.js` (**7/7 tests đạt**), `npm run build` thành công trong `2.51s` (0 lỗi). Không sửa Backend.
 
+## [03/12/2026] - Đồng bộ cỡ chữ mục nhóm trên Sidebar (`Sidebar.jsx`)
+
+- Sửa lệch cỡ chữ ở các mục nhóm có menu con (`Kiểm tra & Thi thử`, `Lộ trình của tôi`, `Sách giáo khoa (SGK)`, `Kho Đề Thi`) trong `src/components/layout/Sidebar.jsx`: nâng nhãn từ `text-xs` lên **`text-xs sm:text-sm`** (`font-bold text-slate-800` khi thường, `font-extrabold` khi đang chọn) khớp 100% với các mục điều hướng cùng cấp (`Tổng quan Học tập`, `Thời khóa biểu & Điểm danh`, `Lịch sử làm bài`...).
+- Bổ sung phụ đề gọn `Đầu vào, Thi thử & Quiz` cho mục **`Kiểm tra & Thi thử`** để đồng đều bố cục 2 dòng với toàn bộ menu học viên.
+- **Kiểm thử**: `npx oxlint src/components/layout/Sidebar.jsx` (0 lỗi, giữ nguyên cảnh báo sẵn có), `npm run build` thành công trong `2.33s` (0 lỗi). Không sửa Backend.
+
 
 ## [03/12/2026] - Read-only student formula section
 

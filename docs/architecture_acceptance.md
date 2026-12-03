@@ -4118,6 +4118,12 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
   - Preserved all subject grouping, local filtering, progressive batch disclosure (`NOTEBOOK_BATCH_SIZE = 6`), and accessibility attributes.
 - Validation: `npx oxlint src/components/dashboard/MistakeNotebookSM2View.jsx` passed with 0 errors (5 pre-existing warnings), `node --test tests/mistakeNotebook.test.js` passed 7/7 tests, and `npm run build` succeeded in 2.51s. No backend modifications.
 
+## [03/12/2026] - Sidebar Expandable Group Typography Parity
+
+- Synchronized expandable group item labels (`Kiểm tra & Thi thử`, `Lộ trình của tôi`, `Sách giáo khoa (SGK)`, `Kho Đề Thi`) in `src/components/layout/Sidebar.jsx` from `text-xs` to `text-xs sm:text-sm` (`font-bold text-slate-800` when inactive, `font-extrabold` when active) to match all sibling top-level navigation items.
+- Added the concise `Đầu vào, Thi thử & Quiz` sublabel to `Kiểm tra & Thi thử` for uniform two-line visual rhythm across the student sidebar.
+- Validation: `npx oxlint src/components/layout/Sidebar.jsx` passed with 0 errors (8 pre-existing warnings), and `npm run build` succeeded in 2.33s. No backend modifications.
+
 
 ## [03/12/2026] - Read-only student formula section
 

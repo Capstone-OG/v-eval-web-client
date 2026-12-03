@@ -596,7 +596,12 @@ export default function Sidebar({
         { ...entries.schedule, label: 'Thời khóa biểu & Điểm danh' }
       ] },
       { sectionTitle: 'Đánh giá', items: [
-        { id: 'exams', label: 'Kiểm tra & Thi thử', icon: ClipboardCheck, iconColor: 'from-orange-400 to-rose-500',
+        {
+          id: 'exams',
+          label: 'Kiểm tra & Thi thử',
+          sublabel: 'Đầu vào, Thi thử & Quiz',
+          icon: ClipboardCheck,
+          iconColor: 'from-orange-400 to-rose-500',
           children: [
             { ...entries.diagnostic, label: 'Đánh giá đầu vào' },
             { ...entries.mock, label: 'Thi thử V-ACT' },
@@ -735,7 +740,13 @@ export default function Sidebar({
                           }`}
                         >
                           <div className="flex-1 min-w-0">
-                            <span className="block text-xs font-extrabold truncate">{item.label}</span>
+                            <span
+                              className={`block text-xs sm:text-sm truncate ${
+                                activeGroup ? 'font-extrabold' : 'font-bold text-slate-800'
+                              }`}
+                            >
+                              {item.label}
+                            </span>
                             {item.sublabel && <span className="block text-[10px] text-slate-400 font-medium truncate">{item.sublabel}</span>}
                           </div>
                           <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''} ${activeGroup ? (isTextbookGroup ? 'text-emerald-700' : 'text-indigo-600') : 'text-slate-400'}`} />

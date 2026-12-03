@@ -1823,6 +1823,13 @@ Cards, detail selection and local filters use mistakeTag for consistent effectiv
 | Tiêu đề nhóm môn học (`MistakeNotebookSM2View.jsx`) | Hoàn thành | Bố cục `inline-flex` ngắn gọn ôm vừa chữ (bỏ khung dài tràn ngang/hộp icon/glow), vạch nhấn `w-1.5 h-7` theo màu môn (`subjectAccentBar`), chữ lớn nổi bật `text-2xl sm:text-[26px] font-black`, badge `X câu` (`text-sm`) và đường gạch chân |
 | Kiểm thử | Đạt | `oxlint` 0 lỗi (5 cảnh báo sẵn có), `7/7` unit tests `mistakeNotebook.test.js` đạt, `vite build` thành công `2.51s` |
 
+## [03/12/2026] - Đồng bộ cỡ chữ mục nhóm trên Sidebar (`Sidebar.jsx`)
+
+| Hạng mục | Trạng thái | Chi tiết |
+| --- | --- | --- |
+| Cỡ chữ mục nhóm (`src/components/layout/Sidebar.jsx`) | Hoàn thành | Đồng bộ nhãn các mục nhóm mở rộng (`Kiểm tra & Thi thử`, `Lộ trình của tôi`, `SGK`, `Kho Đề Thi`) sang `text-xs sm:text-sm` khớp các mục menu khác, bổ sung phụ đề `Đầu vào, Thi thử & Quiz` cho `Kiểm tra & Thi thử` |
+| Kiểm thử | Đạt | `oxlint` 0 lỗi (8 cảnh báo sẵn có), `vite build` thành công `2.33s` |
+
 
 ## [03/12/2026] - Student knowledge display
 
