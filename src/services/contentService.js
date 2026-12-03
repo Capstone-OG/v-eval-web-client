@@ -1,4 +1,4 @@
-import apiClient from './apiClient';
+import apiClient from './apiClient.js';
 
 // In-memory TTL + in-flight deduplication cache for static/semi-static curriculum catalog
 const CURRICULUM_CACHE_TTL_MS = 15 * 60 * 1000;
@@ -285,6 +285,84 @@ export const contentService = {
    */
   async deleteNode(nodeId) {
     const res = (await apiClient.delete(`/api/content/curriculum/nodes/${encodeURIComponent(nodeId)}`)).data;
+    invalidateCurriculumCache();
+    return res;
+  },
+
+  /**
+   * Lấy các phiên bản chỉnh sửa SGK đã được Giám đốc Học thuật duyệt và đang hiệu lực theo sourceId
+   * @param {string} sourceId
+   */
+  async getActiveTextbookRevisions(sourceId) {
+    if (!sourceId) return [];
+    return (await apiClient.get('/api/content/textbook-revisions/active', { params: { sourceId } })).data || [];
+  },
+
+  /**
+   * Giảng viên xem danh sách bản nháp / đề xuất chỉnh sửa SGK của chính mình
+   * @param {string|null} sourceId
+   */
+  async getMyTextbookDrafts(sourceId = null) {
+    const params = sourceId ? { sourceId } : {};
+    return (await apiClient.get('/api/content/textbook-revisions/my-drafts', { params })).data || [];
+  },
+
+  /**
+   * Giám đốc Học thuật xem hàng đợi đề xuất chỉnh sửa SGK (PENDING_REVIEW / ALL / APPROVED / ARCHIVED / REJECTED)
+   * @param {string|null} sourceId
+   * @param {string} status
+   */
+  async getTextbookRevisionQueue(sourceId = null, status = 'PENDING_REVIEW') {
+    const params = { status };
+    if (sourceId) params.sourceId = sourceId;
+    return (await apiClient.get('/api/content/textbook-revisions/queue', { params })).data || [];
+  },
+
+  /**
+   * Xem toàn bộ lịch sử phiên bản (v1, v2, v3... ARCHIVED & APPROVED) của một bài học / dạng bài trong SGK
+   * @param {string} sourceId
+   * @param {string} targetKey
+   */
+  async getTextbookRevisionHistory(sourceId, targetKey) {
+    if (!sourceId || !targetKey) return [];
+    return (await apiClient.get('/api/content/textbook-revisions/history', { params: { sourceId, targetKey } })).data || [];
+  },
+
+  /**
+   * Giảng viên tạo hoặc cập nhật bản nháp chỉnh sửa SGK (không làm thay đổi bản chính thức)
+   * @param {Object} payload
+   */
+  async saveTextbookDraft(payload) {
+    return (await apiClient.post('/api/content/textbook-revisions/draft', payload)).data;
+  },
+
+  /**
+   * Giảng viên gửi bản nháp DRAFT / REJECTED lên Giám đốc Học thuật duyệt
+   * @param {string} revisionId
+   * @param {string|null} changeSummary
+   */
+  async submitTextbookRevision(revisionId, changeSummary = null) {
+    return (await apiClient.post(`/api/content/textbook-revisions/${encodeURIComponent(revisionId)}/submit`, { changeSummary })).data;
+  },
+
+  /**
+   * Giám đốc Học thuật phê duyệt (lưu bản cũ vào ARCHIVED) hoặc từ chối đề xuất chỉnh sửa SGK
+   * @param {string} revisionId
+   * @param {{ decision: 'APPROVED'|'REJECTED', reviewNotes?: string|null, directorName?: string|null }} payload
+   */
+  async reviewTextbookRevision(revisionId, payload) {
+    const res = (await apiClient.post(`/api/content/textbook-revisions/${encodeURIComponent(revisionId)}/review`, payload)).data;
+    invalidateCurriculumCache();
+    return res;
+  },
+
+  /**
+   * Giám đốc Học thuật khôi phục lại một phiên bản cũ (ARCHIVED hoặc bản gốc) — lưu bản hiện tại vào ARCHIVED
+   * @param {string} revisionId
+   * @param {{ reason?: string|null, useOriginalSnapshot?: boolean, directorName?: string|null }} payload
+   */
+  async rollbackTextbookRevision(revisionId, payload = {}) {
+    const res = (await apiClient.post(`/api/content/textbook-revisions/${encodeURIComponent(revisionId)}/rollback`, payload)).data;
     invalidateCurriculumCache();
     return res;
   }

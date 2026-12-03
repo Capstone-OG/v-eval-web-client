@@ -1,5 +1,16 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [03/12/2026] - Quy Trình Bản Nháp Chỉnh Sửa SGK Từ Giảng Viên & Phê Duyệt / Lưu Trữ Phiên Bản (`TextbookStandardView`, `TextbookRevisionModal`, `contentService`)
+
+- **Chặn Ghi Đè Trực Tiếp Từ Role Giảng Viên & Đưa Vào Luồng Bản Nháp Riêng ([`TextbookStandardView.jsx`](../src/components/curriculum/TextbookStandardView.jsx), [`textbookRevisions.js`](../src/utils/textbookRevisions.js), [`contentService.js`](../src/services/contentService.js))**:
+  - Khóa cứng `updateLesson` và ẩn các thao tác trực tiếp (`toggleLessonStatus`, `✨ AI Mở Rộng Dạng Này`, `Sinh Ví Dụ & Phương Pháp Bằng AI`) khi `role === 'teacher'`, chấm dứt tình trạng sửa text từ Giảng viên ghi vào `localStorage` dùng chung làm thay đổi ngay màn hình Giám đốc Học thuật.
+  - Ở Tab Lý thuyết & Công thức và Ví dụ & Phương pháp giải, Giảng viên sử dụng nút **Đề xuất chỉnh sửa (Nháp)** kèm ô nhập tóm tắt chỉnh sửa để **Lưu bản nháp** (`DRAFT`) hoặc **Gửi GĐ Học thuật duyệt** (`PENDING_REVIEW`) qua 8 endpoint `/api/content/textbook-revisions/*`; hỗ trợ bật/tắt **Xem thử bản nháp** mà không ảnh hưởng bản chính thức.
+- **Màn Hình Kiểm Duyệt & Kho Lịch Sử Phiên Bản Cho Giám Đốc Học Thuật ([`TextbookRevisionModal.jsx`](../src/components/curriculum/TextbookRevisionModal.jsx))**:
+  - Giảng viên theo dõi trạng thái đề xuất tại **Đề xuất của tôi**; Giám đốc Học thuật mở **Duyệt đề xuất SGK** (so sánh song song trước/sau với KaTeX/Markdown, phê duyệt hoặc từ chối kèm ghi chú bắt buộc) và **Lịch sử phiên bản** để xem mọi bản cũ `ARCHIVED` và khôi phục về `vN` hoặc bản gốc ban đầu không làm mất lịch sử.
+- **Kiểm Thử**: Thêm [`textbookRevisions.test.js`](../tests/textbookRevisions.test.js); toàn bộ `node --test tests/*.test.js` đạt **155/155 Passed** (`0` lỗi); `npm run build` hoàn tất trong **1.52s** (`0` lỗi); `npx oxlint` trên 5 file chỉnh sửa đạt **0 errors**.
+
+---
+
 ## [03/12/2026] - Chụp Ảnh Webcam Tức Thì/Theo Sự Kiện & Trích Xuất Minh Chứng Thi Thử Cho Giáo Viên (`MockAssessmentPage`, `TeacherDashboardView`, `ProctoringSnapshotsGallery`)
 
 - **Nâng Cấp Luồng Chụp Ảnh Phòng Thi Thử 120 Câu ([`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx))**:
