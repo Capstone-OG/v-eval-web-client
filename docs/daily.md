@@ -4166,3 +4166,9 @@ Resolved the active frontend UPDATE.md conflict with upstream develop 47b7d27. P
 - Confirmed earlier PLAR tabs allow returning from APPLY to LEARN. While REMEDIAL_REQUIRED, hide the normal theory-to-practice actions, lock APPLY/REFLECT tabs and guard theory progress reporting from advancing the stage. Default to the theory view alongside the rescue package.
 - Keep the submitted rescue result visible instead of immediately hiding the package. Only server-confirmed isRemedialPassed with score=3 and totalQuestions=3 reveals the resume button. Clicking it loads the next adaptive question and synchronizes server stage status. Failed attempts retain the retry action.
 - Validation: focused rescue gate test passed, including partial-score and status-only rejection. Production build passed; targeted lint has no errors and existing warnings. Existing build warnings remain. Live browser/API acceptance pending.
+
+
+## [03/12/2026]
+- Tích hợp `CurriculumStudioEditor` (chế độ `revisionDraftConfig` + `draftOnly` cho câu hỏi) vào quy trình đề xuất chỉnh sửa SGK của vai trò Giáo viên / Giảng viên trên cả 3 tab (`1. Lý thuyết & Công thức`, `2. Ví dụ & Phương pháp`, `3. Câu hỏi & Bài tập`) trong `TextbookStandardView.jsx`.
+- Bổ sung tab đối chiếu `3. Câu hỏi & Bài tập` trong `TextbookRevisionModal.jsx` và chuẩn hóa helper `normalizeRevisionExercise` / `parseRevisionExercises` / `serializeRevisionExercises` trong `src/utils/textbookRevisions.js`.
+- Kiểm thử: `npm run build` pass (0 lỗi), `node --test tests/*.test.js` đạt 157/157 pass.

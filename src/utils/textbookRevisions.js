@@ -74,6 +74,105 @@ export function getRevisionStatusMeta(status) {
   return REVISION_STATUS_META[key] || REVISION_STATUS_META.DRAFT;
 }
 
+export function getRevisionSectionLabel(section) {
+  const key = String(section || 'THEORY').toUpperCase();
+  switch (key) {
+    case 'METHOD':
+      return 'Ví dụ & Phương pháp';
+    case 'EXERCISES':
+    case 'QUESTIONS':
+      return 'Câu hỏi & Bài tập';
+    case 'BOTH':
+      return 'Lý thuyết + Phương pháp';
+    case 'ALL':
+      return 'Cả 3 phần (Lý thuyết, Ví dụ, Bài tập)';
+    default:
+      return 'Lý thuyết & Công thức';
+  }
+}
+
+/**
+ * Chuẩn hóa 1 câu hỏi bài tập về cấu trúc thống nhất dùng chung cho cả TextbookStandardView, CurriculumStudioEditor & Diff Modal.
+ */
+export function normalizeRevisionExercise(ex, idx = 0) {
+  if (!ex || typeof ex !== 'object') return null;
+  const stem = String(ex.stem ?? ex.contentLatex ?? ex.content ?? '').trim();
+  if (!stem) return null;
+
+  const stripPrefix = (val) => String(val ?? '').replace(/^[A-D]\.\s*/i, '').trim();
+  const rawOptions = Array.isArray(ex.options) && ex.options.length > 0
+    ? ex.options.slice(0, 4).map((o) => stripPrefix(typeof o === 'string' ? o : (o?.content ?? '')))
+    : [
+        stripPrefix(ex.optionA ?? ''),
+        stripPrefix(ex.optionB ?? ''),
+        stripPrefix(ex.optionC ?? ''),
+        stripPrefix(ex.optionD ?? '')
+      ];
+  while (rawOptions.length < 4) rawOptions.push('');
+
+  let correctIndex = 0;
+  if (typeof ex.correctIndex === 'number' && !Number.isNaN(ex.correctIndex)) {
+    correctIndex = Math.max(0, Math.min(3, ex.correctIndex));
+  } else if (typeof ex.correct === 'number' && !Number.isNaN(ex.correct)) {
+    correctIndex = Math.max(0, Math.min(3, ex.correct));
+  } else if (typeof ex.correctOption === 'string' && ex.correctOption.trim()) {
+    const letter = ex.correctOption.trim().toUpperCase().slice(0, 1);
+    correctIndex = Math.max(0, ['A', 'B', 'C', 'D'].indexOf(letter));
+  }
+
+  const bloomLevel = Math.max(1, Math.min(6, Number(ex.bloomLevel || ex.difficultyLevel || 2) || 2));
+
+  return {
+    id: String(ex.id || ex.questionId || `rev-ex-${idx + 1}`),
+    stem,
+    options: rawOptions,
+    correctIndex,
+    solution: String(ex.solution ?? ex.explanation ?? '').trim(),
+    bloomLevel,
+    ...(ex.patternName ? { patternName: String(ex.patternName) } : {}),
+    ...(ex.sourcePage ? { sourcePage: ex.sourcePage } : {})
+  };
+}
+
+/**
+ * Parse danh sách câu hỏi từ JSON string (hoặc mảng) lưu trong TextbookRevisionDraft.
+ */
+export function parseRevisionExercises(raw) {
+  if (!raw) return [];
+  let arr = raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === '[]') return [];
+    try {
+      arr = JSON.parse(trimmed);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(arr)) return [];
+  return arr.map((item, idx) => normalizeRevisionExercise(item, idx)).filter(Boolean);
+}
+
+/**
+ * Serialize danh sách câu hỏi chuẩn hóa thành JSON string gửi lên Backend.
+ */
+export function serializeRevisionExercises(list = []) {
+  if (!Array.isArray(list) || list.length === 0) return '[]';
+  const normalized = list.map((item, idx) => normalizeRevisionExercise(item, idx)).filter(Boolean);
+  return JSON.stringify(normalized);
+}
+
+/**
+ * Kiểm tra xem 1 bản revision có chứa đề xuất chỉnh sửa phần Câu hỏi & Bài tập hay không.
+ */
+export function hasExerciseRevisionPayload(rev) {
+  if (!rev) return false;
+  const section = String(rev.targetSection || '').toUpperCase();
+  const parsed = parseRevisionExercises(rev.proposedExercisesJson);
+  if (parsed.length > 0) return true;
+  return section === 'EXERCISES' || section === 'ALL';
+}
+
 /**
  * Lập chỉ mục danh sách revision theo targetKey (giữ item mới nhất nếu có nhiều bản).
  */
@@ -99,13 +198,14 @@ export function indexRevisionsByTarget(revisions = []) {
 }
 
 /**
- * Quyết định nội dung Lý thuyết & Phương pháp hiệu lực:
- * - Bản chính thức (official): lấy từ `activeRevision` (status APPROVED & isActive) nếu có, không thì giữ `baseTheory`/`baseMethod`.
+ * Quyết định nội dung Lý thuyết, Phương pháp & Câu hỏi/Bài tập hiệu lực:
+ * - Bản chính thức (official): lấy từ `activeRevision` (status APPROVED & isActive) nếu có, không thì giữ bản gốc.
  * - Tuyệt đối KHÔNG để `myDraftRevision` (DRAFT / PENDING_REVIEW / REJECTED) đè vào bản chính thức trừ khi Teacher bật chế độ xem trước bản nháp riêng.
  */
 export function resolveEffectiveRevisionContent({
   baseTheory = '',
   baseMethod = '',
+  baseExercises = [],
   activeRevision = null,
   myDraftRevision = null,
   previewMyDraft = false
@@ -116,6 +216,10 @@ export function resolveEffectiveRevisionContent({
     && activeRevision.isActive !== false
   );
 
+  const normalizedBaseExercises = Array.isArray(baseExercises)
+    ? baseExercises.map((ex, idx) => normalizeRevisionExercise(ex, idx)).filter(Boolean)
+    : [];
+
   const officialTheory = (activeIsValid && activeRevision.proposedTheory && activeRevision.proposedTheory.trim())
     ? activeRevision.proposedTheory
     : (baseTheory || '');
@@ -124,18 +228,29 @@ export function resolveEffectiveRevisionContent({
     ? activeRevision.proposedMethod
     : (baseMethod || '');
 
+  const activeParsedExercises = activeIsValid ? parseRevisionExercises(activeRevision.proposedExercisesJson) : [];
+  const activeHasExercises = activeIsValid && hasExerciseRevisionPayload(activeRevision);
+  const officialExercises = activeHasExercises
+    ? activeParsedExercises
+    : normalizedBaseExercises;
+
   const draftStatus = String(myDraftRevision?.status || '').toUpperCase();
   const hasWorkingDraft = Boolean(
     myDraftRevision
     && ['DRAFT', 'PENDING_REVIEW', 'REJECTED'].includes(draftStatus)
   );
 
+  const draftParsedExercises = hasWorkingDraft ? parseRevisionExercises(myDraftRevision.proposedExercisesJson) : [];
+  const draftHasExercises = hasWorkingDraft && hasExerciseRevisionPayload(myDraftRevision);
+
   if (previewMyDraft && hasWorkingDraft) {
     return {
       theoryContent: myDraftRevision.proposedTheory?.trim() ? myDraftRevision.proposedTheory : officialTheory,
       methodContent: myDraftRevision.proposedMethod?.trim() ? myDraftRevision.proposedMethod : officialMethod,
+      exercises: draftHasExercises ? draftParsedExercises : officialExercises,
       officialTheory,
       officialMethod,
+      officialExercises,
       isShowingDraftPreview: true,
       activeVersionNumber: activeIsValid ? activeRevision.versionNumber : 0,
       draftStatus
@@ -145,8 +260,10 @@ export function resolveEffectiveRevisionContent({
   return {
     theoryContent: officialTheory,
     methodContent: officialMethod,
+    exercises: officialExercises,
     officialTheory,
     officialMethod,
+    officialExercises,
     isShowingDraftPreview: false,
     activeVersionNumber: activeIsValid ? activeRevision.versionNumber : 0,
     draftStatus: hasWorkingDraft ? draftStatus : ''

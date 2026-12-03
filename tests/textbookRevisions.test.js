@@ -8,7 +8,11 @@ import {
   normalizeNullableGuid,
   indexRevisionsByTarget,
   resolveEffectiveRevisionContent,
-  getRevisionStatusMeta
+  getRevisionStatusMeta,
+  getRevisionSectionLabel,
+  normalizeRevisionExercise,
+  parseRevisionExercises,
+  serializeRevisionExercises
 } from '../src/utils/textbookRevisions.js';
 
 test('buildTextbookTargetKey normalizes whitespace and case matching BE TextbookRevisionMapper', () => {
@@ -156,5 +160,73 @@ test('contentService revision endpoints hit exact backend routes', async () => {
     apiClient.get = origGet;
     apiClient.post = origPost;
   }
+});
+
+test('normalizeRevisionExercise and serialize/parse handle both Studio and StandardView question shapes', () => {
+  const studioQ = {
+    questionId: 'q-studio-1',
+    contentLatex: 'Tính $F = ma$ với $m=2kg, a=3m/s^2$',
+    optionA: 'A. $4N$',
+    optionB: '$6N$',
+    optionC: '$8N$',
+    optionD: '$10N$',
+    correctOption: 'B',
+    explanation: 'Áp dụng định luật II Newton.',
+    difficultyLevel: 3
+  };
+  const norm = normalizeRevisionExercise(studioQ, 0);
+  assert.equal(norm.id, 'q-studio-1');
+  assert.equal(norm.correctIndex, 1);
+  assert.deepEqual(norm.options, ['$4N$', '$6N$', '$8N$', '$10N$']);
+  assert.equal(norm.bloomLevel, 3);
+
+  const json = serializeRevisionExercises([studioQ]);
+  const parsed = parseRevisionExercises(json);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].stem, studioQ.contentLatex);
+  assert.equal(parsed[0].solution, studioQ.explanation);
+  assert.equal(getRevisionSectionLabel('ALL'), 'Cả 3 phần (Lý thuyết, Ví dụ, Bài tập)');
+});
+
+test('resolveEffectiveRevisionContent isolates draft exercises and applies approved exercises cleanly', () => {
+  const baseExercises = [{ id: 'base-1', stem: 'Câu gốc 1', options: ['1', '2', '3', '4'], correctIndex: 0, bloomLevel: 1 }];
+  const draftExercises = [{ id: 'draft-1', stem: 'Câu nháp mới', options: ['A', 'B', 'C', 'D'], correctIndex: 2, bloomLevel: 3 }];
+  const approvedExercises = [{ id: 'app-1', stem: 'Câu đã duyệt v1', options: ['X', 'Y', 'Z', 'W'], correctIndex: 1, bloomLevel: 2 }];
+
+  const hiddenDraft = resolveEffectiveRevisionContent({
+    baseTheory: 'LT gốc',
+    baseMethod: 'PP gốc',
+    baseExercises,
+    activeRevision: null,
+    myDraftRevision: {
+      status: 'DRAFT',
+      targetSection: 'ALL',
+      proposedExercisesJson: serializeRevisionExercises(draftExercises)
+    },
+    previewMyDraft: false
+  });
+  assert.equal(hiddenDraft.exercises[0].stem, 'Câu gốc 1');
+  assert.equal(hiddenDraft.officialExercises[0].stem, 'Câu gốc 1');
+
+  const previewDraft = resolveEffectiveRevisionContent({
+    baseTheory: 'LT gốc',
+    baseMethod: 'PP gốc',
+    baseExercises,
+    activeRevision: {
+      status: 'APPROVED',
+      isActive: true,
+      versionNumber: 1,
+      targetSection: 'ALL',
+      proposedExercisesJson: serializeRevisionExercises(approvedExercises)
+    },
+    myDraftRevision: {
+      status: 'PENDING_REVIEW',
+      targetSection: 'ALL',
+      proposedExercisesJson: serializeRevisionExercises(draftExercises)
+    },
+    previewMyDraft: true
+  });
+  assert.equal(previewDraft.exercises[0].stem, 'Câu nháp mới');
+  assert.equal(previewDraft.officialExercises[0].stem, 'Câu đã duyệt v1');
 });
 
