@@ -48,7 +48,9 @@ import {
   Layers,
   Activity,
   Divide,
-  LineChart
+  LineChart,
+  Edit3,
+  Send
 } from 'lucide-react';
 import MathText, { unescapeLiteralNewlines } from '../common/MathText';
 import { serializeDataChart } from '../common/AcademicChartBlock';
@@ -61,6 +63,7 @@ import {
   saveStudioPatternToTextbookStorage,
   upsertSinglePatternToCurriculumDb
 } from './textbookStateBridge';
+import { normalizeRevisionExercise } from '../../utils/textbookRevisions';
 import contentService from '../../services/contentService';
 import aiService from '../../services/aiService';
 import { toast } from '../../context/ToastContext';
@@ -1337,10 +1340,13 @@ export default function CurriculumStudioEditor({
   role = 'director',
   headerActions = null,
   embedded = false,
+  initialSection = 'theory',
+  revisionDraftConfig = null,
   onClose,
   onSaveSuccess
 }) {
   const isTeacher = role === 'teacher';
+  const isRevisionDraftMode = Boolean(revisionDraftConfig);
   const isStem = isMathOrStemDomain(domain);
   const detectedSubject = useMemo(
     () => detectStudioSubject(domain, chapter, lesson, pattern),
@@ -1349,8 +1355,11 @@ export default function CurriculumStudioEditor({
 
   // Single unified visual workspace; optional quiet Preview drawer (default OFF)
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState('theory'); // 'theory' | 'method' | 'video' | 'questions' | 'settings'
-  const [activeFormulaTarget, setActiveFormulaTarget] = useState('theoryRecap');
+  const [activeSection, setActiveSection] = useState(initialSection || 'theory'); // 'theory' | 'method' | 'video' | 'questions' | 'settings'
+  const [activeFormulaTarget, setActiveFormulaTarget] = useState(
+    initialSection === 'method' ? 'solutionMethod' : initialSection === 'questions' ? 'sampleQuestion' : 'theoryRecap'
+  );
+  const [revisionSummary, setRevisionSummary] = useState(revisionDraftConfig?.changeSummary || '');
   const [isPaletteCollapsed, setIsPaletteCollapsed] = useState(false);
   const [isStemPanelOpen, setIsStemPanelOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1280 : true
@@ -1488,6 +1497,7 @@ export default function CurriculumStudioEditor({
   const [loadingQuestions, setLoadingQuestions] = useState(false);
   const [deletingQId, setDeletingQId] = useState(null);
   const [newQuestionModalOpen, setNewQuestionModalOpen] = useState(false);
+  const [editingQuestion, setEditingQuestion] = useState(null);
   const [aiQuestionModalOpen, setAiQuestionModalOpen] = useState(false);
   const [customImageUrl, setCustomImageUrl] = useState('');
   const [imageModalTarget, setImageModalTarget] = useState(null);
@@ -1511,9 +1521,30 @@ export default function CurriculumStudioEditor({
   const [isAiAnalyzing, setIsAiAnalyzing] = useState(false);
   const [aiIdentificationResult, setAiIdentificationResult] = useState(null);
 
-  // Fetch questions for pattern (only query Content Service API when patternId is a valid GUID)
+  // Fetch questions for pattern (in Teacher Revision Draft mode, hydrate from revisionDraftConfig instead of mutating DB)
   useEffect(() => {
     const fetchQuestions = async () => {
+      if (isRevisionDraftMode) {
+        const seedList = Array.isArray(revisionDraftConfig?.initialExercises)
+          ? revisionDraftConfig.initialExercises
+          : (Array.isArray(pattern?.exercises) ? pattern.exercises : []);
+        setQuestionsList(
+          seedList.slice(1).map((ex, idx) => ({
+            questionId: ex.id || ex.questionId || `draft-ex-${idx + 2}`,
+            contentLatex: ex.contentLatex || ex.stem || ex.content || '',
+            optionA: ex.optionA || ex.options?.[0] || '',
+            optionB: ex.optionB || ex.options?.[1] || '',
+            optionC: ex.optionC || ex.options?.[2] || '',
+            optionD: ex.optionD || ex.options?.[3] || '',
+            correctOption:
+              ex.correctOption ||
+              String.fromCharCode(65 + Math.max(0, Number(ex.correctIndex || 0))),
+            explanation: ex.explanation || ex.solution || '',
+            difficultyLevel: Number(ex.difficultyLevel || ex.bloomLevel) || 2
+          }))
+        );
+        return;
+      }
       if (!pattern?.patternId) return;
       if (!isValidGuid(pattern.patternId)) {
         if (Array.isArray(pattern?.exercises) && pattern.exercises.length > 1) {
@@ -1550,7 +1581,7 @@ export default function CurriculumStudioEditor({
       }
     };
     fetchQuestions();
-  }, [pattern?.patternId]);
+  }, [pattern?.patternId, isRevisionDraftMode]);
 
   const handleOpenFormulaBuilder = (templateId = 'fraction', targetField = null) => {
     const field = targetField || getEffectiveTargetField();
@@ -1873,8 +1904,8 @@ export default function CurriculumStudioEditor({
     }
   };
 
-  // Save all changes to Textbook Storage + PostgreSQL Content Service (3-tier resilient upsert)
-  const handleSaveAll = async () => {
+  // Save all changes to Textbook Storage + PostgreSQL Content Service (or Teacher Revision Draft API in revisionDraftMode)
+  const handleSaveAll = async (submitForReview = false) => {
     setSaving(true);
     setSaveErrorMsg('');
     setSaveSuccessMsg('');
@@ -1919,6 +1950,49 @@ export default function CurriculumStudioEditor({
         : form.level?.includes('L4') || form.level?.includes('L5') || form.level?.includes('L6')
         ? 4
         : 2;
+
+      // Chế độ Đề xuất chỉnh sửa SGK của Giáo viên / Giảng viên (cách ly hoàn toàn với bản chính thức)
+      if (isRevisionDraftMode && revisionDraftConfig?.onSaveRevisionDraft) {
+        const assembledExercises = [];
+        if (form.sampleQuestion?.contentLatex?.trim()) {
+          const normalizedSample = normalizeRevisionExercise(
+            {
+              ...form.sampleQuestion,
+              id: form.sampleQuestion.questionId || 'draft-ex-1',
+              difficultyLevel: parseInt(form.sampleQuestion.difficultyLevel, 10) || bloomLevelNum,
+              patternName: safeName
+            },
+            0
+          );
+          if (normalizedSample) assembledExercises.push(normalizedSample);
+        }
+        questionsList.forEach((q, idx) => {
+          const normalized = normalizeRevisionExercise(
+            {
+              ...q,
+              id: q.questionId || q.id || `draft-ex-${assembledExercises.length + 1}`,
+              patternName: safeName
+            },
+            assembledExercises.length + idx
+          );
+          if (normalized) assembledExercises.push(normalized);
+        });
+
+        await revisionDraftConfig.onSaveRevisionDraft({
+          theoryRecap: form.theoryRecap || '',
+          solutionMethod: fullSolutionMethod,
+          exercises: assembledExercises,
+          changeSummary: revisionSummary.trim(),
+          submitForReview: Boolean(submitForReview)
+        });
+        setSaveSuccessMsg(
+          submitForReview
+            ? 'Đã gửi bản đề xuất (3 phần) lên Giám đốc Học thuật duyệt.'
+            : 'Đã lưu bản nháp chỉnh sửa SGK (3 phần).'
+        );
+        setTimeout(() => setSaveSuccessMsg(''), 3500);
+        return;
+      }
 
       // Chế độ biên tập câu hỏi Đề thi (ExamParserStudioView)
       if (mode === 'exam') {
@@ -2177,14 +2251,14 @@ export default function CurriculumStudioEditor({
             <span className="hidden lg:inline">AI Gợi ý</span>
           </button>
 
-          {isTeacher ? (
+          {isTeacher || isRevisionDraftMode ? (
             <>
               <button
                 type="button"
                 disabled={saving}
-                onClick={handleSaveAll}
+                onClick={() => handleSaveAll(false)}
                 className="h-8 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer shadow-2xs"
-                title="Lưu bản nháp cá nhân"
+                title="Lưu bản nháp cá nhân (không ghi đè SGK chính thức)"
               >
                 {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5 text-slate-600" />}
                 <span>Lưu bản nháp</span>
@@ -2193,18 +2267,19 @@ export default function CurriculumStudioEditor({
               <button
                 type="button"
                 disabled={saving}
-                onClick={handleSaveAll}
+                onClick={() => handleSaveAll(true)}
                 className="h-8 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer shadow-2xs"
-                title="Gửi bài soạn lên Giám đốc Học thuật phê duyệt xuất bản toàn hệ thống"
+                title="Gửi bản đề xuất lên Giám đốc Học thuật phê duyệt xuất bản"
               >
-                <span>Gửi duyệt (PENDING_REVIEW)</span>
+                <Send className="w-3.5 h-3.5" />
+                <span>Gửi GĐ duyệt</span>
               </button>
             </>
           ) : (
             <button
               type="button"
               disabled={saving}
-              onClick={handleSaveAll}
+              onClick={() => handleSaveAll(false)}
               className="h-8 px-3.5 rounded-lg bg-[#1E3A5F] hover:bg-[#162C49] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer shadow-2xs"
             >
               {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
@@ -2215,30 +2290,51 @@ export default function CurriculumStudioEditor({
       </header>
 
       {/* MAKER MODE BANNER CHO ROLE TEACHER */}
-      {isTeacher && (
-        <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2 flex items-center justify-between text-xs text-amber-900 shrink-0">
-          <div className="flex items-center gap-2">
+      {(isTeacher || isRevisionDraftMode) && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
             <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
             <span className="font-semibold">
-              <strong>Chế độ Soạn thảo (Maker):</strong> Giảng viên biên soạn dạng bài và gửi duyệt lên Giám đốc Học thuật. Bản lưu giữ trạng thái Chờ duyệt (PENDING_REVIEW).
+              <strong>Studio Đề xuất Chỉnh sửa SGK (Giảng viên):</strong> Soạn trực quan cả 3 phần (Lý thuyết, Ví dụ &amp; Phương pháp, Câu hỏi &amp; Bài tập). Bản chính thức luôn được bảo toàn cho tới khi Giám đốc Học thuật duyệt.
             </span>
           </div>
-          <span className="px-2.5 py-0.5 rounded-md bg-amber-200/80 text-amber-950 font-black text-[11px] shrink-0">
-            Chờ duyệt (PENDING_REVIEW)
-          </span>
+          {isRevisionDraftMode ? (
+            <input
+              type="text"
+              value={revisionSummary}
+              onChange={(e) => setRevisionSummary(e.target.value)}
+              placeholder="Tóm tắt lý do đề xuất (VD: Chuẩn hóa công thức, bổ sung ví dụ & câu hỏi L3)..."
+              className="w-full lg:w-96 px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs text-slate-800 outline-none focus:ring-2 focus:ring-amber-400"
+            />
+          ) : (
+            <span className="px-2.5 py-0.5 rounded-md bg-amber-200/80 text-amber-950 font-black text-[11px] shrink-0">
+              Chờ duyệt (PENDING_REVIEW)
+            </span>
+          )}
         </div>
       )}
 
       {/* 2. EDITORIAL UNDERLINE SECTION NAVIGATION BAR */}
       <nav className="bg-white border-b border-[#ECEAE4] px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
         <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto scrollbar-none">
-          {[
-            { id: 'theory', label: 'Lý thuyết', icon: BookOpen },
-            { id: 'method', label: 'Phương pháp', icon: Compass },
-            { id: 'video', label: 'Video', icon: Video },
-            { id: 'questions', label: `Câu hỏi (${questionsList.length || 1})`, icon: FileText },
-            { id: 'settings', label: 'Cài đặt', icon: Sliders }
-          ].map((tab) => {
+          {(isRevisionDraftMode
+            ? [
+                { id: 'theory', label: '1. Lý thuyết & Công thức', icon: BookOpen },
+                { id: 'method', label: '2. Ví dụ & Phương pháp', icon: Compass },
+                {
+                  id: 'questions',
+                  label: `3. Câu hỏi & Bài tập (${(form.sampleQuestion?.contentLatex?.trim() ? 1 : 0) + questionsList.length})`,
+                  icon: FileText
+                }
+              ]
+            : [
+                { id: 'theory', label: 'Lý thuyết', icon: BookOpen },
+                { id: 'method', label: 'Phương pháp', icon: Compass },
+                { id: 'video', label: 'Video', icon: Video },
+                { id: 'questions', label: `Câu hỏi (${questionsList.length || 1})`, icon: FileText },
+                { id: 'settings', label: 'Cài đặt', icon: Sliders }
+              ]
+          ).map((tab) => {
             const Icon = tab.icon;
             const isActive = activeSection === tab.id;
             return (
@@ -2897,35 +2993,48 @@ export default function CurriculumStudioEditor({
                                   </span>
                                 </div>
 
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    if (deletingQId !== q.questionId) {
-                                      setDeletingQId(q.questionId);
-                                      toast.warning('Bấm lại để xác nhận xóa câu hỏi.');
-                                      setTimeout(() => setDeletingQId(null), 5000);
-                                      return;
-                                    }
-                                    try {
-                                      if (isValidGuid(q.questionId)) {
-                                        await contentService.deleteQuestion(q.questionId);
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingQuestion(q);
+                                      setNewQuestionModalOpen(true);
+                                    }}
+                                    className="p-1.5 rounded-lg text-slate-400 hover:text-[#1E3A5F] hover:bg-[#EEF2F7] transition-colors cursor-pointer"
+                                    title="Chỉnh sửa câu hỏi bằng Studio"
+                                  >
+                                    <Edit3 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={async () => {
+                                      if (deletingQId !== q.questionId) {
+                                        setDeletingQId(q.questionId);
+                                        toast.warning('Bấm lại để xác nhận xóa câu hỏi.');
+                                        setTimeout(() => setDeletingQId(null), 5000);
+                                        return;
                                       }
-                                      setQuestionsList(prev => prev.filter(item => item.questionId !== q.questionId));
-                                      setDeletingQId(null);
-                                      toast.success('Đã xóa câu hỏi.');
-                                    } catch (e) {
-                                      toast.error('Không thể xóa câu hỏi: ' + e.message);
-                                    }
-                                  }}
-                                  className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                                    deletingQId === q.questionId
-                                      ? 'bg-rose-600 text-white'
-                                      : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
-                                  }`}
-                                  title={deletingQId === q.questionId ? 'Xác nhận xóa' : 'Xóa câu hỏi'}
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
+                                      try {
+                                        if (!isRevisionDraftMode && isValidGuid(q.questionId)) {
+                                          await contentService.deleteQuestion(q.questionId);
+                                        }
+                                        setQuestionsList(prev => prev.filter(item => item.questionId !== q.questionId));
+                                        setDeletingQId(null);
+                                        toast.success(isRevisionDraftMode ? 'Đã gỡ câu hỏi khỏi bản nháp.' : 'Đã xóa câu hỏi.');
+                                      } catch (e) {
+                                        toast.error('Không thể xóa câu hỏi: ' + e.message);
+                                      }
+                                    }}
+                                    className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                                      deletingQId === q.questionId
+                                        ? 'bg-rose-600 text-white'
+                                        : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
+                                    }`}
+                                    title={deletingQId === q.questionId ? 'Xác nhận xóa' : 'Xóa câu hỏi'}
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
                               </div>
 
                               <div className="text-xs text-slate-800 leading-relaxed overflow-x-auto">
@@ -3248,10 +3357,12 @@ export default function CurriculumStudioEditor({
         </div>
       )}
 
-      {/* NEW QUESTION MODAL */}
+      {/* NEW / EDIT QUESTION MODAL */}
       {newQuestionModalOpen && (
         <NewQuestionDialog
           skillId={form.patternId || pattern?.patternId}
+          draftOnly={isRevisionDraftMode}
+          initialQuestion={editingQuestion}
           patternInfo={{
             patternName: form.name || pattern?.name || pattern?.patternName || '',
             lessonName: lesson?.name || '',
@@ -3264,9 +3375,19 @@ export default function CurriculumStudioEditor({
               ...questionsList.map(q => q.contentLatex)
             ].filter(Boolean)
           }}
-          onClose={() => setNewQuestionModalOpen(false)}
-          onCreated={(newQ) => {
-            setQuestionsList(prev => [newQ, ...prev]);
+          onClose={() => {
+            setNewQuestionModalOpen(false);
+            setEditingQuestion(null);
+          }}
+          onCreated={(savedQ) => {
+            if (editingQuestion) {
+              setQuestionsList(prev =>
+                prev.map(item => (item.questionId === editingQuestion.questionId ? { ...item, ...savedQ } : item))
+              );
+            } else {
+              setQuestionsList(prev => [savedQ, ...prev]);
+            }
+            setEditingQuestion(null);
             setNewQuestionModalOpen(false);
           }}
           onOpenWorkbench={(cb, existingText) => {
@@ -3286,6 +3407,7 @@ export default function CurriculumStudioEditor({
       {aiQuestionModalOpen && (
         <AiQuestionGeneratorModal
           skillId={form.patternId || pattern?.patternId}
+          draftOnly={isRevisionDraftMode}
           patternInfo={{
             patternName: form.name || pattern?.name || pattern?.patternName || '',
             lessonName: lesson?.name || '',
@@ -3356,15 +3478,15 @@ export default function CurriculumStudioEditor({
  * SUBCOMPONENT: NEW QUESTION MODAL (PURE VISUAL FORMULA EDITING, ZERO RAW LATEX)
  * ============================================================================ */
 
-function NewQuestionDialog({ skillId, patternInfo, onClose, onCreated, onOpenWorkbench }) {
-  const [contentLatex, setContentLatex] = useState('');
-  const [optionA, setOptionA] = useState('');
-  const [optionB, setOptionB] = useState('');
-  const [optionC, setOptionC] = useState('');
-  const [optionD, setOptionD] = useState('');
-  const [correctOption, setCorrectOption] = useState('A');
-  const [difficultyLevel, setDifficultyLevel] = useState(patternInfo?.difficultyLevel || 2);
-  const [explanation, setExplanation] = useState('');
+function NewQuestionDialog({ skillId, patternInfo, draftOnly = false, initialQuestion = null, onClose, onCreated, onOpenWorkbench }) {
+  const [contentLatex, setContentLatex] = useState(initialQuestion?.contentLatex || initialQuestion?.stem || '');
+  const [optionA, setOptionA] = useState(initialQuestion?.optionA || initialQuestion?.options?.[0] || '');
+  const [optionB, setOptionB] = useState(initialQuestion?.optionB || initialQuestion?.options?.[1] || '');
+  const [optionC, setOptionC] = useState(initialQuestion?.optionC || initialQuestion?.options?.[2] || '');
+  const [optionD, setOptionD] = useState(initialQuestion?.optionD || initialQuestion?.options?.[3] || '');
+  const [correctOption, setCorrectOption] = useState(initialQuestion?.correctOption || 'A');
+  const [difficultyLevel, setDifficultyLevel] = useState(initialQuestion?.difficultyLevel || patternInfo?.difficultyLevel || 2);
+  const [explanation, setExplanation] = useState(initialQuestion?.explanation || initialQuestion?.solution || '');
   const [saving, setSaving] = useState(false);
   const [aiGenerating, setAiGenerating] = useState(false);
 
@@ -3426,15 +3548,19 @@ function NewQuestionDialog({ skillId, patternInfo, onClose, onCreated, onOpenWor
         explanation: explanation.trim()
       };
       let result = null;
-      if (isValidGuid(skillId)) {
+      if (!draftOnly && !initialQuestion && isValidGuid(skillId)) {
         try {
           result = await contentService.createQuestion(payload);
         } catch (apiErr) {
           console.warn('Lưu câu hỏi cục bộ khi SkillId chưa đồng bộ CSDL:', apiErr?.message);
         }
       }
-      const createdItem = result || { ...payload, questionId: `studio_q_${Date.now()}` };
-      toast.success('Đã thêm câu hỏi vào danh sách.');
+      const createdItem = result || { ...payload, questionId: initialQuestion?.questionId || `studio_q_${Date.now()}` };
+      toast.success(
+        initialQuestion
+          ? (draftOnly ? 'Đã cập nhật câu hỏi trong bản nháp.' : 'Đã cập nhật câu hỏi.')
+          : (draftOnly ? 'Đã thêm câu hỏi vào bản nháp.' : 'Đã thêm câu hỏi vào danh sách.')
+      );
       if (onCreated) onCreated(createdItem);
     } catch (err) {
       toast.error('Lỗi khi thêm câu hỏi: ' + (err?.response?.data?.message || err.message));
@@ -3449,7 +3575,9 @@ function NewQuestionDialog({ skillId, patternInfo, onClose, onCreated, onOpenWor
         <div className="px-5 py-3.5 border-b border-[#ECEAE4] flex items-center justify-between">
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-[#2C4C7E]" />
-            <h3 className="text-sm font-semibold text-slate-900">Thêm câu hỏi mới</h3>
+            <h3 className="text-sm font-semibold text-slate-900">
+              {initialQuestion ? 'Chỉnh sửa câu hỏi' : 'Thêm câu hỏi mới'}
+            </h3>
           </div>
           <button
             type="button"
@@ -3596,7 +3724,7 @@ function NewQuestionDialog({ skillId, patternInfo, onClose, onCreated, onOpenWor
  * SUBCOMPONENT: AI QUESTION GENERATOR MODAL
  * ============================================================================ */
 
-function AiQuestionGeneratorModal({ skillId, patternInfo, onClose, onSuccessBatch }) {
+function AiQuestionGeneratorModal({ skillId, patternInfo, draftOnly = false, onClose, onSuccessBatch }) {
   const [count, setCount] = useState(2);
   const [level, setLevel] = useState(patternInfo?.difficultyLevel || 2);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -3677,7 +3805,7 @@ function AiQuestionGeneratorModal({ skillId, patternInfo, onClose, onSuccessBatc
           explanation: q.explanation || ''
         };
         let created = null;
-        if (isValidGuid(skillId)) {
+        if (!draftOnly && isValidGuid(skillId)) {
           try {
             created = await contentService.createQuestion(payload);
           } catch {}

@@ -4160,3 +4160,9 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
   - Wired all 8 endpoints in `contentService.js` (`getActiveTextbookRevisions`, `getMyTextbookDrafts`, `getTextbookRevisionQueue`, `getTextbookRevisionHistory`, `saveTextbookDraft`, `submitTextbookRevision`, `reviewTextbookRevision`, `rollbackTextbookRevision`).
   - Teachers track **Đề xuất của tôi** and edit/resubmit proposals; Academic Directors inspect side-by-side Before/After diffs (Markdown or KaTeX toggle), approve (archiving any existing active version into `ARCHIVED`) or reject with required notes, and roll back to any `ARCHIVED` version or original snapshot without data loss.
 - **Verification**: Added 8 unit tests in [`tests/textbookRevisions.test.js`](../tests/textbookRevisions.test.js); `node --test tests/*.test.js` passed **155/155** tests (`0` failures, `0` skipped); `npx oxlint` passed with **0 errors** across the 5 changed/created files; `npm run build` succeeded in **1.52s**.
+
+
+## [03/12/2026] Teacher Textbook Revision Studio (3-Part Workflow) Acceptance
+- Mapped `CurriculumStudioEditor` in isolated `revisionDraftConfig` mode into `TextbookStandardView` for Teacher/Lecturer roles across all three sections (Theory & Formulas, Examples & Methods, Questions & Exercises), replacing raw KaTeX textareas with full visual formula, 2D/3D graph, STEM workbench, and structured MCQ editing.
+- Enforced strict draft-only isolation (`draftOnly` question create/edit/delete/AI-generate never mutates published `Questions` or official textbook storage) and added a 3rd Exercises diff tab in `TextbookRevisionModal`.
+- Verified with `npm run build` (0 errors) and `node --test tests/*.test.js` (157/157 passing).

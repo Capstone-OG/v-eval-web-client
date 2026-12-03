@@ -1,10 +1,13 @@
-# [03/12/2026]
+# UPDATE LOG - V-EVAL WEB CLIENT
 
-## [03/12/2026] - Quy Trình Bản Nháp Chỉnh Sửa SGK (Teacher) & Kiểm Duyệt Lưu Trữ Phiên Bản (Director) + Giám Sát Webcam Thi Thử
-
-- **Luồng Bản Nháp & Kiểm Duyệt Phiên Bản Sách Giáo Khoa ([TextbookStandardView.jsx](./src/components/curriculum/TextbookStandardView.jsx), [TextbookRevisionModal.jsx](./src/components/curriculum/TextbookRevisionModal.jsx), [textbookRevisions.js](./src/utils/textbookRevisions.js), [contentService.js](./src/services/contentService.js))**:
-  - Khóa cứng `updateLesson`, `toggleLessonStatus`, AI mở rộng/sinh phương pháp khi `role === 'teacher'`, chấm dứt việc Giảng viên sửa đè trực tiếp `localStorage` dùng chung sang phiên của Giám đốc Học thuật.
-  - Bổ sung 8 APIs `/api/content/textbook-revisions/*` vào `contentService.js` (`import apiClient from './apiClient.js'` tương thích cả Node ESM & Vite): Giảng viên soạn **Bản nháp riêng**, **Gửi GĐ Học thuật duyệt**, bật/tắt **Xem thử bản nháp** và theo dõi tại **Đề xuất của tôi**; Giám đốc Học thuật so sánh song song Trước/Sau, **Phê duyệt** (đẩy bản cũ sang `ARCHIVED` giữ nguyên lịch sử), **Từ chối** kèm ghi chú bắt buộc và **Khôi phục phiên bản** về `vN` hoặc bản gốc ban đầu.
-- **Chụp Ảnh Webcam Thi Thử Tức Thì & Trích Xuất Minh Chứng Cho Giáo Viên ([MockAssessmentPage.jsx](./src/components/diagnostic/MockAssessmentPage.jsx), [TeacherDashboardView.jsx](./src/components/dashboard/TeacherDashboardView.jsx), [TeacherSubmissionHistoryView.jsx](./src/components/dashboard/TeacherSubmissionHistoryView.jsx), [TeacherProctoringReviewModal.jsx](./src/components/modals/TeacherProctoringReviewModal.jsx), [ProctoringSnapshotsGallery.jsx](./src/components/common/ProctoringSnapshotsGallery.jsx), [proctoringEvidence.js](./src/utils/proctoringEvidence.js))**:
-  - Chụp check-in ngay khi `<video>` sẵn sàng, chụp tức thì khi rời tab/thoát fullscreen (`warn`) và trước khi nộp bài; đồng bộ gửi ảnh + `logTabDeparture` ở lần vi phạm thứ 3; mở quyền Giáo viên xem toàn bộ bài thi lớp phụ trách kèm tải từng ảnh, gói `.zip` (`bien-ban-giam-sat.json`) và biên bản PDF.
-- **Kiểm Thử**: Thêm [textbookRevisions.test.js](./tests/textbookRevisions.test.js); `node --test tests/*.test.js` đạt **155/155 Passed**; `npx oxlint` đạt **0 errors**; `npm run build` hoàn tất trong **1.52s** (`0` lỗi).
+## [03/12/2026] Tích hợp Studio Trực Quan cho Đề xuất Chỉnh sửa SGK 3 phần (Vai trò Giáo viên / Giảng viên)
+- **Studio Đề xuất Chỉnh sửa SGK (`CurriculumStudioEditor.jsx`)**:
+  - Bổ sung chế độ `revisionDraftConfig` + `initialSection` dành riêng cho Giáo viên/Giảng viên: cho phép soạn thảo trực quan cả 3 phần (**1. Lý thuyết & Công thức**, **2. Ví dụ & Phương pháp**, **3. Câu hỏi & Bài tập**) bằng `WordStyleFormulaCanvas`, `HierarchicalMathPalette`, `InteractiveFormulaBuilderModal` và `InteractiveMathWorkbenchModal` (đồ thị 2D/3D, bảng biến thiên, mô hình STEM).
+  - Hỗ trợ thêm, sửa trực tiếp, sinh AI và gỡ câu hỏi hoàn toàn trên bản nháp (`draftOnly`), tuyệt đối không ghi đè hoặc xóa câu hỏi chính thức trong DB.
+  - Tách biệt rõ 2 nút **Lưu bản nháp** (`DRAFT`) và **Gửi GĐ duyệt** (`PENDING_REVIEW`) kèm ô nhập tóm tắt thay đổi.
+- **Tích hợp vào SGK Chuẩn (`TextbookStandardView.jsx`)**:
+  - Thay thế ô nhập KaTeX thuần cho vai trò Giáo viên bằng nút mở **Studio Đề Xuất (3 Phần)** trên thanh tiêu đề và trên cả 3 tab (Lý thuyết, Ví dụ & Phương pháp, Câu hỏi & Bài tập).
+  - Hiển thị banner trạng thái bản nháp và chế độ xem thử trên cả 3 tab (bao gồm danh sách câu hỏi đề xuất) đồng thời overlay câu hỏi đã duyệt lên bản chính thức.
+- **Đối chiếu 3 phần (`TextbookRevisionModal.jsx` & `textbookRevisions.js`)**:
+  - Bổ sung tab đối chiếu **3. Câu hỏi & Bài tập** song song (bản gốc vs bản đề xuất) kèm render KaTeX, đáp án đúng và lời giải; nút **Mở sửa tiếp trong Studio** mở thẳng đúng tab tương ứng.
+- **Kiểm thử**: `npm run build` sạch 100% (0 lỗi) và `node --test tests/*.test.js` đạt 157/157 pass (bao gồm 10/10 test cho `textbookRevisions.test.js`).
