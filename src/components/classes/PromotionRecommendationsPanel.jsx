@@ -104,7 +104,7 @@ export default function PromotionRecommendationsPanel({
           </div>
           <div>
             <h3 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
-              <span>Đề Xuất Chuyển Lên Nhóm Nâng Cao (Test &gt; 80%)</span>
+              <span>Học Viên Đủ Điều Kiện Lên Lớp Nâng Cao</span>
               {statusFilter === 'PENDING' && items.length > 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-black">
                   {items.length} chờ duyệt
@@ -112,7 +112,7 @@ export default function PromotionRecommendationsPanel({
               )}
             </h3>
             <p className="text-xs text-slate-500">
-              Hệ thống K-Means tự động phát hiện học sinh đạt mức làm chủ trên 80% ở các bài test định kỳ để đề xuất lên nhóm Nâng cao.
+              Hệ thống tự động gợi ý các học viên đạt kết quả kiểm tra gần đây trên 80% để giáo viên duyệt chuyển lên lớp Nâng cao.
             </p>
           </div>
         </div>
@@ -176,7 +176,7 @@ export default function PromotionRecommendationsPanel({
                       {rec.studentName}
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[11px]">
-                      Làm chủ {masteryPct}% (&gt; 80%)
+                      Kết quả đạt {masteryPct}% (vượt mức 80%)
                     </span>
                     {rec.domainCode && (
                       <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[10px]">

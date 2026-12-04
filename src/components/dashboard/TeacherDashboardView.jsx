@@ -563,7 +563,7 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
           }`}
         >
           <TrendingUp className="w-4 h-4 text-indigo-600" />
-          <span>Đề Xuất Nâng Nhóm (&gt; 80%)</span>
+          <span>Gợi Ý Lên Lớp Nâng Cao</span>
           {promotionPendingCount > 0 && (
             <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black">
               {promotionPendingCount}

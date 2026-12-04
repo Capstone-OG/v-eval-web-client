@@ -685,10 +685,10 @@ export default function TuitionPaymentView({
       <div className="space-y-6">
         <div className="text-center max-w-2xl mx-auto">
           <h2 className="text-xl sm:text-2xl font-black text-slate-900">
-            {isPaid ? 'Đăng Ký Khóa Học Đợt Tiếp Theo' : 'Bước 1: Đặt Mục Tiêu & Đăng Ký Khóa Học Theo Năng Lực'}
+            {isPaid ? 'Đăng Ký Khóa Học Đợt Tiếp Theo' : 'Chọn Mục Tiêu & Đăng Ký Khóa Học'}
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-1.5">
-            Học phí tự động khấu trừ số buổi đã vững (từ 85%), kiểm tra cổng tuyển sinh 30% và xếp lớp K-Means theo lỗ hổng.
+            Hệ thống tự động giảm học phí cho những phần bạn đã nắm vững và gợi ý lớp học phù hợp nhất với trình độ hiện tại.
           </p>
         </div>
 
@@ -700,7 +700,7 @@ export default function TuitionPaymentView({
             </div>
             <div>
               <div className="text-xs font-black uppercase tracking-wide text-indigo-900">
-                Mục tiêu điểm ĐGNL V-ACT khi kích hoạt lộ trình
+                Điểm mục tiêu bạn muốn đạt trong kỳ thi ĐGNL
               </div>
               <p className="text-xs text-slate-600 mt-0.5 font-medium">
                 {formatTargetScoreGoalNote(goalScore)}
@@ -839,7 +839,7 @@ export default function TuitionPaymentView({
                 {/* Popular Badge */}
                 {pkg.badge && (
                   <div className={`absolute -top-3 left-1/2 -translate-x-1/2 px-3.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider text-white shadow-sm bg-gradient-to-r ${pkg.isEnrollmentClosed ? 'from-rose-600 to-rose-700' : pkg.highlightColor}`}>
-                    {pkg.isEnrollmentClosed ? `${pkg.badge} • Đã đóng cổng (>30%)` : pkg.badge}
+                    {pkg.isEnrollmentClosed ? `${pkg.badge} • Đã ngừng nhận đăng ký` : pkg.badge}
                   </div>
                 )}
 
@@ -857,10 +857,14 @@ export default function TuitionPaymentView({
 
                   {/* Course Progress vs 30% Enrollment Gate */}
                   <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between font-bold">
-                      <span className="text-slate-600">Tiến độ lớp đã triển khai:</span>
+                    <div className="flex items-center justify-between font-bold gap-2">
+                      <span className="text-slate-600">Tình trạng khóa học:</span>
                       <span className={pkg.isEnrollmentClosed ? 'text-rose-700' : 'text-emerald-700'}>
-                        {pkg.courseProgressPct}% / Trần ghép ngang {pkg.maxEnrollmentProgressPct}%
+                        {pkg.isEnrollmentClosed
+                          ? `Đã học ${pkg.courseProgressPct}% • Đã ngừng nhận đăng ký`
+                          : pkg.courseProgressPct > 0
+                            ? `Đã học ${pkg.courseProgressPct}% • Còn nhận đăng ký`
+                            : 'Khóa mới (Chưa khai giảng)'}
                       </span>
                     </div>
                     <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
@@ -873,11 +877,17 @@ export default function TuitionPaymentView({
 
                   <div className="pt-2 border-t border-slate-100 space-y-1">
                     {hasDiscount && (
-                      <div className="flex items-center gap-2 text-xs">
+                      <div className="flex items-center gap-2 text-xs flex-wrap">
                         <span className="line-through text-slate-400 font-semibold">{formattedOriginal}</span>
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[10px]">
-                          Miễn {pkg.exemptSessions} buổi vững ≥ 85%
-                        </span>
+                        {pkg.exemptSessions > 0 ? (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[10px]">
+                            Giảm {pkg.exemptSessions} buổi bạn đã nắm vững
+                          </span>
+                        ) : pkg.passedSessions > 0 ? (
+                          <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-extrabold text-[10px]">
+                            Tính theo {pkg.remainingSessions} buổi còn lại của khóa
+                          </span>
+                        ) : null}
                       </div>
                     )}
                     <div className="flex items-baseline gap-1.5 flex-wrap">
@@ -895,7 +905,9 @@ export default function TuitionPaymentView({
                     <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-2">
                       <div className="flex items-start gap-2 font-bold">
                         <Lock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                        <span>{pkg.blockReason}</span>
+                        <span>
+                          Khóa này đã học quá {pkg.maxEnrollmentProgressPct}% chương trình nên tạm đóng nhận học viên mới để bạn không bị hổng kiến thức.
+                        </span>
                       </div>
                       {pkg.suggestedCourse && (
                         <button
@@ -903,11 +915,11 @@ export default function TuitionPaymentView({
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedPlan(pkg.suggestedCourse.courseId);
-                            notifySuccess(`Đã chuyển lựa chọn sang "${pkg.suggestedCourse.name}".`);
+                            notifySuccess(`Đã chuyển sang "${pkg.suggestedCourse.name}".`);
                           }}
                           className="w-full py-2 px-3 rounded-xl bg-white border border-rose-300 hover:bg-rose-100 text-rose-800 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                         >
-                          <span>Chuyển sang {pkg.suggestedCourse.name} ({pkg.suggestedCourse.progressPercent}%)</span>
+                          <span>Chuyển sang {pkg.suggestedCourse.name}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </button>
                       )}
@@ -915,20 +927,24 @@ export default function TuitionPaymentView({
                   ) : (
                     <div className="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-200/80 space-y-1.5 text-xs">
                       <div className="font-extrabold text-blue-950 flex items-center justify-between">
-                        <span>Công thức học phí theo năng lực:</span>
+                        <span>Chi tiết học phí của bạn:</span>
                         <span className="text-blue-700">{formatVnd(pkg.unitPrice)}/buổi</span>
                       </div>
                       <div className="flex justify-between text-slate-600">
-                        <span>Số buổi còn lại của khóa:</span>
+                        <span>Số buổi học còn lại:</span>
                         <span className="font-bold text-slate-800">{pkg.remainingSessions} / {pkg.totalSessions} buổi</span>
                       </div>
-                      <div className="flex justify-between text-emerald-700">
-                        <span>Miễn buổi đã vững (≥ 85%):</span>
-                        <span className="font-bold">−{pkg.exemptSessions} buổi (−{formatVnd(pkg.exemptSessions * pkg.unitPrice)})</span>
+                      <div className={`flex justify-between ${pkg.exemptSessions > 0 ? 'text-emerald-700' : 'text-slate-500'}`}>
+                        <span>Giảm buổi bạn đã nắm vững (≥ 85%):</span>
+                        <span className="font-bold">
+                          {pkg.exemptSessions > 0
+                            ? `−${pkg.exemptSessions} buổi (−${formatVnd(pkg.exemptSessions * pkg.unitPrice)})`
+                            : '0 buổi'}
+                        </span>
                       </div>
                       {pkg.makeupSessions > 0 && (
                         <div className="flex justify-between text-amber-700">
-                          <span>Buổi phụ đạo bù lỗ hổng (&lt; 70%):</span>
+                          <span>Buổi học bù phần còn yếu:</span>
                           <span className="font-bold">+{pkg.makeupSessions} buổi (+{formatVnd(pkg.makeupSessions * pkg.unitPrice)})</span>
                         </div>
                       )}
@@ -942,7 +958,7 @@ export default function TuitionPaymentView({
                             }}
                             className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer"
                           >
-                            {isExpandedSkills ? 'Ẩn danh sách phần đã vững' : `Xem ${pkg.exemptSkills.length} chuyên đề được lược bỏ khỏi lộ trình`}
+                            {isExpandedSkills ? 'Ẩn danh sách phần đã vững' : `Xem ${pkg.exemptSkills.length} phần kiến thức bạn được miễn học lại`}
                           </button>
                           {isExpandedSkills && (
                             <div className="mt-2 flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
@@ -957,7 +973,7 @@ export default function TuitionPaymentView({
                       )}
                       {pkg.placementPreview && (
                         <div className="pt-1.5 mt-1 border-t border-blue-200/70 flex items-center justify-between gap-2 text-[11px]">
-                          <span className="text-slate-600">Gom nhóm K-Means:</span>
+                          <span className="text-slate-600">Lớp phù hợp với bạn:</span>
                           <span className="font-bold text-indigo-800 text-right">
                             {pkg.placementPreview.candidateClassName || `${pkg.placementPreview.dominantWeakDomainName} • ${pkg.placementPreview.recommendedTierLabel}`}
                           </span>
@@ -999,11 +1015,11 @@ export default function TuitionPaymentView({
                     {pkg.isEnrollmentClosed ? (
                       <>
                         <Lock className="w-4 h-4" />
-                        <span>Đã Đóng Cổng Tuyển Sinh (&gt; {pkg.maxEnrollmentProgressPct}%)</span>
+                        <span>Khóa Này Đã Ngừng Nhận Đăng Ký</span>
                       </>
                     ) : (
                       <>
-                        <span>Đặt Mục Tiêu {clampTargetScore(goalScore)} &amp; Thanh Toán PayOS</span>
+                        <span>Xác Nhận Mục Tiêu {clampTargetScore(goalScore)} Điểm &amp; Thanh Toán</span>
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}
