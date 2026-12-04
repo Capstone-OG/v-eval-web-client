@@ -17,6 +17,7 @@ import { createExamClock } from './examClock';
 import { ExamRoomBody, ExamRoomHeader, ExamSubmitConfirmation } from './ExamRoom';
 import AttemptAnswerReviewList from '../common/AttemptAnswerReviewList';
 import { toast } from '../../context/ToastContext';
+import { enqueueBackgroundMockSubmit } from '../../utils/backgroundMockSubmit';
 
 export default function MockAssessmentPage({ currentUser, onClose }) {
   const studentId = currentUser?.userId || currentUser?.id || currentUser?.studentId;
@@ -431,25 +432,56 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     window.dispatchEvent(new CustomEvent('veval:submission-updated', { detail: { studentId } }));
     toast.success(data.isUnderReview || data.status === 'UNDER_REVIEW' ? 'Đã nộp bài. Kết quả đang chờ thẩm định.' : 'Đã nộp bài thi thử thành công!');
   };
-  const submit = async (overrideAnswers, { skipPreSubmitSnapshot = false } = {}) => {
+  const submit = async (overrideAnswers, { skipPreSubmitSnapshot = false, runInBackground = true } = {}) => {
     if (submitBusy.current || !session || (result && !result.pendingServerSync) || owner.current !== session.studentId) return;
     const validOverride =
       overrideAnswers && typeof overrideAnswers === 'object' && !('nativeEvent' in overrideAnswers) && typeof overrideAnswers.preventDefault !== 'function'
         ? overrideAnswers
         : null;
     const answersPayloadSource = validOverride || draft.current?.answers || answersRef.current || answers;
+    const answersPayload = mockExamAnswers(session.questions, answersPayloadSource, clock.current.snapshot(Date.now()));
+    const finalFrame = !skipPreSubmitSnapshot && cameraStatus === 'active' ? captureFrameDataUrl() : null;
+
+    // Nộp chạy nền & thoát tab phòng thi ngay lập tức để học sinh không phải ngồi chờ chấm 120 câu
+    if (runInBackground && typeof onClose === 'function') {
+      submitBusy.current = true;
+      setConfirmSubmit(false);
+      setShowViolation(false);
+      setResumePrompt(false);
+      setNeedsFullscreenEntry(false);
+      try { sessionStorage.removeItem(mockExamDraftKey(studentId)); } catch { /* ignore */ }
+      draft.current = null;
+      stopCamera();
+      exitFullscreen();
+
+      enqueueBackgroundMockSubmit({
+        submissionId: session.submissionId,
+        studentId,
+        examId: session.examId,
+        examTitle: session.examTitle || 'Đề thi thử V-ACT',
+        questions: session.questions || [],
+        answersPayload,
+        answersMap: answersPayloadSource,
+        tabSwitchCount,
+        finalFrame,
+        uploadSnapshotFn: uploadCapturedSnapshot,
+        mapDetailFn: mapMockDetailAnswersToReview
+      });
+
+      toast.success('Đã nộp bài thi thử thành công! Kết quả sẽ sớm hiển thị tại Lịch sử làm bài.');
+      onClose();
+      return;
+    }
+
     submitBusy.current = true; setBusy(true); setError(''); persist();
     try {
-      if (!skipPreSubmitSnapshot && cameraStatus === 'active') {
-        const finalFrame = captureFrameDataUrl();
-        if (finalFrame) {
-          await Promise.race([
-            uploadCapturedSnapshot(session.submissionId, finalFrame),
-            new Promise((resolve) => setTimeout(resolve, 1200))
-          ]);
-        }
+      if (finalFrame) {
+        await Promise.race([
+          uploadCapturedSnapshot(session.submissionId, finalFrame),
+          new Promise((resolve) => setTimeout(resolve, 1200))
+        ]);
       }
-      const data = await mockExamService.submit(session.submissionId, mockExamAnswers(session.questions, answersPayloadSource, clock.current.snapshot(Date.now())));
+      const data = await mockExamService.submit(session.submissionId, answersPayload);
       if (owner.current === studentId) acceptResult(data);
     } catch (err) {
       // A timed-out response may already have been committed by the server.
