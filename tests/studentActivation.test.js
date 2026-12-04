@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getStudentActivation, shouldRequireDiagnosticGate } from '../src/utils/studentActivation.js';
+import { getDiagnosticGateState, getStudentActivation, shouldRequireDiagnosticGate } from '../src/utils/studentActivation.js';
 
 const complete = {
   diagnosticComplete: true,
@@ -106,5 +106,34 @@ test('shouldRequireDiagnosticGate blocks new student without completed diagnosti
   assert.equal(
     shouldRequireDiagnosticGate({ role: 'student', appView: 'landing', activationStep: 'diagnostic' }),
     false
+  );
+});
+
+test('getDiagnosticGateState handles checking, blocked, and active diagnostic tab transitions cleanly', () => {
+  assert.equal(
+    getDiagnosticGateState({ role: 'student', appView: 'dashboard', activeTab: 'dashboard', activationStep: 'loading' }),
+    'checking'
+  );
+  assert.equal(
+    getDiagnosticGateState({ role: 'student', appView: 'dashboard', activeTab: 'tuition', activationStep: 'diagnostic' }),
+    'blocked'
+  );
+  assert.equal(
+    getDiagnosticGateState({ role: 'student', appView: 'dashboard', activeTab: 'diagnostic', activationStep: 'diagnostic' }),
+    'allow'
+  );
+  assert.equal(
+    getDiagnosticGateState({
+      role: 'student',
+      appView: 'dashboard',
+      activeTab: 'dashboard',
+      activationStep: 'loading',
+      latestDiagnosticResult: { submissionId: 'sub-done' }
+    }),
+    'allow'
+  );
+  assert.equal(
+    getDiagnosticGateState({ role: 'student', appView: 'dashboard', activeTab: 'dashboard', activationStep: 'error' }),
+    'allow'
   );
 });

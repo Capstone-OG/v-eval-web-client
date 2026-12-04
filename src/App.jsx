@@ -70,8 +70,8 @@ import StudentBookmarkDrawer from './components/common/StudentBookmarkDrawer';
 import TuitionPaymentView from './components/payment/TuitionPaymentView';
 import useStudentActivation from './hooks/useStudentActivation';
 import StudentActivationGuide, { ActivationChecklist } from './components/activation/StudentActivationGuide';
-import DiagnosticRequiredGateModal from './components/activation/DiagnosticRequiredGateModal';
-import { shouldRequireDiagnosticGate } from './utils/studentActivation';
+import DiagnosticRequiredGateScreen from './components/activation/DiagnosticRequiredGateScreen';
+import { getDiagnosticGateState } from './utils/studentActivation';
 import {
   AdaptiveQuizModal,
   RadarChartModal,
@@ -1181,15 +1181,31 @@ export default function App() {
     totalUsersCount
   };
 
-  const isDiagnosticGateRequired = shouldRequireDiagnosticGate({
+  const diagnosticGateState = getDiagnosticGateState({
     role,
     appView,
+    activeTab,
     activationStep: activation.step,
     activationRoadmapActive: activation.roadmapActive,
     latestDiagnosticResult,
     studentDashboard
   });
-  const showDiagnosticGateModal = isDiagnosticGateRequired && activeTab !== 'diagnostic';
+
+  if (diagnosticGateState !== 'allow') {
+    return (
+      <DiagnosticRequiredGateScreen
+        checking={diagnosticGateState === 'checking'}
+        studentName={currentUser?.fullName}
+        studentEmail={currentUser?.email}
+        onStartDiagnostic={() => {
+          setShowActivationGuide(false);
+          setActiveModal(null);
+          setActiveTab('diagnostic');
+        }}
+        onLogout={handleLogout}
+      />
+    );
+  }
 
   return (
       <div className="h-screen w-full bg-[#FDFBF7] text-slate-900 flex flex-col font-sans selection:bg-[#FACC15] selection:text-slate-950 relative overflow-hidden">
@@ -1251,17 +1267,7 @@ export default function App() {
             </div>
 
             {/* Interactive Modals */}
-            <DiagnosticRequiredGateModal
-              open={showDiagnosticGateModal}
-              studentName={currentUser?.fullName}
-              onStartDiagnostic={() => {
-                setShowActivationGuide(false);
-                setActiveModal(null);
-                setActiveTab('diagnostic');
-              }}
-              onLogout={handleLogout}
-            />
-            <StudentActivationGuide open={showActivationGuide && !showDiagnosticGateModal && role === 'student'} onClose={() => setShowActivationGuide(false)} activation={activation} onAction={continueActivation} />
+            <StudentActivationGuide open={showActivationGuide && role === 'student'} onClose={() => setShowActivationGuide(false)} activation={activation} onAction={continueActivation} />
             <AdaptiveQuizModal
               isOpen={activeModal === 'adaptive'}
               onClose={() => setActiveModal(null)}
