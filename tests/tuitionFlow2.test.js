@@ -46,7 +46,32 @@ test('mergeCourseWithQuote handles Khanh Vy 8 exempt sessions and July 80% block
   assert.equal(pkg2.finalAmount, 9600000);
   assert.equal(pkg2.payableSessions, 32);
   assert.equal(pkg2.exemptSessions, 8);
+  assert.equal(pkg2.makeupUnitPrice, 150000);
   assert.equal(pkg2.exemptSkills.length, 1);
+
+  const pkgMid = mergeCourseWithQuote(
+    { id: 'c-mid', courseId: 'c-mid', name: 'Dot 1', price: 12000000, totalSessions: 40, pricePerSession: 300000 },
+    {
+      courseId: 'c-mid',
+      isEnrollmentClosed: false,
+      courseProgressPct: 30,
+      maxEnrollmentProgressPct: 30,
+      totalSessions: 40,
+      passedSessions: 12,
+      remainingSessions: 28,
+      exemptSessions: 1,
+      makeupSessions: 11,
+      payableSessions: 38,
+      unitPrice: 300000,
+      makeupUnitPrice: 150000,
+      originalAmount: 12000000,
+      discountAmount: 2250000,
+      finalAmount: 9750000
+    }
+  );
+  assert.equal(pkgMid.makeupUnitPrice, 150000);
+  assert.equal(pkgMid.finalAmount, 9750000);
+  assert.equal(pkgMid.discountAmount, 2250000);
 
   const pkg1 = mergeCourseWithQuote(
     { id: 'c1', courseId: 'c1', name: 'Khoa 1 T7', price: 12000000 },

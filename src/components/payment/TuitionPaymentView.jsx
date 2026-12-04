@@ -793,12 +793,16 @@ export default function TuitionPaymentView({
                     {hasDiscount && (
                       <div className="flex items-center gap-2 text-xs flex-wrap">
                         <span className="line-through text-slate-400 font-medium">{formattedOriginal}</span>
-                        {pkg.exemptSessions > 0 ? (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold text-[11px]">
+                        {pkg.makeupSessions > 0 && pkg.discountAmount > 0 ? (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold text-[11px] whitespace-nowrap">
+                            Tiết kiệm {formatVnd(pkg.discountAmount)}
+                          </span>
+                        ) : pkg.exemptSessions > 0 ? (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold text-[11px] whitespace-nowrap">
                             Giảm {pkg.exemptSessions} buổi
                           </span>
                         ) : pkg.passedSessions > 0 ? (
-                          <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold text-[11px]">
+                          <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold text-[11px] whitespace-nowrap">
                             Còn {pkg.remainingSessions} buổi
                           </span>
                         ) : null}
@@ -858,8 +862,8 @@ export default function TuitionPaymentView({
                       </div>
                       {pkg.makeupSessions > 0 && (
                         <div className="flex justify-between gap-2 text-amber-700">
-                          <span>Học bù phần yếu</span>
-                          <span className="font-semibold whitespace-nowrap">+{pkg.makeupSessions} buổi (+{formatVnd(pkg.makeupSessions * pkg.unitPrice)})</span>
+                          <span>Học bù phần yếu (50%)</span>
+                          <span className="font-semibold whitespace-nowrap">+{pkg.makeupSessions} buổi (+{formatVnd(pkg.makeupSessions * (pkg.makeupUnitPrice ?? Math.round(pkg.unitPrice * 0.5)))})</span>
                         </div>
                       )}
                       {pkg.placementPreview && (
@@ -918,7 +922,7 @@ export default function TuitionPaymentView({
                       </>
                     ) : (
                       <>
-                        <span>Chọn mục tiêu {clampTargetScore(goalScore)} &amp; Thanh toán</span>
+                        <span>Đăng ký &amp; Thanh toán</span>
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}
