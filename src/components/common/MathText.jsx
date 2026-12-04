@@ -248,10 +248,10 @@ export function normalizeMathString(text) {
   str = str.replace(/\[\s*\$?(\/?)\s*\$?(MATH_GRAPH_3D|MATH_GRAPH|VARIATION_TABLE|MATH_GEOMETRY_2D)\$?\s*\]/gi, '[$1$2]');
   const preservedSpecialBlocks = [];
   str = str.replace(
-    /(\[(?:MATH_GRAPH_3D|MATH_GRAPH|VARIATION_TABLE|MATH_GEOMETRY_2D)\][\s\S]*?\[\/(?:MATH_GRAPH_3D|MATH_GRAPH|VARIATION_TABLE|MATH_GEOMETRY_2D)\]|\[GRAPH:[\s\S]*?\]|\[IMAGE_PLACEHOLDER:[\s\S]*?\]|<\s*u\b[^>]*>[\s\S]*?<\s*\/\s*u\s*>)/gi,
+    /(!\[[^\]]*\]\([^)]+\)|\[(?:MATH_GRAPH_3D|MATH_GRAPH|VARIATION_TABLE|MATH_GEOMETRY_2D)\][\s\S]*?\[\/(?:MATH_GRAPH_3D|MATH_GRAPH|VARIATION_TABLE|MATH_GEOMETRY_2D)\]|\[GRAPH:[\s\S]*?\]|\[IMAGE_PLACEHOLDER:[\s\S]*?\]|<\s*u\b[^>]*>[\s\S]*?<\s*\/\s*u\s*>)/gi,
     (match) => {
-      const isUnderline = /^<\s*u\b/i.test(match);
-      const cleanedBlock = isUnderline ? match : match.replace(/\$/g, '');
+      const keepRaw = /^<\s*u\b/i.test(match) || match.startsWith('![');
+      const cleanedBlock = keepRaw ? match : match.replace(/\$/g, '');
       const idxCode = String(preservedSpecialBlocks.length).split('').map(d => String.fromCharCode(97 + Number(d))).join('');
       preservedSpecialBlocks.push(cleanedBlock);
       return `@@mathlabblock${idxCode}@@`;

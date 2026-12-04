@@ -1258,6 +1258,7 @@ const RichTextBlock = forwardRef(function RichTextBlock(
       for (let i = 0; i < items.length; i++) {
         if (items[i].type.includes('image')) {
           e.preventDefault();
+          e.stopPropagation();
           const blob = items[i].getAsFile();
           if (blob && onPasteImage) {
             const reader = new FileReader();
