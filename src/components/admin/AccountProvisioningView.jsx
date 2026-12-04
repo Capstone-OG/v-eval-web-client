@@ -1,35 +1,35 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Users, 
-  UserPlus, 
-  ShieldCheck, 
-  ShieldAlert, 
-  Building2, 
-  Mail, 
-  Phone, 
-  Key, 
-  Sparkles, 
-  Search, 
-  Filter, 
-  CheckCircle2, 
-  AlertCircle, 
-  Copy, 
-  RefreshCw, 
-  GraduationCap, 
-  BookOpen, 
-  Lock, 
-  Unlock, 
-  UserCheck, 
-  Briefcase, 
-  Crown, 
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import {
+  Users,
+  UserPlus,
+  ShieldCheck,
+  ShieldAlert,
+  Building2,
+  Mail,
+  Key,
+  Sparkles,
+  Search,
+  CheckCircle2,
+  AlertCircle,
+  Copy,
+  RefreshCw,
+  GraduationCap,
+  BookOpen,
+  UserCheck,
+  Briefcase,
+  Crown,
   X,
   Check,
   Loader2,
   Archive,
   RotateCcw,
   UserX,
-  AlertTriangle
+  AlertTriangle,
+  ChevronDown,
+  ArrowRight
 } from 'lucide-react';
+import { fetchAllAccounts, groupAccounts, filterAccounts } from '../../utils/accountDirectory';
+import AccountPagination from './AccountPagination';
 import { userService } from '../../services/userService';
 import { validateContact } from '../../utils/formValidation';
 import { PROVISIONING_FIELDS, buildProvisioningPayload } from '../../utils/provisioningFields';
@@ -145,8 +145,7 @@ const getUnitDisplay = (user, primaryRole) => {
 };
 
 export default function AccountProvisioningView({ onBackToDashboard, currentUser }) {
-  const [users, setUsers] = useState([]);
-  const [totalCount, setTotalCount] = useState(0);
+  const [allUsers, setAllUsers] = useState([]);
   const [page, setPage] = useState(1);
   const [campusFilter, setCampusFilter] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
@@ -159,8 +158,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
   const [selectedRole, setSelectedRole] = useState('ALL');
   const [statusTab, setStatusTab] = useState('ACTIVE'); // 'ACTIVE' | 'INACTIVE' | 'ALL'
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeCount, setActiveCount] = useState(0);
-  const [inactiveCount, setInactiveCount] = useState(0);
+
 
   // Status Action Modals (Soft Delete / Reactivate)
   const [deactivateModalUser, setDeactivateModalUser] = useState(null);
@@ -198,6 +196,30 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
   const [errorMsg, setErrorMsg] = useState('');
   const [successInfo, setSuccessInfo] = useState(null);
   const [copiedKey, setCopiedKey] = useState(false);
+  const [copiedEmailId, setCopiedEmailId] = useState(null);
+  const [campusMenuOpen, setCampusMenuOpen] = useState(false);
+  const campusMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!campusMenuOpen) return;
+    const handlePointerDown = (event) => {
+      if (campusMenuRef.current && !campusMenuRef.current.contains(event.target)) {
+        setCampusMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setCampusMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [campusMenuOpen]);
 
   // Multi-layer Email Validation State
   const [emailValidationStatus, setEmailValidationStatus] = useState('idle'); // 'idle' | 'checking' | 'valid' | 'invalid'
@@ -245,7 +267,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
 
   useEffect(() => {
     loadUsers();
-  }, [selectedRole, statusTab, page, campusFilter, appliedSearch]);
+  }, []);
 
 
   const loadCampuses = async () => {
@@ -264,23 +286,12 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
     setIsLoading(true);
     setLoadError('');
     try {
-      const params = {
-        role: selectedRole === 'ALL' ? undefined : selectedRole,
-        search: appliedSearch || undefined,
-        campusId: campusFilter || undefined,
-        isActive: statusTab === 'ALL' ? undefined : (statusTab === 'ACTIVE'),
-        page,
-        pageSize: 50
-      };
-      const res = await userService.getUsers(params);
+      const accounts = await fetchAllAccounts(params => userService.getUsers(params));
       if (version !== requestVersion.current) return;
-      setUsers(res.items || []);
-      setTotalCount(res.totalCount || 0);
-      if (typeof res.activeCount === 'number') setActiveCount(res.activeCount);
-      if (typeof res.inactiveCount === 'number') setInactiveCount(res.inactiveCount);
+      setAllUsers(accounts);
     } catch (err) {
       if (version !== requestVersion.current) return;
-      setUsers([]);
+      setAllUsers([]);
       setLoadError('Không tải được danh sách tài khoản. Vui lòng thử lại.');
       console.warn('Lỗi tải danh sách người dùng:', err);
       toast.error('Không tải được danh sách tài khoản. Vui lòng thử lại.');
@@ -428,15 +439,47 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
     setTimeout(() => setCopiedKey(false), 3000);
   };
 
-  // Stats calculation
-  const teacherCount = users.filter(u => u.roles?.includes('TEACHER')).length;
-  const managerCount = users.filter(u => u.roles?.includes('ACADEMIC_MANAGER') || u.roles?.includes('ACADEMIC_DIRECTOR')).length;
-  const studentParentCount = users.filter(u => u.roles?.includes('STUDENT') || u.roles?.includes('PARENT')).length;
-  const activeRate = users.length > 0 ? Math.round((users.filter(u => u.isActive).length / users.length) * 100) : 100;
+  const handleCopyEmail = (user) => {
+    if (!user?.email) return;
+    navigator.clipboard.writeText(user.email);
+    setCopiedEmailId(user.userId);
+    toast.success(`Đã sao chép email ${user.email}`);
+    setTimeout(() => {
+      setCopiedEmailId(prev => (prev === user.userId ? null : prev));
+    }, 2000);
+  };
+
+  // Keep totals independent of the selected role and visible table page.
+  const directory = useMemo(() => groupAccounts(allUsers), [allUsers]);
+  const scopedUsers = useMemo(() => filterAccounts(allUsers, {
+    status: statusTab, campusId: campusFilter, search: appliedSearch,
+  }), [allUsers, statusTab, campusFilter, appliedSearch]);
+  const roleGroups = useMemo(() => groupAccounts(scopedUsers), [scopedUsers]);
+  const matchingUsers = roleGroups[selectedRole] || [];
+  const totalCount = matchingUsers.length;
+  const pageCount = Math.max(1, Math.ceil(totalCount / 50));
+  const visiblePage = Math.min(page, pageCount);
+  const users = matchingUsers.slice((visiblePage - 1) * 50, visiblePage * 50);
+  const activeCount = allUsers.filter(user => user.isActive).length;
+  const inactiveCount = allUsers.length - activeCount;
+  const teacherCount = directory.TEACHER?.length || 0;
+  const managerCount = new Set([
+    ...(directory.ACADEMIC_MANAGER || []), ...(directory.ACADEMIC_DIRECTOR || []),
+  ].map(user => user.userId)).size;
+
+  const currentUserId = currentUser?.userId || currentUser?.id;
+  const startItemIndex = totalCount === 0 ? 0 : (visiblePage - 1) * 50 + 1;
+  const endItemIndex = Math.min(visiblePage * 50, totalCount);
+  const selectedCampus = campuses.find(c => c.campusId === campusFilter) || null;
+  const selectedCampusLabel = selectedCampus ? selectedCampus.name : 'Tất cả cơ sở';
+
+  useEffect(() => {
+    if (page !== visiblePage) setPage(visiblePage);
+  }, [page, visiblePage]);
 
   return (
     <div className="space-y-6 animate-fade-in w-full pb-12">
-      
+
       {/* Top Banner Header */}
       <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-6 lg:p-8 text-white border border-indigo-900/60 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="space-y-2">
@@ -479,69 +522,74 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       </div>
 
       {/* Real-time Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div 
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div
           onClick={() => { setStatusTab('ACTIVE'); setPage(1); }}
-          className={`bg-white rounded-2xl p-5 border shadow-xs flex items-center gap-4 cursor-pointer transition-all ${
-            statusTab === 'ACTIVE' ? 'ring-2 ring-emerald-500 border-emerald-300' : 'border-slate-200/80 hover:border-emerald-300'
-          }`}
+          className={`rounded-2xl p-5 border flex items-center gap-4 cursor-pointer transition-all duration-200 ${statusTab === 'ACTIVE'
+            ? 'border-emerald-300/90 bg-gradient-to-br from-emerald-50/55 via-white to-white shadow-[0_8px_24px_-8px_rgba(16,185,129,0.22)] ring-1 ring-emerald-500/20'
+            : 'bg-white border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] hover:border-emerald-300/80 hover:shadow-[0_8px_24px_-6px_rgba(15,23,42,0.08)] hover:-translate-y-0.5'
+            }`}
           title="Bấm để lọc danh sách tài khoản đang hoạt động"
         >
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50/80 border border-emerald-200/70 text-emerald-600 flex items-center justify-center shrink-0 shadow-2xs">
             <CheckCircle2 className="w-6 h-6" />
           </div>
           <div>
             <div className="text-xs font-bold text-slate-500">Đang hoạt động</div>
-            <div className="text-2xl font-black text-slate-900 mt-0.5">{activeCount}</div>
-            <div className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1 mt-0.5">
+            <div className="text-2xl font-extrabold text-slate-900 mt-0.5 tracking-tight tabular-nums">{activeCount}</div>
+            <div className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1.5 mt-0.5">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
               <span>Sẵn sàng truy cập</span>
             </div>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] hover:shadow-[0_8px_24px_-6px_rgba(15,23,42,0.08)] hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-50 to-blue-50/80 border border-indigo-200/70 text-indigo-600 flex items-center justify-center shrink-0 shadow-2xs">
             <GraduationCap className="w-6 h-6" />
           </div>
           <div>
             <div className="text-xs font-bold text-slate-500">Giảng viên Cơ sở</div>
-            <div className="text-2xl font-black text-slate-900 mt-0.5">{teacherCount}</div>
+            <div className="text-2xl font-extrabold text-slate-900 mt-0.5 tracking-tight tabular-nums">{teacherCount}</div>
             <div className="text-[11px] text-indigo-600 font-semibold mt-0.5">
               Phụ trách các lớp luyện thi
             </div>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] hover:shadow-[0_8px_24px_-6px_rgba(15,23,42,0.08)] hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/80 border border-amber-200/70 text-amber-600 flex items-center justify-center shrink-0 shadow-2xs">
             <Briefcase className="w-6 h-6" />
           </div>
           <div>
             <div className="text-xs font-bold text-slate-500">Quản lý / Giám đốc</div>
-            <div className="text-2xl font-black text-slate-900 mt-0.5">{managerCount}</div>
+            <div className="text-2xl font-extrabold text-slate-900 mt-0.5 tracking-tight tabular-nums">{managerCount}</div>
             <div className="text-[11px] text-amber-600 font-semibold mt-0.5">
               Học thuật & điều phối
             </div>
           </div>
         </div>
 
-        <div 
+        <div
           onClick={() => { setStatusTab('INACTIVE'); setPage(1); }}
-          className={`bg-white rounded-2xl p-5 border shadow-xs flex items-center gap-4 cursor-pointer transition-all ${
-            statusTab === 'INACTIVE' ? 'ring-2 ring-rose-500 border-rose-300' : 'border-slate-200/80 hover:border-rose-300'
-          }`}
+          className={`group rounded-2xl p-5 border flex items-center gap-4 cursor-pointer transition-all duration-200 ${statusTab === 'INACTIVE'
+            ? 'border-rose-300/90 bg-gradient-to-br from-rose-50/55 via-white to-white shadow-[0_8px_24px_-8px_rgba(244,63,94,0.22)] ring-1 ring-rose-500/20'
+            : 'bg-white border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] hover:border-rose-300/80 hover:shadow-[0_8px_24px_-6px_rgba(244,63,94,0.12)] hover:-translate-y-0.5'
+            }`}
           title="Bấm để xem danh sách tài khoản đã ngừng hoạt động (đã ẩn)"
         >
-          <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-50 to-pink-50/80 border border-rose-200/70 text-rose-600 flex items-center justify-center shrink-0 shadow-2xs">
             <Archive className="w-6 h-6" />
           </div>
           <div>
             <div className="text-xs font-bold text-slate-500">Đã ngừng hoạt động</div>
-            <div className="text-2xl font-black text-rose-700 mt-0.5">{inactiveCount}</div>
+            <div className="text-2xl font-extrabold text-rose-700 mt-0.5 tracking-tight tabular-nums">{inactiveCount}</div>
             <div className="text-[11px] text-rose-600 font-semibold mt-0.5 flex items-center gap-1">
-              <span>Bị ẩn khỏi danh sách</span>
-              <span className="underline text-[10px]">(Bấm để xem)</span>
+              <span>Bị ẩn</span>
+              <span className="text-rose-400">·</span>
+              <span className="inline-flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
+                Xem danh sách <ArrowRight className="w-3 h-3" />
+              </span>
             </div>
           </div>
         </div>
@@ -587,23 +635,22 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       )}
 
       {/* Unified Command Toolbar: Status Switcher + Search + Role Filter Pills */}
-      <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-4">
-        
-        {/* Top Row: Segmented Status Switcher & Search Box */}
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-          <div className="inline-flex p-1 bg-slate-100/90 rounded-2xl border border-slate-200/70 max-w-full overflow-x-auto scrollbar-none">
+      <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_4px_20px_-6px_rgba(15,23,42,0.05)] space-y-3.5">
+
+        {/* Top Row: Segmented Status Switcher + Campus + Search Box */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="inline-flex p-1 bg-slate-100/85 rounded-2xl border border-slate-200/70 max-w-full overflow-x-auto no-scrollbar self-start">
             <button
               type="button"
               onClick={() => { setStatusTab('ACTIVE'); setPage(1); }}
-              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                statusTab === 'ACTIVE'
-                  ? 'bg-white text-emerald-700 shadow-xs ring-1 ring-slate-200/80'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${statusTab === 'ACTIVE'
+                ? 'bg-white text-emerald-700 shadow-sm ring-1 ring-slate-900/5'
+                : 'text-slate-600 hover:text-slate-900'
+                }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>Đang hoạt động</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-100 text-emerald-800 font-black">
+              <span className="px-1.5 py-0.5 rounded-full text-[10.5px] bg-emerald-100/90 text-emerald-800 font-extrabold tabular-nums">
                 {activeCount}
               </span>
             </button>
@@ -611,15 +658,14 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
             <button
               type="button"
               onClick={() => { setStatusTab('INACTIVE'); setPage(1); }}
-              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                statusTab === 'INACTIVE'
-                  ? 'bg-white text-rose-700 shadow-xs ring-1 ring-slate-200/80'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${statusTab === 'INACTIVE'
+                ? 'bg-white text-rose-700 shadow-sm ring-1 ring-slate-900/5'
+                : 'text-slate-600 hover:text-slate-900'
+                }`}
             >
               <Archive className="w-3.5 h-3.5 text-rose-500 shrink-0" />
               <span>Đã ngừng hoạt động (Ẩn)</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] bg-rose-100 text-rose-800 font-black">
+              <span className="px-1.5 py-0.5 rounded-full text-[10.5px] bg-rose-100/90 text-rose-800 font-extrabold tabular-nums">
                 {inactiveCount}
               </span>
             </button>
@@ -627,75 +673,173 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
             <button
               type="button"
               onClick={() => { setStatusTab('ALL'); setPage(1); }}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                statusTab === 'ALL'
-                  ? 'bg-white text-slate-800 shadow-xs ring-1 ring-slate-200/80'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
+              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${statusTab === 'ALL'
+                ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-900/5'
+                : 'text-slate-500 hover:text-slate-800'
+                }`}
             >
               Tất cả ({activeCount + inactiveCount})
             </button>
           </div>
 
-          {/* Search & Refresh Actions */}
-          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
-            <div className="relative flex-1 sm:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm theo Tên, Email, Số điện thoại..."
-                className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-              />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0 xl:flex-1 xl:justify-end">
+            <div ref={campusMenuRef} className="relative w-full sm:w-44 shrink-0">
+              <button
+                type="button"
+                aria-label="Lọc tài khoản theo cơ sở"
+                aria-haspopup="listbox"
+                aria-expanded={campusMenuOpen}
+                onClick={() => setCampusMenuOpen(prev => !prev)}
+                className={`w-full min-w-0 flex items-center justify-between gap-2 cursor-pointer rounded-2xl border py-2 pl-3 pr-2.5 text-xs font-semibold shadow-2xs transition-all ${
+                  campusMenuOpen || campusFilter
+                    ? 'border-blue-400 bg-white text-slate-900 ring-3 ring-blue-500/15'
+                    : 'border-slate-200/90 bg-slate-50/80 hover:bg-white text-slate-700 hover:border-slate-300'
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <Building2 className={`h-3.5 w-3.5 shrink-0 ${campusFilter ? 'text-blue-600' : 'text-slate-400'}`} />
+                  <span className="truncate">{selectedCampusLabel}</span>
+                </span>
+                <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150 ${campusMenuOpen ? 'rotate-180 text-blue-600' : ''}`} />
+              </button>
+
+              {campusMenuOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Danh sách cơ sở"
+                  className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 z-30 w-full sm:w-76 rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-[0_14px_34px_-8px_rgba(15,23,42,0.16),0_4px_10px_-2px_rgba(15,23,42,0.06)] animate-fade-in"
+                >
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={campusFilter === ''}
+                    onClick={() => {
+                      setCampusFilter('');
+                      setPage(1);
+                      setCampusMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${
+                      campusFilter === ''
+                        ? 'bg-blue-50 text-blue-700'
+                        : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                    }`}
+                  >
+                    <span className="truncate">Tất cả cơ sở</span>
+                    {campusFilter === '' && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600" />}
+                  </button>
+                  {campuses.map((c) => {
+                    const isSelected = campusFilter === c.campusId;
+                    return (
+                      <button
+                        type="button"
+                        key={c.campusId}
+                        role="option"
+                        aria-selected={isSelected}
+                        onClick={() => {
+                          setCampusFilter(c.campusId);
+                          setPage(1);
+                          setCampusMenuOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-blue-50 text-blue-700'
+                            : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                        }`}
+                      >
+                        <span className="truncate">{c.name}</span>
+                        {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
-            <button
-              type="submit"
-              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0"
-            >
-              Tìm kiếm
-            </button>
-            <button
-              type="button"
-              onClick={loadUsers}
-              className="p-2 text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer shrink-0"
-              title="Làm mới danh sách"
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-            </button>
-          </form>
+            {/* Search & Refresh Actions */}
+            <form onSubmit={handleSearchSubmit} className="flex min-w-0 flex-1 items-center gap-2 xl:max-w-[330px]">
+              <div className="relative min-w-0 flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm Tên, Email, SĐT..."
+                  className={`w-full pl-8.5 ${searchQuery ? 'pr-7' : 'pr-3'} py-2 text-xs bg-slate-50/80 border border-slate-200/90 rounded-xl font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-3 focus:ring-blue-500/15 focus:border-blue-500 focus:bg-white transition-all`}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setAppliedSearch('');
+                      setPage(1);
+                    }}
+                    aria-label="Xóa từ khóa tìm kiếm"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="px-3.5 py-2 bg-gradient-to-b from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Tìm kiếm
+              </button>
+              <button
+                type="button"
+                onClick={loadUsers}
+                className="p-2 text-slate-500 hover:text-slate-800 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl shadow-2xs transition-all cursor-pointer shrink-0"
+                title="Làm mới danh sách"
+              >
+                <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-blue-600' : ''}`} />
+              </button>
+            </form>
+          </div>
         </div>
 
-        {/* Bottom Row: Role Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pt-3 border-t border-slate-100 scrollbar-none">
+        {/* Bottom Row: Role Filter Pills (Wrap cleanly so no pill is cut off) */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-slate-100">
           <button
             type="button"
             onClick={() => { setSelectedRole('ALL'); setPage(1); }}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-              selectedRole === 'ALL'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${selectedRole === 'ALL'
+              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/20 border border-transparent'
+              : 'bg-slate-50/90 text-slate-600 border border-slate-200/80 hover:bg-slate-100 hover:text-slate-900'
+              }`}
           >
-            Tất cả vai trò ({totalCount})
+            <span>Tất cả vai trò</span>
+            <span className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-extrabold tabular-nums ${selectedRole === 'ALL'
+              ? 'bg-white/20 text-white'
+              : 'bg-white text-slate-600 border border-slate-200/70'
+              }`}>
+              {scopedUsers.length}
+            </span>
           </button>
           {Object.entries(ROLE_CONFIG).map(([roleKey, conf]) => {
             const Icon = conf.icon;
             const isSelected = selectedRole === roleKey;
+            const count = roleGroups[roleKey]?.length || 0;
             return (
               <button
                 type="button"
                 key={roleKey}
                 onClick={() => { setSelectedRole(roleKey); setPage(1); }}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                  isSelected
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${isSelected
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/20 border border-transparent'
+                  : 'bg-slate-50/90 text-slate-600 border border-slate-200/80 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{conf.label}</span>
+                <span className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-extrabold tabular-nums ${isSelected
+                  ? 'bg-white/20 text-white'
+                  : 'bg-white text-slate-600 border border-slate-200/70'
+                  }`}>
+                  {count}
+                </span>
               </button>
             );
           })}
@@ -711,36 +855,201 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
         )}
       </div>
 
-      {/* Main Users Data Table */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+      {/* Main Users Data Table (Desktop/Tablet) + Card List (Mobile) */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_4px_24px_-6px_rgba(15,23,42,0.06)] overflow-hidden">
+        {/* Mobile Card View (< md) */}
+        <div className="md:hidden divide-y divide-slate-100">
+          {isLoading ? (
+            Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className="p-4 space-y-3 animate-pulse">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-slate-200/80 shrink-0" />
+                  <div className="space-y-2 flex-1">
+                    <div className="h-3.5 w-32 rounded-md bg-slate-200/80" />
+                    <div className="h-3 w-48 rounded-md bg-slate-100" />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-6 w-28 rounded-full bg-slate-100" />
+                  <div className="h-6 w-20 rounded-full bg-slate-100" />
+                </div>
+                <div className="h-9 w-full rounded-xl bg-slate-100" />
+              </div>
+            ))
+          ) : users.length === 0 ? (
+            <div className="p-8 text-center text-slate-400">
+              {statusTab === 'INACTIVE' ? (
+                <div className="space-y-1.5">
+                  <Archive className="w-9 h-9 mx-auto text-slate-300 stroke-[1.5]" />
+                  <div className="font-bold text-slate-700 text-sm">Không có tài khoản ngừng hoạt động phù hợp bộ lọc.</div>
+                  <div className="text-xs text-slate-400">Thử thay đổi vai trò, cơ sở hoặc từ khóa tìm kiếm.</div>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <Users className="w-9 h-9 mx-auto text-slate-300 stroke-[1.5]" />
+                  <div className="font-bold text-slate-700 text-sm">Không tìm thấy tài khoản nào phù hợp bộ lọc.</div>
+                  <div className="text-xs text-slate-400">Thử thay đổi từ khóa tìm kiếm hoặc vai trò.</div>
+                </div>
+              )}
+            </div>
+          ) : (
+            users.map((user) => {
+              const primaryRole = getAccountRoles(user)[0] || '';
+              const roleConf = ROLE_CONFIG[primaryRole] || {
+                label: primaryRole || 'Chưa có thông tin vai trò',
+                badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+                avatarClass: 'from-slate-600 to-slate-800',
+                icon: Users
+              };
+              const RoleIcon = roleConf.icon;
+              const unitInfo = getUnitDisplay(user, primaryRole);
+              const isSelf = user.userId === currentUserId;
+              const isEmailCopied = copiedEmailId === user.userId;
+
+              return (
+                <div key={user.userId} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative shrink-0">
+                        <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${roleConf.avatarClass || 'from-blue-600 to-indigo-600'} text-white font-black text-xs flex items-center justify-center shadow-xs ring-1 ring-inset ring-black/10`}>
+                          {getInitials(user.fullName)}
+                        </div>
+                        <span
+                          className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${user.isActive ? 'bg-emerald-500' : 'bg-rose-500'
+                            }`}
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-extrabold text-slate-900 text-[13.5px] leading-snug flex items-center gap-1.5 truncate">
+                          <span className="truncate">{user.fullName}</span>
+                          {isSelf && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/70 text-[10px] font-bold shrink-0">
+                              Bạn
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11.5px] text-slate-500 flex items-center gap-1.5 mt-0.5 min-w-0">
+                          <span className="truncate">{user.email}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyEmail(user)}
+                            aria-label={`Sao chép email ${user.email}`}
+                            className="p-0.5 text-slate-400 hover:text-slate-700 shrink-0 cursor-pointer"
+                          >
+                            {isEmailCopied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {user.isActive ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50/90 text-emerald-700 border border-emerald-200/80 shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        <span>Hoạt động</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50/90 text-rose-700 border border-rose-200/80 shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                        <span>Ngừng</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${roleConf.badgeClass}`}>
+                      <RoleIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{roleConf.label}</span>
+                    </span>
+                    <span className="text-[11px] text-slate-400 font-medium tabular-nums">
+                      Tạo: {new Date(user.createdAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                    </span>
+                  </div>
+
+                  <div className="text-xs bg-slate-50/80 rounded-xl px-3 py-2 border border-slate-100">
+                    <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                      <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span className="truncate">{unitInfo.title}</span>
+                    </div>
+                    <div className={`text-[11px] font-semibold mt-0.5 pl-5 ${unitInfo.subtitleColor}`}>
+                      {unitInfo.subtitle}
+                    </div>
+                  </div>
+
+                  {user.isActive ? (
+                    <button
+                      type="button"
+                      disabled={isSelf}
+                      onClick={() => setDeactivateModalUser(user)}
+                      className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border font-bold text-xs transition-all ${isSelf
+                        ? 'border-slate-200/70 bg-slate-50 text-slate-400 cursor-not-allowed'
+                        : 'border-slate-200/90 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-600 cursor-pointer'
+                        }`}
+                    >
+                      <UserX className="w-3.5 h-3.5 shrink-0" />
+                      <span>Ngừng hoạt động</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setReactivateModalUser(user)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-700 font-bold text-xs transition-all cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                      <span>Khôi phục tài khoản</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop & Tablet Table View (>= md) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50/90 border-b border-slate-200/90 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                <th className="py-4 px-6 whitespace-nowrap">Tài Khoản / Họ Tên</th>
-                <th className="py-4 px-4 whitespace-nowrap">Vai Trò (RBAC)</th>
-                <th className="py-4 px-4 whitespace-nowrap">Đơn Vị / Chuyên Môn</th>
-                <th className="py-4 px-4 whitespace-nowrap">Trạng Thái</th>
-                <th className="py-4 px-4 whitespace-nowrap">Ngày Tạo</th>
-                <th className="py-4 px-6 text-right whitespace-nowrap">Thao Tác</th>
+              <tr className="bg-slate-50/80 border-b border-slate-200/90 text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
+                <th className="py-3.5 pl-5 pr-3 whitespace-nowrap">Tài Khoản / Họ Tên</th>
+                <th className="py-3.5 px-3 whitespace-nowrap">Vai Trò (RBAC)</th>
+                <th className="py-3.5 px-3 whitespace-nowrap">Đơn Vị / Chuyên Môn</th>
+                <th className="py-3.5 px-3 whitespace-nowrap">Trạng Thái</th>
+                <th className="py-3.5 px-3 whitespace-nowrap">Ngày Tạo</th>
+                <th className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap sticky right-0 bg-slate-50/95 backdrop-blur-xs xl:static xl:bg-transparent">Thao Tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
               {isLoading ? (
-                <tr>
-                  <td colSpan="6" className="py-12 text-center text-slate-400">
-                    <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-500 mb-2" />
-                    <span>Đang tải danh sách tài khoản từ cơ sở dữ liệu...</span>
-                  </td>
-                </tr>
+                Array.from({ length: 6 }).map((_, idx) => (
+                  <tr key={idx} className="animate-pulse">
+                    <td className="py-4 pl-5 pr-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-slate-200/80 shrink-0" />
+                        <div className="space-y-2">
+                          <div className="h-3.5 w-28 rounded-md bg-slate-200/80" />
+                          <div className="h-3 w-40 rounded-md bg-slate-100" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-4 px-3"><div className="h-6 w-24 rounded-full bg-slate-100" /></td>
+                    <td className="py-4 px-3">
+                      <div className="space-y-1.5">
+                        <div className="h-3.5 w-36 rounded-md bg-slate-200/70" />
+                        <div className="h-3 w-24 rounded-md bg-slate-100" />
+                      </div>
+                    </td>
+                    <td className="py-4 px-3"><div className="h-6 w-20 rounded-full bg-slate-100" /></td>
+                    <td className="py-4 px-3"><div className="h-3.5 w-18 rounded-md bg-slate-100" /></td>
+                    <td className="py-4 pl-3 pr-5 text-right"><div className="h-8 w-28 rounded-xl bg-slate-100 ml-auto" /></td>
+                  </tr>
+                ))
               ) : users.length === 0 ? (
                 <tr>
                   <td colSpan="6" className="py-12 text-center text-slate-400">
                     {statusTab === 'INACTIVE' ? (
                       <div className="space-y-1.5 py-4">
                         <Archive className="w-9 h-9 mx-auto text-slate-300 stroke-[1.5]" />
-                        <div className="font-bold text-slate-700 text-sm">Không có tài khoản nào trong danh mục đã ngừng hoạt động.</div>
-                        <div className="text-xs text-slate-400">Tất cả tài khoản hệ thống hiện đang ở trạng thái hoạt động bình thường.</div>
+                        <div className="font-bold text-slate-700 text-sm">Không có tài khoản ngừng hoạt động phù hợp bộ lọc.</div>
+                        <div className="text-xs text-slate-400">Thử thay đổi vai trò, cơ sở hoặc từ khóa tìm kiếm.</div>
                       </div>
                     ) : (
                       <div className="space-y-1.5 py-4">
@@ -762,33 +1071,49 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                   };
                   const RoleIcon = roleConf.icon;
                   const unitInfo = getUnitDisplay(user, primaryRole);
+                  const isSelf = user.userId === currentUserId;
+                  const isEmailCopied = copiedEmailId === user.userId;
 
                   return (
-                    <tr key={user.userId} className="hover:bg-slate-50/80 transition-colors group">
+                    <tr key={user.userId} className="hover:bg-slate-50/85 transition-colors duration-150 group">
                       {/* Column 1: Name, Avatar & Contact */}
-                      <td className="py-4 px-6 whitespace-nowrap">
-                        <div className="flex items-center gap-3.5">
+                      <td className="py-3.5 pl-5 pr-3">
+                        <div className="flex items-center gap-3 min-w-0">
                           <div className="relative shrink-0">
-                            <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${roleConf.avatarClass || 'from-blue-600 to-indigo-600'} text-white font-black text-xs flex items-center justify-center shadow-xs`}>
+                            <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${roleConf.avatarClass || 'from-blue-600 to-indigo-600'} text-white font-black text-xs flex items-center justify-center shadow-xs ring-1 ring-inset ring-black/10`}>
                               {getInitials(user.fullName)}
                             </div>
                             <span
-                              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${
-                                user.isActive ? 'bg-emerald-500' : 'bg-rose-500'
-                              }`}
+                              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${user.isActive ? 'bg-emerald-500' : 'bg-rose-500'
+                                }`}
                             />
                           </div>
-                          <div>
-                            <div className="font-extrabold text-slate-900 text-[13px] leading-snug">
-                              {user.fullName}
+                          <div className="min-w-0">
+                            <div className="font-extrabold text-slate-900 text-[13px] leading-snug flex items-center gap-1.5">
+                              <span className="truncate max-w-[180px] xl:max-w-[220px]" title={user.fullName}>{user.fullName}</span>
+                              {isSelf && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/70 text-[10px] font-bold shrink-0">
+                                  Bạn
+                                </span>
+                              )}
                             </div>
-                            <div className="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5 font-mono">
-                              <span className="flex items-center gap-1">
-                                <Mail className="w-3 h-3 text-slate-400 shrink-0" />
-                                <span>{user.email}</span>
-                              </span>
+                            <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5 min-w-0">
+                              <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span className="truncate max-w-[140px] xl:max-w-[170px]" title={user.email}>{user.email}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyEmail(user)}
+                                title="Sao chép email"
+                                aria-label={`Sao chép email ${user.email}`}
+                                className={`p-0.5 rounded transition-all cursor-pointer shrink-0 ${isEmailCopied
+                                  ? 'text-emerald-600 opacity-100'
+                                  : 'text-slate-400 hover:text-slate-700 opacity-0 group-hover:opacity-100 focus:opacity-100'
+                                  }`}
+                              >
+                                {isEmailCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                              </button>
                               {user.phone && user.phone !== '0900000000' && (
-                                <span className="text-slate-400">
+                                <span className="text-slate-400 tabular-nums whitespace-nowrap hidden xl:inline">
                                   • {user.phone}
                                 </span>
                               )}
@@ -798,35 +1123,35 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                       </td>
 
                       {/* Column 2: Role Pill (Single-line strict) */}
-                      <td className="py-4 px-4 whitespace-nowrap">
-                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap shrink-0 ${roleConf.badgeClass}`}>
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap shrink-0 ${roleConf.badgeClass}`}>
                           <RoleIcon className="w-3.5 h-3.5 shrink-0" />
                           <span>{roleConf.label}</span>
                         </span>
                       </td>
 
-                      {/* Column 3: Unit / Campus & Specialty (Single-line strict) */}
-                      <td className="py-4 px-4 whitespace-nowrap">
-                        <div>
-                          <div className="font-bold text-slate-800 flex items-center gap-1.5 text-xs whitespace-nowrap" title={user.campusName || unitInfo.title}>
+                      {/* Column 3: Unit / Campus & Specialty */}
+                      <td className="py-3.5 px-3">
+                        <div className="max-w-[180px] xl:max-w-[215px]">
+                          <div className="font-bold text-slate-800 flex items-center gap-1.5 text-xs" title={user.campusName || unitInfo.title}>
                             <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span>{unitInfo.title}</span>
+                            <span className="truncate">{unitInfo.title}</span>
                           </div>
-                          <div className={`text-[11px] font-semibold mt-0.5 pl-5 whitespace-nowrap ${unitInfo.subtitleColor}`}>
+                          <div className={`text-[11px] font-semibold mt-0.5 pl-5 truncate ${unitInfo.subtitleColor}`} title={unitInfo.subtitle}>
                             {unitInfo.subtitle}
                           </div>
                         </div>
                       </td>
 
                       {/* Column 4: Active Status Badge (Single-line strict) */}
-                      <td className="py-4 px-4 whitespace-nowrap">
+                      <td className="py-3.5 px-3 whitespace-nowrap">
                         {user.isActive ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50/90 text-emerald-700 border border-emerald-200/80 whitespace-nowrap shrink-0">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
                             <span>Hoạt động</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/80 whitespace-nowrap shrink-0">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50/90 text-rose-700 border border-rose-200/80 whitespace-nowrap shrink-0">
                             <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
                             <span>Ngừng hoạt động</span>
                           </span>
@@ -834,7 +1159,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                       </td>
 
                       {/* Column 5: Created Date */}
-                      <td className="py-4 px-4 text-xs text-slate-500 font-mono whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-xs text-slate-500 font-medium tabular-nums whitespace-nowrap">
                         {new Date(user.createdAt).toLocaleDateString('vi-VN', {
                           day: '2-digit',
                           month: '2-digit',
@@ -842,15 +1167,18 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                         })}
                       </td>
 
-                      {/* Column 6: Action Button (Single-line strict) */}
-                      <td className="py-4 px-6 text-right whitespace-nowrap">
+                      {/* Column 6: Action Button (Sticky on narrow tablet, static on wide desktop) */}
+                      <td className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap sticky right-0 bg-white group-hover:bg-slate-50 shadow-[-8px_0_12px_-8px_rgba(15,23,42,0.08)] xl:static xl:bg-transparent xl:group-hover:bg-transparent xl:shadow-none">
                         {user.isActive ? (
                           <button
                             type="button"
-                            disabled={user.userId === (currentUser?.userId || currentUser?.id)}
+                            disabled={isSelf}
                             onClick={() => setDeactivateModalUser(user)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-600 font-bold text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
-                            title="Ngừng hoạt động (Ẩn tài khoản khỏi hệ thống)"
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-bold text-[11.5px] transition-all whitespace-nowrap shrink-0 ${isSelf
+                              ? 'border-slate-200/70 bg-slate-50 text-slate-400 cursor-not-allowed'
+                              : 'border-slate-200/90 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-600 cursor-pointer shadow-2xs'
+                              }`}
+                            title={isSelf ? 'Không thể ngừng hoạt động tài khoản đang đăng nhập' : 'Ngừng hoạt động (Ẩn tài khoản khỏi hệ thống)'}
                           >
                             <UserX className="w-3.5 h-3.5 shrink-0" />
                             <span>Ngừng hoạt động</span>
@@ -859,7 +1187,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                           <button
                             type="button"
                             onClick={() => setReactivateModalUser(user)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-700 font-bold text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-700 font-bold text-[11.5px] transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
                             title="Khôi phục tài khoản về trạng thái hoạt động"
                           >
                             <RotateCcw className="w-3.5 h-3.5 shrink-0" />
@@ -874,28 +1202,32 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
             </tbody>
           </table>
         </div>
-      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
-        <label className="flex items-center gap-2">Cơ sở
-          <select aria-label="Lọc tài khoản theo cơ sở" value={campusFilter} onChange={e => { setCampusFilter(e.target.value); setPage(1); }} className="rounded-lg border border-slate-300 p-2">
-            <option value="">Tất cả cơ sở</option>
-            {campuses.map(c => <option key={c.campusId} value={c.campusId}>{c.name}</option>)}
-          </select>
-        </label>
-        <div className="flex items-center gap-3">
-          <button type="button" disabled={page <= 1 || isLoading} onClick={() => setPage(p => p - 1)} className="rounded-lg border px-3 py-2 disabled:opacity-40">Trang trước</button>
-          <span>Trang {page} / {Math.max(1, Math.ceil(totalCount / 50))}</span>
-          <button type="button" disabled={page * 50 >= totalCount || isLoading} onClick={() => setPage(p => p + 1)} className="rounded-lg border px-3 py-2 disabled:opacity-40">Trang sau</button>
+        {/* Integrated Table Footer: Result Count + Numbered Pagination */}
+        <div className="border-t border-slate-200/80 bg-slate-50/60 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="tabular-nums">
+              {totalCount > 0 ? (
+                <>
+                  Hiển thị <strong className="font-bold text-slate-700">{startItemIndex}–{endItemIndex}</strong> / <strong className="font-bold text-slate-700">{totalCount}</strong> tài khoản
+                </>
+              ) : (
+                '0 tài khoản'
+              )}
+            </span>
+          </div>
+
+          <AccountPagination page={visiblePage} pageCount={pageCount} disabled={isLoading} onChange={setPage} />
         </div>
       </div>
+
       {loadError && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{loadError}</p>}
 
       {/* Provision New Account Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fade-in overflow-y-auto">
           <div className="bg-white rounded-3xl max-w-xl w-full p-6 lg:p-8 shadow-2xl border border-slate-100 space-y-6 my-8">
-            
+
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
@@ -930,7 +1262,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
             )}
 
             <form onSubmit={handleSubmitProvision} className="space-y-4">
-              
+
               {/* Role Selector Grid */}
               <div>
                 <label className="block text-xs font-extrabold text-slate-700 mb-2">
@@ -945,16 +1277,17 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                         type="button"
                         key={roleKey}
                         onClick={() => {
-                          setFormData(prev => ({ ...prev, roleName: roleKey,
+                          setFormData(prev => ({
+                            ...prev, roleName: roleKey,
                             campusId: PROVISIONING_FIELDS[roleKey].campus ? prev.campusId : '',
-                            specialty: '' }));
+                            specialty: ''
+                          }));
                           setErrorMsg('');
                         }}
-                        className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-blue-50/80 border-blue-500 ring-2 ring-blue-500/20 shadow-xs'
-                            : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
-                        }`}
+                        className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${isSelected
+                          ? 'bg-blue-50/80 border-blue-500 ring-2 ring-blue-500/20 shadow-xs'
+                          : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                          }`}
                       >
                         <Icon className={`w-4 h-4 mb-1.5 ${isSelected ? 'text-blue-600' : 'text-slate-500'}`} />
                         <div className="text-[11px] font-extrabold text-slate-900 leading-tight">
@@ -1020,13 +1353,12 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                       }}
                       onBlur={() => handleEmailBlur(formData.email)}
                       placeholder="hoten@example.com"
-                      className={`w-full pl-3 pr-8 py-2 text-xs bg-slate-50 border rounded-xl font-semibold text-slate-800 focus:outline-none transition-all ${
-                        emailValidationStatus === 'invalid'
-                          ? 'border-rose-400 bg-rose-50/50 text-rose-900 focus:ring-2 focus:ring-rose-400/30'
-                          : emailValidationStatus === 'valid'
+                      className={`w-full pl-3 pr-8 py-2 text-xs bg-slate-50 border rounded-xl font-semibold text-slate-800 focus:outline-none transition-all ${emailValidationStatus === 'invalid'
+                        ? 'border-rose-400 bg-rose-50/50 text-rose-900 focus:ring-2 focus:ring-rose-400/30'
+                        : emailValidationStatus === 'valid'
                           ? 'border-emerald-500 bg-emerald-50/40 text-slate-900 focus:ring-2 focus:ring-emerald-500/20'
                           : 'border-slate-200 focus:ring-2 focus:ring-blue-500'
-                      }`}
+                        }`}
                       required
                     />
                     <div className="absolute right-2.5 top-1/2 -translate-y-1/2">

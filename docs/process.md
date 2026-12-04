@@ -1,4 +1,5 @@
 <!-- Navbar campus data: active campus API + authenticated student profile; confirmed profile PUT on selection. -->
+
 <!-- Submission architecture update: POST results must be validated before result/history writes. Failure returns to the exam with in-memory answers intact. -->
 # KIẾN TRÚC & BẢNG THEO DÕI TIẾN ĐỘ CHỦ THỂ (PROCESS & PLANNING) - V-EVAL WEB CLIENT
 
@@ -1876,3 +1877,50 @@ PlarNodeStudioPanel retains the remedial screen until explicit resume. A server-
 
 | 04/12/2026 | Performance Optimization (Mistake Notebook, SGK Caching) & Background 120Q Mock Submit | Hoàn thành (100%) | Tối ưu non-blocking hydration + cache cho Sổ tay & SGK, triển khai `backgroundMockSubmit.js` cho phép thoát tab ngay khi nộp đề 120 câu; 157/157 tests pass & build sạch |
 | 04/12/2026 | Fix Menu Đăng Xuất Bị Che Sau Header SGK (`AccountNavbar.jsx`, `TextbookStandardView.jsx`) | Hoàn thành (100%) | Nâng `AccountNavbar` sticky header lên `z-40` và hạ header trang `TextbookStandardView` xuống `z-20`; `157/157` tests pass, `oxlint` `0` errors, `npm run build` `1.81s` |
+| 04/12/2026 | Đồng Bộ Kiểu Nút Chuyển Pha P-L-A-R (`PlarNodeStudioPanel.jsx`) | Hoàn thành (100%) | Thay nút MUI `Button` vuông/chữ tối ở các pha đã hoàn thành (`Chuyển nhanh sang Luyện tập`, `Chuyển nhanh sang Lý thuyết`) sang nút `rounded-2xl` gradient chữ trắng đồng bộ với các nút phía trên; `157/157` tests pass, `oxlint` `0` errors, `npm run build` `2.72s` |
+
+## [04/12/2026] - Trạng thái UC57 sau hoàn tác
+
+| Hạng mục | Trạng thái | Kết quả |
+| --- | --- | --- |
+| API Admin sửa tài khoản/vai trò | Chưa có trong backend hiện hữu | Mã tự bổ sung đã gỡ; không triển khai API mới |
+| Giao diện sửa phụ thuộc API mới | Đã gỡ | Giữ chức năng quản lý tài khoản sẵn có |
+| Khôi phục vận hành | Đã kiểm tra | Build FE/BE đạt, Swagger không còn route mới, admin đăng nhập được |
+
+## [04/12/2026] - Danh bạ tài khoản xử lý tại frontend
+
+Luồng hiện tại: GET users không lọc → tải đủ danh sách → groupAccounts tạo mảng cho từng role → lọc trạng thái/cơ sở/tìm kiếm tại web → chọn mảng vai trò → chia trang hiển thị. Thống kê tổng lấy từ danh sách đầy đủ, không lấy từ trang đang xem. Chỉ tải lại khi mở trang, làm mới hoặc sau thao tác thay đổi tài khoản bằng API đã có.
+
+| Thành phần | Trạng thái | Kết quả |
+| --- | --- | --- |
+| accountDirectory | Hoàn thành | Tải đủ trang, loại trùng theo ID, phát hiện trang thiếu/lặp, nhóm role và lọc local |
+| AccountProvisioningView | Hoàn thành | Thống kê ổn định, role có số đếm, lọc và phân trang local; điều chỉnh trang khi danh sách giảm |
+| Kiểm chứng | Đạt | 6 Node tests; Vite build; Chrome kiểm tra số đếm và không gọi API khi chuyển trang/role/trạng thái |
+
+Backend giữ nguyên; không bổ sung endpoint hoặc thay đổi contract.
+
+## [04/12/2026] - Bố trí lọc cơ sở
+
+| Hạng mục | Trạng thái | Kết quả |
+| --- | --- | --- |
+| Vị trí bộ lọc cơ sở | Hoàn thành | Tích hợp gọn vào footer bảng cạnh thống kê `X–Y / tổng` và phân trang để giữ thanh công cụ phía trên luôn thoáng 1 hàng; `oxlint` 0 errors, `163/163` tests pass, Vite build 3.65s |
+
+- Điều chỉnh vị trí cuối cùng: bộ lọc Cơ sở nằm giữa nhóm trạng thái và ô tìm kiếm, cùng một hàng trên desktop; tự xuống dòng trên màn hình nhỏ. Vite build đạt.
+
+## [04/12/2026] - Phân trang danh sách tài khoản
+
+| Hạng mục | Trạng thái | Kết quả |
+| --- | --- | --- |
+| Điều khiển trang bằng số | Hoàn thành | Chevron trái/phải, số trang bấm trực tiếp, đánh dấu trang hiện hành; giữ phân trang local; Vite build đạt |
+
+- [04/12/2026] AccountPagination đã thay khối điều khiển cũ trong AccountProvisioningView; hoàn thành kiểm chứng trình duyệt bản chạy, chuyển trang số/mũi tên và trạng thái disabled. Build đạt.
+
+- [04/12/2026] Gỡ selector Cơ sở còn ở chân bảng, chuyển duy nhất một selector vào giữa trạng thái và tìm kiếm. Chỉnh độ rộng để đọc được lựa chọn cơ sở. Chrome kiểm chứng selector nằm trên bảng/cùng hàng tìm kiếm, không còn ở footer, lọc vẫn hoạt động; đã xem ảnh thực tế. Vite build đạt.
+
+## [04/12/2026] - Responsive bảng tài khoản & cột Thao tác (`AccountProvisioningView.jsx`)
+
+| Hạng mục | Trạng thái | Kết quả |
+| --- | --- | --- |
+| Cột `Thao tác` & tràn ngang bảng | Hoàn thành | Tối ưu padding cột và `truncate` email/đơn vị để 6 cột hiển thị trọn vẹn trên desktop `1280px–1366px+`; ghim `sticky right-0` trên tablet và render thẻ dọc `md:hidden` cho mobile |
+| Thanh lọc & pill vai trò | Hoàn thành | Chuyển hàng trên sang `xl:flex-row` chống chật ô tìm kiếm; đổi hàng pill vai trò sang `flex-wrap` để không bị cắt `Học viên ĐGNL`; `oxlint` 0 errors, `163/163` tests pass, Vite build 2.73s |
+| Dropdown bộ lọc Cơ sở bo tròn | Hoàn thành | Thay `<select>` gốc góc vuông bằng custom `listbox` bo `rounded-2xl` (menu nổi + từng mục `rounded-xl`), đóng khi click ngoài/Escape và khôi phục `AccountPagination` ở chân bảng |
