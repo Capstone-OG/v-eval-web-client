@@ -4,12 +4,15 @@ import { createMockExamService } from '../src/services/mockExamService.js';
 import {
   buildLockedViolationResult,
   dedupeReviewQuestions,
+  extractAnswerTimeSeconds,
   isDocumentFullscreen,
+  isRapidClickAnswer,
   mapMockDetailAnswersToReview,
   mergeMockHistoryRecords,
   mockExamAnswers,
   mockExamDraftKey,
-  shouldPromptCameraBeforeFullscreen
+  shouldPromptCameraBeforeFullscreen,
+  summarizeRapidClicks
 } from '../src/utils/mockExam.js';
 
 test('only published full mock exams are offered', async () => {
@@ -197,4 +200,42 @@ test('mergeMockHistoryRecords combines local and backend attempts without duplic
   assert.equal(merged[0].isUnderReview, true);
   assert.equal(merged[0].totalTimeSpentSeconds, 900);
   assert.equal(merged[0].reviewedQuestions.length, 1);
+});
+
+test('rapid-click helpers detect < 5s answered questions without flagging unanswered or missing timing', () => {
+  assert.equal(extractAnswerTimeSeconds({ timeSpentSeconds: 3 }), 3);
+  assert.equal(extractAnswerTimeSeconds({ timeSpent: 4.4 }), 4);
+  assert.equal(extractAnswerTimeSeconds({ time_spent_seconds: 0 }), 0);
+  assert.equal(extractAnswerTimeSeconds({}), null);
+
+  assert.equal(isRapidClickAnswer({ studentChoice: 'A', timeSpentSeconds: 4 }), true);
+  assert.equal(isRapidClickAnswer({ studentChoice: 'A', timeSpentSeconds: 5 }), false);
+  assert.equal(isRapidClickAnswer({ studentChoice: '', timeSpentSeconds: 1 }), false);
+  assert.equal(isRapidClickAnswer({ studentChoice: 'B' }), false);
+
+  const summary = summarizeRapidClicks([
+    { studentChoice: 'A', timeSpentSeconds: 2, isCorrect: true },
+    { studentChoice: 'B', timeSpentSeconds: 4, isCorrect: false },
+    { studentChoice: 'C', timeSpentSeconds: 12, isCorrect: true },
+    { studentChoice: '', timeSpentSeconds: 0, isCorrect: false }
+  ]);
+  assert.deepEqual(summary, {
+    rapidCount: 2,
+    answeredCount: 3,
+    rapidCorrectCount: 1,
+    rapidPct: 67,
+    hasTimingData: true
+  });
+});
+
+test('mapMockDetailAnswersToReview preserves per-question timeSpentSeconds', () => {
+  const mapped = mapMockDetailAnswersToReview({
+    answers: [
+      { questionId: 'q1', questionOrder: 1, selectedOption: 'A', correctOption: 'A', isCorrect: true, timeSpentSeconds: 3 },
+      { questionId: 'q2', questionOrder: 2, selectedOption: 'B', correctOption: 'C', isCorrect: false, timeSpentSeconds: 25 }
+    ]
+  });
+  assert.equal(mapped.length, 2);
+  assert.equal(mapped[0].timeSpentSeconds, 3);
+  assert.equal(mapped[1].timeSpentSeconds, 25);
 });

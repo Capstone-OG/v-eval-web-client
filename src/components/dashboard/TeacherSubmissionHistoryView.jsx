@@ -25,6 +25,11 @@ import MathText from '../common/MathText';
 import ProctoringSnapshotsGallery from '../common/ProctoringSnapshotsGallery';
 import { toast } from '../../context/ToastContext';
 import { normalizeTeacherMockSubmission } from '../../utils/proctoringEvidence';
+import {
+  extractAnswerTimeSeconds,
+  isRapidClickAnswer,
+  summarizeRapidClicks,
+} from '../../utils/mockExam';
 
 const SUBMISSION_TABS = [
   { id: 'diagnostic', label: '1. Thi Đầu Vào (30 câu)', icon: ClipboardCheck, color: 'text-indigo-600', activeBg: 'bg-indigo-50 border-indigo-200' },
@@ -32,8 +37,10 @@ const SUBMISSION_TABS = [
   { id: 'mock', label: '3. Thi Thử V-ACT (120 câu)', icon: FileCheck2, color: 'text-purple-600', activeBg: 'bg-purple-50 border-purple-200' }
 ];
 
-export default function TeacherSubmissionHistoryView({ currentUser, onNavigate }) {
+export default function TeacherSubmissionHistoryView({ currentUser, onNavigate, role = 'teacher' }) {
   const teacherId = currentUser?.userId || currentUser?.id;
+  const isDirectorScope = role === 'director';
+  const isManagerScope = role === 'manager';
 
   // 1. Dynamic Class Management
   const [classesList, setClassesList] = useState([]);
@@ -57,18 +64,25 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate }
   const [inspectingSubmission, setInspectingSubmission] = useState(null);
   const [inspectingDetail, setInspectingDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [questionFilter, setQuestionFilter] = useState('ALL'); // 'ALL' | 'WRONG' | 'RAPID'
 
   // Pedagogical Note for Student
   const [pedagogicalNote, setPedagogicalNote] = useState('');
   const [savedNotes, setSavedNotes] = useState([]);
   const [savingNote, setSavingNote] = useState(false);
 
-  // Fetch Teacher's Dynamic Classes
+  // Fetch Dynamic Classes (teacher: own classes, manager: campus classes, director: all classes)
   useEffect(() => {
     let active = true;
     setLoadingClasses(true);
 
-    practiceService.getClasses({ teacherId })
+    const classQuery = isDirectorScope
+      ? {}
+      : isManagerScope
+        ? (currentUser?.campusId ? { campusId: currentUser.campusId } : {})
+        : { teacherId };
+
+    practiceService.getClasses(classQuery)
       .then((res) => {
         if (!active) return;
         const raw = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
@@ -97,7 +111,7 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate }
       });
 
     return () => { active = false; };
-  }, [teacherId, currentUser?.classId]);
+  }, [teacherId, currentUser?.classId, currentUser?.campusId, isDirectorScope, isManagerScope]);
 
   // Fetch Class Heatmap / Roster when selectedClassId changes
   useEffect(() => {
@@ -545,6 +559,7 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate }
                     onClick={() => {
                       setInspectingSubmission(null);
                       setInspectingDetail(null);
+                      setQuestionFilter('ALL');
                     }}
                     className="flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-800 cursor-pointer"
                   >
@@ -604,11 +619,17 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate }
                         inspectingDetail?.reviewedQuestions ||
                         inspectingSubmission?.questions ||
                         [];
-                      const questions = rawQuestions.map((q) => ({
-                        ...q,
-                        studentChoice: q.studentChoice ?? q.selectedOption ?? q.studentAnswer,
-                        correctChoice: q.correctChoice ?? q.correctOption,
-                      }));
+                      const questions = rawQuestions.map((q) => {
+                        const studentChoice = q.studentChoice ?? q.selectedOption ?? q.studentAnswer;
+                        const timeSpentSeconds = extractAnswerTimeSeconds(q);
+                        return {
+                          ...q,
+                          studentChoice,
+                          correctChoice: q.correctChoice ?? q.correctOption,
+                          timeSpentSeconds,
+                          isRapidClick: isRapidClickAnswer({ studentChoice, timeSpentSeconds }),
+                        };
+                      });
                       if (questions.length === 0) {
                         return (
                           <div className="p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">
@@ -617,57 +638,120 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate }
                         );
                       }
 
+                      const rapidSummary = summarizeRapidClicks(questions);
+                      const wrongCount = questions.filter((q) => !(q.isCorrect === true || q.is_correct === true || (q.studentChoice && q.studentChoice === q.correctChoice))).length;
+                      const visibleQuestions =
+                        questionFilter === 'RAPID'
+                          ? questions.filter((q) => q.isRapidClick)
+                          : questionFilter === 'WRONG'
+                            ? questions.filter((q) => !(q.isCorrect === true || q.is_correct === true || (q.studentChoice && q.studentChoice === q.correctChoice)))
+                            : questions;
+
                       return (
-                        <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
-                          {questions.map((q, idx) => {
-                            const isCorrect = q.isCorrect === true || q.is_correct === true || (q.studentChoice && q.studentChoice === q.correctChoice);
-                            return (
-                              <div
-                                key={q.id || idx}
-                                className={`p-4 rounded-2xl border-2 transition-all space-y-2 ${
-                                  isCorrect ? 'border-emerald-100 bg-emerald-50/20' : 'border-rose-100 bg-rose-50/20'
-                                }`}
-                              >
-                                <div className="flex items-center justify-between text-xs">
-                                  <span className="font-black text-slate-800">
-                                    Câu {q.questionNumber || q.question_number || idx + 1}
-                                    {q.skillName && <span className="ml-2 font-semibold text-slate-500">({q.skillName})</span>}
-                                  </span>
-                                  <span
-                                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-black flex items-center gap-1 ${
-                                      isCorrect ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
-                                    }`}
-                                  >
-                                    {isCorrect ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                                    <span>{isCorrect ? 'Làm đúng' : 'Làm sai'}</span>
-                                  </span>
-                                </div>
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {[
+                                { id: 'ALL', label: `Tất cả (${questions.length})` },
+                                { id: 'WRONG', label: `Sai (${wrongCount})` },
+                                ...(rapidSummary.rapidCount > 0
+                                  ? [{ id: 'RAPID', label: `Nhanh < 5s (${rapidSummary.rapidCount})` }]
+                                  : []),
+                              ].map((f) => (
+                                <button
+                                  key={f.id}
+                                  type="button"
+                                  onClick={() => setQuestionFilter(f.id)}
+                                  className={`px-2.5 py-1 rounded-lg font-semibold border transition-colors cursor-pointer ${
+                                    questionFilter === f.id
+                                      ? f.id === 'RAPID'
+                                        ? 'bg-amber-600 text-white border-amber-600'
+                                        : 'bg-slate-800 text-white border-slate-800'
+                                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  {f.label}
+                                </button>
+                              ))}
+                            </div>
+                            {rapidSummary.rapidCount > 0 && (
+                              <span className="font-medium text-amber-700">
+                                Làm nhanh &lt; 5s: {rapidSummary.rapidCount}/{rapidSummary.answeredCount} câu ({rapidSummary.rapidPct}%)
+                              </span>
+                            )}
+                          </div>
 
-                                <div className="text-xs text-slate-800 leading-relaxed font-serif">
-                                  <MathText text={q.content || q.stem || 'Nội dung câu hỏi.'} />
-                                </div>
-
-                                <div className="p-2.5 rounded-xl bg-white/80 border border-slate-200/80 text-[11px] space-y-1">
-                                  <div>
-                                    Học sinh chọn:{' '}
-                                    <strong className={isCorrect ? 'text-emerald-700' : 'text-rose-600'}>
-                                      {q.studentChoice || q.studentAnswer || 'Chưa trả lời'}
-                                    </strong>
-                                    {q.correctChoice && (
-                                      <span className="ml-3 text-slate-600">
-                                        Đáp án chuẩn: <strong className="text-emerald-700">{q.correctChoice}</strong>
+                          <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
+                            {visibleQuestions.map((q, idx) => {
+                              const isCorrect = q.isCorrect === true || q.is_correct === true || (q.studentChoice && q.studentChoice === q.correctChoice);
+                              return (
+                                <div
+                                  key={q.id || idx}
+                                  className={`p-4 rounded-2xl border-2 transition-all space-y-2 ${
+                                    isCorrect ? 'border-emerald-100 bg-emerald-50/20' : 'border-rose-100 bg-rose-50/20'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-2 text-xs">
+                                    <span className="font-black text-slate-800">
+                                      Câu {q.questionNumber || q.question_number || idx + 1}
+                                      {q.skillName && <span className="ml-2 font-semibold text-slate-500">({q.skillName})</span>}
+                                    </span>
+                                    <div className="flex items-center gap-2.5 shrink-0">
+                                      {q.timeSpentSeconds !== null && (() => {
+                                        const desc = q.isRapidClick
+                                          ? `Trả lời nhanh (${q.timeSpentSeconds}s < 5s) — có dấu hiệu chọn vội hoặc đoán đáp án`
+                                          : `Thời gian làm câu này: ${q.timeSpentSeconds}s`;
+                                        return (
+                                          <span
+                                            title={desc}
+                                            className={`group relative inline-flex items-center justify-center cursor-help ${
+                                              q.isRapidClick ? 'text-amber-500' : 'text-slate-400'
+                                            }`}
+                                          >
+                                            <Clock className="w-4 h-4" />
+                                            <span className="pointer-events-none absolute bottom-full right-0 mb-1.5 hidden w-max max-w-60 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-white shadow-md group-hover:block z-20">
+                                              {desc}
+                                            </span>
+                                          </span>
+                                        );
+                                      })()}
+                                      <span
+                                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-black flex items-center gap-1 ${
+                                          isCorrect ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'
+                                        }`}
+                                      >
+                                        {isCorrect ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+                                        <span>{isCorrect ? 'Làm đúng' : 'Làm sai'}</span>
                                       </span>
+                                    </div>
+                                  </div>
+
+                                  <div className="text-xs text-slate-800 leading-relaxed font-serif">
+                                    <MathText text={q.content || q.stem || 'Nội dung câu hỏi.'} />
+                                  </div>
+
+                                  <div className="p-2.5 rounded-xl bg-white/80 border border-slate-200/80 text-[11px] space-y-1">
+                                    <div>
+                                      Học sinh chọn:{' '}
+                                      <strong className={isCorrect ? 'text-emerald-700' : 'text-rose-600'}>
+                                        {q.studentChoice || q.studentAnswer || 'Chưa trả lời'}
+                                      </strong>
+                                      {q.correctChoice && (
+                                        <span className="ml-3 text-slate-600">
+                                          Đáp án chuẩn: <strong className="text-emerald-700">{q.correctChoice}</strong>
+                                        </span>
+                                      )}
+                                    </div>
+                                    {q.explanation && (
+                                      <p className="text-slate-500 italic pt-1 border-t border-slate-100">
+                                        Lời giải: {q.explanation}
+                                      </p>
                                     )}
                                   </div>
-                                  {q.explanation && (
-                                    <p className="text-slate-500 italic pt-1 border-t border-slate-100">
-                                      Lời giải: {q.explanation}
-                                    </p>
-                                  )}
                                 </div>
-                              </div>
-                            );
-                          })}
+                              );
+                            })}
+                          </div>
                         </div>
                       );
                     })()}
