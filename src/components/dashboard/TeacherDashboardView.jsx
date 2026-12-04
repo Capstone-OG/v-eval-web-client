@@ -31,8 +31,10 @@ import {
   BookOpen,
   BarChart3,
   SlidersHorizontal,
-  Camera
+  Camera,
+  TrendingUp
 } from 'lucide-react';
+import PromotionRecommendationsPanel from '../classes/PromotionRecommendationsPanel';
 import { practiceService } from '../../services/practiceService';
 import contentService from '../../services/contentService';
 import ClassMicroGroupsModal from '../modals/ClassMicroGroupsModal';
@@ -123,6 +125,7 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
 
   // Pedagogical Alerts Modal
   const [isAlertsModalOpen, setIsAlertsModalOpen] = useState(false);
+  const [promotionPendingCount, setPromotionPendingCount] = useState(0);
   const [expandedAlertSkillId, setExpandedAlertSkillId] = useState(null);
 
   // Student Drill-Down Modal
@@ -547,6 +550,23 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
           {flaggedOnlyCount > 0 && (
             <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">
               {flaggedOnlyCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          onClick={() => setActiveView('promotions')}
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer ${
+            activeView === 'promotions'
+              ? 'bg-white text-indigo-900 shadow-sm'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <TrendingUp className="w-4 h-4 text-indigo-600" />
+          <span>Đề Xuất Nâng Nhóm (&gt; 80%)</span>
+          {promotionPendingCount > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black">
+              {promotionPendingCount}
             </span>
           )}
         </button>
@@ -1402,6 +1422,15 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
             </div>
           )}
         </div>
+      )}
+
+      {/* VIEW 4: PROMOTION RECOMMENDATIONS (>80% MASTERY) */}
+      {activeView === 'promotions' && (
+        <PromotionRecommendationsPanel
+          teacherId={currentUser?.userId || currentUser?.id || null}
+          availableClasses={classesList}
+          onCountChange={setPromotionPendingCount}
+        />
       )}
 
       {/* Offline Micro-Groups Station Modal */}

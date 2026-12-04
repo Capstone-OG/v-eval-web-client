@@ -4179,3 +4179,14 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
 ## [04/12/2026] Top Navbar Account Dropdown Layering Fix (`AccountNavbar.jsx`, `TextbookStandardView.jsx`)
 - **Stacking Context Isolation**: Raised the global top bar `<header>` in `AccountNavbar.jsx` from `z-30` to `z-40` and lowered the page-local sticky `<header>` in `TextbookStandardView.jsx` from `z-30` to `z-20`, preventing the account/logout menu in the Academic Director workspace from rendering behind the sticky SGK header while remaining cleanly beneath `z-50` overlays/modals.
 - **Verification**: `npx oxlint` reported **0 errors**; `node --test tests/*.test.js` passed **157/157** tests (`0` failures); `npm run build` succeeded in **1.81s** (`0` errors).
+
+---
+
+## [04/12/2026] Flow 2 Skill-Based Tuition Quote, 30% Enrollment Gate, Goal Setting & >80% Promotion UI Acceptance
+- **Personalized Quote, Goal Lock & PayOS Breakdown (`TuitionPaymentView.jsx`, `PayOsCheckoutModal.jsx`, `paymentService.js`, `tuitionFlow2.js`)**:
+  - Added target score selector (`400..1200`) forwarded into `POST /api/practice/payments/create-link` alongside live course quotes from `GET /api/practice/payments/quotes`.
+  - Courses exceeding `maxEnrollmentProgressPct` (`30%`) visually lock checkout, explain the block reason, and offer a one-click jump to the backend-suggested active course (`SuggestedCourse`), while eligible courses render itemized remaining sessions, `>= 85%` exemptions, `< 70%` makeup sessions, exempted skills list, and predicted K-Means cluster/tier placement.
+- **Session Pricing Config & K-Means >80% Promotion Approval UI (`AcademicManagerDashboardView.jsx`, `TeacherDashboardView.jsx`, `PromotionRecommendationsPanel.jsx`, `practiceService.js`)**:
+  - Extended course create/edit modal with `totalSessions`, `pricePerSession`, `maxEnrollmentProgressPct`, and optional `progressOverridePct`.
+  - Added `PromotionRecommendationsPanel.jsx` backed by `getPromotionRecommendations` and `reviewPromotionRecommendation` in both Manager operations and Teacher dashboard tabs.
+- **Verification**: Added 5 unit tests in [`tests/tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js); `node --test tests/*.test.js` passed **162/162** tests (`0` failures, `0` skipped); `npx oxlint` passed with **0 errors** across all 9 touched/created files; `npm run build` succeeded in **3.13s**.

@@ -1,5 +1,17 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [04/12/2026] - Triển Khai Giao Diện Luồng 2: Mục Tiêu Điểm V-ACT, Báo Giá Học Phí Theo Năng Lực, Cổng 30% & Duyệt Nâng Nhóm K-Means (`> 80%`)
+
+- **Đặt Mục Tiêu & Báo Giá Học Phí Cá Nhân Hóa PayOS ([`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx), [`PayOsCheckoutModal.jsx`](../src/components/modals/PayOsCheckoutModal.jsx), [`paymentService.js`](../src/services/paymentService.js), [`tuitionFlow2.js`](../src/utils/tuitionFlow2.js))**:
+  - Bổ sung thanh thiết lập **Mục tiêu điểm ĐGNL V-ACT (`400..1200`)** ngay trước bước đăng ký khóa học và truyền `targetScore` xuống API `create-link` PayOS.
+  - Kết nối `GET /api/practice/payments/quote` & `GET /api/practice/payments/quotes`: hiển thị tiến độ lớp (`%` vs trần ghép ngang `30%`), tự động đóng nút thanh toán & gợi ý chuyển khóa mới nếu `> 30%`, hiển thị bảng khấu trừ buổi vững `>= 85%` / cộng buổi bù lỗ hổng `< 70%`, danh sách chuyên đề được lược bỏ khỏi lộ trình và lớp K-Means dự kiến.
+- **Cấu Hình Khóa Học Theo Buổi & Duyệt Đề Xuất Nâng Lên Nhóm Nâng Cao ([`PromotionRecommendationsPanel.jsx`](../src/components/classes/PromotionRecommendationsPanel.jsx), [`AcademicManagerDashboardView.jsx`](../src/components/dashboard/AcademicManagerDashboardView.jsx), [`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx), [`practiceService.js`](../src/services/practiceService.js))**:
+  - Mở rộng form Tạo/Sửa khóa học của Quản lý cơ sở bổ sung `Số buổi chuẩn`, `Đơn giá / buổi` (tự nhân ra tổng học phí), `Ngưỡng đóng cổng (%)`, và `% Tiến độ khóa (tùy chọn)`.
+  - Tích hợp `PromotionRecommendationsPanel` vào cả `AcademicManagerDashboardView` lẫn tab **Đề Xuất Nâng Nhóm (`> 80%`)** trên `TeacherDashboardView` kết nối `GET promotion-recommendations` và `POST promotion-recommendations/{id}/review`.
+- **Kiểm Thử**: Thêm [`tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js); toàn bộ `node --test tests/*.test.js` đạt **162/162 Passed** (`0` lỗi); `npx oxlint` đạt **0 errors**; `npm run build` hoàn tất trong **3.13s**.
+
+---
+
 ## [04/12/2026] - Sửa Lỗi Lớp Xếp Chồng Menu Đăng Xuất Sau Tiêu Đề Trang SGK (`AccountNavbar`, `TextbookStandardView`)
 
 - **Cân Chỉnh Stacking Context Z-Index ([`AccountNavbar.jsx`](../src/components/layout/AccountNavbar.jsx), [`TextbookStandardView.jsx`](../src/components/curriculum/TextbookStandardView.jsx))**:
