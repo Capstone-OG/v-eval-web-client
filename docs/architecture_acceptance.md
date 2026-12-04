@@ -4179,3 +4179,25 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
 ## [04/12/2026] Top Navbar Account Dropdown Layering Fix (`AccountNavbar.jsx`, `TextbookStandardView.jsx`)
 - **Stacking Context Isolation**: Raised the global top bar `<header>` in `AccountNavbar.jsx` from `z-30` to `z-40` and lowered the page-local sticky `<header>` in `TextbookStandardView.jsx` from `z-30` to `z-20`, preventing the account/logout menu in the Academic Director workspace from rendering behind the sticky SGK header while remaining cleanly beneath `z-50` overlays/modals.
 - **Verification**: `npx oxlint` reported **0 errors**; `node --test tests/*.test.js` passed **157/157** tests (`0` failures); `npm run build` succeeded in **1.81s** (`0` errors).
+
+---
+
+## [04/12/2026] Flow 2 Skill-Based Tuition Quote, 30% Enrollment Gate, Goal Setting & >80% Promotion UI Acceptance
+- **Personalized Quote, Goal Lock & PayOS Breakdown (`TuitionPaymentView.jsx`, `PayOsCheckoutModal.jsx`, `paymentService.js`, `tuitionFlow2.js`)**:
+  - Added target score selector (`400..1200`) forwarded into `POST /api/practice/payments/create-link` alongside live course quotes from `GET /api/practice/payments/quotes`.
+  - Courses exceeding `maxEnrollmentProgressPct` (`30%`) visually lock checkout, explain the block reason, and offer a one-click jump to the backend-suggested active course (`SuggestedCourse`), while eligible courses render itemized remaining sessions, `>= 85%` exemptions, `< 70%` makeup sessions, exempted skills list, and predicted K-Means cluster/tier placement.
+- **Session Pricing Config & K-Means >80% Promotion Approval UI (`AcademicManagerDashboardView.jsx`, `TeacherDashboardView.jsx`, `PromotionRecommendationsPanel.jsx`, `practiceService.js`)**:
+  - Extended course create/edit modal with `totalSessions`, `pricePerSession`, `maxEnrollmentProgressPct`, and optional `progressOverridePct`.
+  - Added `PromotionRecommendationsPanel.jsx` backed by `getPromotionRecommendations` and `reviewPromotionRecommendation` in both Manager operations and Teacher dashboard tabs.
+- **User-Friendly Vietnamese Copy & Zero-Exemption Badge Fix (`TuitionPaymentView.jsx`, `PromotionRecommendationsPanel.jsx`, `TeacherDashboardView.jsx`)**:
+  - Replaced internal algorithm/jargon labels (`K-Means`, `Trần ghép ngang`, `Công thức học phí theo năng lực`, `bù lỗ hổng`, `Làm chủ`) with student- and parent-friendly Vietnamese phrasing (`Lớp phù hợp với bạn`, `Tình trạng khóa học`, `Chi tiết học phí của bạn`, `Buổi học bù phần còn yếu`, `Học Viên Đủ Điều Kiện Lên Lớp Nâng Cao`, tab `Gợi Ý Lên Lớp Nâng Cao`).
+  - Guarded the green tuition exemption badge so it only renders when `exemptSessions > 0`, falling back to `Tính theo Y buổi còn lại của khóa` when sessions remain without mastery exemption.
+- **Verification**: Added 5 unit tests in [`tests/tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js); `node --test tests/*.test.js` passed **162/162** tests (`0` failures, `0` skipped); `npx oxlint` on the 3 modified UI files reported **0 errors** (`41` pre-existing warnings); `npm run build` succeeded in **1.62s**.
+
+---
+
+## [04/12/2026] Mandatory 30-Question Diagnostic Gate Screen Acceptance (`DiagnosticRequiredGateScreen.jsx`, `studentActivation.js`, `App.jsx`)
+- **Strict Onboarding Gate Logic (`getDiagnosticGateState`, `shouldRequireDiagnosticGate`)**: Returns `'checking'` during initial uncached student loading to prevent dashboard flash, `'blocked'` when `activation.step === 'diagnostic'` without completed diagnostic history or unlocked roadmap, and `'allow'` for `'diagnostic'` tab, already completed/unlocked students, transient API errors, and non-student roles.
+- **Full-Screen Notice & White Lobby Header (`DiagnosticRequiredGateScreen.jsx`, `DiagnosticAssessmentPage.jsx`)**: Renders a clean white two-column onboarding gate (`max-w-[960px]` on `bg-slate-50/70`) paired with a matching clean white assessment header and structured empty/loading/error cards inside `DiagnosticAssessmentPage.jsx` (replacing the heavy dark-navy banner and unstyled paragraph tags).
+- **Minimalist Course Package Cards & Closed-Gate Past Course UI (`TuitionPaymentView.jsx`)**: Preserved the top header banner, activation status card, and 6-card benefits grid while removing the target-score selector bar and active-term schedule strip above the pricing grid, decluttering the 3 course package cards (`Đợt 1`, `Đợt 2`, `Đã ngừng nhận đăng ký`) by removing duplicated 5-bullet feature lists inside each card, shortening progress labels and tuition breakdown rows with `whitespace-nowrap`, and sorting active open courses ahead of closed `> 30%` historical courses with a one-click jump to the suggested open cohort.
+- **Verification**: Added unit coverage in [`tests/studentActivation.test.js`](../tests/studentActivation.test.js); `node --test tests/*.test.js` passed **164/164** tests (`0` failures, `0` skipped); `npx oxlint` reported **0 errors** (`15` warnings on `TuitionPaymentView.jsx`); `npm run build` succeeded in **1.73s**.

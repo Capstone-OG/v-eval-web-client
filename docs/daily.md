@@ -1,5 +1,26 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [04/12/2026] - Triển Khai Giao Diện Luồng 2: Mục Tiêu Điểm V-ACT, Báo Giá Học Phí Theo Năng Lực, Cổng 30% & Duyệt Nâng Nhóm K-Means (`> 80%`)
+
+- **Đặt Mục Tiêu & Báo Giá Học Phí Cá Nhân Hóa PayOS ([`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx), [`PayOsCheckoutModal.jsx`](../src/components/modals/PayOsCheckoutModal.jsx), [`paymentService.js`](../src/services/paymentService.js), [`tuitionFlow2.js`](../src/utils/tuitionFlow2.js))**:
+  - Bổ sung thanh thiết lập **Mục tiêu điểm ĐGNL V-ACT (`400..1200`)** ngay trước bước đăng ký khóa học và truyền `targetScore` xuống API `create-link` PayOS.
+  - Kết nối `GET /api/practice/payments/quote` & `GET /api/practice/payments/quotes`: hiển thị tiến độ lớp (`%` vs trần ghép ngang `30%`), tự động đóng nút thanh toán & gợi ý chuyển khóa mới nếu `> 30%`, hiển thị bảng khấu trừ buổi vững `>= 85%` / cộng buổi bù lỗ hổng `< 70%`, danh sách chuyên đề được lược bỏ khỏi lộ trình và lớp K-Means dự kiến.
+- **Cấu Hình Khóa Học Theo Buổi & Duyệt Đề Xuất Nâng Lên Nhóm Nâng Cao ([`PromotionRecommendationsPanel.jsx`](../src/components/classes/PromotionRecommendationsPanel.jsx), [`AcademicManagerDashboardView.jsx`](../src/components/dashboard/AcademicManagerDashboardView.jsx), [`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx), [`practiceService.js`](../src/services/practiceService.js))**:
+  - Mở rộng form Tạo/Sửa khóa học của Quản lý cơ sở bổ sung `Số buổi chuẩn`, `Đơn giá / buổi` (tự nhân ra tổng học phí), `Ngưỡng đóng cổng (%)`, và `% Tiến độ khóa (tùy chọn)`.
+  - Tích hợp `PromotionRecommendationsPanel` vào cả `AcademicManagerDashboardView` lẫn tab **Đề Xuất Nâng Nhóm (`> 80%`)** trên `TeacherDashboardView` kết nối `GET promotion-recommendations` và `POST promotion-recommendations/{id}/review`.
+- **Chuẩn Hóa Ngôn Ngữ Thân Thiện Người Dùng & Sửa Nhãn Miễn `0` Buổi ([`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx), [`PromotionRecommendationsPanel.jsx`](../src/components/classes/PromotionRecommendationsPanel.jsx), [`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx))**:
+  - Viết lại toàn bộ nhãn kỹ thuật hướng về học sinh/phụ huynh (`Lớp phù hợp với bạn`, `Tình trạng khóa học`, `Chi tiết học phí của bạn`, `Giảm buổi bạn đã nắm vững`, `Buổi học bù phần còn yếu`, `Xác Nhận Mục Tiêu ... Điểm & Thanh Toán`, `Học Viên Đủ Điều Kiện Lên Lớp Nâng Cao`, tab `Gợi Ý Lên Lớp Nâng Cao`).
+  - Sửa điều kiện hiển thị pill xanh ở đầu thẻ học phí để chỉ hiện khi `exemptSessions > 0` (`Giảm X buổi bạn đã nắm vững`), tránh hiển thị `Miễn 0 buổi vững >= 85%` khi số buổi giảm bằng `0`.
+- **Màn Hình Chốt Chặn 30 Câu & Thiết Kế Lại Banner Sảnh Đánh Giá Đầu Vào Tone Trắng ([`DiagnosticRequiredGateScreen.jsx`](../src/components/activation/DiagnosticRequiredGateScreen.jsx), [`DiagnosticAssessmentPage.jsx`](../src/components/diagnostic/DiagnosticAssessmentPage.jsx), [`studentActivation.js`](../src/utils/studentActivation.js), [`App.jsx`](../src/App.jsx))**:
+  - Cân chỉnh màn hình chốt chặn **tone trắng sạch sẽ** (`max-w-[960px]`, bố cục 2 cột trên nền `bg-slate-50/70`): cột trái giữ đúng thông tin cốt lõi (`30 câu trắc nghiệm`, `45 phút làm bài`, 3 ý chính và nút **Bắt đầu làm bài kiểm tra**), cột phải ghép tranh minh họa nền trắng (`login_exam_illustration.png`) cân đối trên màn hình rộng.
+  - Chuyển đổi khung tiêu đề **Đánh giá năng lực đầu vào** và phần hiển thị trạng thái tải/lỗi/chưa làm bài trong `DiagnosticAssessmentPage.jsx` sang thẻ trắng sạch gọn (`bg-white border-slate-200`), bỏ nền tối xanh đậm cũ và nút emoji.
+  - Bổ sung `getDiagnosticGateState` (`'checking' | 'blocked' | 'allow'`) giúp hiển thị màn chờ kiểm tra trạng thái gọn nhẹ trước khi chốt chặn, không làm nháy dashboard khi vừa đăng nhập.
+- **Hiển Thị Khóa Đã Quá Hạn (`> 30%`) & Gọn Giao Diện Học Phí ([`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx))**:
+  - Giữ nguyên toàn bộ banner, thẻ trạng thái kích hoạt và lưới `Quyền lợi trong đợt học`; xóa bỏ 2 thanh thừa (`Điểm mục tiêu bạn muốn đạt trong kỳ thi ĐGNL` và `Lịch các đợt học đang mở`), đồng thời tối giản nội dung bên trong 3 thẻ Đợt 1 / Đợt 2 / Khóa quá hạn `80%` (sắp xếp khóa còn mở `<= 30%` lên trước, bỏ danh sách 5 quyền lợi lặp lại trong thẻ, rút gọn thanh tiến độ + bảng chi tiết học phí và dùng `whitespace-nowrap` cho nhãn/tiền để không bị rớt dòng).
+- **Kiểm Thử**: Thêm [`tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js) & test mới trong [`studentActivation.test.js`](../tests/studentActivation.test.js); toàn bộ `node --test tests/*.test.js` đạt **164/164 Passed** (`0` lỗi); `npx oxlint` đạt **0 errors** (`15` warnings trên `TuitionPaymentView.jsx`); `npm run build` hoàn tất trong **1.73s**.
+
+---
+
 ## [04/12/2026] - Sửa Lỗi Lớp Xếp Chồng Menu Đăng Xuất Sau Tiêu Đề Trang SGK (`AccountNavbar`, `TextbookStandardView`)
 
 - **Cân Chỉnh Stacking Context Z-Index ([`AccountNavbar.jsx`](../src/components/layout/AccountNavbar.jsx), [`TextbookStandardView.jsx`](../src/components/curriculum/TextbookStandardView.jsx))**:
