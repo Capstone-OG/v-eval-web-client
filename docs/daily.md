@@ -12,9 +12,9 @@
   - Viết lại toàn bộ nhãn kỹ thuật hướng về học sinh/phụ huynh (`Lớp phù hợp với bạn`, `Tình trạng khóa học`, `Chi tiết học phí của bạn`, `Giảm buổi bạn đã nắm vững`, `Buổi học bù phần còn yếu`, `Xác Nhận Mục Tiêu ... Điểm & Thanh Toán`, `Học Viên Đủ Điều Kiện Lên Lớp Nâng Cao`, tab `Gợi Ý Lên Lớp Nâng Cao`).
   - Sửa điều kiện hiển thị pill xanh ở đầu thẻ học phí để chỉ hiện khi `exemptSessions > 0` (`Giảm X buổi bạn đã nắm vững`), tránh hiển thị `Miễn 0 buổi vững >= 85%` khi số buổi giảm bằng `0`.
 - **Màn Hình Thông Báo Chốt Chặn Thi Đầu Vào 30 Câu Cho Học Viên Mới ([`DiagnosticRequiredGateScreen.jsx`](../src/components/activation/DiagnosticRequiredGateScreen.jsx), [`studentActivation.js`](../src/utils/studentActivation.js), [`App.jsx`](../src/App.jsx))**:
-  - Thiết kế lại thành **1 màn hình thông báo toàn trang độc lập** trên nền `#FDFBF7` (gỡ bỏ popup đè nền mờ): gồm thanh đầu tối giản (`BrandLogo` + tên học viên + nút **Đăng xuất**), hero banner xanh, `3` bước hành trình trực quan (`Làm 30 câu khảo sát` → `Nhận lộ trình riêng` → `Mở khóa toàn trang`) và nút **Bắt đầu làm bài kiểm tra 30 câu**.
+  - Cân chỉnh màn hình chốt chặn **tone trắng sạch sẽ** (`max-w-4xl`, bố cục 2 cột trên nền `bg-slate-50/70`): cột trái giữ đúng thông tin cốt lõi (`30 câu trắc nghiệm`, `45 phút làm bài`, 3 ý chính và nút **Bắt đầu làm bài kiểm tra**), cột phải ghép tranh minh họa nền trắng (`login_exam_illustration.png`) tránh cảm giác trống trải trên màn hình rộng.
   - Bổ sung `getDiagnosticGateState` (`'checking' | 'blocked' | 'allow'`) giúp hiển thị màn chờ kiểm tra trạng thái gọn nhẹ trước khi chốt chặn, không làm nháy dashboard khi vừa đăng nhập.
-- **Kiểm Thử**: Thêm [`tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js) & test mới trong [`studentActivation.test.js`](../tests/studentActivation.test.js); toàn bộ `node --test tests/*.test.js` đạt **164/164 Passed** (`0` lỗi); `npx oxlint` đạt **0 errors**; `npm run build` hoàn tất trong **1.66s**.
+- **Kiểm Thử**: Thêm [`tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js) & test mới trong [`studentActivation.test.js`](../tests/studentActivation.test.js); toàn bộ `node --test tests/*.test.js` đạt **164/164 Passed** (`0` lỗi); `npx oxlint` đạt **0 errors**; `npm run build` hoàn tất trong **1.52s**.
 
 ---
 
