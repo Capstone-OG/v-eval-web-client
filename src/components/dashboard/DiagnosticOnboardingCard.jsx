@@ -21,9 +21,9 @@ export default function DiagnosticOnboardingCard({
 
   const roadmapProgress = studentDashboard?.roadmapProgress || null;
   const hasUnlockedRoadmap =
-    Number(roadmapProgress?.totalMilestones ?? 0) > 0 ||
     activation?.step === 'ready' ||
-    Boolean(activation?.roadmapActive);
+    Boolean(activation?.paid) ||
+    (!activation?.step && Number(roadmapProgress?.totalMilestones ?? 0) > 0);
 
   useEffect(() => {
     let active = true;

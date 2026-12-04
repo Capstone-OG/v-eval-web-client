@@ -1,4 +1,5 @@
 import BrandLogo from '../common/BrandLogo';
+import { isStudentTabLocked } from '../../utils/studentActivation';
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
@@ -19,6 +20,7 @@ import {
   HeartHandshake,
   History,
   LayoutGrid,
+  Lock,
   Network,
   PanelLeftClose,
   PanelLeftOpen,
@@ -540,7 +542,9 @@ export default function Sidebar({
   };
 
   let navSections = getRoleNavigation();
+  const studentActivationStep = portalMetrics?.activation?.step;
   if (role === 'student') {
+    const withLock = (tabId) => isStudentTabLocked({ role, tabId, activationStep: studentActivationStep });
     // Phân tách chuẩn Core Flow 2 (Lộ trình cá nhân hóa) & Core Flow 3 (Luyện tập P-L-A-R + Sổ tay lỗi sai SM-2)
     const entries = Object.fromEntries(navSections.flatMap((section) => section.items).map((item) => [item.id, item]));
     navSections = [
@@ -557,29 +561,33 @@ export default function Sidebar({
               id: 'roadmap',
               label: 'Lộ trình cá nhân hóa',
               active: activeTab === 'roadmap',
+              locked: withLock('roadmap'),
               onClick: () => setActiveTab('roadmap')
             },
             {
               id: 'adaptive-practice',
               label: 'Luyện tập (P-L-A-R)',
               active: activeTab === 'adaptive-practice',
+              locked: withLock('adaptive-practice'),
               onClick: () => setActiveTab('adaptive-practice')
             },
             {
               id: 'foundation-knowledge',
               label: 'Kiến thức nền',
               active: activeTab === 'foundation-knowledge',
+              locked: withLock('foundation-knowledge'),
               onClick: () => setActiveTab('foundation-knowledge')
             },
             {
               id: 'mistake-notebook',
               label: 'Sổ tay lỗi sai (SM-2)',
               active: activeTab === 'mistake-notebook',
+              locked: withLock('mistake-notebook'),
               onClick: () => setActiveTab('mistake-notebook')
             }
           ]
         },
-        { ...entries.schedule, label: 'Thời khóa biểu & Điểm danh' }
+        { ...entries.schedule, label: 'Thời khóa biểu & Điểm danh', locked: withLock('schedule') }
       ] },
       { sectionTitle: 'Đánh giá', items: [
         {
@@ -590,16 +598,17 @@ export default function Sidebar({
           iconColor: 'from-orange-400 to-rose-500',
           children: [
             { ...entries.diagnostic, label: 'Đánh giá đầu vào' },
-            { ...entries.mock, label: 'Thi thử V-ACT' },
+            { ...entries.mock, label: 'Thi thử V-ACT', locked: withLock('mock') },
             {
               id: 'quiz-practice',
               label: 'Luyện tập Quiz',
               active: activeTab === 'quiz-practice',
+              locked: withLock('quiz-practice'),
               onClick: () => setActiveTab('quiz-practice')
             }
           ] },
         entries.history,
-        { ...entries.analytics, label: 'Báo cáo học tập' },
+        { ...entries.analytics, label: 'Báo cáo học tập', locked: withLock('analytics') },
         {
           id: 'outcomes',
           label: 'Kết quả thi thật ĐGNL',
@@ -608,10 +617,14 @@ export default function Sidebar({
           iconColor: 'from-blue-600 to-indigo-600',
           activeGlow: 'shadow-blue-500/30',
           active: activeTab === 'outcomes',
+          locked: withLock('outcomes'),
           onClick: () => setActiveTab('outcomes')
         }
       ] },
-      { sectionTitle: 'Dịch vụ học viên', items: [entries.tuition].filter(Boolean) }
+      {
+        sectionTitle: 'Dịch vụ học viên',
+        items: [entries.tuition ? { ...entries.tuition, locked: withLock('tuition') } : null].filter(Boolean)
+      }
     ];
   }
 
@@ -760,7 +773,9 @@ export default function Sidebar({
                                 }`}
                               >
                                 <span className="truncate">{child.label}</span>
-                                {child.badge && (
+                                {child.locked ? (
+                                  <Lock className={`w-3.5 h-3.5 shrink-0 ${child.active ? 'text-white/90' : 'text-amber-500'}`} />
+                                ) : child.badge && (
                                   <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-bold ${
                                     child.active
                                       ? 'bg-white/20 text-white'
@@ -837,7 +852,9 @@ export default function Sidebar({
                         )}
                       </div>
 
-                      {item.badge && (
+                      {item.locked ? (
+                        <Lock className={`w-3.5 h-3.5 shrink-0 ${item.active ? 'text-white/90' : 'text-amber-500'}`} />
+                      ) : item.badge && (
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
                             item.active

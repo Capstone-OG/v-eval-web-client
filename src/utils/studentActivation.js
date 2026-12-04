@@ -42,6 +42,60 @@ export function getDiagnosticGateState({
   return 'allow';
 }
 
+export const PAID_STUDENT_TABS = new Set([
+  'roadmap',
+  'adaptive-practice',
+  'foundation-knowledge',
+  'mistake-notebook',
+  'quiz-practice',
+  'mock-exam',
+  'mock',
+  'schedule',
+  'analytics',
+  'outcomes'
+]);
+
+const FREE_STUDENT_TABS = new Set(['dashboard', 'diagnostic', 'history', 'settings']);
+
+/**
+ * Xác định học sinh đã đủ quyền mở các tính năng trả phí (Gia sư AI, Quiz modal...) chưa.
+ */
+export function canStudentOpenPaidModal({ role, activationStep } = {}) {
+  return role !== 'student' || activationStep === 'ready';
+}
+
+/**
+ * Xác định quyền truy cập từng tab của học sinh theo 2 tầng:
+ * - Thiếu hồ sơ ('profile') hoặc chưa đầu vào ('diagnostic'): chặn cả tab 'tuition' để bắt cập nhật thông tin trước.
+ * - Chưa thanh toán (step !== 'ready'): khóa toàn bộ tab học tập/luyện tập/thi thử/lịch học/báo cáo trong PAID_STUDENT_TABS.
+ */
+export function getStudentTabGate({ role, activeTab, activationStep } = {}) {
+  if (role !== 'student' || !activeTab || FREE_STUDENT_TABS.has(activeTab)) {
+    return 'allow';
+  }
+  if (activeTab === 'tuition') {
+    if (activationStep === 'diagnostic' || activationStep === 'profile') {
+      return 'blocked';
+    }
+    return 'allow';
+  }
+  if (PAID_STUDENT_TABS.has(activeTab)) {
+    return activationStep === 'ready' ? 'allow' : 'blocked';
+  }
+  return 'allow';
+}
+
+/**
+ * Trạng thái hiển thị ổ khóa trên Sidebar cho học sinh chưa hoàn thiện hồ sơ / chưa đóng học phí.
+ */
+export function isStudentTabLocked({ role, tabId, activationStep } = {}) {
+  if (role !== 'student' || !tabId || activationStep === 'ready') return false;
+  if (tabId === 'tuition') {
+    return activationStep === 'diagnostic' || activationStep === 'profile';
+  }
+  return PAID_STUDENT_TABS.has(tabId);
+}
+
 /**
  * Xác định học viên mới chưa làm bài chẩn đoán năng lực 30 câu có cần bật chốt chặn bắt buộc hay không.
  */
