@@ -157,6 +157,30 @@ export function sanitizeExamMathAndLatex(text) {
   // 1.1. Sửa lỗi dính đơn vị độ C/F/K (\circC, ^{\circC}) như Câu 95, 111
   s = repairDegreeUnits(s);
 
+  // 1.1a. Lọc bỏ chân trang kết thúc đề thi PDF bị dính vào đáp án cuối (ví dụ: "HẾT ---- Bài Mẫu ... 15 Trang")
+  s = s.replace(/\s*(?:[-–—_=]{3,}\s*)?\bHẾT\b\s*[-–—_=]{3,}[\s\S]*$/g, '').trimEnd();
+
+  // 1.1b. Sửa lỗi \left[ ... \right] bị tách đôi qua 2 khối $...$ (ví dụ: $\left[(CH_3)_2CO, M = 58g/mol$, nhiệt độ sôi $56^\circ\text{C}\right]$)
+  s = s.replace(/\$([^$]+?)\$/g, (full, inner) => {
+    const leftCount = (inner.match(/\\left(?![a-zA-Z])/g) || []).length;
+    const rightCount = (inner.match(/\\right(?![a-zA-Z])/g) || []).length;
+    if (leftCount === rightCount) return full;
+    const fixed = inner
+      .replace(/\\left\s*([([{.|]|\\\{|\\\[)/g, (_, d) => (d === '.' ? '' : d))
+      .replace(/\\right\s*([)\]}|.]|\\\}|\\\])/g, (_, d) => (d === '.' ? '' : d));
+    return `$${fixed}$`;
+  });
+  // Dọn \left[ / \right] lạc ngoài khối $...$ (nếu OCR quên đóng/mở $)
+  {
+    const segs = s.split(/(\$\$[\s\S]*?\$\$|\$[^$]+?\$)/g);
+    for (let i = 0; i < segs.length; i += 2) {
+      segs[i] = segs[i]
+        .replace(/\\left\s*([([{])/g, '$1')
+        .replace(/\\right\s*([)\]}])/g, '$1');
+    }
+    s = segs.join('');
+  }
+
   // 1.2. Khôi phục thẻ gạch chân tiếng Anh <u>...</u> (kể cả `<\/u>`, `</u >`, `$</u > (A)$`) (Câu 27-39)
   s = repairUnderlineTags(s);
 
@@ -537,8 +561,24 @@ export function splitExamContentBlocks(text) {
       }
 
       if (!inProtectedBlock && isMarkdownTableLine(line)) {
+        const trimmedLine = line.trim();
+        if (tableBuffer.length === 0 && !trimmedLine.startsWith('|')) {
+          const firstPipeIdx = trimmedLine.indexOf('|');
+          const leadingText = firstPipeIdx > 0 ? trimmedLine.slice(0, firstPipeIdx).trim() : '';
+          const tablePart = firstPipeIdx > 0 ? trimmedLine.slice(firstPipeIdx).trim() : '';
+          if (
+            leadingText &&
+            isMarkdownTableLine(tablePart) &&
+            (/[:.!?]$/.test(leadingText) || leadingText.length > 40)
+          ) {
+            textBuffer.push(leadingText);
+            flushText();
+            tableBuffer.push(tablePart);
+            continue;
+          }
+        }
         if (tableBuffer.length === 0) flushText();
-        tableBuffer.push(line.trim());
+        tableBuffer.push(trimmedLine);
       } else {
         if (tableBuffer.length > 0) flushTable();
         textBuffer.push(line);

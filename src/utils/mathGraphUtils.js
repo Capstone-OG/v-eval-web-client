@@ -174,6 +174,11 @@ export function parseMathGraphTag(tagString) {
     if (content.startsWith('{') && content.endsWith('}')) {
       try {
         const json = JSON.parse(content);
+        const hasGraphSpec = Boolean(
+          json.type || json.formula || json.customExpr || json.expr || json.fn ||
+          (json.params && typeof json.params === 'object' && Object.keys(json.params).length > 0)
+        );
+        if (!hasGraphSpec) return null;
         if (json.title) config.title = json.title;
         if (json.type) config.type = json.type;
         if (json.formula) config.formula = json.formula;
@@ -198,6 +203,7 @@ export function parseMathGraphTag(tagString) {
 
     // 2. Line-by-line key:value parsing
     const lines = content.split('\n').map(l => l.trim()).filter(Boolean);
+    let hasExplicitGraphSpec = false;
 
     lines.forEach(line => {
       const colonIdx = line.indexOf(':');
@@ -221,17 +227,20 @@ export function parseMathGraphTag(tagString) {
           break;
         case 'type':
           config.type = val;
+          hasExplicitGraphSpec = true;
           break;
         case 'exammode':
           config.examMode = val;
           break;
         case 'formula':
           config.formula = val;
+          hasExplicitGraphSpec = true;
           break;
         case 'customexpr':
         case 'expr':
         case 'fn':
           try { config.customExpr = decodeURIComponent(val); } catch { config.customExpr = val; }
+          hasExplicitGraphSpec = true;
           break;
         case 'auxexpr':
           try { config.auxExpr = decodeURIComponent(val); } catch { config.auxExpr = val; }
@@ -264,6 +273,7 @@ export function parseMathGraphTag(tagString) {
           config.hideCurveLabels = val === 'true';
           break;
         case 'params':
+          hasExplicitGraphSpec = true;
           if (val.startsWith('expr=')) {
             const raw = val.slice(5);
             try { config.customExpr = decodeURIComponent(raw); } catch { config.customExpr = raw; }
@@ -282,6 +292,7 @@ export function parseMathGraphTag(tagString) {
       }
     });
 
+    if (!hasExplicitGraphSpec) return null;
     return config;
   } catch (err) {
     console.warn("Parse [MATH_GRAPH] tag error:", err);
@@ -737,7 +748,7 @@ export function autoSynthesizeMathGraph2DFromText(rawText) {
   if (!rawText || typeof rawText !== 'string') return null;
 
   // Never synthesize if text already has a math graph or variation table,
-  // or if text describes a variation table / sign chart
+  // or if text describes a variation table / sign chart / non-math science passage
   if (
     rawText.includes('[MATH_GRAPH]') ||
     rawText.includes('[MATH_GRAPH_3D]') ||
@@ -745,7 +756,8 @@ export function autoSynthesizeMathGraph2DFromText(rawText) {
     rawText.includes('[VARIATION_TABLE]') ||
     rawText.includes('[GRAPH:') ||
     /bảng\s*biến\s*thiên/i.test(rawText) ||
-    /bảng\s*xét\s*dấu/i.test(rawText)
+    /bảng\s*xét\s*dấu/i.test(rawText) ||
+    /điện\s*phân|dung\s*dịch|điện\s*cực|nguyên\s*tử\s*khối|phản\s*ứng|mạch\s*điện|điện\s*trở|tế\s*bào|di\s*truyền|nhiễm\s*sắc\s*thể/i.test(rawText)
   ) {
     return null;
   }
@@ -758,8 +770,8 @@ export function autoSynthesizeMathGraph2DFromText(rawText) {
       .replace(/\\(?:text|mathrm)\{([^}]*)\}/g, '$1')
       .trim();
 
-    // Match y = <expr> or f(x) = <expr>
-    const match = line.match(/(?:(?:hàm\s*số|đồ\s*thị(?:\s*\(C\))?)\s+)?(?:y|f\(x\))\s*=\s*([^,\.;\n]+)/i);
+    // Match y = <expr> or f(x) = <expr> (with strict word boundary before y/f)
+    const match = line.match(/(?:(?:hàm\s*số|đồ\s*thị(?:\s*\(C\))?)\s+)?\b(?:y|f\(x\))\s*=\s*([^,\.;\n]+)/i);
     if (!match) continue;
 
     let expr = match[1].trim();

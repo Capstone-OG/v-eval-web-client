@@ -16,8 +16,12 @@ import {
 import { createExamClock } from './examClock';
 import { ExamRoomBody, ExamRoomHeader, ExamSubmitConfirmation } from './ExamRoom';
 import AttemptAnswerReviewList from '../common/AttemptAnswerReviewList';
+import FlagQuestionModal from '../common/FlagQuestionModal';
 import { toast } from '../../context/ToastContext';
 import { enqueueBackgroundMockSubmit } from '../../utils/backgroundMockSubmit';
+import { addFlaggedQuestion } from '../../utils/questionFlagStore';
+
+const ENABLE_MOCK_EXAM_PROCTORING = true;
 
 export default function MockAssessmentPage({ currentUser, onClose }) {
   const studentId = currentUser?.userId || currentUser?.id || currentUser?.studentId;
@@ -42,6 +46,8 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
   const [cameraStatus, setCameraStatus] = useState('idle'); // idle | active | denied
   const [snapshotCount, setSnapshotCount] = useState(0);
   const [reviewQuestions, setReviewQuestions] = useState([]);
+  const [reportModalQ, setReportModalQ] = useState(null);
+  const [reportedQuestions, setReportedQuestions] = useState({});
   const clock = useRef(null);
   const draft = useRef(null);
   const submitBusy = useRef(false);
@@ -242,11 +248,20 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     const save = () => persist();
     const beforeUnload = (event) => { persist(); event.preventDefault(); event.returnValue = ''; };
     window.addEventListener('pagehide', save);
-    window.addEventListener('beforeunload', beforeUnload);
-    return () => { clearInterval(timer); window.removeEventListener('pagehide', save); window.removeEventListener('beforeunload', beforeUnload); };
+    if (ENABLE_MOCK_EXAM_PROCTORING) {
+      window.addEventListener('beforeunload', beforeUnload);
+    }
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('pagehide', save);
+      if (ENABLE_MOCK_EXAM_PROCTORING) {
+        window.removeEventListener('beforeunload', beforeUnload);
+      }
+    };
   }, [session, takingExam, studentId]);
 
   useEffect(() => {
+    if (!ENABLE_MOCK_EXAM_PROCTORING) return undefined;
     if (!takingExam || busy || confirmSubmit || resumePrompt || needsFullscreenEntry) return;
     originalTitleRef.current = document.title;
     const warn = (reason) => {
@@ -493,9 +508,10 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     } finally { submitBusy.current = false; if (owner.current === studentId) setBusy(false); }
   };
   useEffect(() => {
-    if (session && (!result || result.pendingServerSync) && !busy && (clock.current?.remaining(Date.now()) === 0 || tabSwitchCount >= 3) && !autoSubmitAttempted.current) {
+    const violationLock = ENABLE_MOCK_EXAM_PROCTORING && tabSwitchCount >= 3;
+    if (session && (!result || result.pendingServerSync) && !busy && (clock.current?.remaining(Date.now()) === 0 || violationLock) && !autoSubmitAttempted.current) {
       autoSubmitAttempted.current = true;
-      if (tabSwitchCount >= 3 && !result) {
+      if (violationLock && !result) {
         setResult(buildLockedViolationResult(session, answers, clock.current?.snapshot(Date.now())));
       }
       void submit();
@@ -509,15 +525,17 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     stopTitleBlink();
     submitBusy.current = true; setBusy(true); setError(''); setSnapshotCount(0); setReviewQuestions([]); setNeedsFullscreenEntry(false);
 
-    // If camera permission will open a native browser prompt, handle it first so the popup
-    // does not immediately exit Chromium's fullscreen mode after clicking "Bắt đầu làm bài".
-    const promptCameraFirst = await shouldPromptCameraBeforeFullscreen();
-    if (promptCameraFirst) {
-      await requestCameraAccess();
-      await requestFullscreen();
-    } else {
-      await requestFullscreen();
-      void requestCameraAccess();
+    if (ENABLE_MOCK_EXAM_PROCTORING) {
+      // If camera permission will open a native browser prompt, handle it first so the popup
+      // does not immediately exit Chromium's fullscreen mode after clicking "Bắt đầu làm bài".
+      const promptCameraFirst = await shouldPromptCameraBeforeFullscreen();
+      if (promptCameraFirst) {
+        await requestCameraAccess();
+        await requestFullscreen();
+      } else {
+        await requestFullscreen();
+        void requestCameraAccess();
+      }
     }
 
     try {
@@ -526,12 +544,17 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
       const now = Date.now();
       if (!(data.durationMinutes > 0)) throw new Error('Thời lượng phiên thi không hợp lệ.');
 
-      let fullNow = isDocumentFullscreen();
-      if (!fullNow) {
-        fullNow = await requestFullscreen();
+      if (ENABLE_MOCK_EXAM_PROCTORING) {
+        let fullNow = isDocumentFullscreen();
+        if (!fullNow) {
+          fullNow = await requestFullscreen();
+        }
+        setIsFullscreen(fullNow);
+        setNeedsFullscreenEntry(!fullNow);
+      } else {
+        setIsFullscreen(false);
+        setNeedsFullscreenEntry(false);
       }
-      setIsFullscreen(fullNow);
-      setNeedsFullscreenEntry(!fullNow);
 
       clock.current = createExamClock(now, data.durationMinutes * 60000, data.questions[0].questionId);
       setSession(data); setAnswers({}); setFlagged({}); setTabSwitchCount(0); setIndex(0); setRemaining(data.durationMinutes * 60);
@@ -563,7 +586,8 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
   const roomQuestions = session?.questions.map((item) => ({ id: item.questionId, content: item.content,
     options: item.options.map((option) => option.content), optionIds: item.options.map((option) => option.optionId),
     skill_name: item.skillName, domain_name: 'Thi thử V-ACT', bloom: item.difficultyLevel, levelLabel: 'Độ khó',
-    passage_content: item.passageContent || '', passage_title: item.passageTitle || '' })) || [];
+    passage_content: item.passageContent || '', passage_title: item.passageTitle || '',
+    passage_image_url: item.passageImageUrl || item.imageUrl || '' })) || [];
   const question = roomQuestions[index];
 
 
@@ -666,12 +690,35 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
         {busy ? <p role="status" className="flex items-center justify-center gap-2 py-12 text-slate-500"><LoaderCircle className="h-5 w-5 animate-spin" />Đang tải…</p> : !exams.length ? <p className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">Chưa có đề thi thử được xuất bản. Vui lòng quay lại sau.</p> : <div className="grid gap-4 sm:grid-cols-2">{exams.map((exam) => <article key={exam.examId} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5"><FileCheck2 className="h-7 w-7 text-blue-600" /><h3 className="font-extrabold">{exam.title}</h3><p className="text-sm text-slate-500">{exam.totalQuestions} câu · {exam.durationMinutes} phút</p><button type="button" disabled={busy} onClick={() => start(exam)} className={`${button} bg-blue-600 text-white hover:bg-blue-700`}>Bắt đầu làm bài</button></article>)}</div>}
       </div> : <>
         <fieldset disabled={busy || tabSwitchCount >= 3 || remaining === 0} className="contents">
-          <ExamRoomBody currentQ={question} currentIndex={index} questions={roomQuestions} answers={answers} flagged={flagged} timeSpentPerQ={timeSpent} handleSelectOption={selectOption} handleToggleFlag={toggleFlag} setCurrentIndex={visit} handlePromptSubmitExam={() => setConfirmSubmit(true)} sidebarFooter={cameraProctoringFooter} />
+          <ExamRoomBody currentQ={question} currentIndex={index} questions={roomQuestions} answers={answers} flagged={flagged} timeSpentPerQ={timeSpent} handleSelectOption={selectOption} handleToggleFlag={toggleFlag} setCurrentIndex={visit} handlePromptSubmitExam={() => setConfirmSubmit(true)} sidebarFooter={cameraProctoringFooter} onReportQuestion={(q) => setReportModalQ(q)} reportedQuestions={reportedQuestions} />
         </fieldset>
         {busy && <p role="status" className="pb-3 text-center text-sm font-bold text-blue-600">Đang nộp bài và nhận kết quả…</p>}
       </>}
+      <FlagQuestionModal
+        isOpen={Boolean(reportModalQ)}
+        reportOnly
+        onClose={() => setReportModalQ(null)}
+        questionPreview={reportModalQ?.content || ''}
+        onConfirm={({ reasonCode, note }) => {
+          if (!reportModalQ) return;
+          addFlaggedQuestion({
+            questionId: reportModalQ.id,
+            skillName: reportModalQ.skill_name || '',
+            subjectName: reportModalQ.domain_name || 'Thi thử V-ACT',
+            questionContent: reportModalQ.content || '',
+            options: Array.isArray(reportModalQ.options) ? reportModalQ.options : [],
+            reasonCode,
+            note,
+            sourcePage: session?.examTitle || 'Phòng Thi thử V-ACT',
+            reportedBy: currentUser?.fullName || currentUser?.email || 'Học sinh'
+          });
+          setReportedQuestions((prev) => ({ ...prev, [reportModalQ.id]: true }));
+          setReportModalQ(null);
+          toast.success('Đã ghi nhận báo lỗi câu hỏi. Bạn có thể tiếp tục làm bài bình thường.');
+        }}
+      />
       {confirmSubmit && takingExam && <ExamSubmitConfirmation title="Xác Nhận Nộp Bài Thi Thử?" answers={answers} questions={roomQuestions} busy={busy} onCancel={() => setConfirmSubmit(false)} onSubmit={() => void submit()} />}
-      {takingExam && (showViolation || resumePrompt || needsFullscreenEntry) && <div className="fixed inset-0 z-[210] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-md">
+      {takingExam && ENABLE_MOCK_EXAM_PROCTORING && (showViolation || resumePrompt || needsFullscreenEntry) && <div className="fixed inset-0 z-[210] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-md">
         <div role="alertdialog" aria-modal="true" aria-labelledby="mock-violation-title" className={`w-full max-w-md space-y-5 rounded-3xl border-2 ${showEntryGate ? 'border-blue-400' : 'border-rose-400'} bg-white p-7 text-center shadow-2xl`}>
           <ShieldAlert className={`mx-auto h-12 w-12 ${showEntryGate ? 'text-blue-600' : 'text-rose-600'}`} />
           <h2 id="mock-violation-title" className="text-xl font-black">
