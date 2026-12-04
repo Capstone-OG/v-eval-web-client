@@ -43,25 +43,60 @@ const FILTER_SUBJECTS = [
   { code: 'PHYS', label: 'Vật lý' },
   { code: 'CHEM', label: 'Hóa học' },
   { code: 'BIOL', label: 'Sinh học' },
+  { code: 'HIST', label: 'Lịch sử' },
+  { code: 'GEO', label: 'Địa lý' },
   { code: 'LOGIC', label: 'Logic' },
-  { code: 'GENERAL', label: 'Tổng hợp' }
+  { code: 'GENERAL', label: 'Tổng hợp ĐGNL' }
 ];
 
-function useFilteredExams(exams, query, subjectFilter, statusFilter) {
+const EXAM_TAG_FILTERS = [
+  { id: 'ALL', label: 'Tất cả', match: () => true },
+  { id: 'FULL_MOCK', label: 'Full Mock ĐGNL', match: (e) => String(e.examCategory || '').toUpperCase() === 'FULL_MOCK' },
+  { id: 'GENERAL_DGNL', label: 'Tổng hợp ĐGNL', match: (e) => String(e.subjectCode || 'GENERAL').toUpperCase() === 'GENERAL' },
+  { id: 'DIAGNOSTIC', label: 'Đầu vào (Diagnostic)', match: (e) => String(e.examCategory || '').toUpperCase() === 'DIAGNOSTIC' },
+  { id: 'SUBJECT_PRACTICE', label: 'Luyện theo môn', match: (e) => String(e.examCategory || '').toUpperCase() === 'SUBJECT_PRACTICE' },
+  { id: 'TOPICAL_PRACTICE', label: 'Luyện chuyên đề', match: (e) => String(e.examCategory || '').toUpperCase() === 'TOPICAL_PRACTICE' },
+  { id: 'QUIZ', label: 'Quiz', match: (e) => String(e.examCategory || '').toUpperCase() === 'QUIZ' }
+];
+
+function formatCategoryBadge(category) {
+  const cat = String(category || '').toUpperCase();
+  if (cat === 'FULL_MOCK') return { label: 'Full Mock', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
+  if (cat === 'DIAGNOSTIC') return { label: 'Đầu vào', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+  if (cat === 'SUBJECT_PRACTICE') return { label: 'Theo môn', cls: 'bg-sky-50 text-sky-700 border-sky-200' };
+  if (cat === 'TOPICAL_PRACTICE') return { label: 'Chuyên đề', cls: 'bg-violet-50 text-violet-700 border-violet-200' };
+  if (cat === 'QUIZ') return { label: 'Quiz', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
+  return null;
+}
+
+const QUESTION_COUNT_FILTERS = [
+  { id: 'all', label: 'Mọi số câu', match: () => true },
+  { id: 'lte30', label: '≤ 30 câu', match: (n) => n > 0 && n <= 30 },
+  { id: '31_60', label: '31 – 60 câu', match: (n) => n >= 31 && n <= 60 },
+  { id: '61_119', label: '61 – 119 câu', match: (n) => n >= 61 && n <= 119 },
+  { id: 'gte120', label: '≥ 120 câu', match: (n) => n >= 120 }
+];
+
+function useFilteredExams(exams, query, subjectFilter, statusFilter, tagFilter = 'ALL', countFilter = 'all') {
   return useMemo(() => {
     const q = (query || '').trim().toLowerCase();
+    const activeTag = EXAM_TAG_FILTERS.find((t) => t.id === tagFilter) || EXAM_TAG_FILTERS[0];
+    const activeCount = QUESTION_COUNT_FILTERS.find((c) => c.id === countFilter) || QUESTION_COUNT_FILTERS[0];
     return (exams || []).filter((e) => {
       const code = (e.subjectCode || 'GENERAL').toUpperCase();
+      const totalQ = Number(e.totalQuestions || 0);
       if (subjectFilter !== 'ALL' && code !== subjectFilter) return false;
       if (statusFilter === 'published' && !e.isPublished) return false;
       if (statusFilter === 'draft' && e.isPublished) return false;
+      if (!activeTag.match(e)) return false;
+      if (!activeCount.match(totalQ)) return false;
       if (!q) return true;
       const titleMatch = (e.title || '').toLowerCase().includes(q);
       const subjectMatch = code.toLowerCase().includes(q) || formatSubjectLabel(code).toLowerCase().includes(q);
       const catMatch = (e.examCategory || '').toLowerCase().includes(q);
       return titleMatch || subjectMatch || catMatch;
     });
-  }, [exams, query, subjectFilter, statusFilter]);
+  }, [exams, query, subjectFilter, statusFilter, tagFilter, countFilter]);
 }
 
 /**
@@ -81,8 +116,18 @@ export function ExamDatabaseCardsGrid({
   const [search, setSearch] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [tagFilter, setTagFilter] = useState('ALL');
+  const [countFilter, setCountFilter] = useState('all');
 
-  const filtered = useFilteredExams(exams, search, subjectFilter, statusFilter);
+  const tagCounts = useMemo(() => {
+    const map = {};
+    EXAM_TAG_FILTERS.forEach((t) => {
+      map[t.id] = (exams || []).filter((e) => t.match(e)).length;
+    });
+    return map;
+  }, [exams]);
+
+  const filtered = useFilteredExams(exams, search, subjectFilter, statusFilter, tagFilter, countFilter);
 
   return (
     <section className="rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden">
@@ -119,7 +164,8 @@ export function ExamDatabaseCardsGrid({
       </div>
 
       {/* Filter Toolbar */}
-      <div className="px-5 py-3 border-b border-slate-100 bg-slate-50/50 flex flex-wrap items-center gap-2.5">
+      <div className="px-5 py-3 border-b border-slate-100 bg-slate-50/50 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -174,6 +220,65 @@ export function ExamDatabaseCardsGrid({
             <MenuItem value="published" sx={{ fontSize: '0.78rem' }}>Đã xuất bản</MenuItem>
             <MenuItem value="draft" sx={{ fontSize: '0.78rem' }}>Chờ duyệt / Nháp</MenuItem>
           </Select>
+
+          <Select
+            size="small"
+            value={countFilter}
+            onChange={(e) => setCountFilter(e.target.value)}
+            sx={{
+              height: 32,
+              minWidth: 120,
+              fontSize: '0.75rem',
+              fontWeight: 600,
+              bgcolor: '#fff',
+              borderRadius: '10px',
+              '& .MuiOutlinedInput-notchedOutline': { borderColor: '#cbd5e1' },
+              '& .MuiSelect-select': { py: 0.5, pl: 1.25, pr: '28px !important' }
+            }}
+          >
+            {QUESTION_COUNT_FILTERS.map((c) => (
+              <MenuItem key={c.id} value={c.id} sx={{ fontSize: '0.78rem' }}>
+                {c.label}
+              </MenuItem>
+            ))}
+          </Select>
+        </div>
+        </div>
+
+        {/* Tag Filter Pills */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {EXAM_TAG_FILTERS.filter((t) => t.id === 'ALL' || (tagCounts[t.id] || 0) > 0).map((t) => {
+            const active = tagFilter === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTagFilter(t.id)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-emerald-600 text-white border-emerald-600'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300 hover:text-emerald-700'
+                }`}
+              >
+                {t.label} ({tagCounts[t.id] || 0})
+              </button>
+            );
+          })}
+          {(tagFilter !== 'ALL' || subjectFilter !== 'ALL' || statusFilter !== 'all' || countFilter !== 'all' || search.trim()) && (
+            <button
+              type="button"
+              onClick={() => {
+                setTagFilter('ALL');
+                setSubjectFilter('ALL');
+                setStatusFilter('all');
+                setCountFilter('all');
+                setSearch('');
+              }}
+              className="ml-auto text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+            >
+              Đặt lại bộ lọc
+            </button>
+          )}
         </div>
       </div>
 
@@ -255,6 +360,15 @@ export function ExamDatabaseCardsGrid({
                         <Tag className="w-3 h-3" />
                         {formatSubjectLabel(exam.subjectCode)}
                       </span>
+                      {(() => {
+                        const catBadge = formatCategoryBadge(exam.examCategory);
+                        if (!catBadge) return null;
+                        return (
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-lg border font-semibold ${catBadge.cls}`}>
+                            {catBadge.label}
+                          </span>
+                        );
+                      })()}
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700">
                         <FileText className="w-3 h-3 text-slate-500" />
                         {exam.totalQuestions || 0} câu
@@ -334,8 +448,10 @@ export default function ExamDatabaseModal({
   const [search, setSearch] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [tagFilter, setTagFilter] = useState('ALL');
+  const [countFilter, setCountFilter] = useState('all');
 
-  const filtered = useFilteredExams(exams, search, subjectFilter, statusFilter);
+  const filtered = useFilteredExams(exams, search, subjectFilter, statusFilter, tagFilter, countFilter);
 
   return (
     <Dialog
@@ -410,6 +526,17 @@ export default function ExamDatabaseModal({
           <TextField
             select
             size="small"
+            value={tagFilter}
+            onChange={(e) => setTagFilter(e.target.value)}
+            sx={{ minWidth: 155, '& .MuiOutlinedInput-root': { bgcolor: '#fff', borderRadius: '10px', fontSize: '0.82rem' } }}
+          >
+            {EXAM_TAG_FILTERS.map((t) => (
+              <MenuItem key={t.id} value={t.id}>{t.label}</MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select
+            size="small"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             sx={{ minWidth: 135, '& .MuiOutlinedInput-root': { bgcolor: '#fff', borderRadius: '10px', fontSize: '0.82rem' } }}
@@ -417,6 +544,17 @@ export default function ExamDatabaseModal({
             <MenuItem value="all">Mọi trạng thái</MenuItem>
             <MenuItem value="published">Đã duyệt</MenuItem>
             <MenuItem value="draft">Chờ duyệt</MenuItem>
+          </TextField>
+          <TextField
+            select
+            size="small"
+            value={countFilter}
+            onChange={(e) => setCountFilter(e.target.value)}
+            sx={{ minWidth: 125, '& .MuiOutlinedInput-root': { bgcolor: '#fff', borderRadius: '10px', fontSize: '0.82rem' } }}
+          >
+            {QUESTION_COUNT_FILTERS.map((c) => (
+              <MenuItem key={c.id} value={c.id}>{c.label}</MenuItem>
+            ))}
           </TextField>
         </Stack>
       </Box>

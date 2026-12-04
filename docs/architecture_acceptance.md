@@ -4216,3 +4216,13 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
 - **Minimal Cross-Role Rapid-Click (`< 5s`) Visibility (Frontend-Only)**:
   - Preserved `timeSpentSeconds` in `mockExam.js` and `backgroundMockSubmit.js`, exposing an amber clock icon with hover description tooltip, a conditional `Nhanh < 5s` filter, and a one-line ratio summary across Student, Parent (including `MOCK_EXAM` detail), Teacher, Campus Manager, and Academic Director.
 - **Verification**: `node --test tests/mockExam.test.js` passed (`16/16`); `npm run build` succeeded in `1.81s` with `0` errors.
+
+
+---
+
+## [05/12/2026] - Preset Practice Exams Tab in Adaptive Quiz Studio
+
+- **Preset Practice Exams (`AdaptiveQuizModal.jsx`)**:
+  - Added a two-tab switcher (`Luyện ngẫu nhiên` / `Đề luyện có sẵn`) in the Quiz setup view so students can practice published exams from `GET /api/content/exams` directly alongside random ZPD quiz generation.
+  - Upgraded the quiz question card to render reading passages, cropped `passageImageUrl` assets, charts, and Markdown tables via `ExamRichContent`.
+- **Verification**: `npm run build` succeeded in `1.72s` with `0` errors.
