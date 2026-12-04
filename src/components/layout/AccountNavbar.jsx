@@ -301,7 +301,7 @@ export default function AccountNavbar({
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/95 backdrop-blur-md transition-all">
+      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/95 backdrop-blur-md transition-all">
         <div className="flex h-14 items-center justify-between gap-3 px-4 sm:h-16 sm:gap-4 sm:px-6 lg:px-8">
           {/* 1. LEFT: Executive Breadcrumb & Styled Page Title */}
           <div className="flex items-center gap-3 shrink-0 min-w-0">

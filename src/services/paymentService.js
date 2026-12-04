@@ -7,8 +7,33 @@ import { normalizeTuitionStatus } from '../utils/tuitionStatus.js';
  */
 export const paymentService = {
   /**
+   * Tính báo giá học phí cá nhân hóa theo đồ thị kỹ năng (>= 85% miễn buổi, <= 30% tiến độ) cho 1 khóa học
+   * @param {string} studentId
+   * @param {string} courseId
+   */
+  async getTuitionQuote(studentId, courseId) {
+    if (!studentId || !courseId) return null;
+    const res = await apiClient.get('/api/practice/payments/quote', { params: { studentId, courseId } });
+    return res.data?.value || res.data?.data || res.data || null;
+  },
+
+  /**
+   * Tính báo giá học phí đồng loạt cho các khóa đang mở tại cơ sở của học sinh
+   * @param {string} studentId
+   * @param {string|null} campusId
+   */
+  async getCourseQuotes(studentId, campusId = null) {
+    if (!studentId) return [];
+    const params = { studentId };
+    if (campusId) params.campusId = campusId;
+    const res = await apiClient.get('/api/practice/payments/quotes', { params });
+    const data = res.data?.value || res.data?.data || res.data;
+    return Array.isArray(data) ? data : [];
+  },
+
+  /**
    * Tạo link thanh toán học phí PayOS (VietQR)
-   * @param {Object} payload - { studentId, parentId, courseId, returnUrl, cancelUrl }
+   * @param {Object} payload - { studentId, parentId, courseId, termId, targetScore, returnUrl, cancelUrl }
    * @returns {Promise<{ paymentId, orderCode, registrationId, amount, checkoutUrl, status }>}
    */
   async createPaymentLink(payload) {

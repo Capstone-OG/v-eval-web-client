@@ -70,6 +70,8 @@ import StudentBookmarkDrawer from './components/common/StudentBookmarkDrawer';
 import TuitionPaymentView from './components/payment/TuitionPaymentView';
 import useStudentActivation from './hooks/useStudentActivation';
 import StudentActivationGuide, { ActivationChecklist } from './components/activation/StudentActivationGuide';
+import DiagnosticRequiredGateScreen from './components/activation/DiagnosticRequiredGateScreen';
+import { getDiagnosticGateState } from './utils/studentActivation';
 import {
   AdaptiveQuizModal,
   RadarChartModal,
@@ -1178,6 +1180,32 @@ export default function App() {
     teachersCount,
     totalUsersCount
   };
+
+  const diagnosticGateState = getDiagnosticGateState({
+    role,
+    appView,
+    activeTab,
+    activationStep: activation.step,
+    activationRoadmapActive: activation.roadmapActive,
+    latestDiagnosticResult,
+    studentDashboard
+  });
+
+  if (diagnosticGateState !== 'allow') {
+    return (
+      <DiagnosticRequiredGateScreen
+        checking={diagnosticGateState === 'checking'}
+        studentName={currentUser?.fullName}
+        studentEmail={currentUser?.email}
+        onStartDiagnostic={() => {
+          setShowActivationGuide(false);
+          setActiveModal(null);
+          setActiveTab('diagnostic');
+        }}
+        onLogout={handleLogout}
+      />
+    );
+  }
 
   return (
       <div className="h-screen w-full bg-[#FDFBF7] text-slate-900 flex flex-col font-sans selection:bg-[#FACC15] selection:text-slate-950 relative overflow-hidden">

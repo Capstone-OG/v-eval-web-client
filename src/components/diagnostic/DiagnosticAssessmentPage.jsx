@@ -10,6 +10,7 @@ import {
   Sparkles,
   Clock,
   Target,
+  ClipboardCheck,
   Award,
   CheckCircle2,
   AlertCircle,
@@ -2102,95 +2103,109 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
           ) : (
             <div className="space-y-8 animate-fade-in">
 
-              {/* Top Title & Header – Hero Banner (with embedded KPI stats) */}
-              <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-900 p-6 sm:p-8 shadow-2xl shadow-blue-900/30">
-                {/* Decorative background blobs */}
-                <div className="pointer-events-none absolute -top-16 -right-16 w-64 h-64 rounded-full bg-blue-500/15 blur-3xl" />
-                <div className="pointer-events-none absolute -bottom-12 -left-12 w-48 h-48 rounded-full bg-indigo-500/20 blur-3xl" />
-                <div className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-32 rounded-full bg-blue-400/5 blur-2xl" />
-
-                <div className="relative space-y-6">
-                  {/* Top row: title + ring */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-                    {/* Left: Text content */}
-                    <div className="space-y-3 flex-1 min-w-0">
-                      {/* Badge */}
-                      <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/20 border border-blue-400/30 backdrop-blur-sm">
-                        <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-                        <Target className="w-3.5 h-3.5 text-blue-300" />
-                        <span className="text-[11px] font-black uppercase tracking-widest text-blue-300">Khảo Thí & Chẩn Đoán Năng Lực</span>
+              {/* Top Title & Header – Clean White Banner */}
+              <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
+                <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+                  {/* Left: Text content */}
+                  <div className="min-w-0 flex-1 space-y-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                        <ClipboardCheck className="h-5 w-5" />
                       </div>
-
-                      {/* Title */}
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-2xl bg-blue-500/25 border border-blue-400/25 flex items-center justify-center shrink-0 backdrop-blur-sm">
-                          <History className="w-5 h-5 text-blue-300" />
-                        </div>
-                        <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-tight">
-                          {historyOnly ? 'Kết Quả Đánh Giá Đầu Vào' : 'Đánh Giá Năng Lực Đầu Vào'}
-                        </h1>
-                      </div>
-
-                      {/* Progress status */}
-                      {!historyLoading && !historyError && studentId && (
-                        <div className="flex items-center gap-3">
-                          <div className="flex items-center gap-1.5">
-                            {[...Array(DIAGNOSTIC_TARGET)].map((_, i) => (
-                              <div key={i} className={`h-2 rounded-full transition-all ${i < completedExamCount ? 'w-6 bg-emerald-400 shadow-sm shadow-emerald-400/50' : 'w-2 bg-white/20'}`} />
-                            ))}
-                          </div>
-                          <span className="text-sm font-bold text-emerald-400" role="status">
-                            {completedExamCount >= DIAGNOSTIC_TARGET ? '✓ Hoàn thành đánh giá đầu vào' : `${completedExamCount}/${DIAGNOSTIC_TARGET} bài đánh giá đầu vào`}
-                          </span>
-                        </div>
-                      )}
-
-                      <p className="text-sm text-blue-200/70 font-medium max-w-lg">
-                        {historyOnly ? 'Xem bài đánh giá đầu vào đã hoàn thành và báo cáo năng lực.' : 'Hoàn thành bài đánh giá đầu vào để hệ thống xây dựng lộ trình học cá nhân phù hợp.'}
-                      </p>
+                      <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                        {historyOnly ? 'Kết quả đánh giá đầu vào' : 'Đánh giá năng lực đầu vào'}
+                      </h1>
                     </div>
 
-                    {/* Right: CTA button or progress ring */}
-                    {historyOnly ? (
-                      <div className="shrink-0 hidden sm:flex items-center justify-center">
-                        <div className="relative w-24 h-24">
-                          <svg className="w-24 h-24 -rotate-90" viewBox="0 0 96 96">
-                            <circle cx="48" cy="48" r="38" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="8" />
-                            <circle cx="48" cy="48" r="38" fill="none" stroke="url(#progressGrad)" strokeWidth="8"
-                              strokeLinecap="round"
-                              strokeDasharray={`${2 * Math.PI * 38}`}
-                              strokeDashoffset={`${2 * Math.PI * 38 * (1 - completedExamCount / DIAGNOSTIC_TARGET)}`}
-                              className="transition-all duration-700"
-                            />
-                            <defs>
-                              <linearGradient id="progressGrad" x1="0" y1="0" x2="1" y2="0">
-                                <stop offset="0%" stopColor="#34d399" />
-                                <stop offset="100%" stopColor="#60a5fa" />
-                              </linearGradient>
-                            </defs>
-                          </svg>
-                          {/* Fix: flex-row + items-baseline để "1/3" nằm ngang */}
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <span className="text-2xl font-black text-white leading-none">{completedExamCount}</span>
-                            <span className="text-sm font-bold text-blue-300 leading-none">/{DIAGNOSTIC_TARGET}</span>
-                          </div>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="shrink-0">
-                        <button
-                          type="button"
-                          onClick={handleRetakeExam}
-                          disabled={isLoading || historyLoading || recovering || recoveryBlocked.current || completedExamCount >= DIAGNOSTIC_TARGET}
-                          className="px-6 py-3.5 rounded-2xl bg-white hover:bg-blue-50 text-blue-700 font-black text-sm shadow-lg shadow-black/20 transition-all flex items-center gap-2.5 cursor-pointer active:scale-95 disabled:opacity-50 border border-white/80"
+                    <p className="max-w-2xl text-sm leading-relaxed text-slate-600">
+                      {historyOnly
+                        ? 'Xem lại bài đánh giá đầu vào bạn đã hoàn thành và báo cáo năng lực chi tiết.'
+                        : 'Hoàn thành bài đánh giá đầu vào 30 câu để hệ thống nắm bắt trình độ hiện tại và xây dựng lộ trình học phù hợp.'}
+                    </p>
+
+                    {/* Progress & metadata */}
+                    <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                      {!historyLoading && !historyError && studentId && (
+                        <span
+                          role="status"
+                          className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                            completedExamCount >= DIAGNOSTIC_TARGET
+                              ? 'border border-emerald-200 bg-emerald-50 text-emerald-700'
+                              : 'border border-slate-200 bg-slate-50 text-slate-700'
+                          }`}
                         >
-                          <Play className="w-4 h-4 fill-blue-600 text-blue-600" />
-                          <span>🚀 Làm Bài Kiểm Tra Mới</span>
-                        </button>
-                      </div>
-                    )}
+                          <span
+                            className={`h-2 w-2 rounded-full ${
+                              completedExamCount >= DIAGNOSTIC_TARGET ? 'bg-emerald-500' : 'bg-blue-600'
+                            }`}
+                          />
+                          {completedExamCount >= DIAGNOSTIC_TARGET
+                            ? 'Đã hoàn thành đánh giá đầu vào'
+                            : `${completedExamCount}/${DIAGNOSTIC_TARGET} bài đánh giá đầu vào`}
+                        </span>
+                      )}
+
+                      {!historyOnly && (
+                        <>
+                          <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
+                            <FileText className="h-3.5 w-3.5 text-blue-600" />
+                            30 câu trắc nghiệm
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
+                            <Clock className="h-3.5 w-3.5 text-blue-600" />
+                            45 phút làm bài
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
 
+                  {/* Right: CTA button or progress ring */}
+                  {historyOnly ? (
+                    <div className="hidden shrink-0 items-center justify-center sm:flex">
+                      <div className="relative h-24 w-24">
+                        <svg className="h-24 w-24 -rotate-90" viewBox="0 0 96 96">
+                          <circle cx="48" cy="48" r="38" fill="none" stroke="#e2e8f0" strokeWidth="8" />
+                          <circle
+                            cx="48"
+                            cy="48"
+                            r="38"
+                            fill="none"
+                            stroke="url(#progressGrad)"
+                            strokeWidth="8"
+                            strokeLinecap="round"
+                            strokeDasharray={`${2 * Math.PI * 38}`}
+                            strokeDashoffset={`${2 * Math.PI * 38 * (1 - completedExamCount / DIAGNOSTIC_TARGET)}`}
+                            className="transition-all duration-700"
+                          />
+                          <defs>
+                            <linearGradient id="progressGrad" x1="0" y1="0" x2="1" y2="0">
+                              <stop offset="0%" stopColor="#2563eb" />
+                              <stop offset="100%" stopColor="#10b981" />
+                            </linearGradient>
+                          </defs>
+                        </svg>
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <span className="text-2xl font-bold leading-none text-slate-900">{completedExamCount}</span>
+                          <span className="text-sm font-semibold leading-none text-slate-400">/{DIAGNOSTIC_TARGET}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="shrink-0">
+                      <button
+                        type="button"
+                        onClick={handleRetakeExam}
+                        disabled={isLoading || historyLoading || recovering || recoveryBlocked.current || completedExamCount >= DIAGNOSTIC_TARGET}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 sm:w-auto cursor-pointer"
+                      >
+                        <Play className="h-4 w-4 fill-current" />
+                        <span>
+                          {completedExamCount >= DIAGNOSTIC_TARGET ? 'Đã hoàn thành bài đầu vào' : 'Làm bài kiểm tra mới'}
+                        </span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -2303,16 +2318,57 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                 );
               })()}
 
-              {historyLoading ? <p role="status">Đang tải lịch sử...</p>
-                : historyError ? <div role="alert"><p>Không tải được lịch sử: {historyError}</p><button type="button" onClick={() => setHistoryReload((v) => v + 1)}>Thử lại</button></div>
-                : examHistory.length === 0 ? <p>{studentId ? (historyOnly ? 'Chưa có bài đánh giá đầu vào hoàn thành.' : 'Bạn chưa làm bài chẩn đoán. Bấm Làm Bài Kiểm Tra Mới để bắt đầu.') : 'Vui lòng đăng nhập để xem lịch sử.'}</p>
-                : <>
-              {detailLoading && <p role="status">Đang tải báo cáo...</p>}
-              {detailError && <p role="alert">Không tải được báo cáo: {detailError}. Bấm Xem báo cáo để thử lại.</p>}
-              {!historyOnly && <div className="rounded-2xl border border-blue-100 bg-blue-50 p-5 text-sm text-blue-900">
-                Kết quả các bài đã hoàn thành được lưu trong Lịch sử làm bài.
-                {onNavigateHistory && <button type="button" onClick={onNavigateHistory} className="ml-2 font-bold underline underline-offset-4">Xem lịch sử đầu vào →</button>}
-              </div>}
+              {historyLoading ? (
+                <div role="status" className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-5 text-sm font-medium text-slate-600 shadow-xs">
+                  <RefreshCw className="h-4 w-4 animate-spin text-blue-600" />
+                  <span>Đang tải thông tin bài đánh giá...</span>
+                </div>
+              ) : historyError ? (
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/70 px-6 py-5 text-sm text-rose-900">
+                  <span>Không tải được lịch sử: {historyError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setHistoryReload((v) => v + 1)}
+                    className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
+                  >
+                    Thử lại
+                  </button>
+                </div>
+              ) : examHistory.length === 0 ? (
+                <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center">
+                  <div className="space-y-1">
+                    <h2 className="text-sm font-semibold text-slate-900">
+                      {studentId
+                        ? (historyOnly ? 'Chưa có bài đánh giá đầu vào hoàn thành' : 'Chưa có kết quả đánh giá đầu vào')
+                        : 'Chưa đăng nhập tài khoản'}
+                    </h2>
+                    <p className="text-sm text-slate-600">
+                      {studentId
+                        ? (historyOnly
+                          ? 'Khi bạn hoàn thành bài kiểm tra đầu vào 30 câu, kết quả chi tiết sẽ hiển thị tại đây.'
+                          : 'Bạn chưa làm bài kiểm tra đầu vào. Bấm "Làm bài kiểm tra mới" ở trên để bắt đầu.')
+                        : 'Vui lòng đăng nhập để xem lịch sử làm bài.'}
+                    </p>
+                  </div>
+                </div>
+              ) : <>
+              {detailLoading && <p role="status" className="text-sm text-slate-500">Đang tải báo cáo...</p>}
+              {detailError && <p role="alert" className="text-sm text-rose-600">Không tải được báo cáo: {detailError}. Bấm Xem báo cáo để thử lại.</p>}
+              {!historyOnly && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/50 p-5 text-sm text-slate-700">
+                  <span>Kết quả các bài đã hoàn thành được lưu trong Lịch sử làm bài.</span>
+                  {onNavigateHistory && (
+                    <button
+                      type="button"
+                      onClick={onNavigateHistory}
+                      className="inline-flex items-center gap-1.5 font-semibold text-blue-700 hover:underline cursor-pointer"
+                    >
+                      <span>Xem lịch sử đầu vào</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              )}
               {historyOnly && <>
 
               {/* Performance Trend Area Chart Card */}
