@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getDiagnosticGateState, getStudentActivation, shouldRequireDiagnosticGate } from '../src/utils/studentActivation.js';
+import {
+  canStudentOpenPaidModal,
+  getDiagnosticGateState,
+  getStudentActivation,
+  getStudentTabGate,
+  isStudentTabLocked,
+  shouldRequireDiagnosticGate
+} from '../src/utils/studentActivation.js';
 
 const complete = {
   diagnosticComplete: true,
@@ -136,4 +143,42 @@ test('getDiagnosticGateState handles checking, blocked, and active diagnostic ta
     getDiagnosticGateState({ role: 'student', appView: 'dashboard', activeTab: 'dashboard', activationStep: 'error' }),
     'allow'
   );
+});
+
+test('getStudentTabGate blocks tuition during profile step and locks paid tabs until payment is ready', () => {
+  for (const tab of [
+    'tuition',
+    'roadmap',
+    'adaptive-practice',
+    'foundation-knowledge',
+    'mistake-notebook',
+    'quiz-practice',
+    'mock-exam',
+    'mock',
+    'schedule',
+    'analytics',
+    'outcomes'
+  ]) {
+    assert.equal(
+      getStudentTabGate({ role: 'student', activeTab: tab, activationStep: 'profile' }),
+      'blocked',
+      `profile step should block ${tab}`
+    );
+  }
+  assert.equal(getStudentTabGate({ role: 'student', activeTab: 'settings', activationStep: 'profile' }), 'allow');
+  assert.equal(getStudentTabGate({ role: 'student', activeTab: 'dashboard', activationStep: 'profile' }), 'allow');
+
+  assert.equal(getStudentTabGate({ role: 'student', activeTab: 'tuition', activationStep: 'payment' }), 'allow');
+  assert.equal(getStudentTabGate({ role: 'student', activeTab: 'foundation-knowledge', activationStep: 'payment' }), 'blocked');
+  assert.equal(getStudentTabGate({ role: 'student', activeTab: 'schedule', activationStep: 'payment' }), 'blocked');
+  assert.equal(getStudentTabGate({ role: 'student', activeTab: 'mock-exam', activationStep: 'payment' }), 'blocked');
+  assert.equal(canStudentOpenPaidModal({ role: 'student', activationStep: 'payment' }), false);
+
+  assert.equal(getStudentTabGate({ role: 'student', activeTab: 'foundation-knowledge', activationStep: 'ready' }), 'allow');
+  assert.equal(canStudentOpenPaidModal({ role: 'student', activationStep: 'ready' }), true);
+  assert.equal(isStudentTabLocked({ role: 'student', tabId: 'tuition', activationStep: 'profile' }), true);
+  assert.equal(isStudentTabLocked({ role: 'student', tabId: 'tuition', activationStep: 'payment' }), false);
+  assert.equal(isStudentTabLocked({ role: 'student', tabId: 'mistake-notebook', activationStep: 'payment' }), true);
+  assert.equal(isStudentTabLocked({ role: 'student', tabId: 'mistake-notebook', activationStep: 'ready' }), false);
+  assert.equal(getStudentTabGate({ role: 'teacher', activeTab: 'foundation-knowledge', activationStep: 'profile' }), 'allow');
 });

@@ -63,12 +63,15 @@ export default function useStudentActivation(user, enabled) {
           throw new Error('Không xác nhận được hồ sơ của tài khoản hiện tại.');
         }
 
-        // If backend already has an unlocked/active roadmap (paid or approved with progress), never falsely show "needs activation".
+        const serverPaid =
+          paymentRes?.isPaid === true ||
+          (Array.isArray(paymentRes?.payments) &&
+            paymentRes.payments.some((p) => p.status === 'SUCCESS' || p.status === 'PAID'));
+
+        // Chỉ mở khóa sẵn khi server xác nhận đã thanh toán học phí và đã có lộ trình ACTIVE.
         const unlockedRoadmap =
           isExistingActiveRoadmap(existingRoadmap) &&
-          (paymentRes?.isPaid === true ||
-            Boolean(existingRoadmap?.isTeacherApproved) ||
-            Number(existingRoadmap?.completedMilestones ?? 0) > 0);
+          serverPaid;
 
         if (unlockedRoadmap) {
           try {
@@ -103,7 +106,7 @@ export default function useStudentActivation(user, enabled) {
           }
         }
         if (isCurrent()) {
-          const finalActivation = getStudentActivation({ ...base, paid: payment?.isPaid });
+          const finalActivation = getStudentActivation({ ...base, paid: serverPaid || payment?.isPaid === true });
           try {
             if (finalActivation.step === 'ready') sessionStorage.setItem(READY_CACHE_KEY(userId), '1');
             else sessionStorage.removeItem(READY_CACHE_KEY(userId));
