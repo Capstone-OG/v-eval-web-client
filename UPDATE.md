@@ -14,4 +14,6 @@
   - Thoát phòng thi ngay lập tức sau khi nộp; chấm 120 câu chạy ngầm với thông báo thân thiện học sinh và thanh trạng thái nổi có nút **Xem kết quả**.
 - **Studio Đề xuất SGK (`CurriculumStudioEditor.jsx`, `TextbookStandardView.jsx`, `TextbookStudioView.jsx`)**:
   - Giãn dài trang tự nhiên + cuộn toàn trang, gỡ banner Maker thừa, chuyển Lý do đề xuất sang Tab 4 tự giãn chiều cao không placeholder và nháy `*` khi chưa điền.
-- **Kiểm thử**: `npm run build` pass 100% (0 lỗi), `node --test tests/*.test.js` 157/157 pass.
+- **Sửa Z-Index Menu Đăng Xuất ([AccountNavbar.jsx](./src/components/layout/AccountNavbar.jsx), [TextbookStandardView.jsx](./src/components/curriculum/TextbookStandardView.jsx))**:
+  - Nâng `<header>` của `AccountNavbar` từ `z-30` lên `z-40` và hạ header dính của `TextbookStandardView` từ `z-30` xuống `z-20` để dropdown tài khoản / **Đăng xuất** luôn hiển thị trên cùng.
+- **Kiểm thử**: `npm run build` pass 100% (`1.81s`, 0 lỗi), `npx oxlint` **0 errors**, `node --test tests/*.test.js` **157/157 pass**.

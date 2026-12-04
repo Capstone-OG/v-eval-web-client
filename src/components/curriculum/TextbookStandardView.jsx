@@ -1720,7 +1720,7 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
       {/* 1. TOP HEADER ĐIỀU HƯỚNG */}
-      <header className="bg-white border-b border-emerald-200 px-6 py-3 flex items-center justify-between flex-wrap gap-3 sticky top-0 z-30 shadow-xs">
+      <header className="bg-white border-b border-emerald-200 px-6 py-3 flex items-center justify-between flex-wrap gap-3 sticky top-0 z-20 shadow-xs">
         <div className="flex items-center gap-3">
           {onBack && (
             <button

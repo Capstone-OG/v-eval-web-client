@@ -1,5 +1,13 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [04/12/2026] - Sửa Lỗi Lớp Xếp Chồng Menu Đăng Xuất Sau Tiêu Đề Trang SGK (`AccountNavbar`, `TextbookStandardView`)
+
+- **Cân Chỉnh Stacking Context Z-Index ([`AccountNavbar.jsx`](../src/components/layout/AccountNavbar.jsx), [`TextbookStandardView.jsx`](../src/components/curriculum/TextbookStandardView.jsx))**:
+  - Nâng `<header>` thanh điều hướng tài khoản trên cùng trong `AccountNavbar.jsx` từ `z-30` lên `z-40` và hạ thanh tiêu đề dính trong `TextbookStandardView.jsx` từ `z-30` xuống `z-20`, khắc phục lỗi menu dropdown **Đăng xuất** của Giám đốc Học thuật bị che sau tiêu đề **Sách Giáo Khoa Chuẩn (GDPT 2018)**.
+- **Kiểm Thử**: `npx oxlint` đạt **0 errors**; `node --test tests/*.test.js` đạt **157/157 Passed** (`0` lỗi); `npm run build` hoàn tất trong **1.81s** (`0` lỗi).
+
+---
+
 ## [03/12/2026] - Quy Trình Bản Nháp Chỉnh Sửa SGK Từ Giảng Viên & Phê Duyệt / Lưu Trữ Phiên Bản (`TextbookStandardView`, `TextbookRevisionModal`, `contentService`)
 
 - **Chặn Ghi Đè Trực Tiếp Từ Role Giảng Viên & Đưa Vào Luồng Bản Nháp Riêng ([`TextbookStandardView.jsx`](../src/components/curriculum/TextbookStandardView.jsx), [`textbookRevisions.js`](../src/utils/textbookRevisions.js), [`contentService.js`](../src/services/contentService.js))**:

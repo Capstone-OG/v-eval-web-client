@@ -4173,3 +4173,9 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
 
 - Eliminated blocking N+1 question hydration in `MistakeNotebookSM2View` (immediate render + cached background batching + priority single-item fetch) and added 3-minute in-memory caching + optimistic skeleton render + on-demand skill question loading in `TextbookStandardView`.
 - Implemented module-scoped background submission (`src/utils/backgroundMockSubmit.js`) for 120-question mock exams in `MockAssessmentPage` & `App.jsx`, allowing students to exit the exam tab immediately while grading completes asynchronously with live status pill and history auto-sync.
+
+---
+
+## [04/12/2026] Top Navbar Account Dropdown Layering Fix (`AccountNavbar.jsx`, `TextbookStandardView.jsx`)
+- **Stacking Context Isolation**: Raised the global top bar `<header>` in `AccountNavbar.jsx` from `z-30` to `z-40` and lowered the page-local sticky `<header>` in `TextbookStandardView.jsx` from `z-30` to `z-20`, preventing the account/logout menu in the Academic Director workspace from rendering behind the sticky SGK header while remaining cleanly beneath `z-50` overlays/modals.
+- **Verification**: `npx oxlint` reported **0 errors**; `node --test tests/*.test.js` passed **157/157** tests (`0` failures); `npm run build` succeeded in **1.81s** (`0` errors).
