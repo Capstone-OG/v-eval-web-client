@@ -63,6 +63,31 @@ function subjectAccentBar(subject = '') {
 }
 
 const LOCAL_BOOK_STORAGE_KEY = 'veval_mistake_book_custom_v1';
+const QUESTION_DETAIL_CACHE = new Map();
+const IN_FLIGHT_QUESTION_FETCHES = new Map();
+
+function fetchQuestionCached(qid) {
+  const key = String(qid || '');
+  if (!key) return Promise.resolve(null);
+  if (QUESTION_DETAIL_CACHE.has(key)) {
+    return Promise.resolve(QUESTION_DETAIL_CACHE.get(key));
+  }
+  if (IN_FLIGHT_QUESTION_FETCHES.has(key)) {
+    return IN_FLIGHT_QUESTION_FETCHES.get(key);
+  }
+  const req = contentService
+    .getQuestionById(key)
+    .then((q) => {
+      if (q) QUESTION_DETAIL_CACHE.set(key, q);
+      return q || null;
+    })
+    .catch(() => null)
+    .finally(() => {
+      IN_FLIGHT_QUESTION_FETCHES.delete(key);
+    });
+  IN_FLIGHT_QUESTION_FETCHES.set(key, req);
+  return req;
+}
 
 function readCustomBookMap() {
   try {
@@ -101,6 +126,7 @@ export default function MistakeNotebookSM2View({
   const [questionDetailsById, setQuestionDetailsById] = useState({});
   const [formulaBySkill, setFormulaBySkill] = useState({});
   const [loading, setLoading] = useState(true);
+  const [loadingMorePages, setLoadingMorePages] = useState(false);
 
   // Filters
   const [masteryFilter, setMasteryFilter] = useState('ALL');
@@ -133,6 +159,42 @@ export default function MistakeNotebookSM2View({
 
   const studentId = currentUser?.userId || currentUser?.id || currentUser?.studentId;
 
+  const hydrateQuestionDetailsInBackground = useCallback((rawItems = []) => {
+    const uniqueQIds = [...new Set(rawItems.map((i) => i.questionId || i.originalQuestionId).filter(Boolean).map(String))];
+    if (uniqueQIds.length === 0) return;
+
+    const cachedHits = {};
+    const missingIds = [];
+    uniqueQIds.forEach((qid) => {
+      if (QUESTION_DETAIL_CACHE.has(qid)) {
+        cachedHits[qid] = QUESTION_DETAIL_CACHE.get(qid);
+      } else {
+        missingIds.push(qid);
+      }
+    });
+    if (Object.keys(cachedHits).length > 0) {
+      setQuestionDetailsById((prev) => ({ ...prev, ...cachedHits }));
+    }
+    if (missingIds.length === 0) return;
+
+    void (async () => {
+      const BATCH = 15;
+      for (let offset = 0; offset < missingIds.length; offset += BATCH) {
+        const slice = missingIds.slice(offset, offset + BATCH);
+        const batchEntries = await Promise.all(
+          slice.map((qid) => fetchQuestionCached(qid).then((q) => [qid, q]))
+        );
+        const patch = {};
+        batchEntries.forEach(([qid, q]) => {
+          if (q) patch[qid] = q;
+        });
+        if (Object.keys(patch).length > 0) {
+          setQuestionDetailsById((prev) => ({ ...prev, ...patch }));
+        }
+      }
+    })();
+  }, []);
+
   const loadNotebookAndDue = useCallback(
     async (silent = false) => {
       if (!silent) {
@@ -141,67 +203,93 @@ export default function MistakeNotebookSM2View({
         setVisibleBySubject({});
       }
       try {
-        const [nbRes, dueRes, rmRes] = await Promise.all([
-          loadAllNotebookPages((params) => practiceService.getMistakeNotebook(params), {
-            studentId,
-          }),
-          practiceService.getDailyMistakeReview({ studentId }).catch(() => ({ questions: [] })),
-          studentId ? practiceService.getMyRoadmap(studentId).catch(() => null) : Promise.resolve(null)
-        ]);
+        // Bắn song song lịch ôn + lộ trình nhưng KHÔNG chặn render Sổ tay đợt 1
+        practiceService
+          .getDailyMistakeReview({ studentId })
+          .then((dueRes) => setDailyReviewData(dueRes || { questions: [] }))
+          .catch(() => setDailyReviewData({ questions: [] }));
 
-        setNotebookData(nbRes);
-        setDailyReviewData(dueRes);
-
-        // Map skillId -> Roadmap stage info (Chặng #, Môn, Chương, Bài, Dạng)
-        if (rmRes?.nodes?.length) {
-          const map = {};
-          rmRes.nodes.forEach((n) => {
-            if (n.skillId) {
-              map[String(n.skillId)] = {
-                stepOrder: n.stepOrder,
-                subjectName: n.subjectName || n.domainName || '',
-                chapterName: n.chapterName || '',
-                lessonName: n.lessonName || '',
-                skillName: n.skillName || ''
-              };
-            }
-          });
-          setRoadmapNodeBySkill(map);
+        if (studentId) {
+          practiceService
+            .getMyRoadmap(studentId)
+            .then((rmRes) => {
+              if (rmRes?.nodes?.length) {
+                const map = {};
+                rmRes.nodes.forEach((n) => {
+                  if (n.skillId) {
+                    map[String(n.skillId)] = {
+                      stepOrder: n.stepOrder,
+                      subjectName: n.subjectName || n.domainName || '',
+                      chapterName: n.chapterName || '',
+                      lessonName: n.lessonName || '',
+                      skillName: n.skillName || ''
+                    };
+                  }
+                });
+                setRoadmapNodeBySkill(map);
+              } else {
+                setRoadmapNodeBySkill({});
+              }
+            })
+            .catch(() => {});
         } else {
           setRoadmapNodeBySkill({});
         }
 
-        // Hydrate real question contents (stem, options A-D, correctOption, explanation) from Content Service
-        const rawItems = nbRes?.items || [];
-        const uniqueQIds = [...new Set(rawItems.map((i) => i.questionId || i.originalQuestionId).filter(Boolean))];
-        if (uniqueQIds.length > 0) {
-          const fetched = [];
-          for (let offset = 0; offset < uniqueQIds.length; offset += 10) {
-            fetched.push(...await Promise.all(
-            uniqueQIds.slice(offset, offset + 10).map((qid) =>
-              contentService
-                .getQuestionById(qid)
-                .then((q) => [String(qid), q])
-                .catch(() => [String(qid), null])
-            )
-            ));
-          }
-          setQuestionDetailsById((prev) => {
-            const next = { ...prev };
-            fetched.forEach(([qid, q]) => {
-              if (q) next[qid] = q;
-            });
-            return next;
-          });
+        // Load nhanh trang đầu tiên (25 mục) để hiển thị Sổ tay tức thì ngay lần mở đầu tiên
+        const INITIAL_PAGE_SIZE = 25;
+        const firstPage = await practiceService.getMistakeNotebook({
+          studentId,
+          pageIndex: 1,
+          pageSize: INITIAL_PAGE_SIZE
+        });
+        const firstItems = Array.isArray(firstPage?.items) ? firstPage.items : [];
+        const totalCount = Number(firstPage?.totalCount || firstItems.length);
+
+        setNotebookData({
+          ...firstPage,
+          items: firstItems,
+          masteredCount: firstPage?.masteredCount ?? firstItems.filter((i) => i.isMastered).length,
+          unmasteredCount: firstPage?.unmasteredCount ?? firstItems.filter((i) => !i.isMastered).length
+        });
+        setLoading(false);
+        hydrateQuestionDetailsInBackground(firstItems);
+
+        // Nếu tổng lỗi sai > 25, nạp nối tiếp các trang còn lại song song chạy nền
+        if (totalCount > firstItems.length) {
+          setLoadingMorePages(true);
+          void loadAllNotebookPages((params) => practiceService.getMistakeNotebook(params), { studentId })
+            .then((fullRes) => {
+              setNotebookData(fullRes);
+              hydrateQuestionDetailsInBackground(fullRes?.items || []);
+            })
+            .catch(() => {})
+            .finally(() => setLoadingMorePages(false));
         }
       } catch {
         toast.error('Không thể tải đầy đủ sổ tay. Vui lòng thử làm mới.');
-      } finally {
         setLoading(false);
       }
     },
-    [studentId]
+    [studentId, hydrateQuestionDetailsInBackground]
   );
+
+  // Ưu tiên nạp ngay lập tức câu hỏi khi học sinh bấm mở trang sổ tay cụ thể
+  useEffect(() => {
+    if (!openMistakeId || !notebookData?.items?.length) return;
+    const target = notebookData.items.find((i) => i.id === openMistakeId);
+    const qid = String(target?.questionId || target?.originalQuestionId || '');
+    if (!qid || questionDetailsById[qid]) return;
+    let active = true;
+    fetchQuestionCached(qid).then((q) => {
+      if (active && q) {
+        setQuestionDetailsById((prev) => ({ ...prev, [qid]: q }));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [openMistakeId, notebookData, questionDetailsById]);
 
   useEffect(() => {
     loadNotebookAndDue(false);

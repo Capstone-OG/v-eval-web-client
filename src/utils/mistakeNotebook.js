@@ -31,17 +31,29 @@ export function groupMistakesBySubject(items) {
   return [...groups.values()];
 }
 
-// Follow the API total instead of silently stopping at the first 50 entries.
+// Follow the API total instead of silently stopping at the first 50 entries (fetch pages 2..N in parallel).
 export async function loadAllNotebookPages(fetchPage, filters) {
-  const first = await fetchPage({ ...filters, pageIndex: 1, pageSize: 50 });
+  const requestedPageSize = 50;
+  const first = await fetchPage({ ...filters, pageIndex: 1, pageSize: requestedPageSize });
   const items = [...(first.items || [])];
-  let pageIndex = 2;
-  while (items.length < first.totalCount) {
-    const page = await fetchPage({ ...filters, pageIndex, pageSize: 50 });
-    if (!page.items?.length) throw new Error('Incomplete notebook response');
-    items.push(...page.items);
-    pageIndex += 1;
+  const totalCount = Number(first.totalCount || items.length);
+
+  if (items.length < totalCount) {
+    if (items.length === 0) throw new Error('Incomplete notebook response');
+    const effectivePageSize = items.length;
+    const totalPages = Math.ceil(totalCount / effectivePageSize);
+    const pageIndices = [];
+    for (let p = 2; p <= totalPages; p += 1) pageIndices.push(p);
+    const restPages = await Promise.all(
+      pageIndices.map((pageIndex) => fetchPage({ ...filters, pageIndex, pageSize: requestedPageSize }))
+    );
+    for (const page of restPages) {
+      if (!page.items?.length) throw new Error('Incomplete notebook response');
+      items.push(...page.items);
+    }
+    if (items.length < totalCount) throw new Error('Incomplete notebook response');
   }
+
   return {
     ...first,
     items,

@@ -27,6 +27,73 @@ import {
   normalizeViText
 } from './textbookStateBridge';
 
+const FK_CACHE_TTL_MS = 5 * 60 * 1000;
+const FK_SOURCES_LS_KEY = 'veval_fk_sources_v1';
+const FK_CHAPTERS_LS_PREFIX = 'veval_fk_chapters_v1_';
+let FK_SOURCES_CACHE = null; // { list, ts }
+let FK_CURRICULUM_CACHE = null; // { byPair, byName, ts }
+const FK_CHAPTERS_CACHE = new Map(); // sourceId -> { chapters, ts }
+const FK_QUESTIONS_CACHE = new Map(); // skillId -> { list, ts }
+
+function readFkStorage(key) {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeFkStorage(key, value) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function buildChaptersFromChunks(chunks = []) {
+  const chMap = new Map();
+  chunks.forEach((chunk) => {
+    const sType = String(chunk.sectionType || '').toUpperCase();
+    if (sType === 'COVER' || sType === 'PREFACE' || sType === 'INDEX') return;
+    const rawC = chunk.chapterName?.trim() || 'Chủ đề trọng tâm';
+    const rawL = chunk.lessonName?.trim() || '';
+    const rawP = chunk.patternName?.trim() || '';
+    if (!rawL || isNonPedagogical(rawL)) return;
+
+    if (!chMap.has(rawC)) chMap.set(rawC, new Map());
+    const lesMap = chMap.get(rawC);
+    if (!lesMap.has(rawL)) {
+      lesMap.set(rawL, { title: rawL, patterns: [] });
+    }
+    const lesObj = lesMap.get(rawL);
+    const text = (chunk.text || chunk.content || chunk.contentSnippet || '').trim();
+    if (rawP && !isNonPedagogical(rawP)) {
+      const existing = lesObj.patterns.find((p) => p.name === rawP);
+      if (!existing) {
+        lesObj.patterns.push({
+          name: rawP,
+          skillId: chunk.skillId || '',
+          content: text
+        });
+      } else if (text.length > existing.content.length) {
+        existing.content = text;
+      }
+    }
+  });
+
+  const built = [];
+  chMap.forEach((lesMap, cTitle) => {
+    const lessons = [];
+    lesMap.forEach((lObj) => {
+      if (lObj.patterns.length > 0) lessons.push(lObj);
+    });
+    if (lessons.length > 0) built.push({ title: cTitle, lessons });
+  });
+  return built;
+}
+
 const SUBJECTS = [
   { code: 'MATH', label: 'Toán học' },
   { code: 'PHYS', label: 'Vật lí' },
@@ -124,13 +191,36 @@ function splitPatternContent(raw = '') {
 }
 
 export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContext }) {
-  const [sources, setSources] = useState([]);
-  const [selectedSubject, setSelectedSubject] = useState('MATH');
-  const [selectedGrade, setSelectedGrade] = useState(10);
-  const [selectedSourceId, setSelectedSourceId] = useState('');
-  const [loadingBook, setLoadingBook] = useState(true);
+  const initialBootstrap = useMemo(() => {
+    const cachedSources =
+      (FK_SOURCES_CACHE && Date.now() - FK_SOURCES_CACHE.ts < FK_CACHE_TTL_MS && FK_SOURCES_CACHE.list) ||
+      readFkStorage(FK_SOURCES_LS_KEY)?.list ||
+      [];
+    const firstMatch =
+      cachedSources.find((s) => normSub(s.subjectCode) === 'MATH' && Number(s.grade) === 10) ||
+      cachedSources[0] ||
+      null;
+    const initSub = firstMatch ? normSub(firstMatch.subjectCode) : 'MATH';
+    const initGrade = firstMatch ? Number(firstMatch.grade || 10) : 10;
+    const initSourceId = firstMatch?.sourceId || '';
 
-  const [chapters, setChapters] = useState([]);
+    let initChapters = [];
+    if (initSourceId) {
+      const memCh = FK_CHAPTERS_CACHE.get(initSourceId);
+      const lsCh = readFkStorage(`${FK_CHAPTERS_LS_PREFIX}${initSourceId}`);
+      if (memCh?.chapters?.length) initChapters = memCh.chapters;
+      else if (lsCh?.chapters?.length) initChapters = lsCh.chapters;
+    }
+    return { cachedSources, initSub, initGrade, initSourceId, initChapters };
+  }, []);
+
+  const [sources, setSources] = useState(initialBootstrap.cachedSources);
+  const [selectedSubject, setSelectedSubject] = useState(initialBootstrap.initSub);
+  const [selectedGrade, setSelectedGrade] = useState(initialBootstrap.initGrade);
+  const [selectedSourceId, setSelectedSourceId] = useState(initialBootstrap.initSourceId);
+  const [loadingBook, setLoadingBook] = useState(initialBootstrap.initChapters.length === 0);
+
+  const [chapters, setChapters] = useState(initialBootstrap.initChapters);
   const [selectedChIdx, setSelectedChIdx] = useState(0);
   const [selectedLesIdx, setSelectedLesIdx] = useState(0);
   const [selectedPatIdx, setSelectedPatIdx] = useState(0);
@@ -149,48 +239,79 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
   const [selfCheckAnswers, setSelfCheckAnswers] = useState({});
   const [expandedSolutions, setExpandedSolutions] = useState({});
 
-  // Load ingested textbooks & curriculum skill map once
+  // Load ingested textbooks (instant from cache/localStorage) & curriculum skill map independently (never block book render on curriculum!)
   useEffect(() => {
     let mounted = true;
-    Promise.all([
-      aiService.getIngestedTextbooks().catch(() => ({ sources: [] })),
-      contentService.getCurriculum().catch(() => [])
-    ]).then(([tbRes, currRes]) => {
-      if (!mounted) return;
-      const list = tbRes?.sources || [];
-      setSources(list);
 
-      const domains = Array.isArray(currRes) ? currRes : (currRes?.domains || currRes?.data || []);
-      const byPair = new Map();
-      const byName = new Map();
-      domains.forEach((dom) => {
-        (dom.chapters || []).forEach((ch) => {
-          (ch.lessons || []).forEach((les) => {
-            const kp = normalizeViText(cleanPrefix(les.name || '', 'lesson') || les.name || '');
-            (les.patterns || []).forEach((pat) => {
-              const sid = pat.patternId || pat.skillId || pat.id;
-              const rawName = pat.name || '';
-              if (!sid || !rawName) return;
-              const kn = normalizeViText(cleanPrefix(rawName, 'pattern') || rawName);
-              if (kn) {
-                if (kp) byPair.set(`${kp}__${kn}`, String(sid));
-                if (!byName.has(kn)) byName.set(kn, String(sid));
-              }
+    const applySources = (list) => {
+      setSources(list);
+      setSelectedSourceId((prevSid) => {
+        if (prevSid && list.some((s) => s.sourceId === prevSid)) return prevSid;
+        const firstMatch = list.find((s) => normSub(s.subjectCode) === 'MATH' && Number(s.grade) === 10) || list[0];
+        if (firstMatch) {
+          setSelectedSubject(normSub(firstMatch.subjectCode));
+          setSelectedGrade(Number(firstMatch.grade || 10));
+          return firstMatch.sourceId;
+        }
+        setLoadingBook(false);
+        return '';
+      });
+    };
+
+    if (FK_SOURCES_CACHE && Date.now() - FK_SOURCES_CACHE.ts < FK_CACHE_TTL_MS) {
+      applySources(FK_SOURCES_CACHE.list);
+    } else {
+      const persisted = readFkStorage(FK_SOURCES_LS_KEY);
+      if (Array.isArray(persisted?.list) && persisted.list.length > 0) {
+        applySources(persisted.list);
+      }
+      aiService
+        .getIngestedTextbooks()
+        .then((tbRes) => {
+          if (!mounted) return;
+          const list = tbRes?.sources || [];
+          FK_SOURCES_CACHE = { list, ts: Date.now() };
+          writeFkStorage(FK_SOURCES_LS_KEY, { list, ts: Date.now() });
+          applySources(list);
+        })
+        .catch(() => {
+          if (mounted) setLoadingBook(false);
+        });
+    }
+
+    if (FK_CURRICULUM_CACHE && Date.now() - FK_CURRICULUM_CACHE.ts < FK_CACHE_TTL_MS) {
+      setSkillMap({ byPair: FK_CURRICULUM_CACHE.byPair, byName: FK_CURRICULUM_CACHE.byName });
+    } else {
+      contentService
+        .getCurriculum()
+        .then((currRes) => {
+          if (!mounted) return;
+          const domains = Array.isArray(currRes) ? currRes : (currRes?.domains || currRes?.data || []);
+          const byPair = new Map();
+          const byName = new Map();
+          domains.forEach((dom) => {
+            (dom.chapters || []).forEach((ch) => {
+              (ch.lessons || []).forEach((les) => {
+                const kp = normalizeViText(cleanPrefix(les.name || '', 'lesson') || les.name || '');
+                (les.patterns || []).forEach((pat) => {
+                  const sid = pat.patternId || pat.skillId || pat.id;
+                  const rawName = pat.name || '';
+                  if (!sid || !rawName) return;
+                  const kn = normalizeViText(cleanPrefix(rawName, 'pattern') || rawName);
+                  if (kn) {
+                    if (kp) byPair.set(`${kp}__${kn}`, String(sid));
+                    if (!byName.has(kn)) byName.set(kn, String(sid));
+                  }
+                });
+              });
             });
           });
-        });
-      });
-      setSkillMap({ byPair, byName });
+          FK_CURRICULUM_CACHE = { byPair, byName, ts: Date.now() };
+          setSkillMap({ byPair, byName });
+        })
+        .catch(() => {});
+    }
 
-      const firstMatch = list.find((s) => normSub(s.subjectCode) === 'MATH' && Number(s.grade) === 10) || list[0];
-      if (firstMatch) {
-        setSelectedSubject(normSub(firstMatch.subjectCode));
-        setSelectedGrade(Number(firstMatch.grade || 10));
-        setSelectedSourceId(firstMatch.sourceId);
-      } else {
-        setLoadingBook(false);
-      }
-    });
     return () => { mounted = false; };
   }, []);
 
@@ -207,7 +328,7 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
     setSelectedSourceId(match ? match.sourceId : '');
   };
 
-  // Load chunks whenever selectedSourceId changes
+  // Load chunks whenever selectedSourceId changes (instant from memory/localStorage/preset, then sync fresh chunks in background)
   useEffect(() => {
     if (!selectedSourceId) {
       setChapters([]);
@@ -215,61 +336,45 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
       return;
     }
     let cancelled = false;
-    setLoadingBook(true);
+
+    const resetSelection = (built) => {
+      setChapters(built);
+      setSelectedChIdx(0);
+      setSelectedLesIdx(0);
+      setSelectedPatIdx(0);
+      setExpandedCh({ 0: true });
+      setExpandedLes({ '0_0': true });
+      setActiveTab('theory');
+      setLoadingBook(false);
+    };
+
+    const memCached = FK_CHAPTERS_CACHE.get(selectedSourceId);
+    if (memCached && Date.now() - memCached.ts < FK_CACHE_TTL_MS) {
+      resetSelection(memCached.chapters);
+      return () => { cancelled = true; };
+    }
+
+    const lsCached = readFkStorage(`${FK_CHAPTERS_LS_PREFIX}${selectedSourceId}`);
+    if (Array.isArray(lsCached?.chapters) && lsCached.chapters.length > 0) {
+      resetSelection(lsCached.chapters);
+    } else {
+      setChapters([]);
+      setLoadingBook(true);
+    }
+
     aiService
       .getTextbookChunks(selectedSourceId)
       .then((res) => {
         if (cancelled) return;
-        const chunks = res?.chunks || [];
-        const chMap = new Map();
-        chunks.forEach((chunk) => {
-          const sType = String(chunk.sectionType || '').toUpperCase();
-          if (sType === 'COVER' || sType === 'PREFACE' || sType === 'INDEX') return;
-          const rawC = chunk.chapterName?.trim() || 'Chủ đề trọng tâm';
-          const rawL = chunk.lessonName?.trim() || '';
-          const rawP = chunk.patternName?.trim() || '';
-          if (!rawL || isNonPedagogical(rawL)) return;
-
-          if (!chMap.has(rawC)) chMap.set(rawC, new Map());
-          const lesMap = chMap.get(rawC);
-          if (!lesMap.has(rawL)) {
-            lesMap.set(rawL, { title: rawL, patterns: [] });
-          }
-          const lesObj = lesMap.get(rawL);
-          const text = (chunk.text || chunk.content || chunk.contentSnippet || '').trim();
-          if (rawP && !isNonPedagogical(rawP)) {
-            const existing = lesObj.patterns.find((p) => p.name === rawP);
-            if (!existing) {
-              lesObj.patterns.push({
-                name: rawP,
-                skillId: chunk.skillId || '',
-                content: text
-              });
-            } else if (text.length > existing.content.length) {
-              existing.content = text;
-            }
-          }
-        });
-
-        const built = [];
-        chMap.forEach((lesMap, cTitle) => {
-          const lessons = [];
-          lesMap.forEach((lObj) => {
-            if (lObj.patterns.length > 0) lessons.push(lObj);
-          });
-          if (lessons.length > 0) built.push({ title: cTitle, lessons });
-        });
-
-        setChapters(built);
-        setSelectedChIdx(0);
-        setSelectedLesIdx(0);
-        setSelectedPatIdx(0);
-        setExpandedCh({ 0: true });
-        setExpandedLes({ '0_0': true });
-        setActiveTab('theory');
+        const built = buildChaptersFromChunks(res?.chunks || []);
+        FK_CHAPTERS_CACHE.set(selectedSourceId, { chapters: built, ts: Date.now() });
+        if (built.length > 0) {
+          writeFkStorage(`${FK_CHAPTERS_LS_PREFIX}${selectedSourceId}`, { chapters: built, ts: Date.now() });
+          setChapters(built);
+        }
       })
       .catch(() => {
-        if (!cancelled) setChapters([]);
+        if (!cancelled && !lsCached?.chapters?.length) setChapters([]);
       })
       .finally(() => {
         if (!cancelled) setLoadingBook(false);
@@ -289,9 +394,14 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
     return skillMap.byPair.get(`${kp}__${kn}`) || skillMap.byName.get(kn) || '';
   }, [activePattern, activeLesson, skillMap]);
 
-  // Fetch real questions for active pattern
+  // Fetch real questions for active pattern lazily (chỉ tải khi xem tab Câu hỏi + cache 5 phút)
   useEffect(() => {
-    if (!activeSkillId || questionsBySkill[activeSkillId] !== undefined) return;
+    if (!activeSkillId || activeTab !== 'questions' || questionsBySkill[activeSkillId] !== undefined) return;
+    const cached = FK_QUESTIONS_CACHE.get(activeSkillId);
+    if (cached && Date.now() - cached.ts < FK_CACHE_TTL_MS) {
+      setQuestionsBySkill((prev) => ({ ...prev, [activeSkillId]: cached.list }));
+      return;
+    }
     let cancelled = false;
     contentService
       .getQuestionsBySkill(activeSkillId)
@@ -311,13 +421,14 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
             bloom: Math.max(1, Math.min(4, Number(q.difficultyLevel || 2)))
           };
         });
+        FK_QUESTIONS_CACHE.set(activeSkillId, { list: mapped, ts: Date.now() });
         setQuestionsBySkill((prev) => ({ ...prev, [activeSkillId]: mapped }));
       })
       .catch(() => {
         if (!cancelled) setQuestionsBySkill((prev) => ({ ...prev, [activeSkillId]: [] }));
       });
     return () => { cancelled = true; };
-  }, [activeSkillId]);
+  }, [activeSkillId, activeTab]);
 
   const patternQuestions = activeSkillId ? (questionsBySkill[activeSkillId] || []) : [];
   const displayedQuestions = useMemo(() => {

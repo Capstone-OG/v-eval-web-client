@@ -210,8 +210,8 @@ export default function TextbookStudioView({ onBack, onNavigateTab, role = 'dire
   );
 
   return (
-    <div className="h-screen bg-white text-slate-900 flex flex-col font-sans overflow-hidden">
-      <div className="flex-1 min-h-0">
+    <div className="min-h-screen bg-white text-slate-900 flex flex-col font-sans">
+      <div className="flex-1">
         <CurriculumStudioEditor
           mode="textbook"
           role={role}

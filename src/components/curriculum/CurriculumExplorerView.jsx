@@ -73,6 +73,34 @@ import {
   upsertSinglePatternToCurriculumDb
 } from './textbookStateBridge';
 
+const CURRICULUM_CACHE_TTL_MS = 5 * 60 * 1000;
+const CURRICULUM_LS_KEY = 'veval_curriculum_domains_v1';
+let CURRICULUM_DOMAINS_CACHE = null; // { domains, ts }
+let EXPLORER_TEXTBOOKS_CACHE = null; // { sources, ts }
+
+function readCachedCurriculumDomains() {
+  if (CURRICULUM_DOMAINS_CACHE && Date.now() - CURRICULUM_DOMAINS_CACHE.ts < CURRICULUM_CACHE_TTL_MS) {
+    return CURRICULUM_DOMAINS_CACHE.domains;
+  }
+  try {
+    const raw = window.localStorage.getItem(CURRICULUM_LS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed?.domains) && parsed.domains.length > 0 ? parsed.domains : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedCurriculumDomains(domains) {
+  CURRICULUM_DOMAINS_CACHE = { domains, ts: Date.now() };
+  try {
+    window.localStorage.setItem(CURRICULUM_LS_KEY, JSON.stringify({ domains, ts: Date.now() }));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 // Cấu hình phân môn riêng biệt theo từng Miền tri thức
 export const SUB_SUBJECTS_BY_DOMAIN = {
   // Khoa học tự nhiên: Vật lí, Hóa học, Sinh học
@@ -619,61 +647,77 @@ export default function CurriculumExplorerView({
   const [isMathLabModalOpen, setIsMathLabModalOpen] = useState(false);
   const [mathLabEngine, setMathLabEngine] = useState('jsxgraph');
 
-  // 1. Fetch Curriculum from Backend Content Service API (Database Dynamic)
-  const fetchCurriculumData = async (preservePatternId = null) => {
-    setLoadingCurriculum(true);
-    try {
-      const data = await contentService.getCurriculum();
-      if (data && Array.isArray(data) && data.length > 0) {
-        // Loại bỏ miền "Tổng hợp" nhân tạo, chỉ lấy 4 miền chuẩn
-        const validDomains = data.filter(d => {
-          const t = (d.title || d.name || '').toLowerCase();
-          return !t.includes('tổng hợp');
-        });
-        const cleanDomains = validDomains.length > 0 ? validDomains : data;
+  // 1. Fetch Curriculum from Backend Content Service API (instant from memory/localStorage cache, then background refresh)
+  const fetchCurriculumData = async (preservePatternId = null, forceRefresh = false) => {
+    const applyNormalizedDomains = (rawList) => {
+      if (!rawList || !Array.isArray(rawList) || rawList.length === 0) return;
+      const validDomains = rawList.filter(d => {
+        const t = (d.title || d.name || '').toLowerCase();
+        return !t.includes('tổng hợp');
+      });
+      const cleanDomains = validDomains.length > 0 ? validDomains : rawList;
 
-        // Sắp xếp 4 miền theo chuẩn cấu trúc ĐGNL (Toán -> Ngôn ngữ -> Tự nhiên -> Xã hội)
-        const domainSortMap = {
-          'MATH_LOGIC': 1,
-          'LANGUAGE': 2,
-          'NATURAL_SCIENCES': 3,
-          'SOCIAL_SCIENCES': 4
-        };
-        cleanDomains.sort((a, b) => {
-          const ordA = domainSortMap[a.domainCode] || 99;
-          const ordB = domainSortMap[b.domainCode] || 99;
-          return ordA - ordB;
-        });
+      const domainSortMap = {
+        'MATH_LOGIC': 1,
+        'LANGUAGE': 2,
+        'NATURAL_SCIENCES': 3,
+        'SOCIAL_SCIENCES': 4
+      };
+      cleanDomains.sort((a, b) => {
+        const ordA = domainSortMap[a.domainCode] || 99;
+        const ordB = domainSortMap[b.domainCode] || 99;
+        return ordA - ordB;
+      });
 
-        setDomains(cleanDomains);
-        const targetDomain = cleanDomains.find(d => d.id === activeDomainId) || cleanDomains[0];
-        if (!activeDomainId || !cleanDomains.some(d => d.id === activeDomainId)) {
-          setActiveDomainId(targetDomain.id);
-        }
+      setDomains(cleanDomains);
+      const targetDomain = cleanDomains.find(d => d.id === activeDomainId) || cleanDomains[0];
+      if (!activeDomainId || !cleanDomains.some(d => d.id === activeDomainId)) {
+        setActiveDomainId(targetDomain.id);
+      }
 
-        if (preservePatternId) {
-          let foundPat = null;
-          for (const d of cleanDomains) {
-            for (const c of (d.chapters || [])) {
-              for (const l of (c.lessons || [])) {
-                for (const p of (l.patterns || [])) {
-                  if (p.patternId === preservePatternId) {
-                    foundPat = { ...p, _parentLesson: l, _parentChapter: c };
-                    break;
-                  }
+      if (preservePatternId) {
+        let foundPat = null;
+        for (const d of cleanDomains) {
+          for (const c of (d.chapters || [])) {
+            for (const l of (c.lessons || [])) {
+              for (const p of (l.patterns || [])) {
+                if (p.patternId === preservePatternId) {
+                  foundPat = { ...p, _parentLesson: l, _parentChapter: c };
+                  break;
                 }
-                if (foundPat) break;
               }
               if (foundPat) break;
             }
             if (foundPat) break;
           }
-          if (foundPat) {
-            setSelectedPattern(foundPat);
-          }
-        } else if (!selectedPattern) {
-          initSelection(targetDomain);
+          if (foundPat) break;
         }
+        if (foundPat) {
+          setSelectedPattern(foundPat);
+        }
+      } else if (!selectedPattern) {
+        initSelection(targetDomain);
+      }
+      return cleanDomains;
+    };
+
+    const cached = !forceRefresh && !preservePatternId ? readCachedCurriculumDomains() : null;
+    if (cached) {
+      applyNormalizedDomains(cached);
+      setLoadingCurriculum(false);
+      // Nếu cache trong RAM còn hạn thì không cần gọi lại mạng
+      if (CURRICULUM_DOMAINS_CACHE && Date.now() - CURRICULUM_DOMAINS_CACHE.ts < CURRICULUM_CACHE_TTL_MS) {
+        return;
+      }
+    } else {
+      setLoadingCurriculum(true);
+    }
+
+    try {
+      const data = await contentService.getCurriculum();
+      const normalized = applyNormalizedDomains(data);
+      if (normalized) {
+        writeCachedCurriculumDomains(normalized);
       }
     } catch (err) {
       console.error("Lỗi khi tải dàn kiến thức từ Content Service:", err);
@@ -682,11 +726,16 @@ export default function CurriculumExplorerView({
     }
   };
 
-  const fetchIngestedTextbooks = async () => {
+  const fetchIngestedTextbooks = async (forceRefresh = false) => {
+    if (!forceRefresh && EXPLORER_TEXTBOOKS_CACHE && Date.now() - EXPLORER_TEXTBOOKS_CACHE.ts < CURRICULUM_CACHE_TTL_MS) {
+      setIngestedTextbooks(EXPLORER_TEXTBOOKS_CACHE.sources);
+      return;
+    }
     setLoadingTextbooks(true);
     try {
       const res = await aiService.getIngestedTextbooks();
       if (res && Array.isArray(res.sources)) {
+        EXPLORER_TEXTBOOKS_CACHE = { sources: res.sources, ts: Date.now() };
         setIngestedTextbooks(res.sources);
       }
     } catch (err) {
@@ -752,11 +801,11 @@ export default function CurriculumExplorerView({
     fetchIngestedTextbooks();
 
     const handleSgkChange = () => {
-      fetchIngestedTextbooks();
+      fetchIngestedTextbooks(true);
     };
     const handleCurriculumSynced = () => {
-      fetchCurriculumData();
-      fetchIngestedTextbooks();
+      fetchCurriculumData(null, true);
+      fetchIngestedTextbooks(true);
     };
 
     window.addEventListener('veval:textbook-saved', handleSgkChange);
@@ -884,10 +933,36 @@ export default function CurriculumExplorerView({
 
   const initSelection = (domain) => {
     if (!domain) return;
-    // Mặc định tất cả toggle đều đóng khi chuyển miền tri thức
-    setExpandedChapters({});
-    setExpandedLessons({});
-    setSelectedPattern(null);
+    const chaps = domain.chapters || [];
+    let firstChap = null;
+    let firstLes = null;
+    let firstPat = null;
+
+    for (const c of chaps) {
+      for (const l of (c.lessons || [])) {
+        if ((l.patterns || []).length > 0) {
+          firstChap = c;
+          firstLes = l;
+          firstPat = l.patterns[0];
+          break;
+        }
+      }
+      if (firstPat) break;
+    }
+
+    if (firstChap && firstLes && firstPat) {
+      setExpandedChapters({ [firstChap.chapterId]: true });
+      setExpandedLessons({ [firstLes.lessonId]: true });
+      setSelectedPattern({ ...firstPat, _parentLesson: firstLes, _parentChapter: firstChap });
+    } else if (chaps[0]) {
+      setExpandedChapters({ [chaps[0].chapterId]: true });
+      setExpandedLessons(chaps[0].lessons?.[0] ? { [chaps[0].lessons[0].lessonId]: true } : {});
+      setSelectedPattern(null);
+    } else {
+      setExpandedChapters({});
+      setExpandedLessons({});
+      setSelectedPattern(null);
+    }
   };
 
   const currentDomain = domains.find(d => d.id === activeDomainId) || domains[0] || { chapters: [], skills: [] };
@@ -914,10 +989,12 @@ export default function CurriculumExplorerView({
       }
 
       let roadmapData = null;
-      try {
-        roadmapData = await practiceService.getMyRoadmap();
-      } catch (e) {
-        // Not found is normal when student hasn't completed diagnostic
+      if (role === 'student') {
+        try {
+          roadmapData = await practiceService.getMyRoadmap();
+        } catch (e) {
+          // Not found is normal when student hasn't completed diagnostic
+        }
       }
 
       if (diagData) {

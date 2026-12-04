@@ -1870,3 +1870,8 @@ PlarNodeStudioPanel retains the remedial screen until explicit resume. A server-
 
 
 | 03/12/2026 | Teacher Textbook Revision Studio (3 Sections: Theory, Method, Exercises) | Hoàn thành (100%) | Map đầy đủ `CurriculumStudioEditor` (công thức trực quan, đồ thị 2D/3D, câu hỏi draft-only) vào 3 tab SGK + Diff Modal 3 phần; 157/157 unit tests pass & Vite build sạch |
+
+
+| 04/12/2026 | Fix Full-Screen Studio Vertical Scrolling (`CurriculumStudioEditor`) | Hoàn thành (100%) | Bổ sung `h-full min-h-0 overflow-hidden` + `min-h-0 overflow-y-auto` cho vùng `<main>` ở chế độ full-screen (giữ nguyên `embedded` cho `ExamStudioView`), build & tests pass 100% |
+
+| 04/12/2026 | Performance Optimization (Mistake Notebook, SGK Caching) & Background 120Q Mock Submit | Hoàn thành (100%) | Tối ưu non-blocking hydration + cache cho Sổ tay & SGK, triển khai `backgroundMockSubmit.js` cho phép thoát tab ngay khi nộp đề 120 câu; 157/157 tests pass & build sạch |

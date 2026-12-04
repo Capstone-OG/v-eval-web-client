@@ -4166,3 +4166,10 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
 - Mapped `CurriculumStudioEditor` in isolated `revisionDraftConfig` mode into `TextbookStandardView` for Teacher/Lecturer roles across all three sections (Theory & Formulas, Examples & Methods, Questions & Exercises), replacing raw KaTeX textareas with full visual formula, 2D/3D graph, STEM workbench, and structured MCQ editing.
 - Enforced strict draft-only isolation (`draftOnly` question create/edit/delete/AI-generate never mutates published `Questions` or official textbook storage) and added a 3rd Exercises diff tab in `TextbookRevisionModal`.
 - Verified with `npm run build` (0 errors) and `node --test tests/*.test.js` (157/157 passing).
+
+
+## [04/12/2026] Full-Screen Studio Scroll Container Fix Acceptance
+- Fixed clipped vertical scrolling in full-screen `CurriculumStudioEditor` instances (including Teacher Revision Studio overlay in `TextbookStandardView` and `TextbookStudioView`) by constraining the viewport root (`h-screen overflow-hidden` -> `h-full min-h-0 overflow-hidden`) and enabling independent scrolling on `<main>` (`min-h-0 overflow-y-auto`) while preserving natural flow for `embedded` mode.
+
+- Eliminated blocking N+1 question hydration in `MistakeNotebookSM2View` (immediate render + cached background batching + priority single-item fetch) and added 3-minute in-memory caching + optimistic skeleton render + on-demand skill question loading in `TextbookStandardView`.
+- Implemented module-scoped background submission (`src/utils/backgroundMockSubmit.js`) for 120-question mock exams in `MockAssessmentPage` & `App.jsx`, allowing students to exit the exam tab immediately while grading completes asynchronously with live status pill and history auto-sync.

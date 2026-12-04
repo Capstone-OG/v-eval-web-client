@@ -80,6 +80,34 @@ const BLOOM_LEVELS = [
   { level: 6, label: 'Sáng tạo', shortLabel: 'Sáng tạo', color: 'bg-purple-50 text-purple-700 border-purple-300' }
 ];
 
+const SGK_CACHE_TTL_MS = 3 * 60 * 1000;
+const SGK_SOURCES_LS_KEY = 'veval_sgk_sources_cache_v1';
+let TEXTBOOK_SOURCES_CACHE = null; // { list, ts }
+let CURRICULUM_LOOKUP_CACHE = null; // { byPair, byName, ts }
+const TEXTBOOK_CHUNKS_CACHE = new Map(); // sourceId -> { chunks, ts }
+const SKILL_QUESTIONS_CACHE = new Map(); // skillId -> { list, ts }
+
+function readPersistedSourcesList() {
+  try {
+    const raw = window.localStorage.getItem(SGK_SOURCES_LS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed?.list) && parsed.list.length > 0 ? parsed.list : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePersistedSourcesList(list) {
+  try {
+    if (Array.isArray(list) && list.length > 0) {
+      window.localStorage.setItem(SGK_SOURCES_LS_KEY, JSON.stringify({ list, ts: Date.now() }));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 const normalizeSubjectKey = (code = '') => {
   const c = String(code || '').trim().toUpperCase();
   if (c === 'GEOG' || c === 'DIA' || c === 'ĐỊA') return 'GEO';
@@ -263,8 +291,12 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
   const [savingDraft, setSavingDraft] = useState(false);
   const [teacherStudioState, setTeacherStudioState] = useState({ open: false, initialSection: 'theory' });
 
-  // Tải cây khung chương trình 1 lần từ GET /api/content/curriculum để map chính xác pattern -> skillId dưới CSDL
+  // Tải cây khung chương trình 1 lần từ GET /api/content/curriculum (có cache 3 phút để chuyển tab tức thì)
   useEffect(() => {
+    if (CURRICULUM_LOOKUP_CACHE && Date.now() - CURRICULUM_LOOKUP_CACHE.ts < SGK_CACHE_TTL_MS) {
+      setSkillLookupMap({ byPair: CURRICULUM_LOOKUP_CACHE.byPair, byName: CURRICULUM_LOOKUP_CACHE.byName });
+      return;
+    }
     let active = true;
     contentService.getCurriculum()
       .then((res) => {
@@ -299,6 +331,7 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
           });
         });
 
+        CURRICULUM_LOOKUP_CACHE = { byPair, byName, ts: Date.now() };
         setSkillLookupMap({ byPair, byName });
       })
       .catch(() => {});
@@ -335,17 +368,35 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
     return '';
   };
 
-  // Tự động tải câu hỏi thật từ v_eval_content."Questions" cho tất cả các dạng bài của bài học đang mở
+  // Chỉ tải câu hỏi thật từ v_eval_content."Questions" theo nhu cầu (ưu tiên dạng đang mở, chỉ tải cả bài khi xem tab Câu hỏi -> Cả bài) + cache 3 phút
   useEffect(() => {
     if (!activeLesson) return;
-    const pats = (activeLesson.patterns || []).filter(p => p && !isNonPedagogical(p.name));
+    const allPats = (activeLesson.patterns || []).filter(p => p && !isNonPedagogical(p.name));
+    const targetPats = activeContentTab === 'questions' && exerciseFilterScope === 'lesson'
+      ? allPats
+      : (activePattern ? [activePattern] : allPats.slice(0, 1));
+
+    const cachedEntries = [];
     const missingIds = [];
-    pats.forEach((pat) => {
+    const now = Date.now();
+    targetPats.forEach((pat) => {
       const sid = resolvePatternSkillId(activeLesson, pat);
-      if (sid && dbQuestionsBySkill[sid] === undefined && !missingIds.includes(sid)) {
+      if (!sid || dbQuestionsBySkill[sid] !== undefined || missingIds.includes(sid)) return;
+      const cached = SKILL_QUESTIONS_CACHE.get(sid);
+      if (cached && now - cached.ts < SGK_CACHE_TTL_MS) {
+        cachedEntries.push([sid, cached.list]);
+      } else {
         missingIds.push(sid);
       }
     });
+
+    if (cachedEntries.length > 0) {
+      setDbQuestionsBySkill((prev) => {
+        const next = { ...prev };
+        cachedEntries.forEach(([sid, list]) => { next[sid] = list; });
+        return next;
+      });
+    }
     if (missingIds.length === 0) return;
 
     let cancelled = false;
@@ -370,6 +421,7 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
                 bloomLevel: Number(q.difficultyLevel || 2)
               };
             });
+            SKILL_QUESTIONS_CACHE.set(sid, { list: mapped, ts: Date.now() });
             return [sid, mapped];
           })
           .catch(() => [sid, []])
@@ -385,7 +437,7 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
       if (!cancelled) setLoadingDbQuestions(false);
     });
     return () => { cancelled = true; };
-  }, [activeLesson, skillLookupMap]);
+  }, [activeLesson, activePattern, activeContentTab, exerciseFilterScope, skillLookupMap]);
 
   const mergeExercisesWithDb = (les, pat) => {
     if (!pat) return [];
@@ -635,11 +687,9 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
     setDraftChangeSummary('');
   }, [selectedChapterIdx, selectedLessonIdx, selectedPatternIdx]);
 
-  // Tải danh sách nguồn SGK từ CSDL Supabase
-  const loadIngestedSources = async () => {
-    try {
-      const res = await aiService.getIngestedTextbooks();
-      const list = res?.sources || [];
+  // Tải danh sách nguồn SGK từ CSDL Supabase (hiển thị tức thì từ localStorage/cache lần đầu, đồng bộ nền từ API)
+  const loadIngestedSources = async (forceRefresh = false) => {
+    const applySourceList = async (list) => {
       setIngestedSources(list);
 
       const savedLatest = getSavedTextbookData(selectedSourceIdRef.current, skeletonRef.current?.fileName)
@@ -669,6 +719,33 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
         setSelectedSourceId(sidToLoad);
         await handleSelectSource(sidToLoad, list);
       }
+    };
+
+    try {
+      if (!forceRefresh && TEXTBOOK_SOURCES_CACHE && Date.now() - TEXTBOOK_SOURCES_CACHE.ts < SGK_CACHE_TTL_MS) {
+        await applySourceList(TEXTBOOK_SOURCES_CACHE.list);
+        return;
+      }
+
+      // Cold load: hiển thị ngay danh sách sách đã lưu từ phiên trước (nếu có) trước khi gọi mạng
+      const persisted = !forceRefresh ? readPersistedSourcesList() : null;
+      if (persisted) {
+        setIngestedSources(persisted);
+        const initialSid = selectedSourceIdRef.current || persisted[0]?.sourceId;
+        if (initialSid && persisted.some((s) => s.sourceId === initialSid)) {
+          void handleSelectSource(initialSid, persisted);
+        }
+      }
+
+      const res = await aiService.getIngestedTextbooks();
+      const list = res?.sources || [];
+      TEXTBOOK_SOURCES_CACHE = { list, ts: Date.now() };
+      writePersistedSourcesList(list);
+      if (!persisted || list.length !== persisted.length || !selectedSourceIdRef.current) {
+        await applySourceList(list);
+      } else {
+        setIngestedSources(list);
+      }
     } catch (err) {
       console.warn('Lỗi tải danh sách SGK:', err);
     }
@@ -693,8 +770,19 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
     saveStoredTextbookContext({ selectedSourceId: sourceId, fileName: found.fileName });
 
     try {
-      // 0. Đọc dữ liệu đã lưu từ Persistent Storage theo sourceId (Mã định danh ID SGK dưới Database Supabase)
+      // 0. Hiển thị tức thì từ dữ liệu thật đã lưu trước đó trong Persistent Storage (tuyệt đối không hiển thị mock/preset giả)
       const cachedData = getSavedTextbookData(sourceId, found.fileName);
+      if (cachedData?.skeleton?.chapters?.length > 0) {
+        setSkeleton(prev => {
+          const next = {
+            ...prev,
+            ...cachedData.skeleton,
+            fileName: found.fileName || cachedData.skeleton.fileName || prev.fileName
+          };
+          skeletonRef.current = next;
+          return next;
+        });
+      }
 
       const savedPatternData = new Map();
       if (cachedData?.skeleton?.chapters) {
@@ -711,8 +799,15 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
         });
       }
 
-      const res = await aiService.getTextbookChunks(sourceId);
-      const chunks = res?.chunks || [];
+      const cachedChunksEntry = TEXTBOOK_CHUNKS_CACHE.get(sourceId);
+      let chunks;
+      if (cachedChunksEntry && Date.now() - cachedChunksEntry.ts < SGK_CACHE_TTL_MS) {
+        chunks = cachedChunksEntry.chunks;
+      } else {
+        const res = await aiService.getTextbookChunks(sourceId);
+        chunks = res?.chunks || [];
+        TEXTBOOK_CHUNKS_CACHE.set(sourceId, { chunks, ts: Date.now() });
+      }
       setSourceChunks(chunks);
 
       // Nhận diện chương & bài học từ chunks (lọc sạch 100% bìa sách, trang trắng, N/A)
@@ -3045,7 +3140,7 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
           exercises: draftWorkingExercises
         };
         return (
-          <div className="fixed inset-0 z-50 bg-white flex flex-col">
+          <div className="fixed inset-0 z-50 bg-white overflow-y-auto">
             <CurriculumStudioEditor
               mode="textbook"
               role="teacher"
