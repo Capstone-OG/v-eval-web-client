@@ -48,16 +48,16 @@ export default function DiagnosticRequiredGateScreen({
             <p className="text-sm font-medium text-slate-600">Đang kiểm tra thông tin tài khoản...</p>
           </div>
         ) : (
-          <section className="w-full max-w-4xl overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm">
+          <section className="w-full max-w-[960px] overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm">
             <div className="grid grid-cols-1 md:grid-cols-12">
               {/* Left Column: Essential Notice & Action */}
-              <div className="flex flex-col justify-center p-7 sm:p-10 md:col-span-7">
+              <div className="flex flex-col justify-center p-7 sm:px-9 sm:py-10 md:col-span-7">
                 <div className="inline-flex w-fit items-center gap-2 rounded-full border border-blue-100 bg-blue-50/70 px-3 py-1 text-xs font-semibold text-blue-700">
                   <ClipboardCheck className="h-3.5 w-3.5" />
                   <span>Kiểm tra đầu vào • Bắt buộc</span>
                 </div>
 
-                <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900 sm:text-[28px] sm:leading-snug">
+                <h1 className="mt-4 text-xl font-bold tracking-tight text-slate-900 sm:text-[22px] md:whitespace-nowrap">
                   Hoàn thành bài kiểm tra đầu vào 30 câu
                 </h1>
 
@@ -103,11 +103,11 @@ export default function DiagnosticRequiredGateScreen({
               </div>
 
               {/* Right Column: Clean White Visual Balance */}
-              <div className="hidden md:flex md:col-span-5 flex-col items-center justify-center border-l border-slate-100 bg-white p-8">
+              <div className="hidden md:flex md:col-span-5 flex-col items-center justify-center border-l border-slate-100 bg-white p-9">
                 <img
                   src={examIllustration}
                   alt="Minh họa làm bài kiểm tra đầu vào"
-                  className="w-full max-w-[270px] object-contain"
+                  className="w-full max-w-[295px] object-contain"
                 />
                 <p className="mt-4 text-center text-xs leading-relaxed text-slate-500">
                   Kết quả giúp thiết kế đúng lộ trình ôn tập cho bạn.
