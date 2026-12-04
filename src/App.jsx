@@ -83,6 +83,10 @@ import { ScorePredictionPanel, MistakeNotebookSM2View } from './components/dashb
 import { practiceService } from './services/practiceService';
 import { userService } from './services/userService';
 import { tokenStorage } from './services/apiClient';
+import {
+  subscribeBackgroundMockSubmits,
+  dismissBackgroundMockSubmit
+} from './utils/backgroundMockSubmit';
 
 const ROLE_PORTAL_DEFINITIONS = {
   student: {
@@ -242,6 +246,8 @@ export default function App() {
 
   // Latest diagnostic assessment result
   const [latestDiagnosticResult, setLatestDiagnosticResult] = useState(null);
+  const [backgroundMockJobs, setBackgroundMockJobs] = useState([]);
+  useEffect(() => subscribeBackgroundMockSubmits(setBackgroundMockJobs), []);
   const activation = useStudentActivation(currentUser, role === 'student' && appView === 'dashboard');
   const [showActivationGuide, setShowActivationGuide] = useState(false);
   const [guideProfile, setGuideProfile] = useState(false);
@@ -1264,6 +1270,73 @@ export default function App() {
                 onOpenAiTutor={() => setActiveModal('ai')}
                 onDropQuestionToAi={handleOpenAiTutorWithQuestion}
               />
+            )}
+
+            {/* Floating Background 120Q Mock Exam Grading Status Pill */}
+            {role === 'student' && backgroundMockJobs.filter((j) => !activationUserId || j.studentId === activationUserId).length > 0 && (
+              <div className="fixed bottom-5 right-5 z-[120] flex flex-col gap-2 max-w-sm">
+                {backgroundMockJobs
+                  .filter((j) => !activationUserId || j.studentId === activationUserId)
+                  .slice(0, 2)
+                  .map((job) => (
+                    <div
+                      key={job.submissionId}
+                      className={`rounded-2xl border px-4 py-3 shadow-lg backdrop-blur-sm flex items-center justify-between gap-3 text-xs ${
+                        job.status === 'COMPLETED'
+                          ? 'bg-emerald-50/95 border-emerald-300 text-emerald-950'
+                          : job.status === 'FAILED'
+                          ? 'bg-rose-50/95 border-rose-300 text-rose-900'
+                          : 'bg-white/95 border-blue-200 text-slate-800'
+                      }`}
+                    >
+                      <div className="min-w-0 flex items-center gap-2.5">
+                        {job.status === 'SUBMITTING' && (
+                          <span className="h-3.5 w-3.5 rounded-full border-2 border-blue-600 border-t-transparent animate-spin shrink-0" />
+                        )}
+                        {job.status === 'COMPLETED' && (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        )}
+                        {job.status === 'FAILED' && (
+                          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <div className="font-bold truncate">
+                            {job.status === 'SUBMITTING'
+                              ? `Đang chấm bài thi thử (${job.totalQuestions} câu)...`
+                              : job.status === 'COMPLETED'
+                              ? `Có kết quả: ${job.result?.totalScore ?? 0} điểm`
+                              : 'Chưa hoàn tất chấm bài'}
+                          </div>
+                          <div className="text-[11px] opacity-80 truncate">{job.examTitle}</div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {job.status === 'COMPLETED' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              dismissBackgroundMockSubmit(job.submissionId);
+                              setActiveTab('history');
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                          >
+                            Xem kết quả
+                          </button>
+                        )}
+                        {job.status !== 'SUBMITTING' && (
+                          <button
+                            type="button"
+                            onClick={() => dismissBackgroundMockSubmit(job.submissionId)}
+                            className="px-1.5 py-1 rounded-lg hover:bg-black/5 font-bold cursor-pointer"
+                            aria-label="Đóng thông báo"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+              </div>
             )}
           </div>
           );

@@ -4172,3 +4172,12 @@ Resolved the active frontend UPDATE.md conflict with upstream develop 47b7d27. P
 - Tích hợp `CurriculumStudioEditor` (chế độ `revisionDraftConfig` + `draftOnly` cho câu hỏi) vào quy trình đề xuất chỉnh sửa SGK của vai trò Giáo viên / Giảng viên trên cả 3 tab (`1. Lý thuyết & Công thức`, `2. Ví dụ & Phương pháp`, `3. Câu hỏi & Bài tập`) trong `TextbookStandardView.jsx`.
 - Bổ sung tab đối chiếu `3. Câu hỏi & Bài tập` trong `TextbookRevisionModal.jsx` và chuẩn hóa helper `normalizeRevisionExercise` / `parseRevisionExercises` / `serializeRevisionExercises` trong `src/utils/textbookRevisions.js`.
 - Kiểm thử: `npm run build` pass (0 lỗi), `node --test tests/*.test.js` đạt 157/157 pass.
+
+
+## [04/12/2026]
+- Khắc phục lỗi không cuộn dọc được trong màn hình full-screen Studio (`CurriculumStudioEditor.jsx` và overlay Teacher Revision Studio trong `TextbookStandardView.jsx`) bằng chuỗi flex `h-screen overflow-hidden` -> `h-full min-h-0 overflow-hidden` -> `flex-1 min-h-0 overflow-hidden` -> `<main className="... min-h-0 overflow-y-auto">`, đồng thời bảo toàn layout `embedded` trong `ExamStudioView.jsx`.
+
+- Tối ưu tải Sổ tay lỗi sai (`MistakeNotebookSM2View.jsx`: không chặn UI bởi batch N+1 `getQuestionById`, bổ sung cache + ưu tiên câu đang mở).
+- Tối ưu tải Sách Giáo Khoa (`TextbookStandardView.jsx`: cache 3 phút cho sources/chunks/curriculum/questions, optimistic render từ localStorage và lazy-load câu hỏi theo dạng đang mở).
+- Nâng cấp nộp đề thi thử 120 câu sang chế độ chạy nền (`src/utils/backgroundMockSubmit.js`, `MockAssessmentPage.jsx`, `App.jsx`): thoát tab phòng thi ngay lập tức, hiển thị pill trạng thái chấm chạy nền và thông báo khi có điểm.
+- Chuyển ô Lý do đề xuất trong Studio Giáo viên sang Tab 4 tự giãn chiều cao (không scrollbar bên trong, không placeholder, nháy `*` khi chưa điền) và gỡ bỏ banner vàng thừa.

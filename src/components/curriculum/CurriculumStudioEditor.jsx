@@ -1360,7 +1360,18 @@ export default function CurriculumStudioEditor({
     initialSection === 'method' ? 'solutionMethod' : initialSection === 'questions' ? 'sampleQuestion' : 'theoryRecap'
   );
   const [revisionSummary, setRevisionSummary] = useState(revisionDraftConfig?.changeSummary || '');
+  const [reasonMissingError, setReasonMissingError] = useState(false);
+  const reasonTextareaRef = useRef(null);
   const [isPaletteCollapsed, setIsPaletteCollapsed] = useState(false);
+
+  // Tự động giãn chiều cao ô Lý do đề xuất theo nội dung (không khóa khung, không scrollbar bên trong)
+  useEffect(() => {
+    if (activeSection !== 'reason') return;
+    const el = reasonTextareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(260, el.scrollHeight)}px`;
+  }, [activeSection, revisionSummary]);
   const [isStemPanelOpen, setIsStemPanelOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1280 : true
   );
@@ -1953,6 +1964,14 @@ export default function CurriculumStudioEditor({
 
       // Chế độ Đề xuất chỉnh sửa SGK của Giáo viên / Giảng viên (cách ly hoàn toàn với bản chính thức)
       if (isRevisionDraftMode && revisionDraftConfig?.onSaveRevisionDraft) {
+        if (!revisionSummary.trim()) {
+          setReasonMissingError(true);
+          setActiveSection('reason');
+          toast.warning('Vui lòng nhập lý do đề xuất chỉnh sửa trước khi lưu.');
+          setTimeout(() => reasonTextareaRef.current?.focus(), 60);
+          return;
+        }
+        setReasonMissingError(false);
         const assembledExercises = [];
         if (form.sampleQuestion?.contentLatex?.trim()) {
           const normalizedSample = normalizeRevisionExercise(
@@ -2163,7 +2182,7 @@ export default function CurriculumStudioEditor({
   return (
     <div className="w-full min-h-full flex flex-col bg-[#F6F5F1] text-slate-800 font-sans">
       {/* 1. REFINED ACADEMIC TOP BAR */}
-      <header className="h-[54px] bg-white border-b border-[#E7E5DF] px-4 sm:px-5 flex items-center justify-between gap-3 shrink-0 z-10">
+      <header className="sticky top-0 h-[54px] bg-white border-b border-[#E7E5DF] px-4 sm:px-5 flex items-center justify-between gap-3 shrink-0 z-20">
         <div className="flex items-center gap-3 flex-1 min-w-0">
           <button
             type="button"
@@ -2289,33 +2308,23 @@ export default function CurriculumStudioEditor({
         </div>
       </header>
 
-      {/* MAKER MODE BANNER CHO ROLE TEACHER */}
-      {(isTeacher || isRevisionDraftMode) && (
-        <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 shrink-0">
+      {/* MAKER MODE BANNER CHO ROLE TEACHER (ẩn ở chế độ Teacher Revision Studio để mở rộng không gian soạn thảo) */}
+      {isTeacher && !isRevisionDraftMode && (
+        <div className="bg-amber-50/90 border-b border-amber-200 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
             <span className="font-semibold">
-              <strong>Studio Đề xuất Chỉnh sửa SGK (Giảng viên):</strong> Soạn trực quan cả 3 phần (Lý thuyết, Ví dụ &amp; Phương pháp, Câu hỏi &amp; Bài tập). Bản chính thức luôn được bảo toàn cho tới khi Giám đốc Học thuật duyệt.
+              <strong>Chế độ Soạn thảo (Maker):</strong> Giảng viên biên soạn dạng bài và gửi duyệt lên Giám đốc Học thuật. Bản lưu giữ trạng thái Chờ duyệt (PENDING_REVIEW).
             </span>
           </div>
-          {isRevisionDraftMode ? (
-            <input
-              type="text"
-              value={revisionSummary}
-              onChange={(e) => setRevisionSummary(e.target.value)}
-              placeholder="Tóm tắt lý do đề xuất (VD: Chuẩn hóa công thức, bổ sung ví dụ & câu hỏi L3)..."
-              className="w-full lg:w-96 px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs text-slate-800 outline-none focus:ring-2 focus:ring-amber-400"
-            />
-          ) : (
-            <span className="px-2.5 py-0.5 rounded-md bg-amber-200/80 text-amber-950 font-black text-[11px] shrink-0">
-              Chờ duyệt (PENDING_REVIEW)
-            </span>
-          )}
+          <span className="px-2.5 py-0.5 rounded-md bg-amber-200/80 text-amber-950 font-black text-[11px] shrink-0">
+            Chờ duyệt (PENDING_REVIEW)
+          </span>
         </div>
       )}
 
       {/* 2. EDITORIAL UNDERLINE SECTION NAVIGATION BAR */}
-      <nav className="bg-white border-b border-[#ECEAE4] px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
+      <nav className="sticky top-[54px] z-10 bg-white border-b border-[#ECEAE4] px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
         <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto scrollbar-none">
           {(isRevisionDraftMode
             ? [
@@ -2325,7 +2334,8 @@ export default function CurriculumStudioEditor({
                   id: 'questions',
                   label: `3. Câu hỏi & Bài tập (${(form.sampleQuestion?.contentLatex?.trim() ? 1 : 0) + questionsList.length})`,
                   icon: FileText
-                }
+                },
+                { id: 'reason', label: '4. Lý do đề xuất', icon: Edit3, isReasonTab: true }
               ]
             : [
                 { id: 'theory', label: 'Lý thuyết', icon: BookOpen },
@@ -2337,6 +2347,7 @@ export default function CurriculumStudioEditor({
           ).map((tab) => {
             const Icon = tab.icon;
             const isActive = activeSection === tab.id;
+            const showBlinkStar = Boolean(tab.isReasonTab && reasonMissingError && !revisionSummary.trim());
             return (
               <button
                 key={tab.id}
@@ -2350,13 +2361,29 @@ export default function CurriculumStudioEditor({
                 className={`relative px-3 py-2.5 text-xs flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer ${
                   isActive
                     ? 'text-[#1E3A5F] font-semibold'
+                    : showBlinkStar
+                    ? 'text-rose-600 font-bold'
                     : 'text-slate-500 hover:text-slate-800 font-medium'
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-[#1E3A5F]' : 'text-slate-400'}`} />
+                <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-[#1E3A5F]' : showBlinkStar ? 'text-rose-600' : 'text-slate-400'}`} />
                 <span>{tab.label}</span>
+                {tab.isReasonTab && (
+                  <span
+                    className={`font-black leading-none ${
+                      showBlinkStar
+                        ? 'text-rose-600 text-sm animate-pulse'
+                        : !revisionSummary.trim()
+                        ? 'text-rose-500 text-xs'
+                        : 'text-emerald-600 text-xs'
+                    }`}
+                    title={!revisionSummary.trim() ? 'Bắt buộc nhập lý do đề xuất' : 'Đã nhập lý do'}
+                  >
+                    {revisionSummary.trim() ? '✓' : '*'}
+                  </span>
+                )}
                 {isActive && (
-                  <span className="absolute left-2 right-2 bottom-0 h-[2px] bg-[#1E3A5F] rounded-full" />
+                  <span className={`absolute left-2 right-2 bottom-0 h-[2px] rounded-full ${showBlinkStar ? 'bg-rose-600' : 'bg-[#1E3A5F]'}`} />
                 )}
               </button>
             );
@@ -2371,7 +2398,7 @@ export default function CurriculumStudioEditor({
         </div>
       </nav>
 
-      {/* 3. MAIN 3-COLUMN STUDIO BODY (2 cột bên tự giãn khớp 100% chiều cao khung nội dung giữa) */}
+      {/* 3. MAIN 3-COLUMN STUDIO BODY (trang nội dung giãn dài tự nhiên theo nội dung, cuộn toàn trang) */}
       <div className="flex-1 flex items-stretch relative">
         {/* LEFT SIDEBAR: SUBJECT -> KÝ HIỆU | CÔNG THỨC */}
         <div className={`relative shrink-0 ${isPaletteCollapsed ? 'w-11' : 'w-64 sm:w-[272px]'}`}>
@@ -3090,6 +3117,51 @@ export default function CurriculumStudioEditor({
                       </div>
                     )}
                   </div>
+                </div>
+              )}
+
+              {/* ============ SECTION 4b: LÝ DO ĐỀ XUẤT (TEXT THUẦN CHO TEACHER REVISION STUDIO) ============ */}
+              {isRevisionDraftMode && activeSection === 'reason' && (
+                <div className="bg-white rounded-2xl border border-[#E7E5DF] p-6 sm:p-8 space-y-4 shadow-[0_2px_16px_rgba(15,23,42,0.04)]">
+                  <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#F0EFE9]">
+                    <div className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+                      <span>Lý do đề xuất chỉnh sửa</span>
+                      <span
+                        className={`font-black ${
+                          reasonMissingError && !revisionSummary.trim()
+                            ? 'text-rose-600 animate-pulse'
+                            : 'text-rose-500'
+                        }`}
+                      >
+                        *
+                      </span>
+                    </div>
+                    {reasonMissingError && !revisionSummary.trim() && (
+                      <span className="text-xs font-semibold text-rose-600 flex items-center gap-1 animate-pulse">
+                        <AlertCircle className="w-3.5 h-3.5" />
+                        <span>Chưa điền lý do đề xuất</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <textarea
+                    ref={reasonTextareaRef}
+                    value={revisionSummary}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setRevisionSummary(val);
+                      if (val.trim()) setReasonMissingError(false);
+                      e.target.style.height = 'auto';
+                      e.target.style.height = `${Math.max(260, e.target.scrollHeight)}px`;
+                    }}
+                    autoComplete="off"
+                    aria-label="Lý do đề xuất chỉnh sửa"
+                    className={`w-full min-h-[260px] p-4 rounded-xl border bg-white text-sm text-slate-800 leading-relaxed overflow-hidden resize-none outline-none transition-colors ${
+                      reasonMissingError && !revisionSummary.trim()
+                        ? 'border-rose-500 ring-2 ring-rose-200'
+                        : 'border-[#E5E3DC] focus:border-[#2C4C7E] focus:ring-2 focus:ring-[#2C4C7E]/20'
+                    }`}
+                  />
                 </div>
               )}
 
