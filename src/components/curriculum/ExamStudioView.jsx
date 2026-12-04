@@ -18,7 +18,13 @@ import CurriculumStudioEditor from './CurriculumStudioEditor';
 import ExamWorkspaceHeader, { ExamPageFlowBar } from './ExamWorkspaceHeader';
 import ExamSharedModals from './ExamSharedModals';
 import { useExamWorkspaceController } from './useExamWorkspaceController';
-import { formatSubjectLabel, normalizeOptionLetter } from '../../utils/examParserUtils';
+import {
+  extractLeadingMarkdownImage,
+  formatSubjectLabel,
+  normalizeOptionLetter,
+  resolveExamMediaUrl
+} from '../../utils/examParserUtils';
+import apiClient from '../../services/apiClient';
 
 /**
  * Trang 3 (exam-studio) — Studio Biên Soạn Từng Câu Hỏi Đề Thi (2-Pane Editor + Full 838-Item Studio)
@@ -68,6 +74,27 @@ export default function ExamStudioView({ onNavigateTab }) {
     return idx >= 0 ? idx : 0;
   }, [allQuestions, selectedQuestionLocalId]);
   const activeQuestion = activeIndex >= 0 ? allQuestions[activeIndex] : null;
+  const activeQuestionStudioContent = useMemo(() => {
+    if (!activeQuestion) return '';
+    const baseText = activeQuestion.content || '';
+    const rawImgs = [];
+    if (activeQuestion.imageUrl) rawImgs.push(activeQuestion.imageUrl);
+    if (Array.isArray(activeQuestion.images)) {
+      activeQuestion.images.forEach((img) => {
+        if (img && !rawImgs.includes(img)) rawImgs.push(img);
+      });
+    }
+    const baseUrl = apiClient.getBaseUrl();
+    const missingMarkdownImgs = rawImgs
+      .filter((u) => u && !baseText.includes(u))
+      .map((u) => {
+        const resolved = resolveExamMediaUrl(u, baseUrl);
+        return resolved && !baseText.includes(resolved) ? `![Hình minh họa](${resolved})` : '';
+      })
+      .filter(Boolean);
+    if (missingMarkdownImgs.length === 0) return baseText;
+    return baseText ? `${baseText}\n\n${missingMarkdownImgs.join('\n\n')}` : missingMarkdownImgs.join('\n\n');
+  }, [activeQuestion]);
 
   return (
     <div className="min-h-[calc(100vh-120px)] bg-[#F6F5F1] -m-4 sm:-m-6 p-4 sm:p-6 text-slate-900 space-y-4">
@@ -288,13 +315,13 @@ export default function ExamStudioView({ onNavigateTab }) {
                     name: `Câu ${activeQuestion.questionNumber} · ${
                       activeQuestion.suggestedSkillName || formatSubjectLabel(currentExam.subjectCode)
                     }`,
-                    theoryRecap: activeQuestion.content || '',
+                    theoryRecap: activeQuestionStudioContent,
                     solutionMethod: activeQuestion.explanation || '',
                     level: `L${activeQuestion.difficultyLevel || 2}`,
                     sampleQuestion: {
                       questionId: activeQuestion.questionId,
                       difficultyLevel: activeQuestion.difficultyLevel || 2,
-                      content: activeQuestion.content || '',
+                      content: activeQuestionStudioContent,
                       options: [
                         `A. ${activeQuestion.options?.A || ''}`,
                         `B. ${activeQuestion.options?.B || ''}`,
@@ -325,25 +352,32 @@ export default function ExamStudioView({ onNavigateTab }) {
                     handleUpdateQuestion(
                       activeQuestion.localId,
                       activeQuestion.parentPassageLocalId || null,
-                      (q) => ({
-                        ...q,
-                        content: updated.theoryRecap !== undefined ? updated.theoryRecap : q.content,
-                        explanation: updated.solutionMethod !== undefined ? updated.solutionMethod : q.explanation,
-                        difficultyLevel: bloomFromLevel || Number(sq?.difficultyLevel) || q.difficultyLevel,
-                        ...(sq
-                          ? {
-                              options: {
-                                A: sq.optionA !== undefined ? sq.optionA : q.options?.A || '',
-                                B: sq.optionB !== undefined ? sq.optionB : q.options?.B || '',
-                                C: sq.optionC !== undefined ? sq.optionC : q.options?.C || '',
-                                D: sq.optionD !== undefined ? sq.optionD : q.options?.D || ''
-                              },
-                              correctOption: sq.correctOption
-                                ? normalizeOptionLetter(sq.correctOption)
-                                : q.correctOption
-                            }
-                          : {})
-                      })
+                      (q) => {
+                        const savedRaw = updated.theoryRecap !== undefined ? updated.theoryRecap : q.content;
+                        const extracted = extractLeadingMarkdownImage(savedRaw);
+                        const hasInlineImg = /!\[[^\]]*\]\([^)]+\)/.test(extracted.cleanContent);
+                        return {
+                          ...q,
+                          content: extracted.cleanContent,
+                          imageUrl: extracted.imageUrl || (hasInlineImg ? null : q.imageUrl),
+                          images: hasInlineImg ? [] : q.images,
+                          explanation: updated.solutionMethod !== undefined ? updated.solutionMethod : q.explanation,
+                          difficultyLevel: bloomFromLevel || Number(sq?.difficultyLevel) || q.difficultyLevel,
+                          ...(sq
+                            ? {
+                                options: {
+                                  A: sq.optionA !== undefined ? sq.optionA : q.options?.A || '',
+                                  B: sq.optionB !== undefined ? sq.optionB : q.options?.B || '',
+                                  C: sq.optionC !== undefined ? sq.optionC : q.options?.C || '',
+                                  D: sq.optionD !== undefined ? sq.optionD : q.options?.D || ''
+                                },
+                                correctOption: sq.correctOption
+                                  ? normalizeOptionLetter(sq.correctOption)
+                                  : q.correctOption
+                              }
+                            : {})
+                        };
+                      }
                     );
                   }}
                 />

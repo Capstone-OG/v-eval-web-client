@@ -1,14 +1,15 @@
 # CẬP NHẬT TIẾN ĐỘ (UPDATE) - V-EVAL WEB CLIENT
 
-## [05/12/2026] - Hoàn Thiện Phòng Thi Thử V-ACT (Biểu Đồ, Bảng, Báo Lỗi Không Gián Đoạn) & Theo Dõi Câu Làm Nhanh `< 5s` Đa Vai Trò
+## [05/12/2026] - Thiết Kế Lại Trang Luyện Tập Quiz Full-Width, Phòng Làm Đề Có Sẵn, Bộ Lọc Kho Đề & Sửa Lỗi Ảnh Studio
 
-- **Hiển thị chuẩn biểu đồ, hình ảnh, công thức & bảng trong phòng thi thử ([`ExamRoom.jsx`](./src/components/diagnostic/ExamRoom.jsx), [`ExamRichContent.jsx`](./src/components/curriculum/ExamRichContent.jsx), [`examParserUtils.js`](./src/utils/examParserUtils.js), [`mathGraphUtils.js`](./src/utils/mathGraphUtils.js), [`InteractiveMathRenderer.jsx`](./src/components/common/InteractiveMathRenderer.jsx))**:
-  - Render đầy đủ `passage_content`, nội dung câu hỏi, đáp án qua `ExamRichContent` và hiển thị `passage_image_url`.
-  - Bọc `React.memo(ExamRichContent)`, tắt animation Recharts (`isAnimationActive={false}`) chống nhấp nháy nhãn `%` theo nhịp 1s; sửa biểu đồ cột (`interval={0}`) và biểu đồ tròn (chỉ hiện `%` trên lát cắt + tách chú thích HTML xuống dưới tránh tràn/đè chữ).
-  - Sửa lỗi KaTeX lẻ cặp `\left[`/`\right]`, tự tách câu văn dẫn bị dính trước dấu `|` đầu tiên của bảng Markdown, lọc bỏ chân trang PDF `HẾT ----...` dính ở đáp án cuối, và chặn chèn nhầm đồ thị bậc 3 mặc định trên ngữ liệu Hóa/Lý/Sinh.
-- **Báo lỗi câu hỏi không làm gián đoạn trong phòng thi thử ([`ExamRoom.jsx`](./src/components/diagnostic/ExamRoom.jsx), [`FlagQuestionModal.jsx`](./src/components/common/FlagQuestionModal.jsx), [`MockAssessmentPage.jsx`](./src/components/diagnostic/MockAssessmentPage.jsx))**:
-  - Thêm nút gọn `Báo lỗi` cạnh `Đánh dấu phân vân` ở chế độ `reportOnly`: gửi ghi nhận thẳng về `POST /api/content/questions/{id}/flag` để Giảng viên/Manager/Director duyệt, không đổi câu hay gián đoạn phiên thi.
-  - Bật lại đầy đủ cờ bảo vệ phòng thi (`ENABLE_MOCK_EXAM_PROCTORING = true`).
-- **Theo dõi & lọc câu làm nhanh `< 5s` tối giản cho Học sinh, Phụ huynh, Giảng viên, Manager & Director ([`mockExam.js`](./src/utils/mockExam.js), [`backgroundMockSubmit.js`](./src/utils/backgroundMockSubmit.js), [`AttemptAnswerReviewList.jsx`](./src/components/common/AttemptAnswerReviewList.jsx), [`SubmissionHistoryView.jsx`](./src/components/diagnostic/SubmissionHistoryView.jsx), [`TeacherSubmissionHistoryView.jsx`](./src/components/dashboard/TeacherSubmissionHistoryView.jsx), [`TeacherProctoringReviewModal.jsx`](./src/components/modals/TeacherProctoringReviewModal.jsx), [`Sidebar.jsx`](./src/components/layout/Sidebar.jsx), [`App.jsx`](./src/App.jsx))**:
-  - Giữ lại `timeSpentSeconds`, hiển thị tối giản bằng icon đồng hồ (màu vàng khi `< 5s`, di chuột hiện mô tả chi tiết) kèm bộ lọc `Nhanh < 5s` và dòng tóm tắt tỷ lệ; hỗ trợ Phụ huynh xem chi tiết `MOCK_EXAM` và mở mục `Lịch sử làm bài HS` cho Manager & Director.
-- **Kiểm thử**: `node --test tests/mockExam.test.js` đạt **16/16 Passed**; `npm run build` hoàn tất trong **1.81s** (`0` lỗi).
+- **Trang Luyện Tập Quiz & Kho Đề Có Sẵn ([`AdaptiveQuizModal.jsx`](./src/components/modals/AdaptiveQuizModal.jsx))**:
+  - Thiết kế lại toàn bộ trang `Luyện tập Quiz` full-width (`w-full`, đồng bộ 1 màu nhấn xanh V-Eval `blue-600`, bỏ khoảng trống thừa hai bên), tách 2 chế độ: `Tạo đề ngẫu nhiên` và `Kho đề có sẵn`.
+  - Bổ sung thanh lọc trái sticky ở `Kho đề có sẵn` (lọc theo phân loại đề, môn học, số lượng câu, tìm kiếm, sắp xếp) và lưới 3 cột trên màn hình rộng.
+  - Tích hợp làm `Đề luyện có sẵn` bằng đúng giao diện phòng thi thử (`ExamRoomBody`) nhưng **không full màn hình, không khóa tab, không camera/chống gian lận**; hỗ trợ đọc chuẩn dữ liệu `snake_case` từ `GET /api/content/exams/{id}`, chấm điểm tức thì và xem lại bằng `AttemptAnswerReviewList`.
+- **Bộ lọc chi tiết cho Kho Đề Thi ([`ExamDatabaseModal.jsx`](./src/components/curriculum/ExamDatabaseModal.jsx))**:
+  - Bổ sung thanh lọc theo tag (`Full Mock ĐGNL`, `Tổng hợp ĐGNL`, `Đầu vào (Diagnostic)`, `Luyện theo môn`, `Luyện chuyên đề`, `Quiz`), lọc theo **Số lượng câu** (`≤ 30`, `31–60`, `61–119`, `≥ 120`) cạnh lọc môn/trạng thái, và gắn badge loại đề trên từng thẻ đề.
+- **Sửa lỗi ảnh trong Studio Biên Soạn Đề ([`ExamStudioView.jsx`](./src/components/curriculum/ExamStudioView.jsx), [`MathText.jsx`](./src/components/common/MathText.jsx), [`WordStyleFormulaCanvas.jsx`](./src/components/curriculum/WordStyleFormulaCanvas.jsx), [`useExamWorkspaceController.js`](./src/components/curriculum/useExamWorkspaceController.js))**:
+  - Tự ghép ảnh cắt `imageUrl` / `images[]` của câu hỏi khi mở `CurriculumStudioEditor` và đồng bộ sạch khi lưu.
+  - Bảo vệ thẻ ảnh Markdown `!\[...\]\(...\)` trong `MathText` không bị chèn `$` vào chuỗi `data:image/...;base64,...` ở Bản xem thử học sinh.
+  - Ngăn sự kiện `Ctrl+V` dán trùng 2 ảnh bằng `e.stopPropagation()` trên `WordStyleFormulaCanvas` và guard `e.defaultPrevented` trên global paste listener.
+- **Kiểm thử**: `npm run build` hoàn tất trong **1.68s** (`0` lỗi).

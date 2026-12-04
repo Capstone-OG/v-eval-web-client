@@ -1,5 +1,18 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [05/12/2026] - Thiết Kế Lại Trang Luyện Tập Quiz Full-Width, Phòng Làm Đề Có Sẵn, Bộ Lọc Kho Đề & Sửa Lỗi Ảnh Studio
+
+- **Trang Luyện Tập Quiz & Kho Đề Có Sẵn ([`AdaptiveQuizModal.jsx`](../src/components/modals/AdaptiveQuizModal.jsx))**:
+  - Thiết kế lại toàn bộ trang `Luyện tập Quiz` full-width (`w-full`, đồng bộ 1 màu nhấn `blue-600`) với 2 chế độ: `Tạo đề ngẫu nhiên` và `Kho đề có sẵn` (cột lọc trái theo phân loại đề, môn học, số lượng câu + lưới 3 cột trên màn hình rộng).
+  - Làm `Đề luyện có sẵn` bằng giao diện `ExamRoomBody` không full màn hình và không chống gian lận; hỗ trợ parse chuẩn `snake_case` từ `GET /api/content/exams/{id}`, chấm điểm tức thì và xem lại bằng `AttemptAnswerReviewList`.
+- **Bộ Lọc Kho Đề Thi ([`ExamDatabaseModal.jsx`](../src/components/curriculum/ExamDatabaseModal.jsx))**:
+  - Thêm lọc theo tag (`Full Mock ĐGNL`, `Tổng hợp ĐGNL`, `Đầu vào (Diagnostic)`, `Luyện theo môn`, `Luyện chuyên đề`, `Quiz`), lọc theo **Số lượng câu** (`≤ 30`, `31–60`, `61–119`, `≥ 120`) và badge loại đề trên từng thẻ đề.
+- **Sửa Lỗi Ảnh Trong Studio Biên Soạn Đề ([`ExamStudioView.jsx`](../src/components/curriculum/ExamStudioView.jsx), [`MathText.jsx`](../src/components/common/MathText.jsx), [`WordStyleFormulaCanvas.jsx`](../src/components/curriculum/WordStyleFormulaCanvas.jsx), [`useExamWorkspaceController.js`](../src/components/curriculum/useExamWorkspaceController.js))**:
+  - Ghép ảnh cắt `imageUrl`/`images[]` khi mở câu hỏi trong `CurriculumStudioEditor`; bảo vệ thẻ ảnh Markdown không bị `MathText` chèn `$` vào chuỗi base64; thêm `e.stopPropagation()` và guard `e.defaultPrevented` chống `Ctrl+V` dán trùng 2 ảnh.
+- **Kiểm Thử**: `npm run build` hoàn tất trong **1.68s** (`0` lỗi).
+
+---
+
 ## [05/12/2026] - Hoàn Thiện Phòng Thi Thử V-ACT (Biểu Đồ, Bảng, Báo Lỗi Không Gián Đoạn) & Theo Dõi Câu Làm Nhanh `< 5s` Đa Vai Trò (FE-Only)
 
 - **Phòng Thi Thử V-ACT 120 Câu ([`ExamRoom.jsx`](../src/components/diagnostic/ExamRoom.jsx), [`ExamRichContent.jsx`](../src/components/curriculum/ExamRichContent.jsx), [`examParserUtils.js`](../src/utils/examParserUtils.js), [`mathGraphUtils.js`](../src/utils/mathGraphUtils.js), [`InteractiveMathRenderer.jsx`](../src/components/common/InteractiveMathRenderer.jsx), [`FlagQuestionModal.jsx`](../src/components/common/FlagQuestionModal.jsx), [`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx))**:
