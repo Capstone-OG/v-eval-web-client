@@ -85,6 +85,58 @@ export function dedupeReviewQuestions(questions = []) {
   });
 }
 
+export const RAPID_CLICK_THRESHOLD_SECONDS = 5;
+
+export function extractAnswerTimeSeconds(item) {
+  if (!item || typeof item !== 'object') return null;
+  const raw =
+    item.timeSpentSeconds ??
+    item.time_spent_seconds ??
+    item.timeSpent ??
+    item.time_spent;
+  if (raw === null || raw === undefined || raw === '') return null;
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return Math.round(num);
+}
+
+export function isRapidClickAnswer(item, thresholdSeconds = RAPID_CLICK_THRESHOLD_SECONDS) {
+  if (!item || typeof item !== 'object') return false;
+  const chosen = String(
+    item.studentChoice ?? item.selectedOption ?? item.studentAnswer ?? item.chosen ?? ''
+  ).trim();
+  if (!chosen) return false;
+  const sec = extractAnswerTimeSeconds(item);
+  return sec !== null && sec < thresholdSeconds;
+}
+
+export function summarizeRapidClicks(questions = [], thresholdSeconds = RAPID_CLICK_THRESHOLD_SECONDS) {
+  const list = Array.isArray(questions) ? questions : [];
+  let rapidCount = 0;
+  let answeredCount = 0;
+  let rapidCorrectCount = 0;
+  let hasTimingData = false;
+
+  list.forEach((q) => {
+    const chosen = String(
+      q?.studentChoice ?? q?.selectedOption ?? q?.studentAnswer ?? q?.chosen ?? ''
+    ).trim();
+    const sec = extractAnswerTimeSeconds(q);
+    if (sec !== null) hasTimingData = true;
+    if (!chosen) return;
+    answeredCount += 1;
+    if (sec !== null && sec < thresholdSeconds) {
+      rapidCount += 1;
+      if (q?.isCorrect === true || q?.is_correct === true) {
+        rapidCorrectCount += 1;
+      }
+    }
+  });
+
+  const rapidPct = answeredCount > 0 ? Math.round((rapidCount / answeredCount) * 100) : 0;
+  return { rapidCount, answeredCount, rapidCorrectCount, rapidPct, hasTimingData };
+}
+
 export function mapMockDetailAnswersToReview(detail, fallbackQuestions = [], fallbackAnswers = {}) {
   const ansList = Array.isArray(detail?.answers) ? detail.answers : [];
   const qMap = new Map(
@@ -92,6 +144,7 @@ export function mapMockDetailAnswersToReview(detail, fallbackQuestions = [], fal
   );
   const rawMapped = ansList.map((a, idx) => {
     const srcQ = qMap.get(String(a.questionId));
+    const timeSpentSeconds = extractAnswerTimeSeconds(a) ?? extractAnswerTimeSeconds(srcQ);
     return {
       id: a.questionId,
       question_number: a.questionOrder || srcQ?.questionOrder || idx + 1,
@@ -104,6 +157,7 @@ export function mapMockDetailAnswersToReview(detail, fallbackQuestions = [], fal
       correctChoice: a.correctOption || '',
       isCorrect: Boolean(a.isCorrect),
       explanation: a.explanation || '',
+      ...(timeSpentSeconds !== null ? { timeSpentSeconds } : {}),
     };
   });
   return dedupeReviewQuestions(rawMapped);

@@ -7,27 +7,30 @@ export default function FlagQuestionModal({
   onClose,
   onConfirm,
   questionPreview = '',
-  busy = false
+  busy = false,
+  reportOnly = false
 }) {
-  const [reasonCode, setReasonCode] = useState('WRONG_DOMAIN');
+  const [reasonCode, setReasonCode] = useState(reportOnly ? 'RENDER_BUG' : 'WRONG_DOMAIN');
   const [note, setNote] = useState('');
 
   useEffect(() => {
     if (isOpen) {
-      setReasonCode('WRONG_DOMAIN');
+      setReasonCode(reportOnly ? 'RENDER_BUG' : 'WRONG_DOMAIN');
       setNote('');
     }
-  }, [isOpen]);
+  }, [isOpen, reportOnly]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[220] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 bg-rose-50/70 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-rose-900">
             <Flag className="w-4 h-4 text-rose-600" />
-            <h3 className="text-sm font-black">Báo Lỗi Câu Hỏi &amp; Đổi Câu Khác</h3>
+            <h3 className="text-sm font-black">
+              {reportOnly ? 'Báo Lỗi Câu Hỏi' : 'Báo Lỗi Câu Hỏi & Đổi Câu Khác'}
+            </h3>
           </div>
           <button
             type="button"
@@ -88,7 +91,15 @@ export default function FlagQuestionModal({
           <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <span>
-              Ngay sau khi gửi, câu hỏi này sẽ được chuyển tới <strong>Giảng viên / Ban quản lý</strong> xét duyệt lại miền kiến thức và tự động đổi sang câu hỏi mới cho bạn.
+              {reportOnly ? (
+                <>
+                  Hệ thống chỉ ghi nhận lỗi gửi tới <strong>Giảng viên / Ban quản lý</strong> để rà soát và <strong>không làm gián đoạn</strong> bài thi của bạn.
+                </>
+              ) : (
+                <>
+                  Ngay sau khi gửi, câu hỏi này sẽ được chuyển tới <strong>Giảng viên / Ban quản lý</strong> xét duyệt lại miền kiến thức và tự động đổi sang câu hỏi mới cho bạn.
+                </>
+              )}
             </span>
           </div>
 
@@ -107,7 +118,11 @@ export default function FlagQuestionModal({
               className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               {busy ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Flag className="w-3.5 h-3.5" />}
-              <span>{busy ? 'Đang đổi câu mới...' : 'Gửi Báo Lỗi & Đổi Câu Mới'}</span>
+              <span>
+                {busy
+                  ? (reportOnly ? 'Đang gửi...' : 'Đang đổi câu mới...')
+                  : (reportOnly ? 'Gửi Báo Lỗi' : 'Gửi Báo Lỗi & Đổi Câu Mới')}
+              </span>
             </button>
           </div>
         </div>

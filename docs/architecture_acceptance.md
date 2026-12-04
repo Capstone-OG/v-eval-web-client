@@ -4201,3 +4201,18 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
 - **Full-Screen Notice & White Lobby Header (`DiagnosticRequiredGateScreen.jsx`, `DiagnosticAssessmentPage.jsx`)**: Renders a clean white two-column onboarding gate (`max-w-[960px]` on `bg-slate-50/70`) paired with a matching clean white assessment header and structured empty/loading/error cards inside `DiagnosticAssessmentPage.jsx` (replacing the heavy dark-navy banner and unstyled paragraph tags).
 - **Minimalist Course Package Cards, 50% Makeup Pricing Display & Closed-Gate Past Course UI (`TuitionPaymentView.jsx`, `tuitionFlow2.js`)**: Preserved the top header banner, activation status card, and 6-card benefits grid while removing the target-score selector bar and active-term schedule strip; mapped `makeupUnitPrice` (`50%` of `unitPrice`), updated the makeup breakdown row to `Học bù phần yếu (50%)`, aligned the green discount badge (`Tiết kiệm ... ₫`) with the net tuition savings whenever makeup sessions apply, simplified the CTA label to `Đăng ký & Thanh toán`, decluttered the 3 course package cards with `whitespace-nowrap`, and sorted active open courses ahead of closed `> 30%` courses.
 - **Verification**: Added unit coverage in [`tests/tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js) and [`tests/studentActivation.test.js`](../tests/studentActivation.test.js); `node --test tests/*.test.js` passed **164/164** tests (`0` failures, `0` skipped); `npx oxlint` reported **0 errors** (`15` warnings on `TuitionPaymentView.jsx`); `npm run build` succeeded in **1.82s**.
+
+
+---
+
+## [05/12/2026] - Mock Exam Rich Content Stability, Non-Disruptive Question Reporting & Cross-Role Rapid-Click (`< 5s`) Inspection
+
+- **Rich Content, Chart & Parser Hardening in Mock Exam Room**:
+  - Upgraded `ExamRoom.jsx` to render passages, stems, and answer choices through `ExamRichContent` along with `passage_image_url`.
+  - Memoized `ExamRichContent`, disabled Recharts animation (`isAnimationActive={false}`), set `interval={0}` on `<XAxis>`, and moved PieChart legends into a responsive HTML grid below the chart to eliminate label overlap and clipping.
+  - Hardened `examParserUtils.js`, `mathGraphUtils.js`, and `InteractiveMathRenderer.jsx` to fix unmatched `\left`/`\right` delimiters, split prose merged ahead of Markdown table pipes, strip trailing PDF `HẾT ----...` footers, and prevent default cubic graphs from appearing on non-math science passages.
+- **Non-Disruptive In-Exam Question Reporting**:
+  - Added a `reportOnly` mode to `FlagQuestionModal.jsx` and wired a compact `Báo lỗi` button in `ExamRoom.jsx` / `MockAssessmentPage.jsx` calling `POST /api/content/questions/{id}/flag` without swapping questions or interrupting the active exam; re-enabled `ENABLE_MOCK_EXAM_PROCTORING = true`.
+- **Minimal Cross-Role Rapid-Click (`< 5s`) Visibility (Frontend-Only)**:
+  - Preserved `timeSpentSeconds` in `mockExam.js` and `backgroundMockSubmit.js`, exposing an amber clock icon with hover description tooltip, a conditional `Nhanh < 5s` filter, and a one-line ratio summary across Student, Parent (including `MOCK_EXAM` detail), Teacher, Campus Manager, and Academic Director.
+- **Verification**: `node --test tests/mockExam.test.js` passed (`16/16`); `npm run build` succeeded in `1.81s` with `0` errors.

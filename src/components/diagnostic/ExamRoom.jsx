@@ -22,6 +22,9 @@ import {
   Typography
 } from '@mui/material';
 import MathText from '../common/MathText';
+import ExamRichContent from '../curriculum/ExamRichContent';
+import apiClient from '../../services/apiClient';
+import { resolveExamMediaUrl } from '../../utils/examParserUtils';
 import { DOMAINS } from './diagnosticData';
 import { cleanVietnameseDiacritics } from '../../utils/vietnameseUtils';
 
@@ -307,14 +310,15 @@ export function ExamRoomBody({
   handleToggleFlag,
   setCurrentIndex,
   handlePromptSubmitExam,
-  sidebarFooter = null
+  sidebarFooter = null,
+  onReportQuestion = null,
+  reportedQuestions = {}
 }) {
   const answeredCount = Object.keys(answers).length;
   const progressPct = questions.length > 0 ? Math.round((answeredCount / questions.length) * 100) : 0;
-  const { cleanText: questionTextWithoutTables, tables: questionTables } = useMemo(
-    () => splitMarkdownTables(currentQ?.content || ''),
-    [currentQ?.content]
-  );
+  const resolvedPassageImg = currentQ?.passage_image_url
+    ? resolveExamMediaUrl(currentQ.passage_image_url, apiClient.getBaseUrl())
+    : '';
 
   return (
     <div className="flex-1 min-h-0 flex flex-col w-full bg-linear-to-br from-slate-200/85 via-blue-50/75 to-indigo-100/65">
@@ -338,18 +342,33 @@ export function ExamRoomBody({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => handleToggleFlag(currentQ.id)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors border cursor-pointer shrink-0 shadow-2xs ${
-                flagged[currentQ.id]
-                  ? 'bg-amber-50 text-amber-800 border-amber-300'
-                  : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
-              }`}
-            >
-              <Flag className={`w-3.5 h-3.5 ${flagged[currentQ.id] ? 'fill-amber-500 text-amber-500' : ''}`} />
-              <span>{flagged[currentQ.id] ? 'Đã gắn cờ' : 'Đánh dấu phân vân'}</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              {onReportQuestion && (
+                <button
+                  type="button"
+                  onClick={() => onReportQuestion(currentQ)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors border cursor-pointer shadow-2xs ${
+                    reportedQuestions[currentQ.id]
+                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                      : 'bg-white text-slate-600 border-slate-300 hover:text-rose-700 hover:border-rose-200 hover:bg-rose-50/60'
+                  }`}
+                >
+                  {reportedQuestions[currentQ.id] ? 'Đã báo lỗi' : 'Báo lỗi'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => handleToggleFlag(currentQ.id)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors border cursor-pointer shrink-0 shadow-2xs ${
+                  flagged[currentQ.id]
+                    ? 'bg-amber-50 text-amber-800 border-amber-300'
+                    : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                }`}
+              >
+                <Flag className={`w-3.5 h-3.5 ${flagged[currentQ.id] ? 'fill-amber-500 text-amber-500' : ''}`} />
+                <span>{flagged[currentQ.id] ? 'Đã gắn cờ' : 'Đánh dấu phân vân'}</span>
+              </button>
+            </div>
           </div>
 
           {/* Zone 2: Middle Scrollable Content Area */}
@@ -367,8 +386,17 @@ export function ExamRoomBody({
                       Bài đọc chuyên đề
                     </span>
                   </div>
-                  <div className="leading-relaxed text-slate-800 font-sans text-[13.5px] sm:text-sm select-text">
-                    <MathText text={cleanVietnameseDiacritics(currentQ.passage_content)} />
+                  <div className="leading-relaxed text-slate-800 font-sans text-[13.5px] sm:text-sm select-text space-y-3">
+                    <ExamRichContent text={cleanVietnameseDiacritics(currentQ.passage_content)} detectCharts />
+                    {resolvedPassageImg && (
+                      <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-2">
+                        <img
+                          src={resolvedPassageImg}
+                          alt={currentQ.passage_title || 'Hình minh họa ngữ liệu'}
+                          className="max-h-96 w-auto mx-auto rounded-lg object-contain"
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -376,14 +404,11 @@ export function ExamRoomBody({
                 <div className="xl:col-span-6 space-y-4">
                   {/* Question Stem Block */}
                   <div className="rounded-xl bg-linear-to-r from-blue-50 to-indigo-50/70 border border-blue-200 border-l-4 border-l-blue-600 p-4 shadow-xs">
-                    <div className="text-[14.5px] sm:text-[15.5px] font-semibold text-slate-900 leading-relaxed font-sans">
+                    <div className="text-[14.5px] sm:text-[15.5px] font-semibold text-slate-900 leading-relaxed font-sans space-y-2">
                       <span className="text-blue-700 font-extrabold mr-1.5">Câu {currentIndex + 1}:</span>
-                      <MathText text={questionTextWithoutTables} />
+                      <ExamRichContent text={currentQ?.content || ''} detectCharts />
                     </div>
                   </div>
-
-                  {/* Collapsible Markdown Table Dropdown */}
-                  <SimulatedTableDropdown tables={questionTables} questionKey={currentQ.id} />
 
                   {/* Answer Options Block */}
                   <div className="space-y-2.5">
@@ -416,7 +441,7 @@ export function ExamRoomBody({
                             {optChar}
                           </div>
                           <div className="flex-1 text-[13.5px] sm:text-sm leading-relaxed pt-0.5 font-sans">
-                            <MathText text={optText} />
+                            <ExamRichContent text={optText} inline detectCharts={false} />
                           </div>
                           {isSelected && (
                             <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 mt-1">
@@ -434,14 +459,11 @@ export function ExamRoomBody({
               <div className="w-full space-y-5">
                 {/* Question Stem Block */}
                 <div className="rounded-xl bg-linear-to-r from-blue-50 to-indigo-50/70 border border-blue-200 border-l-4 border-l-blue-600 p-4 sm:p-5 shadow-xs">
-                  <div className="text-[14.5px] sm:text-[15.5px] font-semibold text-slate-900 leading-relaxed font-sans">
+                  <div className="text-[14.5px] sm:text-[15.5px] font-semibold text-slate-900 leading-relaxed font-sans space-y-2">
                     <span className="text-blue-700 font-extrabold mr-1.5">Câu {currentIndex + 1}:</span>
-                    <MathText text={questionTextWithoutTables} />
+                    <ExamRichContent text={currentQ?.content || ''} detectCharts />
                   </div>
                 </div>
-
-                {/* Collapsible Markdown Table Dropdown */}
-                <SimulatedTableDropdown tables={questionTables} questionKey={currentQ.id} />
 
                 {/* Answer Options Block */}
                 <div className="space-y-2.5">

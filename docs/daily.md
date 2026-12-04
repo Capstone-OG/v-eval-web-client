@@ -1,5 +1,19 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [05/12/2026] - Hoàn Thiện Phòng Thi Thử V-ACT (Biểu Đồ, Bảng, Báo Lỗi Không Gián Đoạn) & Theo Dõi Câu Làm Nhanh `< 5s` Đa Vai Trò (FE-Only)
+
+- **Phòng Thi Thử V-ACT 120 Câu ([`ExamRoom.jsx`](../src/components/diagnostic/ExamRoom.jsx), [`ExamRichContent.jsx`](../src/components/curriculum/ExamRichContent.jsx), [`examParserUtils.js`](../src/utils/examParserUtils.js), [`mathGraphUtils.js`](../src/utils/mathGraphUtils.js), [`InteractiveMathRenderer.jsx`](../src/components/common/InteractiveMathRenderer.jsx), [`FlagQuestionModal.jsx`](../src/components/common/FlagQuestionModal.jsx), [`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx))**:
+  - Chuyển sang dùng `ExamRichContent` cho `passage_content`, nội dung câu hỏi và đáp án; hiển thị `passage_image_url` trực tiếp trong phòng thi.
+  - Bọc `React.memo(ExamRichContent)`, tắt `isAnimationActive={false}` chống nhấp nháy nhãn `%` mỗi giây, đặt `interval={0}` trên `<XAxis>`, và tách chú thích biểu đồ tròn xuống lưới HTML gọn gàng không đè chữ.
+  - Xử lý lỗi KaTeX lẻ cặp `\left[`/`\right]`, tách câu dẫn dính trước bảng Markdown, lọc bỏ chân trang PDF `HẾT ----...` dính ở đáp án cuối và chặn render đồ thị bậc 3 mặc định trên ngữ liệu Hóa/Lý/Sinh.
+  - Bổ sung nút `Báo lỗi` chế độ `reportOnly` (ghi nhận về `POST /api/content/questions/{id}/flag`, không đổi câu và không gián đoạn bài thi); bật lại `ENABLE_MOCK_EXAM_PROCTORING = true`.
+- **Nhận Diện & Hiển Thị Tối Giản Câu Làm Nhanh `< 5s` Cho Học Sinh, Phụ Huynh, Giảng Viên, Manager & Director ([`mockExam.js`](../src/utils/mockExam.js), [`backgroundMockSubmit.js`](../src/utils/backgroundMockSubmit.js), [`AttemptAnswerReviewList.jsx`](../src/components/common/AttemptAnswerReviewList.jsx), [`SubmissionHistoryView.jsx`](../src/components/diagnostic/SubmissionHistoryView.jsx), [`TeacherSubmissionHistoryView.jsx`](../src/components/dashboard/TeacherSubmissionHistoryView.jsx), [`TeacherProctoringReviewModal.jsx`](../src/components/modals/TeacherProctoringReviewModal.jsx), [`Sidebar.jsx`](../src/components/layout/Sidebar.jsx), [`App.jsx`](../src/App.jsx))**:
+  - Giữ nguyên `timeSpentSeconds` từ API `GetMockExamDetail` & fallback nộp bài nền; thêm `extractAnswerTimeSeconds`, `isRapidClickAnswer`, `summarizeRapidClicks`.
+  - Hiển thị tối giản bằng icon đồng hồ màu vàng (khi `< 5s`) kèm tooltip mô tả khi di chuột, bộ lọc `Nhanh < 5s` và dòng tóm tắt tỷ lệ; hỗ trợ Phụ huynh xem chi tiết `MOCK_EXAM` và mở mục `Lịch sử làm bài HS` cho Manager (theo cơ sở) & Director (toàn hệ thống).
+- **Kiểm Thử**: Cập nhật [`mockExam.test.js`](../tests/mockExam.test.js) đạt **16/16 Passed**; `npm run build` hoàn tất trong **1.81s** (`0` lỗi).
+
+---
+
 ## [04/12/2026] - Triển Khai Giao Diện Luồng 2: Mục Tiêu Điểm V-ACT, Báo Giá Học Phí Theo Năng Lực, Cổng 30% & Duyệt Nâng Nhóm K-Means (`> 80%`)
 
 - **Đặt Mục Tiêu & Báo Giá Học Phí Cá Nhân Hóa PayOS ([`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx), [`PayOsCheckoutModal.jsx`](../src/components/modals/PayOsCheckoutModal.jsx), [`paymentService.js`](../src/services/paymentService.js), [`tuitionFlow2.js`](../src/utils/tuitionFlow2.js))**:

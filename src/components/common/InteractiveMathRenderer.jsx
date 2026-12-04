@@ -883,12 +883,7 @@ export default function InteractiveMathRenderer({
   };
 
   if (!config) {
-    return (
-      <div className="p-3 my-2 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-center gap-2">
-        <Info className="w-4 h-4 shrink-0 text-amber-600" />
-        <span>Thẻ đồ thị toán học không đúng định dạng.</span>
-      </div>
-    );
+    return null;
   }
 
   return (

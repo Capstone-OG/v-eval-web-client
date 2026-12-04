@@ -842,6 +842,16 @@ export default function App() {
         />
       );
     }
+    if (activeTab === 'history' && (role === 'manager' || role === 'director')) {
+      return (
+        <TeacherSubmissionHistoryView
+          key={`${currentUser?.userId || currentUser?.id}:${role}:${activeTab}`}
+          currentUser={currentUser}
+          role={isDirector ? 'director' : 'manager'}
+          onNavigate={setActiveTab}
+        />
+      );
+    }
     if (activeTab === 'history') {
       const parentChildren = parentPortalData?.children || [];
       const defaultChild = parentChildren[0] || null;

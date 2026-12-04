@@ -215,6 +215,14 @@ export default function Sidebar({
                   onClick: () => setActiveTab('outcomes')
                 },
                 {
+                  id: 'history',
+                  label: 'Lịch sử làm bài HS',
+                  sublabel: 'Tra cứu bài làm & thời gian từng câu',
+                  icon: History,
+                  active: activeTab === 'history',
+                  onClick: () => setActiveTab('history')
+                },
+                {
                   id: 'roadmap_approval',
                   label: 'Phê duyệt Lộ trình HS',
                   sublabel: 'Duyệt cuối & kích hoạt ACTIVE',
@@ -355,6 +363,14 @@ export default function Sidebar({
                 icon: TrendingUp,
                 active: activeTab === 'outcomes' || activeTab === 'training_reports',
                 onClick: () => setActiveTab('outcomes')
+              },
+              {
+                id: 'history',
+                label: 'Lịch sử làm bài HS',
+                sublabel: 'Tra cứu bài làm & thời gian từng câu',
+                icon: History,
+                active: activeTab === 'history',
+                onClick: () => setActiveTab('history')
               }
             ]
           }

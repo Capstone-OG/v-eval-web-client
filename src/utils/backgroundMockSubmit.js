@@ -43,14 +43,19 @@ function dedupeReviewQuestions(list = []) {
   return out;
 }
 
-function buildFallbackReviewAnswers(questions = [], answersMap = {}, submitData = null) {
+function buildFallbackReviewAnswers(questions = [], answersMap = {}, submitData = null, answersPayload = []) {
   const submitAnsMap = new Map(
     (Array.isArray(submitData?.answers) ? submitData.answers : []).map((a) => [String(a.questionId), a])
+  );
+  const payloadTimeMap = new Map(
+    (Array.isArray(answersPayload) ? answersPayload : []).map((a) => [String(a.questionId), a.timeSpentSeconds])
   );
   return dedupeReviewQuestions(
     (questions || []).map((q, idx) => {
       const qid = String(q.questionId || q.id || idx);
       const matched = submitAnsMap.get(qid);
+      const rawSec = matched?.timeSpentSeconds ?? payloadTimeMap.get(qid);
+      const timeSpentSeconds = rawSec != null && Number.isFinite(Number(rawSec)) ? Math.max(0, Math.round(Number(rawSec))) : null;
       return {
         id: q.questionId || q.id,
         question_number: q.questionOrder || idx + 1,
@@ -62,7 +67,8 @@ function buildFallbackReviewAnswers(questions = [], answersMap = {}, submitData 
         studentChoice: answersMap[qid] || matched?.selectedOption || '',
         correctChoice: matched?.correctOption || '',
         isCorrect: Boolean(matched?.isCorrect),
-        explanation: matched?.explanation || ''
+        explanation: matched?.explanation || '',
+        ...(timeSpentSeconds !== null ? { timeSpentSeconds } : {})
       };
     })
   );
@@ -133,10 +139,10 @@ export function enqueueBackgroundMockSubmit({
         if (typeof mapDetailFn === 'function') {
           reviewedQuestions = mapDetailFn(resolvedDetail, questions, answersMap);
         } else {
-          reviewedQuestions = buildFallbackReviewAnswers(questions, answersMap, resolvedDetail || data);
+          reviewedQuestions = buildFallbackReviewAnswers(questions, answersMap, resolvedDetail || data, answersPayload);
         }
       } catch {
-        reviewedQuestions = buildFallbackReviewAnswers(questions, answersMap, data);
+        reviewedQuestions = buildFallbackReviewAnswers(questions, answersMap, data, answersPayload);
       }
 
       try {
