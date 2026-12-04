@@ -23,8 +23,7 @@ import {
   Printer,
   X,
   Users,
-  Lock,
-  Target
+  Lock
 } from 'lucide-react';
 import PayOsCheckoutModal from '../modals/PayOsCheckoutModal';
 import paymentService from '../../services/paymentService';
@@ -36,10 +35,8 @@ import { tokenStorage } from '../../services/apiClient';
 import { setTuitionPaid } from '../curriculum/curriculumAccess';
 import {
   clampTargetScore,
-  formatTargetScoreGoalNote,
   formatVnd,
-  mergeCourseWithQuote,
-  TARGET_SCORE_PRESETS
+  mergeCourseWithQuote
 } from '../../utils/tuitionFlow2';
 
 export default function TuitionPaymentView({ 
@@ -233,10 +230,10 @@ export default function TuitionPaymentView({
       const dotNumber = matchedTerm?.termOrder || idx + 1;
       const dateRangeText =
         matchedTerm?.startDate && matchedTerm?.endDate
-          ? `Thời gian: ${matchedTerm.startDate} → ${matchedTerm.endDate}`
+          ? `${matchedTerm.startDate} → ${matchedTerm.endDate}`
           : isClosedByQuote
-            ? 'Khóa khai giảng đợt trước • Đã qua hạn ghép ngang'
-            : `Thời lượng ${c.durationWeeks || 14} tuần học tập`;
+            ? 'Khóa đợt trước'
+            : `${c.durationWeeks || 14} tuần học tập`;
 
       const basePkg = {
         id: c.courseId,
@@ -258,7 +255,7 @@ export default function TuitionPaymentView({
         highlightColor: isClosedByQuote
           ? 'from-rose-600 to-rose-700'
           : dotNumber === 1 ? 'from-blue-600 to-indigo-600' : 'from-indigo-600 to-purple-600',
-        description: `${dateRangeText} • Trần sĩ số chuẩn tối đa ${c.maxClassSize || 20} học sinh/lớp.`,
+        description: `${dateRangeText} • Tối đa ${c.maxClassSize || 20} HS/lớp`,
         features: standardFeatures
       };
       return mergeCourseWithQuote(basePkg, quote);
@@ -708,105 +705,6 @@ export default function TuitionPaymentView({
           </p>
         </div>
 
-        {/* Target Score Setup Bar */}
-        <div className="w-full bg-gradient-to-r from-indigo-50/80 via-white to-blue-50/70 border border-indigo-200/80 rounded-2xl p-4 sm:p-5 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-              <Target className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-xs font-black uppercase tracking-wide text-indigo-900">
-                Điểm mục tiêu bạn muốn đạt trong kỳ thi ĐGNL
-              </div>
-              <p className="text-xs text-slate-600 mt-0.5 font-medium">
-                {formatTargetScoreGoalNote(goalScore)}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-1.5">
-              {TARGET_SCORE_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setGoalScore(preset)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
-                    Number(goalScore) === preset
-                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'
-                  }`}
-                >
-                  {preset}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl border border-indigo-200">
-              <input
-                type="number"
-                min={400}
-                max={1200}
-                step={10}
-                value={goalScore}
-                onChange={(e) => setGoalScore(e.target.value)}
-                onBlur={() => setGoalScore((prev) => clampTargetScore(prev, 850))}
-                className="w-16 text-sm font-black text-indigo-700 text-center outline-none"
-                aria-label="Mục tiêu điểm V-ACT"
-              />
-              <span className="text-[11px] font-bold text-slate-500">/ 1200</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Active Academic Term Schedule Strip */}
-        {activeTerms.length > 0 && (
-          <div className="w-full bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="text-xs font-bold text-slate-700">
-                Lịch các đợt học đang mở ({activeTerms.length} đợt)
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                Đang nhận đăng ký
-              </span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {activeTerms.map((t, idx) => {
-                const isOngoing = String(t.status || '').toUpperCase() === 'ONGOING';
-                const formatShortDate = (d) => {
-                  if (!d) return '';
-                  const parts = String(d).split('-');
-                  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : d;
-                };
-                return (
-                  <div
-                    key={t.termId || idx}
-                    className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50/80 border border-slate-200/80"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-slate-900 truncate">
-                        {t.name}
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                        {formatShortDate(t.startDate)} – {formatShortDate(t.endDate)}
-                      </div>
-                    </div>
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0 border ${
-                        isOngoing
-                          ? 'bg-blue-50 text-blue-700 border-blue-200'
-                          : 'bg-white text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      {isOngoing ? 'Đang học' : 'Sắp mở'}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
         {coursesLoading ? (
           <div className="py-12 text-center text-xs font-bold text-slate-500 animate-pulse">
             Đang tải danh sách đợt học và khóa học của cơ sở...
@@ -842,48 +740,48 @@ export default function TuitionPaymentView({
               <div 
                 key={pkg.id}
                 onClick={() => setSelectedPlan(pkg.id)}
-                className={`rounded-3xl p-6 sm:p-7 transition-all flex flex-col justify-between relative cursor-pointer ${
+                className={`rounded-2xl p-6 transition-all flex flex-col justify-between relative cursor-pointer ${
                   pkg.isEnrollmentClosed
-                    ? 'bg-slate-50/90 border-2 border-rose-200 shadow-xs'
+                    ? 'bg-slate-50/70 border border-rose-200'
                     : isSelected
-                      ? 'bg-white border-2 border-blue-600 shadow-xl shadow-blue-500/10'
-                      : pkg.isPopular 
-                        ? 'bg-white border-2 border-blue-500/70 shadow-lg shadow-blue-500/10' 
-                        : 'bg-white border border-slate-200/90 shadow-sm hover:border-slate-300'
+                      ? 'bg-white border-2 border-blue-600 shadow-md shadow-blue-500/10'
+                      : 'bg-white border border-slate-200 hover:border-slate-300'
                 }`}
               >
-                {/* Popular Badge */}
+                {/* Clean Single-Line Badge */}
                 {pkg.badge && (
-                  <div className={`absolute -top-3 left-1/2 -translate-x-1/2 px-3.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider text-white shadow-sm bg-gradient-to-r ${pkg.isEnrollmentClosed ? 'from-rose-600 to-rose-700' : pkg.highlightColor}`}>
-                    {pkg.isEnrollmentClosed ? `${pkg.badge} • Đã ngừng nhận đăng ký` : pkg.badge}
+                  <div className={`inline-flex w-fit px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap mb-3 ${
+                    pkg.isEnrollmentClosed
+                      ? 'bg-rose-100 text-rose-700'
+                      : 'bg-blue-50 text-blue-700'
+                  }`}>
+                    {pkg.isEnrollmentClosed ? 'Đã ngừng nhận đăng ký' : pkg.badge}
                   </div>
                 )}
 
                 <div className="space-y-4">
                   <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="text-lg font-extrabold text-slate-900">
-                        {pkg.name}
-                      </h3>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
+                    <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+                      {pkg.name}
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1">
                       {pkg.description}
                     </p>
                   </div>
 
-                  {/* Course Progress vs 30% Enrollment Gate */}
-                  <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between font-bold gap-2">
-                      <span className="text-slate-600">Tình trạng khóa học:</span>
-                      <span className={pkg.isEnrollmentClosed ? 'text-rose-700' : 'text-emerald-700'}>
+                  {/* Course Progress */}
+                  <div className="space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500 font-medium whitespace-nowrap">Tiến độ</span>
+                      <span className={`font-semibold whitespace-nowrap ${pkg.isEnrollmentClosed ? 'text-rose-700' : 'text-emerald-700'}`}>
                         {pkg.isEnrollmentClosed
-                          ? `Đã học ${pkg.courseProgressPct}% • Đã ngừng nhận đăng ký`
+                          ? `Đã học ${pkg.courseProgressPct}% • Đã đóng`
                           : pkg.courseProgressPct > 0
-                            ? `Đã học ${pkg.courseProgressPct}% • Còn nhận đăng ký`
-                            : 'Khóa mới (Chưa khai giảng)'}
+                            ? `Đã học ${pkg.courseProgressPct}% • Còn nhận`
+                            : 'Chưa khai giảng'}
                       </span>
                     </div>
-                    <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                    <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
                       <div
                         className={`h-full rounded-full ${pkg.isEnrollmentClosed ? 'bg-rose-500' : 'bg-emerald-500'}`}
                         style={{ width: `${Math.min(100, Math.round(pkg.courseProgressPct))}%` }}
@@ -891,38 +789,38 @@ export default function TuitionPaymentView({
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100 space-y-1">
+                  <div className="pt-3 border-t border-slate-100 space-y-1">
                     {hasDiscount && (
                       <div className="flex items-center gap-2 text-xs flex-wrap">
-                        <span className="line-through text-slate-400 font-semibold">{formattedOriginal}</span>
+                        <span className="line-through text-slate-400 font-medium">{formattedOriginal}</span>
                         {pkg.exemptSessions > 0 ? (
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[10px]">
-                            Giảm {pkg.exemptSessions} buổi bạn đã nắm vững
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold text-[11px]">
+                            Giảm {pkg.exemptSessions} buổi
                           </span>
                         ) : pkg.passedSessions > 0 ? (
-                          <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-extrabold text-[10px]">
-                            Tính theo {pkg.remainingSessions} buổi còn lại của khóa
+                          <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold text-[11px]">
+                            Còn {pkg.remainingSessions} buổi
                           </span>
                         ) : null}
                       </div>
                     )}
                     <div className="flex items-baseline gap-1.5 flex-wrap">
-                      <span className={`text-2xl sm:text-3xl font-black ${pkg.isEnrollmentClosed ? 'text-slate-400' : 'text-slate-900'}`}>
+                      <span className={`text-2xl sm:text-3xl font-bold tracking-tight ${pkg.isEnrollmentClosed ? 'text-slate-400' : 'text-slate-900'}`}>
                         {formattedPrice}
                       </span>
-                      <span className="text-xs text-slate-500 font-semibold">
-                        / {pkg.isEnrollmentClosed ? pkg.totalSessions : pkg.payableSessions} buổi ({pkg.durationWeeks} tuần)
+                      <span className="text-xs text-slate-500 font-medium">
+                        / {pkg.isEnrollmentClosed ? pkg.totalSessions : pkg.payableSessions} buổi
                       </span>
                     </div>
                   </div>
 
-                  {/* Dynamic Skill Quote Breakdown or Late-Enrollment Block */}
+                  {/* Minimal Breakdown or Closed Notice */}
                   {pkg.isEnrollmentClosed ? (
-                    <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 space-y-2">
-                      <div className="flex items-start gap-2 font-bold">
+                    <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200/80 text-xs text-rose-900 space-y-2.5">
+                      <div className="flex items-start gap-2 leading-relaxed">
                         <Lock className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                         <span>
-                          Khóa này đã học quá {pkg.maxEnrollmentProgressPct}% chương trình nên tạm đóng nhận học viên mới để bạn không bị hổng kiến thức.
+                          Khóa đã học quá {pkg.maxEnrollmentProgressPct}% nên tạm đóng nhận học viên mới.
                         </span>
                       </div>
                       {pkg.suggestedCourse && (
@@ -933,35 +831,43 @@ export default function TuitionPaymentView({
                             setSelectedPlan(pkg.suggestedCourse.courseId);
                             notifySuccess(`Đã chuyển sang "${pkg.suggestedCourse.name}".`);
                           }}
-                          className="w-full py-2 px-3 rounded-xl bg-white border border-rose-300 hover:bg-rose-100 text-rose-800 font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="w-full py-2 px-3 rounded-lg bg-white border border-rose-200 hover:bg-rose-50 text-rose-700 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                         >
-                          <span>Chuyển sang {pkg.suggestedCourse.name}</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
+                          <span className="truncate">Chuyển sang {pkg.suggestedCourse.name}</span>
+                          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                         </button>
                       )}
                     </div>
                   ) : (
-                    <div className="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-200/80 space-y-1.5 text-xs">
-                      <div className="font-extrabold text-blue-950 flex items-center justify-between">
-                        <span>Chi tiết học phí của bạn:</span>
-                        <span className="text-blue-700">{formatVnd(pkg.unitPrice)}/buổi</span>
+                    <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-2 text-xs">
+                      <div className="flex justify-between gap-2 text-slate-600">
+                        <span>Đơn giá</span>
+                        <span className="font-semibold text-slate-900 whitespace-nowrap">{formatVnd(pkg.unitPrice)}/buổi</span>
                       </div>
-                      <div className="flex justify-between text-slate-600">
-                        <span>Số buổi học còn lại:</span>
-                        <span className="font-bold text-slate-800">{pkg.remainingSessions} / {pkg.totalSessions} buổi</span>
+                      <div className="flex justify-between gap-2 text-slate-600">
+                        <span>Buổi còn lại</span>
+                        <span className="font-semibold text-slate-900 whitespace-nowrap">{pkg.remainingSessions} / {pkg.totalSessions} buổi</span>
                       </div>
-                      <div className={`flex justify-between ${pkg.exemptSessions > 0 ? 'text-emerald-700' : 'text-slate-500'}`}>
-                        <span>Giảm buổi bạn đã nắm vững (≥ 85%):</span>
-                        <span className="font-bold">
+                      <div className={`flex justify-between gap-2 ${pkg.exemptSessions > 0 ? 'text-emerald-700' : 'text-slate-500'}`}>
+                        <span>Đã vững (≥ 85%)</span>
+                        <span className="font-semibold whitespace-nowrap">
                           {pkg.exemptSessions > 0
                             ? `−${pkg.exemptSessions} buổi (−${formatVnd(pkg.exemptSessions * pkg.unitPrice)})`
                             : '0 buổi'}
                         </span>
                       </div>
                       {pkg.makeupSessions > 0 && (
-                        <div className="flex justify-between text-amber-700">
-                          <span>Buổi học bù phần còn yếu:</span>
-                          <span className="font-bold">+{pkg.makeupSessions} buổi (+{formatVnd(pkg.makeupSessions * pkg.unitPrice)})</span>
+                        <div className="flex justify-between gap-2 text-amber-700">
+                          <span>Học bù phần yếu</span>
+                          <span className="font-semibold whitespace-nowrap">+{pkg.makeupSessions} buổi (+{formatVnd(pkg.makeupSessions * pkg.unitPrice)})</span>
+                        </div>
+                      )}
+                      {pkg.placementPreview && (
+                        <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-2">
+                          <span className="text-slate-500 shrink-0">Lớp dự kiến</span>
+                          <span className="font-semibold text-blue-700 truncate">
+                            {pkg.placementPreview.candidateClassName || `${pkg.placementPreview.dominantWeakDomainName} (${pkg.placementPreview.recommendedTier === 'FOUNDATION' ? 'Cơ bản' : pkg.placementPreview.recommendedTier === 'ACCELERATED' ? 'Tăng tốc' : 'Nâng cao'})`}
+                          </span>
                         </div>
                       )}
                       {pkg.exemptSkills.length > 0 && (
@@ -972,14 +878,14 @@ export default function TuitionPaymentView({
                               e.stopPropagation();
                               setExpandedQuoteCourseId(isExpandedSkills ? '' : pkg.id);
                             }}
-                            className="text-[11px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                            className="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer"
                           >
-                            {isExpandedSkills ? 'Ẩn danh sách phần đã vững' : `Xem ${pkg.exemptSkills.length} phần kiến thức bạn được miễn học lại`}
+                            {isExpandedSkills ? 'Ẩn danh sách phần đã vững' : `Xem ${pkg.exemptSkills.length} kỹ năng được miễn học lại`}
                           </button>
                           {isExpandedSkills && (
                             <div className="mt-2 flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
                               {pkg.exemptSkills.map((sk) => (
-                                <span key={sk.skillId} className="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                                <span key={sk.skillId} className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/70 text-[10px] font-medium">
                                   {sk.skillName} ({Math.round(sk.masteryScore * 100)}%)
                                 </span>
                               ))}
@@ -987,32 +893,11 @@ export default function TuitionPaymentView({
                           )}
                         </div>
                       )}
-                      {pkg.placementPreview && (
-                        <div className="pt-1.5 mt-1 border-t border-blue-200/70 flex items-center justify-between gap-2 text-[11px]">
-                          <span className="text-slate-600">Lớp phù hợp với bạn:</span>
-                          <span className="font-bold text-indigo-800 text-right">
-                            {pkg.placementPreview.candidateClassName || `${pkg.placementPreview.dominantWeakDomainName} • ${pkg.placementPreview.recommendedTierLabel}`}
-                          </span>
-                        </div>
-                      )}
                     </div>
                   )}
-
-                  {/* Features list */}
-                  <div className="space-y-2 pt-1">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                      Quyền lợi học tập:
-                    </div>
-                    {pkg.features.map((feat, idx) => (
-                      <div key={idx} className="flex items-start gap-2 text-xs text-slate-700">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                        <span>{feat}</span>
-                      </div>
-                    ))}
-                  </div>
                 </div>
 
-                <div className="pt-6">
+                <div className="pt-5">
                   <button
                     type="button"
                     disabled={isLoading || pkg.isEnrollmentClosed}
@@ -1020,22 +905,20 @@ export default function TuitionPaymentView({
                       e.stopPropagation();
                       handleCreatePayment(pkg);
                     }}
-                    className={`w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-extrabold transition-all flex items-center justify-center gap-2 ${
+                    className={`w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 ${
                       pkg.isEnrollmentClosed
-                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                        : pkg.isPopular 
-                          ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-500/25 cursor-pointer' 
-                          : 'bg-slate-900 hover:bg-slate-800 text-white shadow-md cursor-pointer'
+                        ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                        : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs cursor-pointer'
                     }`}
                   >
                     {pkg.isEnrollmentClosed ? (
                       <>
                         <Lock className="w-4 h-4" />
-                        <span>Khóa Này Đã Ngừng Nhận Đăng Ký</span>
+                        <span>Đã ngừng nhận đăng ký</span>
                       </>
                     ) : (
                       <>
-                        <span>Xác Nhận Mục Tiêu {clampTargetScore(goalScore)} Điểm &amp; Thanh Toán</span>
+                        <span>Chọn mục tiêu {clampTargetScore(goalScore)} &amp; Thanh toán</span>
                         <ArrowRight className="w-4 h-4" />
                       </>
                     )}

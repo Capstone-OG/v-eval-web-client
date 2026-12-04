@@ -15,9 +15,9 @@
   - Cân chỉnh màn hình chốt chặn **tone trắng sạch sẽ** (`max-w-[960px]`, bố cục 2 cột trên nền `bg-slate-50/70`): cột trái giữ đúng thông tin cốt lõi (`30 câu trắc nghiệm`, `45 phút làm bài`, 3 ý chính và nút **Bắt đầu làm bài kiểm tra**), cột phải ghép tranh minh họa nền trắng (`login_exam_illustration.png`) cân đối trên màn hình rộng.
   - Chuyển đổi khung tiêu đề **Đánh giá năng lực đầu vào** và phần hiển thị trạng thái tải/lỗi/chưa làm bài trong `DiagnosticAssessmentPage.jsx` sang thẻ trắng sạch gọn (`bg-white border-slate-200`), bỏ nền tối xanh đậm cũ và nút emoji.
   - Bổ sung `getDiagnosticGateState` (`'checking' | 'blocked' | 'allow'`) giúp hiển thị màn chờ kiểm tra trạng thái gọn nhẹ trước khi chốt chặn, không làm nháy dashboard khi vừa đăng nhập.
-- **Hiển Thị Khóa Đã Quá Hạn (`> 30%`) & Xử Lý Thứ Tự Khóa ([`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx))**:
-  - Sắp xếp danh sách khóa học để các khóa còn nhận đăng ký (`<= 30%`) hiển thị trước (`Đợt 1`, `Đợt 2`), khóa quá hạn ghép ngang (`80%`) hiển thị bên cạnh với nhãn `Khóa trước • Đã ngừng nhận đăng ký`, khóa nút thanh toán và ưu tiên chọn mặc định khóa còn mở.
-- **Kiểm Thử**: Thêm [`tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js) & test mới trong [`studentActivation.test.js`](../tests/studentActivation.test.js); toàn bộ `node --test tests/*.test.js` đạt **164/164 Passed** (`0` lỗi); `npx oxlint` đạt **0 errors**; `npm run build` hoàn tất trong **1.94s**.
+- **Hiển Thị Khóa Đã Quá Hạn (`> 30%`) & Gọn Giao Diện Học Phí ([`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx))**:
+  - Giữ nguyên toàn bộ banner, thẻ trạng thái kích hoạt và lưới `Quyền lợi trong đợt học`; xóa bỏ 2 thanh thừa (`Điểm mục tiêu bạn muốn đạt trong kỳ thi ĐGNL` và `Lịch các đợt học đang mở`), đồng thời tối giản nội dung bên trong 3 thẻ Đợt 1 / Đợt 2 / Khóa quá hạn `80%` (sắp xếp khóa còn mở `<= 30%` lên trước, bỏ danh sách 5 quyền lợi lặp lại trong thẻ, rút gọn thanh tiến độ + bảng chi tiết học phí và dùng `whitespace-nowrap` cho nhãn/tiền để không bị rớt dòng).
+- **Kiểm Thử**: Thêm [`tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js) & test mới trong [`studentActivation.test.js`](../tests/studentActivation.test.js); toàn bộ `node --test tests/*.test.js` đạt **164/164 Passed** (`0` lỗi); `npx oxlint` đạt **0 errors** (`15` warnings trên `TuitionPaymentView.jsx`); `npm run build` hoàn tất trong **1.73s**.
 
 ---
 
