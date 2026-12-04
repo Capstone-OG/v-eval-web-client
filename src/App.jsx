@@ -70,6 +70,8 @@ import StudentBookmarkDrawer from './components/common/StudentBookmarkDrawer';
 import TuitionPaymentView from './components/payment/TuitionPaymentView';
 import useStudentActivation from './hooks/useStudentActivation';
 import StudentActivationGuide, { ActivationChecklist } from './components/activation/StudentActivationGuide';
+import DiagnosticRequiredGateModal from './components/activation/DiagnosticRequiredGateModal';
+import { shouldRequireDiagnosticGate } from './utils/studentActivation';
 import {
   AdaptiveQuizModal,
   RadarChartModal,
@@ -1179,6 +1181,16 @@ export default function App() {
     totalUsersCount
   };
 
+  const isDiagnosticGateRequired = shouldRequireDiagnosticGate({
+    role,
+    appView,
+    activationStep: activation.step,
+    activationRoadmapActive: activation.roadmapActive,
+    latestDiagnosticResult,
+    studentDashboard
+  });
+  const showDiagnosticGateModal = isDiagnosticGateRequired && activeTab !== 'diagnostic';
+
   return (
       <div className="h-screen w-full bg-[#FDFBF7] text-slate-900 flex flex-col font-sans selection:bg-[#FACC15] selection:text-slate-950 relative overflow-hidden">
         {/* Ambient Home-Style Background Glows */}
@@ -1239,7 +1251,17 @@ export default function App() {
             </div>
 
             {/* Interactive Modals */}
-            <StudentActivationGuide open={showActivationGuide && role === 'student'} onClose={() => setShowActivationGuide(false)} activation={activation} onAction={continueActivation} />
+            <DiagnosticRequiredGateModal
+              open={showDiagnosticGateModal}
+              studentName={currentUser?.fullName}
+              onStartDiagnostic={() => {
+                setShowActivationGuide(false);
+                setActiveModal(null);
+                setActiveTab('diagnostic');
+              }}
+              onLogout={handleLogout}
+            />
+            <StudentActivationGuide open={showActivationGuide && !showDiagnosticGateModal && role === 'student'} onClose={() => setShowActivationGuide(false)} activation={activation} onAction={continueActivation} />
             <AdaptiveQuizModal
               isOpen={activeModal === 'adaptive'}
               onClose={() => setActiveModal(null)}

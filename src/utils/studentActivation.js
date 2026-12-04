@@ -11,3 +11,21 @@ export function getStudentActivation({ diagnosticComplete, user = {}, profile = 
   return { missing, diagnosticComplete, paid: paid === true,
     step: !diagnosticComplete ? 'diagnostic' : missing.length ? 'profile' : paid === true ? 'ready' : 'payment' };
 }
+
+/**
+ * Xác định học viên mới chưa làm bài chẩn đoán năng lực 30 câu có cần bật chốt chặn bắt buộc hay không.
+ */
+export function shouldRequireDiagnosticGate({
+  role,
+  appView,
+  activationStep,
+  activationRoadmapActive = false,
+  latestDiagnosticResult = null,
+  studentDashboard = null
+} = {}) {
+  if (role !== 'student' || appView !== 'dashboard') return false;
+  if (latestDiagnosticResult) return false;
+  if (activationRoadmapActive) return false;
+  if (Number(studentDashboard?.roadmapProgress?.totalMilestones ?? 0) > 0) return false;
+  return activationStep === 'diagnostic';
+}

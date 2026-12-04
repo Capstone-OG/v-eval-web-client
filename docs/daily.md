@@ -11,7 +11,10 @@
 - **Chuẩn Hóa Ngôn Ngữ Thân Thiện Người Dùng & Sửa Nhãn Miễn `0` Buổi ([`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx), [`PromotionRecommendationsPanel.jsx`](../src/components/classes/PromotionRecommendationsPanel.jsx), [`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx))**:
   - Viết lại toàn bộ nhãn kỹ thuật hướng về học sinh/phụ huynh (`Lớp phù hợp với bạn`, `Tình trạng khóa học`, `Chi tiết học phí của bạn`, `Giảm buổi bạn đã nắm vững`, `Buổi học bù phần còn yếu`, `Xác Nhận Mục Tiêu ... Điểm & Thanh Toán`, `Học Viên Đủ Điều Kiện Lên Lớp Nâng Cao`, tab `Gợi Ý Lên Lớp Nâng Cao`).
   - Sửa điều kiện hiển thị pill xanh ở đầu thẻ học phí để chỉ hiện khi `exemptSessions > 0` (`Giảm X buổi bạn đã nắm vững`), tránh hiển thị `Miễn 0 buổi vững >= 85%` khi số buổi giảm bằng `0`.
-- **Kiểm Thử**: Thêm [`tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js); toàn bộ `node --test tests/*.test.js` đạt **162/162 Passed** (`0` lỗi); `npx oxlint` trên 3 file chỉnh sửa đạt **0 errors**; `npm run build` hoàn tất trong **1.62s**.
+- **Chốt Chặn Bắt Buộc Thi Đầu Vào 30 Câu Cho Học Viên Mới ([`DiagnosticRequiredGateModal.jsx`](../src/components/activation/DiagnosticRequiredGateModal.jsx), [`studentActivation.js`](../src/utils/studentActivation.js), [`App.jsx`](../src/App.jsx))**:
+  - Bổ sung hàm thuần `shouldRequireDiagnosticGate` kiểm tra an toàn (`role === 'student'`, `appView === 'dashboard'`, `activation.step === 'diagnostic'`, chưa có `latestDiagnosticResult` và chưa có lộ trình kích hoạt).
+  - Hiển thị `<dialog>.showModal()` chặn màn hình (không cho tắt bằng nút `X` hoặc phím `Escape`) yêu cầu học viên mới hoàn thành bài đánh giá đầu vào `30` câu trước khi vào các trang chức năng khác, kèm nút chuyển ngay vào trang thi đầu vào hoặc đăng xuất tài khoản.
+- **Kiểm Thử**: Thêm [`tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js) & test mới trong [`studentActivation.test.js`](../tests/studentActivation.test.js); toàn bộ `node --test tests/*.test.js` đạt **163/163 Passed** (`0` lỗi); `npx oxlint` đạt **0 errors**; `npm run build` hoàn tất trong **1.57s**.
 
 ---
 

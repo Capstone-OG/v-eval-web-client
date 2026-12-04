@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getStudentActivation } from '../src/utils/studentActivation.js';
+import { getStudentActivation, shouldRequireDiagnosticGate } from '../src/utils/studentActivation.js';
 
 const complete = {
   diagnosticComplete: true,
@@ -49,4 +49,62 @@ test('invalid target or daily hours needs profile correction', () => {
   for (const profile of [{ ...complete.profile, targetScore: 1300 }, { ...complete.profile, studyHoursDay: 0 }]) {
     assert.equal(getStudentActivation({ ...complete, profile }).step, 'profile');
   }
+});
+
+test('shouldRequireDiagnosticGate blocks new student without completed diagnostic on dashboard', () => {
+  assert.equal(
+    shouldRequireDiagnosticGate({ role: 'student', appView: 'dashboard', activationStep: 'diagnostic' }),
+    true
+  );
+  assert.equal(
+    shouldRequireDiagnosticGate({ role: 'student', appView: 'dashboard', activationStep: 'loading' }),
+    false
+  );
+  assert.equal(
+    shouldRequireDiagnosticGate({ role: 'student', appView: 'dashboard', activationStep: 'error' }),
+    false
+  );
+  assert.equal(
+    shouldRequireDiagnosticGate({ role: 'student', appView: 'dashboard', activationStep: 'profile' }),
+    false
+  );
+  assert.equal(
+    shouldRequireDiagnosticGate({ role: 'student', appView: 'dashboard', activationStep: 'payment' }),
+    false
+  );
+  assert.equal(
+    shouldRequireDiagnosticGate({
+      role: 'student',
+      appView: 'dashboard',
+      activationStep: 'diagnostic',
+      latestDiagnosticResult: { submissionId: 'sub-1' }
+    }),
+    false
+  );
+  assert.equal(
+    shouldRequireDiagnosticGate({
+      role: 'student',
+      appView: 'dashboard',
+      activationStep: 'diagnostic',
+      activationRoadmapActive: true
+    }),
+    false
+  );
+  assert.equal(
+    shouldRequireDiagnosticGate({
+      role: 'student',
+      appView: 'dashboard',
+      activationStep: 'diagnostic',
+      studentDashboard: { roadmapProgress: { totalMilestones: 5 } }
+    }),
+    false
+  );
+  assert.equal(
+    shouldRequireDiagnosticGate({ role: 'teacher', appView: 'dashboard', activationStep: 'diagnostic' }),
+    false
+  );
+  assert.equal(
+    shouldRequireDiagnosticGate({ role: 'student', appView: 'landing', activationStep: 'diagnostic' }),
+    false
+  );
 });
