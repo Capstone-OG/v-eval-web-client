@@ -186,12 +186,22 @@ export default function TuitionPaymentView({
         if (q?.courseId) nextQuoteMap.set(String(q.courseId), q);
       });
 
+      const isClosedCourse = (c) => {
+        const q = nextQuoteMap.get(String(c?.courseId));
+        return Boolean(q?.isEnrollmentClosed) ||
+          (c?.progressOverridePct != null && Number(c.progressOverridePct) > Number(c?.maxEnrollmentProgressPct || 30));
+      };
+      coursesArr = [...coursesArr].sort((a, b) => Number(isClosedCourse(a)) - Number(isClosedCourse(b)));
+
       setActiveTerms(termsArr);
       setDbCourses(coursesArr);
       setCourseQuotesMap(nextQuoteMap);
       if (coursesArr.length > 0) {
+        const defaultCourse =
+          coursesArr.find((c) => !nextQuoteMap.get(String(c.courseId))?.isEnrollmentClosed) ||
+          coursesArr[0];
         setSelectedPlan((prev) =>
-          coursesArr.some((c) => c.courseId === prev) ? prev : coursesArr[0].courseId
+          coursesArr.some((c) => c.courseId === prev) ? prev : defaultCourse.courseId
         );
       }
     } finally {
@@ -214,15 +224,19 @@ export default function TuitionPaymentView({
     ];
 
     return dbCourses.map((c, idx) => {
-      const matchedTerm =
-        activeTerms.find((t) => Number(t.termOrder) === idx + 1) ||
-        activeTerms[idx] ||
-        null;
+      const quote = courseQuotesMap.get(String(c.courseId));
+      const isClosedByQuote = Boolean(quote?.isEnrollmentClosed) ||
+        (c.progressOverridePct != null && Number(c.progressOverridePct) > Number(c.maxEnrollmentProgressPct || 30));
+      const matchedTerm = isClosedByQuote
+        ? null
+        : (activeTerms.find((t) => Number(t.termOrder) === idx + 1) || activeTerms[idx] || null);
       const dotNumber = matchedTerm?.termOrder || idx + 1;
       const dateRangeText =
         matchedTerm?.startDate && matchedTerm?.endDate
           ? `Thời gian: ${matchedTerm.startDate} → ${matchedTerm.endDate}`
-          : `Thời lượng ${c.durationWeeks || 14} tuần học tập`;
+          : isClosedByQuote
+            ? 'Khóa khai giảng đợt trước • Đã qua hạn ghép ngang'
+            : `Thời lượng ${c.durationWeeks || 14} tuần học tập`;
 
       const basePkg = {
         id: c.courseId,
@@ -239,13 +253,15 @@ export default function TuitionPaymentView({
         maxEnrollmentProgressPct: c.maxEnrollmentProgressPct || 30,
         progressOverridePct: c.progressOverridePct ?? null,
         totalClassesCount: c.totalClassesCount || 0,
-        badge: `Đợt ${dotNumber}`,
-        isPopular: dotNumber === 1,
-        highlightColor: dotNumber === 1 ? 'from-blue-600 to-indigo-600' : 'from-indigo-600 to-purple-600',
+        badge: isClosedByQuote ? 'Khóa trước' : `Đợt ${dotNumber}`,
+        isPopular: !isClosedByQuote && dotNumber === 1,
+        highlightColor: isClosedByQuote
+          ? 'from-rose-600 to-rose-700'
+          : dotNumber === 1 ? 'from-blue-600 to-indigo-600' : 'from-indigo-600 to-purple-600',
         description: `${dateRangeText} • Trần sĩ số chuẩn tối đa ${c.maxClassSize || 20} học sinh/lớp.`,
         features: standardFeatures
       };
-      return mergeCourseWithQuote(basePkg, courseQuotesMap.get(String(c.courseId)));
+      return mergeCourseWithQuote(basePkg, quote);
     });
   }, [dbCourses, activeTerms, courseQuotesMap]);
 

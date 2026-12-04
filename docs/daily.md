@@ -15,7 +15,9 @@
   - Cân chỉnh màn hình chốt chặn **tone trắng sạch sẽ** (`max-w-[960px]`, bố cục 2 cột trên nền `bg-slate-50/70`): cột trái giữ đúng thông tin cốt lõi (`30 câu trắc nghiệm`, `45 phút làm bài`, 3 ý chính và nút **Bắt đầu làm bài kiểm tra**), cột phải ghép tranh minh họa nền trắng (`login_exam_illustration.png`) cân đối trên màn hình rộng.
   - Chuyển đổi khung tiêu đề **Đánh giá năng lực đầu vào** và phần hiển thị trạng thái tải/lỗi/chưa làm bài trong `DiagnosticAssessmentPage.jsx` sang thẻ trắng sạch gọn (`bg-white border-slate-200`), bỏ nền tối xanh đậm cũ và nút emoji.
   - Bổ sung `getDiagnosticGateState` (`'checking' | 'blocked' | 'allow'`) giúp hiển thị màn chờ kiểm tra trạng thái gọn nhẹ trước khi chốt chặn, không làm nháy dashboard khi vừa đăng nhập.
-- **Kiểm Thử**: Thêm [`tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js) & test mới trong [`studentActivation.test.js`](../tests/studentActivation.test.js); toàn bộ `node --test tests/*.test.js` đạt **164/164 Passed** (`0` lỗi); `npx oxlint` đạt **0 errors**; `npm run build` hoàn tất trong **3.59s**.
+- **Hiển Thị Khóa Đã Quá Hạn (`> 30%`) & Xử Lý Thứ Tự Khóa ([`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx))**:
+  - Sắp xếp danh sách khóa học để các khóa còn nhận đăng ký (`<= 30%`) hiển thị trước (`Đợt 1`, `Đợt 2`), khóa quá hạn ghép ngang (`80%`) hiển thị bên cạnh với nhãn `Khóa trước • Đã ngừng nhận đăng ký`, khóa nút thanh toán và ưu tiên chọn mặc định khóa còn mở.
+- **Kiểm Thử**: Thêm [`tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js) & test mới trong [`studentActivation.test.js`](../tests/studentActivation.test.js); toàn bộ `node --test tests/*.test.js` đạt **164/164 Passed** (`0` lỗi); `npx oxlint` đạt **0 errors**; `npm run build` hoàn tất trong **1.94s**.
 
 ---
 
