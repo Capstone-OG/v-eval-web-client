@@ -1,5 +1,14 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [05/12/2026] - Hiển Thị Phương Án Đã Chọn / Bỏ Trống & Fallback Lời Giải Trong Sổ Tay Lỗi Sai (SM-2)
+
+- **Sổ Tay Lỗi Sai SM-2 ([`MistakeNotebookSM2View.jsx`](../src/components/dashboard/MistakeNotebookSM2View.jsx))**:
+  - Bổ sung nhãn trạng thái rõ ràng cạnh mục `Các phương án trả lời`: `Bạn đã chọn: X` (highlight đỏ đáp án học sinh chọn sai kèm nhãn `Bạn đã chọn`) hoặc `Bạn chưa chọn đáp án (bỏ trống)` (nhãn vàng) khi học sinh chưa khoanh đáp án.
+  - Bổ sung thông báo fallback + nút `Hỏi Gia sư AI giải thích →` kết nối `onOpenAiTutorWithContext` khi câu hỏi chưa có `explanation`.
+- **Kiểm Thử**: `npm run build` hoàn tất trong **3.19s** (`0` lỗi).
+
+---
+
 ## [05/12/2026] - Thiết Kế Lại Trang Luyện Tập Quiz Full-Width, Phòng Làm Đề Có Sẵn, Bộ Lọc Kho Đề & Sửa Lỗi Ảnh Studio
 
 - **Trang Luyện Tập Quiz & Kho Đề Có Sẵn ([`AdaptiveQuizModal.jsx`](../src/components/modals/AdaptiveQuizModal.jsx))**:

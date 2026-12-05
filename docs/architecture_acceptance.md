@@ -4226,3 +4226,11 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
   - Added a two-tab switcher (`Luyện ngẫu nhiên` / `Đề luyện có sẵn`) in the Quiz setup view so students can practice published exams from `GET /api/content/exams` directly alongside random ZPD quiz generation.
   - Upgraded the quiz question card to render reading passages, cropped `passageImageUrl` assets, charts, and Markdown tables via `ExamRichContent`.
 - **Verification**: `npm run build` succeeded in `1.72s` with `0` errors.
+
+---
+
+## [05/12/2026] - Mistake Notebook Selected vs. Unanswered Display & Explanation Fallback (`MistakeNotebookSM2View.jsx`)
+
+- **Selected Option & Unanswered Indicator**: Added explicit header badges beside `Các phương án trả lời` showing either `Bạn đã chọn: X` (rose highlight + `Bạn đã chọn` badge on the chosen option) or `Bạn chưa chọn đáp án (bỏ trống)` (amber) when `WrongOption` is empty.
+- **Explanation Fallback**: Added a graceful fallback panel with a 1-click `Hỏi Gia sư AI giải thích →` CTA wired to `onOpenAiTutorWithContext` whenever a question lacks a stored explanation.
+- **Verification**: `npm run build` succeeded in `3.19s` with `0` errors.
