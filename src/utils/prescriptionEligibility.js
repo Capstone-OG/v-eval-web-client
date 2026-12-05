@@ -6,11 +6,16 @@ export function hasValidForecastScores(raw) {
 }
 
 export function canShowPrescription(roadmap, forecast, studentId) {
-  if (!roadmap?.roadmapId || forecast?._source !== 'backend' || forecast?._hasValidScores !== true) return false;
-  if (studentId && [roadmap.studentId, forecast.studentId].some(id => !id || String(id).toLowerCase() !== String(studentId).toLowerCase())) return false;
-  const total = roadmap.totalMilestones;
-  const completed = roadmap.completedMilestones;
-  if (!Number.isInteger(total) || total <= 0 || !Number.isInteger(completed) || completed !== total) return false;
-  // Percentages may be rounded. Counters from the roadmap API are authoritative.
-  return hasValidForecastScores(forecast) && Number(forecast.forecast.predictedScore) < Number(forecast.balanceSheet.targetScore);
+  if (forecast?._source !== 'backend' || forecast?._hasValidScores !== true) return false;
+  if (studentId && (!forecast.studentId || String(forecast.studentId).toLowerCase() !== String(studentId).toLowerCase())) {
+    return false;
+  }
+  if (roadmap?.studentId && studentId && String(roadmap.studentId).toLowerCase() !== String(studentId).toLowerCase()) {
+    return false;
+  }
+  return (
+    hasValidForecastScores(forecast) &&
+    Number(forecast.forecast.predictedScore) > 0 &&
+    Number(forecast.forecast.predictedScore) < Number(forecast.balanceSheet.targetScore)
+  );
 }

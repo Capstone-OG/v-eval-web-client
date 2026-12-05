@@ -106,17 +106,16 @@ export default function ParentEarlyWarningsAndTeacherView({
   const handleConfirmCounseling = async () => {
     if (!counselingModalAlert) return;
     try {
-      await practiceService.scheduleCounseling(counselingModalAlert.alertId, {
+      await practiceService.confirmAlertCounseling(counselingModalAlert.alertId, {
         studentId: activeChildId,
         parentNotes: counselingNotes || 'Phụ huynh đã xác nhận tham gia buổi họp tư vấn 3 bên.'
       });
       toast.success('Đã xác nhận lịch họp 3 bên thành công!');
       setCounselingModalAlert(null);
       setCounselingNotes('');
-      fetchAlerts(true);
+      await fetchAlerts(true);
     } catch (err) {
-      toast.success('Đã gửi phản hồi đăng ký họp 3 bên tới Giảng viên.');
-      setCounselingModalAlert(null);
+      toast.error(err?.response?.data?.error?.message || err?.message || 'Không thể xác nhận lịch họp 3 bên lúc này.');
     }
   };
 
@@ -280,7 +279,7 @@ export default function ParentEarlyWarningsAndTeacherView({
                               )}
                             </div>
                             <h3 className="text-sm font-extrabold text-slate-900 mt-1">
-                              {alert.title}
+                              {alert.title || (isRed ? 'Cảnh báo học tập Cấp 3 (Cần họp 3 bên)' : 'Cảnh báo nhắc nhở học tập')}
                             </h3>
                           </div>
                         </div>
@@ -289,6 +288,50 @@ export default function ParentEarlyWarningsAndTeacherView({
                       <p className="text-xs text-slate-700 leading-relaxed pl-9">
                         {alert.message || alert.description}
                       </p>
+
+                      {(alert.escalationNotes || alert.resolutionNotes) && (
+                        <div className="ml-9 p-2.5 rounded-xl bg-white/80 border border-slate-200 text-[11px] text-slate-700 space-y-1">
+                          {alert.escalationNotes && (
+                            <div>
+                              <strong className="text-purple-700">Ghi chú Giảng viên:</strong> {alert.escalationNotes}
+                            </div>
+                          )}
+                          {alert.resolutionNotes && (
+                            <div>
+                              <strong className="text-indigo-700">Thông tin từ Trung tâm:</strong> {alert.resolutionNotes}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {alert.counselingDate && (
+                        <div className="ml-9 p-3 rounded-xl bg-indigo-50/90 border border-indigo-200 text-xs text-indigo-950 space-y-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2 font-extrabold text-indigo-900">
+                            <span>
+                              Lịch Họp 3 Bên ({alert.counselingFormat === 'ONLINE' ? 'Trực tuyến' : 'Trực tiếp'}):{' '}
+                              {new Date(alert.counselingDate).toLocaleString('vi-VN')}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                                alert.counselingStatus === 'PARENT_CONFIRMED'
+                                  ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                  : 'bg-amber-100 text-amber-800 border-amber-200'
+                              }`}
+                            >
+                              {alert.counselingStatus === 'PARENT_CONFIRMED' ? 'Đã xác nhận tham dự' : 'Chờ phụ huynh xác nhận'}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-indigo-800">
+                            Địa điểm: <strong>{alert.counselingLocation || 'Cơ sở chính'}</strong>
+                            {alert.proposedTargetScore ? ` · Mục tiêu đề xuất: ${alert.proposedTargetScore} điểm` : ''}
+                          </div>
+                          {alert.parentNotes && (
+                            <div className="text-[11px] text-emerald-800 pt-0.5">
+                              <strong>Ghi chú gia đình:</strong> {alert.parentNotes}
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60 pl-9">
                         <div className="text-[11px] text-slate-400">
@@ -301,7 +344,7 @@ export default function ParentEarlyWarningsAndTeacherView({
                             onClick={() => {
                               setSelectedAlertForMessage(alert);
                               setTeacherMessage(
-                                `Kính gửi Thầy/Cô ${teacherName}, tôi muốn trao đổi thêm về vấn đề: "${alert.title}" của cháu ${childName}.`
+                                `Kính gửi Thầy/Cô ${teacherName}, tôi muốn trao đổi thêm về vấn đề: "${alert.title || alert.message}" của cháu ${childName}.`
                               );
                             }}
                             className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-[11px] font-extrabold text-slate-700 hover:bg-slate-100 flex items-center gap-1 cursor-pointer"
@@ -310,7 +353,7 @@ export default function ParentEarlyWarningsAndTeacherView({
                             <span>Nhắn Thầy/Cô</span>
                           </button>
 
-                          {isRed && (
+                          {alert.counselingDate && alert.counselingStatus !== 'PARENT_CONFIRMED' && (
                             <button
                               type="button"
                               onClick={() => setCounselingModalAlert(alert)}
@@ -482,9 +525,20 @@ export default function ParentEarlyWarningsAndTeacherView({
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-950 space-y-1">
-              <strong>Vấn đề can thiệp sư phạm:</strong>
-              <p>{counselingModalAlert.title}</p>
+            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-950 space-y-1.5">
+              <strong>Thông tin buổi họp 3 bên:</strong>
+              <p>{counselingModalAlert.title || counselingModalAlert.message}</p>
+              {counselingModalAlert.counselingDate && (
+                <div className="pt-1 border-t border-rose-200/70 text-[11px] space-y-0.5 text-rose-900">
+                  <div>
+                    Thời gian: <strong>{new Date(counselingModalAlert.counselingDate).toLocaleString('vi-VN')}</strong> (
+                    {counselingModalAlert.counselingFormat === 'ONLINE' ? 'Trực tuyến' : 'Trực tiếp'})
+                  </div>
+                  <div>
+                    Địa điểm: <strong>{counselingModalAlert.counselingLocation || 'Cơ sở chính'}</strong>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div>

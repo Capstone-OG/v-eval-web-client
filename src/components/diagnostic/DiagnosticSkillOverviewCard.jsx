@@ -11,6 +11,7 @@ import {
   Typography,
 } from '@mui/material';
 import { CheckCircle2, ChevronDown, Compass, Target } from 'lucide-react';
+import { resolveSkillDisplayMetrics } from '../../utils/diagnosticDisplay';
 
 const GUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -50,21 +51,54 @@ function deduplicateSkills(list) {
     const rawName = (sp.skill_name || sp.skillName || '').trim();
     const key = rawName.toLowerCase();
     const val = Number(sp.p_l0 ?? sp.pL0 ?? 0.5);
+    const totalQ = Number(sp.total_questions ?? sp.totalQuestions ?? 0);
+    const correctQ = Number(sp.correct_count ?? sp.correctCount ?? 0);
+    const acc = sp.accuracy_pct ?? sp.accuracyPercentage;
+    const parsedAcc = acc == null ? null : Number(acc);
+
     if (!map.has(key)) {
-      map.set(key, { item: sp, sum: val, count: 1 });
+      map.set(key, {
+        item: sp,
+        sum: val,
+        count: 1,
+        totalQ,
+        correctQ,
+        accSum: Number.isFinite(parsedAcc) ? parsedAcc : 0,
+        accCount: Number.isFinite(parsedAcc) ? 1 : 0
+      });
     } else {
       const entry = map.get(key);
       entry.sum += val;
       entry.count += 1;
+      entry.totalQ += totalQ;
+      entry.correctQ += correctQ;
+      if (Number.isFinite(parsedAcc)) {
+        entry.accSum += parsedAcc;
+        entry.accCount += 1;
+      }
     }
   }
-  return Array.from(map.values()).map(({ item, sum, count }) =>
-    count === 1 ? item : { ...item, p_l0: sum / count, pL0: sum / count }
-  );
+  return Array.from(map.values()).map(({ item, sum, count, totalQ, correctQ, accSum, accCount }) => {
+    if (count === 1) return item;
+    const avgPL0 = sum / count;
+    const resolvedAcc = totalQ > 0
+      ? Math.round((correctQ / totalQ) * 10000) / 100
+      : (accCount > 0 ? Math.round((accSum / accCount) * 100) / 100 : undefined);
+    return {
+      ...item,
+      p_l0: avgPL0,
+      pL0: avgPL0,
+      total_questions: totalQ,
+      totalQuestions: totalQ,
+      correct_count: correctQ,
+      correctCount: correctQ,
+      ...(resolvedAcc !== undefined ? { accuracy_pct: resolvedAcc, accuracyPercentage: resolvedAcc } : {})
+    };
+  });
 }
 
 function SkillCard({ sp }) {
-  const pct = Math.round(Number(sp.p_l0 ?? sp.pL0 ?? 0.5) * 100);
+  const { pct, hasCounts, totalQuestions, correctCount, isMeasured } = resolveSkillDisplayMetrics(sp);
   const level = getMasteryLevel(pct);
   const skillName = sp.skill_name || sp.skillName || 'Dạng bài trọng tâm';
   const domainName = resolveDomainLabel(sp);
@@ -140,7 +174,7 @@ function SkillCard({ sp }) {
           }}
         >
           <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
-            Mức độ nắm vững
+            {hasCounts ? `${correctCount}/${totalQuestions} câu đúng` : isMeasured ? 'Độ chính xác bài thi' : 'Ước lượng năng lực'}
           </Typography>
           <Typography variant="caption" sx={{ fontWeight: 800, color: `${level.color}.dark`, flexShrink: 0 }}>
             {pct}%
@@ -148,7 +182,7 @@ function SkillCard({ sp }) {
         </Box>
         <LinearProgress
           variant="determinate"
-          value={Math.min(100, Math.max(5, pct))}
+          value={Math.min(100, Math.max(0, pct))}
           color={level.color}
           sx={{ height: 6, borderRadius: 3, bgcolor: 'rgba(148,163,184,0.2)' }}
         />

@@ -14,7 +14,7 @@ export function clampTargetScore(raw, fallback = DEFAULT_TARGET_SCORE) {
   return Math.min(MAX_TARGET_SCORE, Math.max(MIN_TARGET_SCORE, Math.round(num)));
 }
 
-export function computeCourseTuitionTotal(totalSessions = 40, pricePerSession = 300000) {
+export function computeCourseTuitionTotal(totalSessions = 40, pricePerSession = 10000) {
   const sessions = Math.max(1, Math.round(Number(totalSessions) || 40));
   const unit = Math.max(0, Math.round(Number(pricePerSession) || 0));
   return sessions * unit;
@@ -44,7 +44,7 @@ export function mergeCourseWithQuote(pkg, quote) {
   const fallbackSessions = Number(pkg.totalSessions) > 0 ? Number(pkg.totalSessions) : 40;
   const fallbackUnit = Number(pkg.pricePerSession) > 0
     ? Number(pkg.pricePerSession)
-    : (fallbackSessions > 0 ? Math.round(Number(pkg.price || 0) / fallbackSessions) : 300000);
+    : (fallbackSessions > 0 ? Math.round(Number(pkg.price || 0) / fallbackSessions) : 10000);
 
   if (!quote) {
     return {
@@ -62,7 +62,7 @@ export function mergeCourseWithQuote(pkg, quote) {
       makeupSessions: 0,
       payableSessions: fallbackSessions,
       unitPrice: fallbackUnit,
-      makeupUnitPrice: Math.round(fallbackUnit * 0.5),
+      makeupUnitPrice: Math.round(fallbackUnit * 0.2),
       originalAmount: Number(pkg.price || fallbackSessions * fallbackUnit),
       discountAmount: 0,
       finalAmount: Number(pkg.price || fallbackSessions * fallbackUnit),
@@ -89,7 +89,7 @@ export function mergeCourseWithQuote(pkg, quote) {
     makeupSessions: Number(quote.makeupSessions ?? 0),
     payableSessions: Number(quote.payableSessions ?? fallbackSessions),
     unitPrice: Number(quote.unitPrice ?? fallbackUnit),
-    makeupUnitPrice: Number(quote.makeupUnitPrice ?? Math.round(Number(quote.unitPrice ?? fallbackUnit) * 0.5)),
+    makeupUnitPrice: Number(quote.makeupUnitPrice ?? Math.round(Number(quote.unitPrice ?? fallbackUnit) * 0.2)),
     originalAmount: Number(quote.originalAmount ?? (fallbackSessions * fallbackUnit)),
     discountAmount: Number(quote.discountAmount ?? 0),
     finalAmount: Number(quote.finalAmount ?? pkg.price ?? 0),
@@ -100,6 +100,56 @@ export function mergeCourseWithQuote(pkg, quote) {
     makeupSkills: Array.isArray(quote.makeupSkills) ? quote.makeupSkills : [],
     placementPreview: quote.placementPreview || null
   };
+}
+
+export function computeCoursePriceBreakdown(pkg) {
+  const unitPrice = Math.max(0, Number(pkg?.unitPrice || 0));
+  const makeupUnitPrice = Math.max(
+    0,
+    Number(pkg?.makeupUnitPrice ?? Math.round(unitPrice * 0.2))
+  );
+  const totalSessions = Math.max(0, Number(pkg?.totalSessions || 0));
+  const remainingSessions = Math.max(0, Number(pkg?.remainingSessions ?? totalSessions));
+  const exemptSessions = Math.max(0, Math.min(remainingSessions, Number(pkg?.exemptSessions || 0)));
+  const directSessions = Math.max(0, remainingSessions - exemptSessions);
+  const makeupSessions = Math.max(0, Number(pkg?.makeupSessions || 0));
+
+  const remainingAmount = remainingSessions * unitPrice;
+  const exemptAmount = exemptSessions * unitPrice;
+  const directAmount = directSessions * unitPrice;
+  const makeupAmount = makeupSessions * makeupUnitPrice;
+
+  const summaryLabel = pkg?.isEnrollmentClosed
+    ? `/ ${totalSessions} buổi`
+    : makeupSessions > 0
+      ? `/ ${directSessions} buổi trực tiếp + ${makeupSessions} video`
+      : `/ ${directSessions} buổi trực tiếp`;
+
+  return {
+    unitPrice,
+    makeupUnitPrice,
+    totalSessions,
+    remainingSessions,
+    exemptSessions,
+    directSessions,
+    makeupSessions,
+    remainingAmount,
+    exemptAmount,
+    directAmount,
+    makeupAmount,
+    summaryLabel
+  };
+}
+
+export function formatPayableSessionsSummary(data) {
+  const payable = Math.max(0, Number(data?.payableSessions || 0));
+  const makeup = Math.max(0, Number(data?.makeupSessions || 0));
+  const exempt = Math.max(0, Number(data?.exemptSessions || 0));
+  const direct = Math.max(0, payable - makeup);
+  const parts = [`${direct} buổi trực tiếp`];
+  if (makeup > 0) parts.push(`+${makeup} video`);
+  if (exempt > 0) parts.push(`Miễn ${exempt}`);
+  return parts.join(' • ');
 }
 
 export function normalizePromotionList(raw) {

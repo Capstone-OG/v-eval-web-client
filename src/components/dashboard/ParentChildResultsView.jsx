@@ -38,6 +38,7 @@ export default function ParentChildResultsView({
 }) {
   const [activeSubTab, setActiveSubTab] = useState('radar'); // 'radar' | 'roadmap' | 'history'
   const [studentDash, setStudentDash] = useState(null);
+  const [childRoadmap, setChildRoadmap] = useState(null);
   const [loading, setLoading] = useState(true);
 
   // Tải dữ liệu tiến độ và năng lực của con theo activeChildId
@@ -48,15 +49,18 @@ export default function ParentChildResultsView({
     }
     let isMounted = true;
     setLoading(true);
-    practiceService
-      .getStudentDashboard(activeChildId)
-      .then((dash) => {
+    Promise.all([
+      practiceService.getStudentDashboard(activeChildId).catch((err) => {
+        console.warn('[ParentChildResultsView] getStudentDashboard error:', err?.message);
+        return null;
+      }),
+      practiceService.getMyRoadmap(activeChildId).catch(() => null)
+    ])
+      .then(([dash, roadmap]) => {
         if (isMounted) {
           setStudentDash(dash);
+          setChildRoadmap(roadmap);
         }
-      })
-      .catch((err) => {
-        console.warn('[ParentChildResultsView] getStudentDashboard error:', err?.message);
       })
       .finally(() => {
         if (isMounted) setLoading(false);
@@ -67,33 +71,15 @@ export default function ParentChildResultsView({
     };
   }, [activeChildId]);
 
-  // Chuẩn hóa dữ liệu Radar 4 lĩnh vực thi ĐGNL ĐHQG-HCM
+  // Chuẩn hóa dữ liệu Radar từ StudentDashboard (radarCompetency thật từ DB, không dùng mock cứng)
   const radarData = useMemo(() => {
-    const breakdown = studentDash?.domainBreakdown || [];
-    const domainLabels = {
-      'Sử dụng ngôn ngữ': 'Ngôn Ngữ',
-      'Toán & Tư duy Logic': 'Toán & Logic',
-      'Khoa học Tự nhiên': 'KHTN',
-      'Khoa học Xã hội': 'KHXH',
-      Language: 'Ngôn Ngữ',
-      Mathematics: 'Toán & Logic',
-      NaturalScience: 'KHTN',
-      SocialScience: 'KHXH'
-    };
-
-    const defaultDomains = [
-      { subject: 'Ngôn Ngữ', current: 75, target: 85, fullMark: 100 },
-      { subject: 'Toán & Logic', current: 82, target: 90, fullMark: 100 },
-      { subject: 'KHTN', current: 68, target: 80, fullMark: 100 },
-      { subject: 'KHXH', current: 72, target: 80, fullMark: 100 }
-    ];
-
-    if (breakdown.length === 0) return defaultDomains;
+    const breakdown = studentDash?.radarCompetency || studentDash?.domainBreakdown || [];
+    if (!Array.isArray(breakdown) || breakdown.length === 0) return [];
 
     return breakdown.map((item) => {
-      const name = domainLabels[item.domain] || item.domain || 'Lĩnh vực';
-      const currentScore = Math.round(Number(item.mastery || item.score || 0));
-      const targetScore = Math.min(100, Math.round(currentScore * 1.15) || 85);
+      const name = item.domainName || item.domain || 'Lĩnh vực';
+      const currentScore = Math.round(Number(item.studentScore ?? item.mastery ?? item.score ?? 0));
+      const targetScore = Math.min(100, Math.round(Number(item.targetScore || 80)));
       return {
         subject: name,
         current: Math.min(100, Math.max(0, currentScore)),
@@ -103,42 +89,32 @@ export default function ParentChildResultsView({
     });
   }, [studentDash]);
 
-  // Lộ trình kỹ năng của con (Read-Only)
+  // Lộ trình kỹ năng thật của con từ GetMyRoadmap (Read-Only, không dùng chặng giả)
   const roadmapStages = useMemo(() => {
-    const rawStages = studentDash?.roadmapStages || [];
-    if (rawStages.length > 0) return rawStages;
+    const rawStages = childRoadmap?.stages || studentDash?.roadmapStages || [];
+    if (!Array.isArray(rawStages) || rawStages.length === 0) return [];
 
-    // Chuẩn hóa các chặng học chuẩn ĐGNL nếu chưa tải xong
-    return [
-      {
-        stageNumber: 1,
-        title: 'Chặng 1: Nền tảng Đa môn & Tư duy Khảo thí',
-        description: 'Củng cố kiến thức trọng tâm 4 lĩnh vực và phương pháp tư duy giải nhanh ĐGNL.',
-        status: 'COMPLETED',
-        completedSkills: 8,
-        totalSkills: 8,
-        progress: 100
-      },
-      {
-        stageNumber: 2,
-        title: 'Chặng 2: Nâng cao & Chiến thuật Làm bài Phân hóa',
-        description: 'Rèn luyện các câu hỏi suy luận logic, giải quyết tình huống khoa học tự nhiên và đọc hiểu xã hội.',
-        status: 'IN_PROGRESS',
-        completedSkills: 5,
-        totalSkills: 10,
-        progress: 50
-      },
-      {
-        stageNumber: 3,
-        title: 'Chặng 3: Tổng ôn Thực chiến & Tối ưu Điểm số 900+',
-        description: 'Mô phỏng áp lực phòng thi 120 câu / 150 phút và hoàn thiện kỹ năng kiểm soát thời gian.',
-        status: 'LOCKED',
-        completedSkills: 0,
-        totalSkills: 6,
-        progress: 0
-      }
-    ];
-  }, [studentDash]);
+    return rawStages.map((st, idx) => {
+      const completedSkills = Number(st.completedNodes ?? st.completedSkills ?? 0);
+      const totalSkills = Number(st.totalNodes ?? st.totalSkills ?? 0);
+      const progress = totalSkills > 0 ? Math.min(100, Math.round((completedSkills / totalSkills) * 100)) : 0;
+      const status =
+        totalSkills > 0 && completedSkills >= totalSkills
+          ? 'COMPLETED'
+          : completedSkills > 0 || idx === 0
+            ? 'IN_PROGRESS'
+            : 'LOCKED';
+      return {
+        stageNumber: idx + 1,
+        title: st.domainName || st.title || `Chặng ${idx + 1}`,
+        description: st.description || `${completedSkills}/${totalSkills} kỹ năng đã hoàn thành trong miền năng lực này.`,
+        status: st.status || status,
+        completedSkills,
+        totalSkills,
+        progress
+      };
+    });
+  }, [childRoadmap, studentDash]);
 
   const childName = activeChild?.studentName || activeChild?.fullName || 'Học sinh';
 
@@ -256,7 +232,12 @@ export default function ParentChildResultsView({
             </div>
 
             <div className="w-full h-80 sm:h-96">
-              <ResponsiveContainer width="100%" height="100%">
+              {radarData.length === 0 ? (
+                <div className="h-full rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center text-xs text-slate-500 font-semibold">
+                  {loading ? 'Đang tải bản đồ năng lực thực tế...' : 'Chưa có dữ liệu năng lực 4 miền từ bài khảo sát.'}
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
                 <RadarChart cx="50%" cy="50%" outerRadius="80%" data={radarData}>
                   <PolarGrid stroke="#e2e8f0" />
                   <PolarAngleAxis dataKey="subject" tick={{ fill: '#475569', fontSize: 12, fontWeight: 700 }} />
@@ -281,7 +262,8 @@ export default function ParentChildResultsView({
                     contentStyle={{ borderRadius: '1rem', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                   />
                 </RadarChart>
-              </ResponsiveContainer>
+                </ResponsiveContainer>
+              )}
             </div>
           </div>
 
@@ -345,7 +327,11 @@ export default function ParentChildResultsView({
           </div>
 
           <div className="space-y-4">
-            {roadmapStages.map((stage) => {
+            {roadmapStages.length === 0 ? (
+              <div className="p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500 font-semibold">
+                {loading ? 'Đang tải lộ trình học tập thực tế của con...' : 'Học sinh hiện chưa khởi tạo lộ trình học tập cá nhân hóa.'}
+              </div>
+            ) : roadmapStages.map((stage) => {
               const isCompleted = stage.status === 'COMPLETED';
               const isInProgress = stage.status === 'IN_PROGRESS';
               const isLocked = stage.status === 'LOCKED';
