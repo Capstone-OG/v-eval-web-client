@@ -2036,16 +2036,27 @@ export const practiceService = {
     return (await apiClient.get(`/api/practice/classes/${resolvedClassId}/micro-groups`)).data;
   },
 
-  async assignGroupWorksheet(classId, groupId, worksheetId, worksheetTitle) {
+  async assignGroupWorksheet(classId, groupId, worksheetId, worksheetTitle, options = {}) {
     const resolvedClassId = ensureGuid(classId, FLOW5_DEFAULTS.CLASS_ID);
     const resolvedGroupId = ensureGuid(groupId, '22222222-3333-4444-5555-666666666666');
     const resolvedWorksheetId = worksheetId ? ensureGuid(worksheetId, null) : null;
     return (
       await apiClient.post(`/api/practice/classes/${resolvedClassId}/micro-groups/${resolvedGroupId}/assign-worksheet`, {
         worksheetId: resolvedWorksheetId,
-        worksheetTitle
+        worksheetTitle,
+        questionCount: Number(options?.questionCount || 5),
+        minBloomLevel: Number(options?.minBloomLevel || 1),
+        maxBloomLevel: Number(options?.maxBloomLevel || 3)
       })
     ).data;
+  },
+
+  async getStudentMicroWorksheets(studentId) {
+    if (!studentId) return [];
+    const resolvedStudentId = ensureGuid(studentId, null);
+    if (!resolvedStudentId) return [];
+    const res = (await apiClient.get(`/api/practice/classes/student/${resolvedStudentId}/micro-worksheets`)).data;
+    return Array.isArray(res) ? res : (Array.isArray(res?.value) ? res.value : []);
   },
 
   // =========================================================================
@@ -3326,7 +3337,10 @@ export const practiceService = {
       checkInAt: s.checkInAt || null,
       attendanceNote: s.attendanceNote || null,
       microGroupName: s.microGroupName || '',
-      assignedWorksheetTitle: s.assignedWorksheetTitle || ''
+      groupFocus: s.groupFocus || '',
+      assignedWorksheetId: s.assignedWorksheetId || null,
+      assignedWorksheetTitle: s.assignedWorksheetTitle || '',
+      worksheetAssignedAt: s.worksheetAssignedAt || null
     }));
 
     const completedSessions = sessions.filter((s) => s.status === 'COMPLETED').length;

@@ -2,13 +2,16 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { practiceService } from '../../services/practiceService';
 import { paymentService } from '../../services/paymentService';
 import WeeklyScheduleCalendar from './WeeklyScheduleCalendar';
+import StudentWorksheetsSection from './StudentWorksheetsSection';
+import AssignedWorksheetModal from '../modals/AssignedWorksheetModal';
 import { getOfflineSessionPlan } from '../../utils/offlineSessionStore';
 import { getAllRemedialSessions } from '../../utils/remedialSessionStore';
 import { studentOfflineSessions } from '../../utils/studentOfflineSchedule';
 export default function StudentScheduleView({
   studentId = null,
   onOpenPracticeModal,
-  onOpenAiTutor
+  onOpenAiTutor,
+  onOpenAiTutorWithContext
 }) {
   const [terms, setTerms] = useState([]);
   const [courses, setCourses] = useState([]);
@@ -17,6 +20,7 @@ export default function StudentScheduleView({
   const [selectedCourseCode, setSelectedCourseCode] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL'); // ALL | SCHEDULED | COMPLETED | MAKEUP_SUB
   const [selectedSession, setSelectedSession] = useState(null);
+  const [activeWorksheet, setActiveWorksheet] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const requestVersion = useRef(0);
@@ -159,15 +163,34 @@ export default function StudentScheduleView({
   }, [timetable, studentId, selectedCourseCode, statusFilter, planVersion]);
 
   return (
-    <WeeklyScheduleCalendar
-      timetable={timetable} terms={terms} courses={courses} sessions={filteredSessions}
-      isLoading={isLoading} error={error}
-      selectedTermId={selectedTermId} onTermChange={setSelectedTermId}
-      selectedCourseCode={selectedCourseCode} onCourseChange={setSelectedCourseCode}
-      statusFilter={statusFilter} onStatusChange={setStatusFilter}
-      onRefresh={() => loadScheduleData(selectedTermId)}
-      selectedSession={selectedSession} onSelectSession={setSelectedSession}
-      onPractice={onOpenPracticeModal} onAiTutor={onOpenAiTutor}
-    />
+    <div className="space-y-4">
+      <StudentWorksheetsSection
+        studentId={studentId}
+        compact
+        onOpenAiTutorWithContext={onOpenAiTutorWithContext}
+      />
+      <WeeklyScheduleCalendar
+        timetable={timetable} terms={terms} courses={courses} sessions={filteredSessions}
+        isLoading={isLoading} error={error}
+        selectedTermId={selectedTermId} onTermChange={setSelectedTermId}
+        selectedCourseCode={selectedCourseCode} onCourseChange={setSelectedCourseCode}
+        statusFilter={statusFilter} onStatusChange={setStatusFilter}
+        onRefresh={() => loadScheduleData(selectedTermId)}
+        selectedSession={selectedSession} onSelectSession={setSelectedSession}
+        onPractice={onOpenPracticeModal} onAiTutor={onOpenAiTutor}
+        onOpenWorksheet={(ws) => setActiveWorksheet(ws)}
+      />
+      <AssignedWorksheetModal
+        isOpen={Boolean(activeWorksheet)}
+        worksheet={activeWorksheet}
+        studentId={studentId}
+        onClose={() => setActiveWorksheet(null)}
+        onOpenAiTutorWithContext={(ctx) => {
+          setActiveWorksheet(null);
+          if (onOpenAiTutorWithContext) onOpenAiTutorWithContext(ctx);
+          else onOpenAiTutor?.();
+        }}
+      />
+    </div>
   );
 }

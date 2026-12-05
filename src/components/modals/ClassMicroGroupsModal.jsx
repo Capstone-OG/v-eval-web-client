@@ -31,6 +31,7 @@ import {
   STANDARD_ACADEMIC_SLOTS
 } from '../../utils/remedialSessionStore';
 import { toast } from '../../context/ToastContext';
+import { WORKSHEET_LEVEL_OPTIONS, resolveWorksheetLevelOption } from '../../utils/assignedWorksheet';
 
 export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
   const [groups, setGroups] = useState([]);
@@ -38,6 +39,7 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
   const [preferredGroupSize, setPreferredGroupSize] = useState(4);
   const [successNotice, setSuccessNotice] = useState('');
   const [assigningGroupId, setAssigningGroupId] = useState(null);
+  const [worksheetLevelsByGroup, setWorksheetLevelsByGroup] = useState({});
 
   // Từ điển ánh xạ dữ liệu thật từ Backend (Không hardcode)
   const [skillNameMap, setSkillNameMap] = useState(new Map());
@@ -651,11 +653,30 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
   const handleAssignWorksheet = async (group) => {
     try {
       setAssigningGroupId(group.groupId);
-      // Backend tự động đóng gói bộ 5 câu hỏi thích ứng theo CommonWeakSkillIds của nhóm khi worksheetId để trống
-      const res = await practiceService.assignGroupWorksheet(classData.id, group.groupId, null, group.recommendedWorksheetTitle || null);
+      const selectedLevelId = worksheetLevelsByGroup[group.groupId] || 'MEDIUM';
+      const levelOpt = resolveWorksheetLevelOption(selectedLevelId);
+      const baseTitle = group.recommendedWorksheetTitle || `Phiếu bài tập vi mô: Củng cố ${group.focusArea || 'Chuyên đề trọng tâm'}`;
+      const desiredTitle = `${baseTitle} (${levelOpt.shortLabel})`;
+
+      // Backend tự động đóng gói bộ 5 câu hỏi thích ứng theo CommonWeakSkillIds & mức Bloom của nhóm
+      const res = await practiceService.assignGroupWorksheet(
+        classData.id,
+        group.groupId,
+        null,
+        desiredTitle,
+        {
+          questionCount: 5,
+          minBloomLevel: levelOpt.minBloomLevel,
+          maxBloomLevel: levelOpt.maxBloomLevel
+        }
+      );
       const resData = res?.value || res?.data || res;
-      const assignedId = resData?.assignedWorksheetId || `WS-${String(group.groupId).slice(0, 8)}`;
-      const assignedTitle = resData?.assignedWorksheetTitle || group.recommendedWorksheetTitle || `Phiếu bài tập củng cố: ${group.focusArea || 'Chuyên đề trọng tâm'}`;
+      if (!resData?.assignedWorksheetId) {
+        toast.error('Hệ thống chưa tạo được mã đề bài tập từ ngân hàng đề.');
+        return;
+      }
+      const assignedId = resData.assignedWorksheetId;
+      const assignedTitle = resData.assignedWorksheetTitle || desiredTitle;
 
       // Cập nhật state nhóm
       setGroups(prev => prev.map(g => {
@@ -664,7 +685,7 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
             ...g,
             assignedWorksheetId: assignedId,
             assignedWorksheetTitle: assignedTitle,
-            worksheetAssignedAt: new Date().toISOString()
+            worksheetAssignedAt: resData.worksheetAssignedAt || new Date().toISOString()
           };
         }
         return g;
@@ -674,7 +695,7 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
       setTimeout(() => setSuccessNotice(''), 5000);
     } catch (err) {
       console.warn('Assign worksheet error:', err.message);
-      toast.error('Không thể phát phiếu bài tập lúc này: ' + (err?.message || 'Lỗi kết nối'));
+      toast.error('Không thể phát phiếu bài tập lúc này: ' + (err?.data?.detail || err?.message || 'Lỗi kết nối'));
     } finally {
       setAssigningGroupId(null);
     }
@@ -1070,24 +1091,43 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
                     )}
 
                     {/* Phiếu bài tập thích ứng */}
-                    <div className="text-[11px] text-slate-500 flex items-start gap-1.5 leading-relaxed">
-                      <FileText className="w-3.5 h-3.5 text-indigo-500 shrink-0 mt-0.5" />
-                      <span className="line-clamp-1 truncate">
-                        <strong>Đề xuất:</strong> {grp.recommendedWorksheetTitle || 'Phiếu bài tập củng cố'}
-                      </span>
+                    <div className="space-y-2">
+                      <div className="text-[11px] text-slate-500 flex items-start gap-1.5 leading-relaxed">
+                        <FileText className="w-3.5 h-3.5 text-indigo-500 shrink-0 mt-0.5" />
+                        <span className="line-clamp-1 truncate">
+                          <strong>Đề xuất:</strong> {grp.recommendedWorksheetTitle || 'Phiếu bài tập củng cố'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="text-slate-500 font-semibold shrink-0">Mức độ phiếu:</span>
+                        <select
+                          value={worksheetLevelsByGroup[grp.groupId] || 'MEDIUM'}
+                          onChange={(e) => setWorksheetLevelsByGroup((prev) => ({
+                            ...prev,
+                            [grp.groupId]: e.target.value
+                          }))}
+                          className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 cursor-pointer"
+                        >
+                          {WORKSHEET_LEVEL_OPTIONS.map((opt) => (
+                            <option key={opt.id} value={opt.id}>{opt.label}</option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
 
                     {isWorksheetAssigned ? (
                       <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs font-bold text-emerald-800">
                         <div className="flex items-center gap-1.5 truncate">
                           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                          <span className="truncate">Đã phát đề luyện tập</span>
+                          <span className="truncate" title={grp.assignedWorksheetTitle}>{grp.assignedWorksheetTitle}</span>
                         </div>
                         <button 
                           onClick={() => handleAssignWorksheet(grp)}
-                          className="text-[11px] text-emerald-700 hover:underline shrink-0 ml-2 cursor-pointer"
+                          disabled={assigningGroupId === grp.groupId}
+                          className="text-[11px] text-emerald-700 hover:underline shrink-0 ml-2 cursor-pointer disabled:opacity-50"
                         >
-                          Đổi đề
+                          {assigningGroupId === grp.groupId ? 'Đang tạo...' : 'Đổi đề'}
                         </button>
                       </div>
                     ) : (

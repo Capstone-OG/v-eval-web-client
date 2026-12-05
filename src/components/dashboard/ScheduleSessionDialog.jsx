@@ -19,7 +19,7 @@ import {
 import { ATTENDANCE_LABELS, sessionPresentation } from '../../utils/weeklySchedule';
 import { parseCalendarDate } from '../../utils/calendarDate';
 
-export default function ScheduleSessionDialog({ session, slotNumber, onClose, onPractice, onAiTutor }) {
+export default function ScheduleSessionDialog({ session, slotNumber, onClose, onPractice, onAiTutor, onOpenWorksheet }) {
   const dialog = useRef(null);
   const titleId = useId();
 
@@ -264,8 +264,8 @@ export default function ScheduleSessionDialog({ session, slotNumber, onClose, on
             </div>
 
             {/* Worksheet & Socratic Micro-Group Card */}
-            <div className="rounded-2xl border border-slate-200/80 bg-gradient-to-br from-slate-50 to-white p-4 shadow-2xs space-y-2">
-              <div className="flex items-center justify-between">
+            <div className="rounded-2xl border border-slate-200/80 bg-gradient-to-br from-slate-50 to-white p-4 shadow-2xs space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-100/70 text-blue-600">
                     <FileText className="h-4 w-4" />
@@ -274,8 +274,12 @@ export default function ScheduleSessionDialog({ session, slotNumber, onClose, on
                     Phiếu bài tập · Buổi {session.sessionNo}
                   </h3>
                 </div>
-                <span className="text-[10px] font-bold text-slate-400 bg-white px-2 py-0.5 rounded border border-slate-200">
-                  Tài liệu lớp
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${
+                  session.assignedWorksheetId
+                    ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                    : 'text-slate-400 bg-white border-slate-200'
+                }`}>
+                  {session.assignedWorksheetId ? 'Đã giao từ Giảng viên' : 'Tài liệu lớp'}
                 </span>
               </div>
 
@@ -294,6 +298,29 @@ export default function ScheduleSessionDialog({ session, slotNumber, onClose, on
                 <p className="text-xs text-slate-500">
                   <strong>Trọng tâm phụ đạo:</strong> {session.groupFocus}
                 </p>
+              )}
+
+              {onOpenWorksheet && session.assignedWorksheetId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    close();
+                    onOpenWorksheet({
+                      groupId: session.classId,
+                      classId: session.classId,
+                      className: session.className,
+                      groupName: session.microGroupName,
+                      focusArea: session.groupFocus,
+                      assignedWorksheetId: session.assignedWorksheetId,
+                      assignedWorksheetTitle: session.assignedWorksheetTitle,
+                      worksheetAssignedAt: session.worksheetAssignedAt
+                    });
+                  }}
+                  className="w-full mt-1 flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-3.5 py-2.5 text-xs font-extrabold text-white shadow-2xs transition cursor-pointer"
+                >
+                  <Play className="h-3.5 w-3.5 fill-white" />
+                  Làm phiếu bài tập ngay
+                </button>
               )}
             </div>
 

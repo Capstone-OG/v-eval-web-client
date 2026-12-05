@@ -1,0 +1,162 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import apiClient from '../src/services/apiClient.js';
+import { practiceService } from '../src/services/practiceService.js';
+import {
+  extractWorksheetQuestions,
+  gradeWorksheetSubmission,
+  resolveWorksheetLevelOption
+} from '../src/utils/assignedWorksheet.js';
+
+test('resolveWorksheetLevelOption resolves BASIC, MEDIUM, ADVANCED Bloom brackets', () => {
+  assert.deepEqual(
+    { min: resolveWorksheetLevelOption('BASIC').minBloomLevel, max: resolveWorksheetLevelOption('BASIC').maxBloomLevel },
+    { min: 1, max: 2 }
+  );
+  assert.deepEqual(
+    { min: resolveWorksheetLevelOption('MEDIUM').minBloomLevel, max: resolveWorksheetLevelOption('MEDIUM').maxBloomLevel },
+    { min: 1, max: 3 }
+  );
+  assert.deepEqual(
+    { min: resolveWorksheetLevelOption('ADVANCED').minBloomLevel, max: resolveWorksheetLevelOption('ADVANCED').maxBloomLevel },
+    { min: 2, max: 4 }
+  );
+});
+
+test('extractWorksheetQuestions combines reading passages and single questions in order and grades accurately', () => {
+  const detail = {
+    examId: '11111111-1111-1111-1111-111111111111',
+    title: 'Phiếu Đọc hiểu Suy luận',
+    passages: [
+      {
+        passageId: 'p1',
+        content: 'Đoạn trích văn học...',
+        questions: [
+          {
+            questionId: 'q2',
+            questionNumber: 2,
+            content: 'Câu 2 suy luận?',
+            options: { A: 'Đáp A', B: 'Đáp B', C: 'Đáp C', D: 'Đáp D' },
+            correctOption: 'B',
+            explanation: 'Giải thích B',
+            suggestedSkillName: 'Đọc hiểu Suy luận',
+            difficultyLevel: 2
+          }
+        ]
+      }
+    ],
+    singleQuestions: [
+      {
+        questionId: 'q1',
+        questionNumber: 1,
+        content: 'Câu 1 đơn?',
+        options: { A: 'A1', B: 'B1', C: 'C1', D: 'D1' },
+        correctOption: 'A',
+        explanation: 'Giải thích A',
+        suggestedSkillName: 'Nhận biết ngữ nghĩa',
+        difficultyLevel: 1
+      }
+    ]
+  };
+
+  const questions = extractWorksheetQuestions(detail);
+  assert.equal(questions.length, 2);
+  assert.equal(questions[0].questionId, 'q1');
+  assert.equal(questions[0].passageContent, '');
+  assert.equal(questions[1].questionId, 'q2');
+  assert.equal(questions[1].passageContent, 'Đoạn trích văn học...');
+
+  // Exact snake_case payload produced by Content_Service GetMockExamById (MockExamDetailDto)
+  const snakeDetail = {
+    exam_id: '8da9bd7b-aa7c-4906-8b99-21bda2d2e139',
+    title: 'Phiếu toán tối ưu',
+    duration_minutes: 10,
+    total_questions: 2,
+    passages: [
+      {
+        passage_id: 'p2',
+        content: 'Đoạn ngữ liệu snake_case',
+        image_url: 'https://cdn.example.com/fig.png',
+        questions: [
+          {
+            question_id: 'sq2',
+            question_number: 2,
+            content: 'Câu hỏi đọc hiểu',
+            options: { A: 'Opt A', B: 'Opt B', C: 'Opt C', D: 'Opt D' },
+            correct_option: 'D',
+            explanation: 'Vì D đúng',
+            suggested_skill_name: 'Đọc hiểu',
+            difficulty_level: 3,
+            skill_id: 'sk-2'
+          }
+        ]
+      }
+    ],
+    single_questions: [
+      {
+        question_id: 'sq1',
+        question_number: 1,
+        content: 'Tìm GTLN của hàm số',
+        options: { A: '1', B: '2', C: '3', D: '4' },
+        correct_option: 'C',
+        explanation: 'Tại x = 1',
+        suggested_skill_name: 'Bài toán tối ưu thực tiễn',
+        difficulty_level: 2,
+        skill_id: 'sk-1'
+      }
+    ]
+  };
+  const snakeQuestions = extractWorksheetQuestions(snakeDetail);
+  assert.equal(snakeQuestions.length, 2);
+  assert.equal(snakeQuestions[0].questionId, 'sq1');
+  assert.equal(snakeQuestions[0].correctOption, 'C');
+  assert.equal(snakeQuestions[0].skillName, 'Bài toán tối ưu thực tiễn');
+  assert.equal(snakeQuestions[1].questionId, 'sq2');
+  assert.equal(snakeQuestions[1].passageImageUrl, 'https://cdn.example.com/fig.png');
+  assert.equal(snakeQuestions[1].difficultyLevel, 3);
+
+  const graded = gradeWorksheetSubmission(questions, { q1: 'A', q2: 'C' });
+  assert.equal(graded.correctCount, 1);
+  assert.equal(graded.totalQuestions, 2);
+  assert.equal(graded.scorePct, 50);
+  assert.equal(graded.gradedItems[0].isCorrect, true);
+  assert.equal(graded.gradedItems[1].isCorrect, false);
+});
+
+test('practiceService exposes getStudentMicroWorksheets and forwards Bloom levels in assignGroupWorksheet', async () => {
+  const origGet = apiClient.get;
+  const origPost = apiClient.post;
+  const calls = [];
+
+  apiClient.get = async (url) => {
+    calls.push({ method: 'GET', url });
+    return { data: [{ groupId: 'g1', assignedWorksheetId: 'e1' }] };
+  };
+  apiClient.post = async (url, body) => {
+    calls.push({ method: 'POST', url, body });
+    return { data: { assignedWorksheetId: 'e1' } };
+  };
+
+  try {
+    const list = await practiceService.getStudentMicroWorksheets('3fa85f64-5717-4562-b3fc-2c963f66afa6');
+    assert.equal(list.length, 1);
+    assert.equal(list[0].assignedWorksheetId, 'e1');
+
+    await practiceService.assignGroupWorksheet(
+      '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+      '4ba85f64-5717-4562-b3fc-2c963f66afa7',
+      null,
+      'Phiếu Đọc hiểu (Mức Trung bình)',
+      { questionCount: 5, minBloomLevel: 1, maxBloomLevel: 3 }
+    );
+
+    assert.equal(calls[0].url, '/api/practice/classes/student/3fa85f64-5717-4562-b3fc-2c963f66afa6/micro-worksheets');
+    assert.equal(calls[1].body.minBloomLevel, 1);
+    assert.equal(calls[1].body.maxBloomLevel, 3);
+    assert.equal(calls[1].body.questionCount, 5);
+  } finally {
+    apiClient.get = origGet;
+    apiClient.post = origPost;
+  }
+});
+
