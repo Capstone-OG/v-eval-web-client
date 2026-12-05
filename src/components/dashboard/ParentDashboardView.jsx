@@ -257,7 +257,7 @@ export default function ParentDashboardView({
     if (!cleanCode) {
       setLinkFeedback({
         type: 'error',
-        text: 'Vui lòng nhập Mã liên kết 6 ký tự của con (ví dụ: VE-892K hoặc mã PIN 6 số).'
+        text: 'Vui lòng nhập đầy đủ mã liên kết từ tài khoản của con (ví dụ: VEVAL-STU-XXXXX).'
       });
       return;
     }
@@ -320,7 +320,7 @@ export default function ParentDashboardView({
             Kết Nối Để Theo Dõi Tiến Độ Học Tập Của Con
           </h2>
           <p className="text-xs text-slate-500 font-medium">
-            Nhập mã liên kết gồm 6 ký tự từ tài khoản của con để xem kết quả học tập.
+            Nhập đầy đủ mã liên kết từ tài khoản của con để xem kết quả học tập.
           </p>
         </div>
 
@@ -333,7 +333,7 @@ export default function ParentDashboardView({
             }`}
           >
             <KeyRound className="w-3.5 h-3.5" />
-            <span>1. Mã Liên Kết 6 Ký Tự</span>
+            <span>1. Mã Liên Kết</span>
           </button>
           <button
             type="button"
@@ -370,15 +370,14 @@ export default function ParentDashboardView({
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
             <div className="sm:col-span-6 space-y-1.5">
               <label className="block text-xs font-extrabold text-slate-700">
-                Mã Liên Kết Của Con (6 ký tự, tự động in hoa):
+                Mã Liên Kết Của Con (nhập đầy đủ, tự động in hoa):
               </label>
               <div className="relative">
                 <input
                   type="text"
-                  maxLength={12}
                   value={linkCodeInput}
                   onChange={(e) => setLinkCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))}
-                  placeholder="Ví dụ: VE892K hoặc 482910"
+                  placeholder="Ví dụ: VEVAL-STU-XXXXX"
                   className="w-full pl-10 pr-4 py-3 text-sm font-mono font-black tracking-widest bg-slate-50 border border-slate-300 rounded-2xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 uppercase"
                 />
                 <KeyRound className="w-4 h-4 text-blue-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -481,7 +480,7 @@ export default function ParentDashboardView({
               Chào Quý Phụ Huynh{currentUser?.fullName ? ` ${currentUser.fullName}` : ''}!
             </h1>
             <p className="text-xs sm:text-sm text-blue-100 max-w-xl leading-relaxed">
-              Tài khoản của bạn đã sẵn sàng. Hãy liên kết với tài khoản của con bằng <strong>Mã liên kết 6 ký tự</strong> bên dưới để theo dõi điểm số, mức độ sẵn sàng thi và nhận xét từ Giáo viên.
+              Tài khoản của bạn đã sẵn sàng. Hãy liên kết với tài khoản của con bằng <strong>Mã liên kết của con</strong> bên dưới để theo dõi điểm số, mức độ sẵn sàng thi và nhận xét từ Giáo viên.
             </p>
           </div>
         </div>
@@ -688,8 +687,8 @@ export default function ParentDashboardView({
               {currentChild.teacherKickoffNote
                 ? currentChild.teacherKickoffNote
                 : currentChild.isTeacherApproved
-                ? `Thầy/Cô ${assignedTeacherDisplay} đã rà soát và phê duyệt lộ trình học tập cá nhân hóa của ${currentChild.studentName}.`
-                : `Hệ thống đã khởi tạo sẵn lộ trình học tập để ${currentChild.studentName} có thể bắt đầu học ngay không bị gián đoạn. Thầy/Cô ${assignedTeacherDisplay} sẽ sớm gửi mô tả định hướng chi tiết cho gia đình.`}
+                ? `Thầy/Cô ${teacherName} đã rà soát và phê duyệt lộ trình học tập cá nhân hóa của ${currentChild.studentName}.`
+                : `Hệ thống đã khởi tạo sẵn lộ trình học tập để ${currentChild.studentName} có thể bắt đầu học ngay không bị gián đoạn. Thầy/Cô ${teacherName} sẽ sớm gửi mô tả định hướng chi tiết cho gia đình.`}
             </Typography>
           </Box>
         </Stack>

@@ -1,21 +1,18 @@
-# CẬP NHẬT TIẾN ĐỘ (UPDATE) - V-EVAL WEB CLIENT
+# [06/12/2026]
 
-## [05/12/2026] - Sổ Tay Quyển Vở Kẻ Dòng, Core Flow 6, Role Phụ Huynh, Fix Polling PayOS & Workflow 3 Cấp Báo Cáo Gia Sư AI
+- Merge incoming commit `7e77bdf` into `TNhan/branch`; reconcile four documentation conflicts while preserving both progress histories in docs/daily.md, docs/process.md and docs/architecture_acceptance.md.
+- Admin: retain account provisioning UI, role information and inline/API field validation.
+- Parent and Student: retain full linking-code input, linked-child dashboard fix and server-issued linking PINs.
+- Integrate incoming diagnostic/tuition activation gates, assigned worksheets, scheduling, mistake notebook, remedial practice and three-tier AI tutor report workflow.
+- Validation: merged-tree production build passed (2.27s); 185/185 tests passed. Runtime integration remains unverified.
 
-- **Trang Chi Tiết Sổ Tay Phong Cách Quyển Vở Mở ([`MistakeNotebookSM2View.jsx`](./src/components/dashboard/MistakeNotebookSM2View.jsx), [`index.html`](./index.html), [`index.css`](./src/index.css))**:
-  - Tích hợp font chữ viết tay tiếng Việt **`Patrick Hand`** (`.font-handwriting`) và giấy vở kẻ dòng có lề đỏ (`.notebook-paper-left`, `.notebook-paper-right`), bìa sổ màu kem ấm cùng **gáy lò xo ở giữa 2 trang**; hiển thị `1. Sai chỗ nào?` & `3. Ghi chú cá nhân` trên giấy kẻ dòng, bổ sung nút `Báo lỗi`.
-- **Popup Ôn Tập Lỗi Sai 2 Cột Rộng (`max-w-6xl`) & Modal Báo Lỗi Mới ([`MistakeNotebookSM2View.jsx`](./src/components/dashboard/MistakeNotebookSM2View.jsx), [`FlagQuestionModal.jsx`](./src/components/common/FlagQuestionModal.jsx))**:
-  - Bố cục 2 cột (câu hỏi + `ExamRichContent` + lời giải | thống kê tiến độ + bảng `1..N` + SM-2 + ghi chú), truyền đúng `reviewQuestionId`, nút `Thu gọn`, `DAILY_REVIEW_CACHE` và thiết kế lại `FlagQuestionModal.jsx` lưới lý do 2 cột.
-- **Toa Bù Điểm `0/1 Knapsack`, Quỹ Giờ Ôn & Sửa Crash Modal Ôn Tập ([prescriptionEligibility.js](./src/utils/prescriptionEligibility.js), [ScorePredictionPanel.jsx](./src/components/dashboard/ScorePredictionPanel.jsx), [PrescriptionPracticeModal.jsx](./src/components/modals/PrescriptionPracticeModal.jsx), [practiceService.js](./src/services/practiceService.js))**:
-  - Gỡ điều kiện khóa `100%` lộ trình, thêm bộ chọn `Quỹ giờ ôn` (`3.0h .. 10.0h`), nhãn `Khoảng tin cậy 95% SEM`, bỏ `GENERIC_TOPIC_FALLBACKS` / mặc định `845/920`, và sửa `ReferenceError: prescriptionItem is not defined` thành `prescription` trong `PrescriptionPracticeModal.jsx`.
-- **Hiển Thị Chỉ Số Định Lượng Thật, Bàn Giao Cấp 3 & Họp 3 Bên ([EarlyWarningsMentorPanel.jsx](./src/components/dashboard/EarlyWarningsMentorPanel.jsx), [ParentEarlyWarningsAndTeacherView.jsx](./src/components/dashboard/ParentEarlyWarningsAndTeacherView.jsx), [practiceService.js](./src/services/practiceService.js))**:
-  - Gỡ `localStorage` bàn giao, nối `/escalate` & chọn `OFFLINE`/`ONLINE`, sửa nút xác nhận Phụ huynh gọi `/confirm-counseling` thật; hiển thị badge `Học 7 ngày`, `Chuyên cần (%)`, `Cờ thi thử` và mẫu ghi chú Toa Knapsack.
-- **Sửa Lệch Dữ Liệu & Gỡ Fallback Giả Ở Toàn Bộ Giao Diện Phụ Huynh ([ParentDashboardView.jsx](./src/components/dashboard/ParentDashboardView.jsx), [ParentChildResultsView.jsx](./src/components/dashboard/ParentChildResultsView.jsx))**:
-  - Sửa `ParentDashboardView` đọc đúng `forecast.predictedScore`, `forecast.scoreRange.{min,max}`, `balanceSheet.targetScore`, nạp `getMyRoadmap(currentChildId)` lấy `completedMilestones/totalMilestones` và hiển thị thẻ lịch Họp 3 Bên; sửa `ParentChildResultsView` đọc `studentDash.radarCompetency` & `childRoadmap.stages` thật.
-- **Fix Polling Thanh Toán PayOS & Mở Khóa Tức Thì ([PayOsCheckoutModal.jsx](./src/components/modals/PayOsCheckoutModal.jsx), [TuitionPaymentView.jsx](./src/components/payment/TuitionPaymentView.jsx))**:
-  - Xóa bỏ `setIsPolling(false)` gây lỗi `ReferenceError` trong `PayOsCheckoutModal.jsx` và cập nhật mở khóa lộ trình ngay khi `refreshPendingPayments` đối soát thành công đơn `PENDING` trên `TuitionPaymentView.jsx`.
-- **Workflow 3 Cấp Báo Cáo Câu Trả Lời Gia Sư AI ([`practiceService.js`](./src/services/practiceService.js), [`AISocraticTutorModal.jsx`](./src/components/modals/AISocraticTutorModal.jsx), [`Sidebar.jsx`](./src/components/layout/Sidebar.jsx), [`aiTutorScoping.js`](./src/utils/aiTutorScoping.js), [`AiTutorModerationView.jsx`](./src/components/dashboard/AiTutorModerationView.jsx))**:
-  - Gỡ UUID giả trong `reportAiTutorInteraction` và gỡ fake `try/catch` fallbacks khi kiểm duyệt; nối `teacherHandleAiTutorReport` và `managerReviewAiTutorReport`.
-  - Chặn `AISocraticTutorModal.jsx` báo cáo tin nhắn chào/fallback không có `interactionId` thật; mở mục `Kiểm duyệt Gia sư AI` cho `ACADEMIC_MANAGER` trong `Sidebar.jsx` kèm lọc theo cơ sở trong `aiTutorScoping.js`.
-  - Nâng cấp `AiTutorModerationView.jsx` bỏ hoàn toàn `localStorage` (`TUTOR_PROPOSALS_STORAGE_KEY`), hiển thị trạng thái workflow PostgreSQL (`PENDING_TEACHER_REVIEW`, `PENDING_MANAGER_REVIEW`, `APPROVED_BY_MANAGER`, `REJECTED_RETURN_TO_TEACHER`), khu vực 3 tab cho Giáo viên gửi Manager duyệt và bảng Phê duyệt/Trả lại cho Manager/Director.
-- **Kiểm Thử**: Cập nhật [prescriptionEligibility.test.js](./tests/prescriptionEligibility.test.js), [practiceService.flow6.test.js](./tests/practiceService.flow6.test.js) & [aiTutorScoping.test.js](./tests/aiTutorScoping.test.js); `node --test tests/*.test.js` đạt **176/176 pass** (`0` fail, `0` skipped); `npx oxlint` trên 5 file chỉnh sửa đạt **0 errors**; `npx vite build` hoàn tất trong **2.01s**.
+
+- Admin: gỡ nút Cấp tài khoản cơ sở khỏi danh mục cơ sở. Identity hiện chỉ có GET /api/v1/campuses, chưa có API tạo/sửa/xóa cơ sở. Production build đạt.
+
+- Admin: bỏ nhãn Lần đồng bộ và Lần kiểm tra ở header các trang; giữ chức năng làm mới. Production build đạt.
+
+- Admin Cấu hình hệ thống: nối aiService.pingVisionModels vào API OCR có sẵn, hiển thị trạng thái/HTTP/độ trễ từng model và trạng thái tải/lỗi; bỏ lưu sessionStorage và số liệu cấu hình mặc định gây hiểu nhầm. Chưa có API lưu cấu hình/quota/rate limit/bảo trì. Không sửa BE. Hai build và lint không lỗi; 185/185 tests Web_Client đạt. Gọi API local thực tế: 4/4 models HTTP 200.
+
+- Admin Giám sát: đổi nút Kiểm tra sức khỏe ngay thành icon làm mới, title/aria-label Làm mới; giữ trạng thái xoay và khóa nút khi tải. Production build đạt.
+
+- Student: hiển thị Đang tải mã… khi tải/tạo lại mã liên kết ở cả thẻ và phần tóm tắt. Production build đạt.

@@ -43,7 +43,7 @@ export const ROLE_MENUS = {
   ],
   administrator: [
     ['dashboard', 'Tổng quan hệ thống'], ['users', 'Quản lý tài khoản'],
-    ['user_roles', 'Vai trò & Phân quyền'], ['campuses', 'Quản lý cơ sở'],
+    ['campuses', 'Quản lý cơ sở'],
     ['system_settings', 'Cấu hình hệ thống'],
   ],
   parent: [

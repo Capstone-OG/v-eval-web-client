@@ -1,4 +1,5 @@
 <!-- Navbar campus data: active campus API + authenticated student profile; confirmed profile PUT on selection. -->
+
 <!-- Submission architecture update: POST results must be validated before result/history writes. Failure returns to the exam with in-memory answers intact. -->
 # KIẾN TRÚC & BẢNG THEO DÕI TIẾN ĐỘ CHỦ THỂ (PROCESS & PLANNING) - V-EVAL WEB CLIENT
 
@@ -101,6 +102,8 @@
 | 60 | **Cô Lập Lịch Phụ Đạo Theo Chuyên Đề, Chuẩn Hóa Khung 6 Slot & Đồng Bộ Thời Khóa Biểu Giảng Viên** | `ClassMicroGroupsModal.jsx`, `TeacherScheduleView.jsx`, `remedialSessionStore.js`, `tests/remedialSessionStore.test.js` | 🟢 Hoàn thành | 100% | Khắc phục xung đột hiển thị chéo lịch phụ đạo giữa các chuyên đề bằng không gian slug duy nhất `GRP-${skillSlug}-01`; chuẩn hóa bộ 6 slot học chuẩn trung tâm (`STANDARD_ACADEMIC_SLOTS`); tích hợp đồng bộ tức thời hai chiều sang Thời khóa biểu Giảng viên với thẻ phụ đạo màu tím chuyên biệt ở cả 2 chế độ Weekly Grid và Agenda View; 36/36 tests pass |
 | 55 | **Tối Ưu Hóa Chiều Dài Cuộn Khung Chương Trình & Loại Bỏ Thuật Ngữ Kỹ Thuật Cho Role Teacher** | `CurriculumExplorerView.jsx`, `UnifiedNodeDetailView.jsx`, `ExamBankView.jsx`, `ExamWorkspaceHeader.jsx`, `TextbookStandardView.jsx`, `TextbookIngestView.jsx` | 🟢 Hoàn thành | 100% | Tái cấu trúc giao diện Tra cứu Khung chương trình: tích hợp 4 Tab chọn nhanh Khối lớp (Lớp 10 • 11 • 12) ngay đỉnh danh sách giúp giảm 70% chiều dài cuộn; áp dụng cơ chế cuộn nội bộ độc lập (Split Independent Scroll) kèm sticky view cho cả 2 cột; bổ sung nút Mở/Thu gọn tất cả; tinh giản độ dày thẻ chương; loại bỏ nhãn `(Read-only)`, thay bằng `Khung chương trình chuẩn`; ẩn nút `+ Thêm Chương` với Giảng viên; gỡ bỏ hoàn toàn trọng số % và số trang phân đoạn `Đã nạp SGK`; chuẩn hóa 3 khối kiến thức trong `UnifiedNodeDetailView`, chuyển đổi mã mức độ nhận thức L1-L4 sang tên gọi sư phạm chuẩn mực (`Nhận biết`, `Thông hiểu`, `Vận dụng`, `Vận dụng cao`); đồng bộ xóa bỏ `(Read-only)` trên toàn bộ các view học liệu; `npm run build` & 24/24 unit tests pass 100% |
 | 56 | **Chuẩn Hóa Điều Kiện Hiển Thị Nút Hẹn Tư Vấn 3 Bên Trong Danh Sách Cần Hỗ Trợ** | `EarlyWarningsMentorPanel.jsx` | 🟢 Hoàn thành | 100% | Ràng buộc điều kiện hiển thị nút `Hẹn Tư Vấn 3 Bên` chỉ xuất hiện duy nhất khi học sinh thuộc diện Cảnh báo Đỏ (`alert.alertType === 'RED'`); các diện nhắc nhở vàng hoặc lệch mục tiêu chỉ hiển thị nút `Ghi Nhận Can Thiệp`, ngăn ngừa phát sinh lịch họp 3 bên không cần thiết |
+| 57 | **Đồng Bộ & Hoàn Thiện UI Tổng Quan Admin & Quản Lý Tài Khoản** | `AdminDashboard.jsx`, `AccountProvisioningView.jsx` | 🟢 Hoàn thành | 100% | Đồng bộ 4 thẻ KPI/Stat (`rounded-3xl p-4 sm:p-5`, dải `h-1`, watermark `72px`, halo icon `w-11 h-11`, thanh tỷ lệ `h-1.5`, chân thẻ pill, bỏ nhãn nhỏ cạnh số liệu ở Tổng quan); hoàn thiện banner Tổng quan (dot-grid, emblem kính mờ, action dock, đồng hồ thời gian thực kèm nút làm mới); `oxlint` 0 errors, `163/163` tests pass, build `2.53s` |
+| 58 | **Bo Tròn Dropdown & Hoàn Thiện Modal Cấp Tài Khoản Mới** | `AccountProvisioningView.jsx` | 🟢 Hoàn thành | 100% | Thay thế `<select>` Cơ sở & Bộ môn/Chuyên môn bằng `ModalRoundedSelect` (`rounded-2xl` + menu nổi bo tròn, hỗ trợ `Escape`, click ngoài và `fieldErrors`); nâng cấp header, thẻ vai trò, input `rounded-2xl`, nút pill sinh mật khẩu và footer gradient; `oxlint` 0 errors, `166/166` tests pass, build `2.44s` |
 | 57 | **Phòng Thi Thử V-ACT (Biểu Đồ, Bảng, Báo Lỗi Không Gián Đoạn) & Theo Dõi Câu Làm Nhanh `< 5s` Đa Vai Trò** | `ExamRoom.jsx`, `ExamRichContent.jsx`, `examParserUtils.js`, `mathGraphUtils.js`, `InteractiveMathRenderer.jsx`, `FlagQuestionModal.jsx`, `MockAssessmentPage.jsx`, `mockExam.js`, `AttemptAnswerReviewList.jsx`, `SubmissionHistoryView.jsx`, `TeacherSubmissionHistoryView.jsx`, `TeacherProctoringReviewModal.jsx`, `Sidebar.jsx`, `App.jsx` | 🟢 Hoàn thành | 100% | Render chuẩn biểu đồ cột/tròn, bảng Markdown, công thức `\left[`/`\right]`, lọc chân trang PDF & chặn đồ thị giả Hóa/Lý/Sinh; bổ sung báo lỗi `reportOnly` không gián đoạn trong phòng thi; hiển thị tối giản câu làm nhanh `< 5s` bằng icon đồng hồ vàng + tooltip và bộ lọc cho Học sinh, Phụ huynh, Giảng viên, Manager, Director; bật lại bảo vệ phòng thi; `16/16` unit tests & `npm run build` pass |
 | 58 | **Thiết Kế Lại Luyện Tập Quiz Full-Width, Phòng Làm Đề Có Sẵn, Bộ Lọc Kho Đề & Sửa Lỗi Ảnh Studio** | `AdaptiveQuizModal.jsx`, `ExamDatabaseModal.jsx`, `ExamStudioView.jsx`, `MathText.jsx`, `WordStyleFormulaCanvas.jsx`, `useExamWorkspaceController.js` | 🟢 Hoàn thành | 100% | Redesigned full-width Quiz workspace (`Tạo đề ngẫu nhiên` / `Kho đề có sẵn` với cột lọc trái & phòng làm đề `ExamRoomBody` không lock màn hình); thêm lọc tag & số câu cho Kho Đề Thi; sửa mất ảnh trong Studio, lỗi base64 ở Bản xem thử và lỗi `Ctrl+V` dán 2 ảnh; `npm run build` pass (`1.68s`) |
 
@@ -1878,6 +1881,188 @@ PlarNodeStudioPanel retains the remedial screen until explicit resume. A server-
 
 | 04/12/2026 | Performance Optimization (Mistake Notebook, SGK Caching) & Background 120Q Mock Submit | Hoàn thành (100%) | Tối ưu non-blocking hydration + cache cho Sổ tay & SGK, triển khai `backgroundMockSubmit.js` cho phép thoát tab ngay khi nộp đề 120 câu; 157/157 tests pass & build sạch |
 | 04/12/2026 | Fix Menu Đăng Xuất Bị Che Sau Header SGK (`AccountNavbar.jsx`, `TextbookStandardView.jsx`) | Hoàn thành (100%) | Nâng `AccountNavbar` sticky header lên `z-40` và hạ header trang `TextbookStandardView` xuống `z-20`; `157/157` tests pass, `oxlint` `0` errors, `npm run build` `1.81s` |
+| 04/12/2026 | Đồng Bộ Kiểu Nút Chuyển Pha P-L-A-R (`PlarNodeStudioPanel.jsx`) | Hoàn thành (100%) | Thay nút MUI `Button` vuông/chữ tối ở các pha đã hoàn thành (`Chuyển nhanh sang Luyện tập`, `Chuyển nhanh sang Lý thuyết`) sang nút `rounded-2xl` gradient chữ trắng đồng bộ với các nút phía trên; `157/157` tests pass, `oxlint` `0` errors, `npm run build` `2.72s` |
+
+## [04/12/2026] - Trạng thái UC57 sau hoàn tác
+
+| Hạng mục | Trạng thái | Kết quả |
+| --- | --- | --- |
+| API Admin sửa tài khoản/vai trò | Chưa có trong backend hiện hữu | Mã tự bổ sung đã gỡ; không triển khai API mới |
+| Giao diện sửa phụ thuộc API mới | Đã gỡ | Giữ chức năng quản lý tài khoản sẵn có |
+| Khôi phục vận hành | Đã kiểm tra | Build FE/BE đạt, Swagger không còn route mới, admin đăng nhập được |
+
+## [04/12/2026] - Danh bạ tài khoản xử lý tại frontend
+
+Luồng hiện tại: GET users không lọc → tải đủ danh sách → groupAccounts tạo mảng cho từng role → lọc trạng thái/cơ sở/tìm kiếm tại web → chọn mảng vai trò → chia trang hiển thị. Thống kê tổng lấy từ danh sách đầy đủ, không lấy từ trang đang xem. Chỉ tải lại khi mở trang, làm mới hoặc sau thao tác thay đổi tài khoản bằng API đã có.
+
+| Thành phần | Trạng thái | Kết quả |
+| --- | --- | --- |
+| accountDirectory | Hoàn thành | Tải đủ trang, loại trùng theo ID, phát hiện trang thiếu/lặp, nhóm role và lọc local |
+| AccountProvisioningView | Hoàn thành | Thống kê ổn định, role có số đếm, lọc và phân trang local; điều chỉnh trang khi danh sách giảm |
+| Kiểm chứng | Đạt | 6 Node tests; Vite build; Chrome kiểm tra số đếm và không gọi API khi chuyển trang/role/trạng thái |
+
+Backend giữ nguyên; không bổ sung endpoint hoặc thay đổi contract.
+
+## [04/12/2026] - Bố trí lọc cơ sở
+
+| Hạng mục | Trạng thái | Kết quả |
+| --- | --- | --- |
+| Vị trí bộ lọc cơ sở | Hoàn thành | Tích hợp gọn vào footer bảng cạnh thống kê `X–Y / tổng` và phân trang để giữ thanh công cụ phía trên luôn thoáng 1 hàng; `oxlint` 0 errors, `163/163` tests pass, Vite build 3.65s |
+
+- Điều chỉnh vị trí cuối cùng: bộ lọc Cơ sở nằm giữa nhóm trạng thái và ô tìm kiếm, cùng một hàng trên desktop; tự xuống dòng trên màn hình nhỏ. Vite build đạt.
+
+## [04/12/2026] - Phân trang danh sách tài khoản
+
+| Hạng mục | Trạng thái | Kết quả |
+| --- | --- | --- |
+| Điều khiển trang bằng số | Hoàn thành | Chevron trái/phải, số trang bấm trực tiếp, đánh dấu trang hiện hành; giữ phân trang local; Vite build đạt |
+
+- [04/12/2026] AccountPagination đã thay khối điều khiển cũ trong AccountProvisioningView; hoàn thành kiểm chứng trình duyệt bản chạy, chuyển trang số/mũi tên và trạng thái disabled. Build đạt.
+
+- [04/12/2026] Gỡ selector Cơ sở còn ở chân bảng, chuyển duy nhất một selector vào giữa trạng thái và tìm kiếm. Chỉnh độ rộng để đọc được lựa chọn cơ sở. Chrome kiểm chứng selector nằm trên bảng/cùng hàng tìm kiếm, không còn ở footer, lọc vẫn hoạt động; đã xem ảnh thực tế. Vite build đạt.
+
+## [04/12/2026] - Responsive bảng tài khoản & cột Thao tác (`AccountProvisioningView.jsx`)
+
+| Hạng mục | Trạng thái | Kết quả |
+| --- | --- | --- |
+| Cột `Thao tác` & tràn ngang bảng | Hoàn thành | Tối ưu padding cột và `truncate` email/đơn vị để 6 cột hiển thị trọn vẹn trên desktop `1280px–1366px+`; ghim `sticky right-0` trên tablet và render thẻ dọc `md:hidden` cho mobile |
+| Thanh lọc & pill vai trò | Hoàn thành | Chuyển hàng trên sang `xl:flex-row` chống chật ô tìm kiếm; đổi hàng pill vai trò sang `flex-wrap` để không bị cắt `Học viên ĐGNL`; `oxlint` 0 errors, `163/163` tests pass, Vite build 2.73s |
+| Dropdown bộ lọc Cơ sở bo tròn | Hoàn thành | Thay `<select>` gốc góc vuông bằng custom `listbox` bo `rounded-2xl` (menu nổi + từng mục `rounded-xl`), đóng khi click ngoài/Escape và khôi phục `AccountPagination` ở chân bảng |
+| Modal Cấp Tài Khoản Mới vừa khung viewport | Hoàn thành | Cố định `max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden` với header/footer `shrink-0` và thân form cuộn nội bộ chống lẹm mép trên/dưới; `oxlint` 0 errors, `163/163` tests pass, Vite build 3.13s |
+
+## [04/12/2026] - Vai trò được cấp phát nội bộ
+
+| Hạng mục | Trạng thái | Kết quả |
+| --- | --- | --- |
+| Form cấp tài khoản cán bộ | Hoàn thành | 4 vai trò nội bộ; bỏ Student/Parent, guard khi submit; giữ đăng ký và bộ lọc sẵn có; build/Chrome đạt |
+
+## [04/12/2026] - Phạm vi cấp tài khoản nội bộ hiện tại
+
+| Hạng mục | Trạng thái | Kết quả |
+| --- | --- | --- |
+| Cấp tài khoản từ web | Hoàn thành | Chỉ TEACHER, ACADEMIC_MANAGER, ACADEMIC_DIRECTOR; không cho cấp thêm Admin từ form; build và Chrome đạt |
+
+## [05/12/2026] - Danh mục chuyên môn cấp tài khoản
+
+Dropdown tại AccountProvisioningView dùng 10 tên chuyên môn trùng dữ liệu API users. Luồng lưu: option value → formData.specialty → buildProvisioningPayload → POST /api/v1/users/provision → Teachers.specialty. Danh sách vẫn được khai báo tại frontend; backend chưa có danh mục chuyên môn hoặc ràng buộc theo môn.
+
+| Hạng mục | Vị trí | Trạng thái | Chi tiết |
+| --- | --- | --- | --- |
+| Đồng bộ 10 chuyên môn | src/components/admin/AccountProvisioningView.jsx | Hoàn tất | Khớp 10 giá trị API local; build đạt; 3/3 kiểm thử payload đạt. |
+
+- **[05/12/2026] Phạm vi cấp tài khoản**: Form chỉ cho chọn TEACHER, ACADEMIC_MANAGER, ACADEMIC_DIRECTOR theo yêu cầu; bỏ lựa chọn STUDENT, PARENT, ADMINISTRATOR khỏi form, vẫn giữ danh bạ các vai trò. Build đạt; 3/3 kiểm thử provisioningFields đạt. Đối chiếu FE-24/ADM_01, ADM_02, ADM_09: quản lý tài khoản và RBAC cùng nhóm chức năng; chưa thấy yêu cầu bắt buộc tách hai trang. Trang user_roles hiện mô tả quyền, không chỉnh sửa quyền thực tế.
+
+## [05/12/2026] - Tra cứu vai trò trong popup
+
+Kiến trúc: AdminWorkspace quản lý trạng thái mở RoleInformationModal. AccountProvisioningView mở qua callback; liên kết tra cứu từ AdminDashboard mở cùng popup. Không còn trang vai trò độc lập trong tab, sidebar hoặc menu mặc định. Nội dung mô tả được chuyển từ trang cũ, không cung cấp chỉnh sửa quyền.
+
+| Hạng mục | Vị trí | Trạng thái | Kiểm tra |
+| --- | --- | --- | --- |
+| Thông tin 6 vai trò | RoleInformationModal.jsx | Hoàn tất | Build và 163/163 tests đạt; browser interaction chưa kiểm tra trực tiếp |
+| Gỡ menu trang vai trò | App.jsx, Sidebar.jsx, config/roles.js | Hoàn tất | Điều hướng còn lại ở Tổng quan mở popup |
+
+## [05/12/2026] - Bộ lọc danh bạ từ Tổng quan
+
+AdminDashboard truyền role/status qua callback tới AdminWorkspace; AccountProvisioningView khởi tạo bộ lọc khi mở trang. Tab STAFF lọc hợp nhất theo vai trò, không nhân bản tài khoản đa vai trò. Bộ lọc vai trò, trạng thái, tìm kiếm và cơ sở tiếp tục kết hợp tại frontend.
+
+| Hạng mục | Vị trí | Trạng thái | Kiểm tra |
+| --- | --- | --- | --- |
+| Điều hướng theo KPI và vai trò | AdminDashboard, AdminWorkspace, AccountProvisioningView | Hoàn tất | Build đạt; 6/6 kiểm thử danh bạ đạt; chưa xác minh browser trực tiếp |
+
+## [05/12/2026] - Tổng quan không có nút tạo tài khoản
+
+Kiến trúc: Tổng quan chỉ cung cấp chỉ số và điều hướng tra cứu; tạo tài khoản thực hiện từ AccountProvisioningView.
+
+| Hạng mục | Vị trí | Trạng thái | Kiểm tra |
+| --- | --- | --- | --- |
+| Gỡ hai nút tạo tài khoản ở Tổng quan | AdminDashboard.jsx | Hoàn tất | Production build đạt |
+
+## [05/12/2026] - Nội dung Tổng quan đơn giản
+
+Banner tập trung vào tài khoản và cơ sở đào tạo, không hiển thị các khẳng định trạng thái kỹ thuật cố định. Làm mới giữ callback hiện có và chỉ hiển thị icon có tên truy cập.
+
+| Hạng mục | Vị trí | Trạng thái | Kiểm tra |
+| --- | --- | --- | --- |
+| Tinh gọn banner và lời dẫn | AdminDashboard.jsx | Hoàn tất | Production build đạt; browser chưa xác minh trực tiếp |
+
+## [05/12/2026] - Cuộn độc lập chi tiết vai trò
+
+Popup dùng khung flex giới hạn theo viewport, header cố định và grid min-height 0. Vùng chi tiết là vùng cuộn duy nhất, hỗ trợ focus bàn phím và chặn cuộn lan.
+
+| Hạng mục | Vị trí | Trạng thái | Kiểm tra |
+| --- | --- | --- | --- |
+| Cố định khung và danh sách vai trò | RoleInformationModal.jsx | Hoàn tất | Build đạt; browser chưa kiểm tra trực tiếp |
+
+## [05/12/2026] - Bỏ nút quay lại trong Quản lý tài khoản
+
+Điều hướng Tổng quan dùng sidebar hiện có.
+
+| Hạng mục | Vị trí | Trạng thái | Kiểm tra |
+| --- | --- | --- | --- |
+| Gỡ nút quay lại | AccountProvisioningView.jsx | Hoàn tất | Production build đạt |
+
+## [05/12/2026] - Inline validation form cấp tài khoản
+
+validateProvisioningFields trả bản đồ lỗi, dùng chung với buildProvisioningPayload. getProvisioningApiFieldErrors ánh xạ lỗi dictionary/propertyName/code của backend vào ô tương ứng. AccountProvisioningView render thông báo theo trường, focus lỗi đầu và dùng noValidate/data-inline-validation để tránh FormValidationBoundary chặn bằng popup. Email kiểm tra bất đồng bộ có version để bỏ kết quả cũ; dữ liệu đang gửi được khóa bằng fieldset.
+
+| Hạng mục | Vị trí | Trạng thái | Kiểm tra |
+| --- | --- | --- | --- |
+| Lỗi riêng từng input và focus | AccountProvisioningView.jsx | Hoàn tất | Build đạt; chưa kiểm tra browser trực tiếp |
+| Validator và ánh xạ lỗi API | provisioningFields.js, provisioningFields.test.js | Hoàn tất | 166/166 tests toàn bộ đạt, gồm 3 ca mới cho lỗi nhiều trường, role và API |
+| Bỏ native popup riêng form inline | FormValidationBoundary.jsx | Hoàn tất | Opt-out theo data attribute, giữ guard cho form khác |
+
+## [05/12/2026] - Parent linking input
+
+ParentDashboardView nhập mã học sinh, tự động in hoa và giữ chữ, số, dấu gạch ngang; không giới hạn độ dài tại input. API quyết định mã có hợp lệ hay không.
+
+| Hạng mục | Trạng thái | Kiểm chứng |
+| --- | --- | --- |
+| Bỏ giới hạn mã liên kết và sửa hướng dẫn | Hoàn thành | Production build đạt; chưa kiểm tra liên kết thực tế |
+
+- [05/12/2026] Đổi ví dụ mã liên kết phụ huynh thành VEVAL-STU-XXXXX; kiểm tra nội dung placeholder đạt.
+
+## [05/12/2026] - Backend-issued parent linking PIN
+
+AccountSettingsPage lấy activePinCode qua userService.getStudentParentLinkOverview; tạo lại qua regeneratePin=true. Backend lưu PIN và thời hạn, frontend không tự sinh/lưu mã liên kết. Trạng thái liên kết lấy từ linkedParents. API được gọi cho role student, không truyền studentId để dùng danh tính đăng nhập.
+
+| Hạng mục | Trạng thái | Kiểm chứng |
+| --- | --- | --- |
+| Thay mã tự sinh bằng PIN backend | Hoàn thành | Production build đạt; chưa kiểm thử runtime hoặc deploy |
+
+- [05/12/2026] Sửa crash dashboard sau liên kết con: thay assignedTeacherDisplay chưa khai báo bằng teacherName đã có fallback. Cả hai frontend build đạt; kiểm tra no-undef với môi trường browser đạt, còn cảnh báo unused có sẵn. Chưa xác minh qua phiên đăng nhập thực tế.
+
+
+## [06/12/2026] Admin checkpoint
+
+Improve account provisioning modal, role information, rounded selectors and inline/API field validation.
+
+Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.
+
+| Role | Status |
+| --- | --- |
+| Admin | Implemented; prepared as a separate role commit |
+
+
+## [06/12/2026] Parent checkpoint
+
+Accept full child linking codes and fix linked-child dashboard teacher name reference.
+
+Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.
+
+| Role | Status |
+| --- | --- |
+| Parent | Implemented; prepared as a separate role commit |
+
+
+## [06/12/2026] Student checkpoint
+
+Retrieve and regenerate parent linking PIN through Identity API; remove local code generation and correct Vietnamese feedback.
+
+Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.
+
+| Role | Status |
+| --- | --- |
+| Student | Implemented; prepared as a separate role commit |
 | 04/12/2026 | Giao Diện Luồng 2: Mục Tiêu, Báo Giá Học Phí Cá Nhân Hóa PayOS, Cổng 30% & Gợi Ý Lên Lớp Nâng Cao `> 80%` | Hoàn thành (100%) | Nối `getTuitionQuote`/`getCourseQuotes`, khóa thẻ `> 30%` kèm gợi ý khóa mới, hiển thị bảng chi tiết giảm buổi nắm vững `>= 85%` + học bù, ẩn pill miễn `0` buổi, viết lại câu chữ thân thiện người dùng, cấu hình buổi/đơn giá khóa học và `PromotionRecommendationsPanel` cho Manager & Teacher (`162/162` tests pass, `oxlint` `0` errors, build `1.62s`) |
 | 04/12/2026 | Màn Hình Thông Báo Chốt Chặn 30 Câu, Banner Đầu Vào, Học Bù 50%, Tối Giản 3 Thẻ Gói Khóa Học & Khóa Toàn Bộ Tab Trả Phí/Hồ Sơ (`DiagnosticRequiredGateScreen.jsx`, `DiagnosticAssessmentPage.jsx`, `TuitionPaymentView.jsx`, `tuitionFlow2.js`, `studentActivation.js`, `useStudentActivation.js`, `Sidebar.jsx`, `App.jsx`) | Hoàn thành (100%) | Màn hình chốt chặn tone trắng (`max-w-[960px]`, tiêu đề `1` hàng), banner đầu vào tone trắng gọn, tối giản 3 thẻ gói + đơn giá bù `50%`, siết chặt khóa cả tab Học phí khi `step === 'profile'` + tự hiện ô cập nhật hồ sơ, khóa toàn bộ 10 tab trả phí & Gia sư AI kèm ổ khóa `Sidebar` cho tới khi `isPaid === true`; test `165/165` pass, `oxlint` `0` errors (`17` warnings), build `2.98s` |
 | 05/12/2026 | Hiển Thị Phương Án Đã Chọn / Bỏ Trống & Fallback Lời Giải Trong Sổ Tay Lỗi Sai SM-2 (`MistakeNotebookSM2View.jsx`) | Hoàn thành (100%) | Bổ sung nhãn `Bạn đã chọn: X` / `Bạn chưa chọn đáp án (bỏ trống)` cạnh danh sách phương án, badge `Bạn đã chọn` trên lựa chọn sai và fallback nút `Hỏi Gia sư AI giải thích →`; `npm run build` sạch (`3.19s`, `0` lỗi) |
@@ -1885,3 +2070,56 @@ PlarNodeStudioPanel retains the remedial screen until explicit resume. A server-
 | 05/12/2026 | Core Flow 6 Thực Tế, Đồng Bộ Role Phụ Huynh & Sửa Crash Polling Thanh Toán PayOS (`ScorePredictionPanel.jsx`, `PrescriptionPracticeModal.jsx`, `EarlyWarningsMentorPanel.jsx`, `ParentEarlyWarningsAndTeacherView.jsx`, `ParentDashboardView.jsx`, `ParentChildResultsView.jsx`, `PayOsCheckoutModal.jsx`, `TuitionPaymentView.jsx`) | Hoàn thành (100%) | Mở khóa Toa Knapsack (`prescriptionEligibility.js`), thêm `Quỹ giờ ôn`, nhãn `95% SEM`, sửa crash `prescriptionItem`; nối `/escalate` & `/confirm-counseling`, hiển thị `Học 7 ngày` / `Chuyên cần` / `Cờ thi thử`; sửa `ParentDashboardView` & `ParentChildResultsView` hết fallback `879`/`900`/`64.5%`/`6/24`/Radar giả; sửa `ReferenceError: setIsPolling is not defined` ở `PayOsCheckoutModal` và cập nhật tức thì trạng thái mở khóa lộ trình khi `refreshPendingPayments` đối soát thành công; `175/175` tests pass, `oxlint` `0` errors, build `1.85s` |
 | 05/12/2026 | Sửa Lỗi Chấm Lệch Biến Thể Ôn Tập SM-2, Thiết Kế Lại Khối Ôn Tập Theo Dạng & Popup Ôn Tập Có Báo Lỗi (`MistakeNotebookSM2View.jsx`) | Hoàn thành (100%) | Truyền `reviewQuestionId` khi nộp bài ôn tập SM-2, sửa `activeReviewList.length`, giảm border-radius (`rounded-lg`/`rounded-xl`), tích hợp `ExamRichContent`, `FlagQuestionModal` (`reportOnly`) và `Hỏi Gia sư AI`; `npm run build` sạch (`5.03s`, `0` lỗi) |
 | 05/12/2026 | Workflow 3 Cấp Báo Cáo Câu Trả Lời Gia Sư AI (`AISocraticTutorModal.jsx`, `AiTutorModerationView.jsx`, `Sidebar.jsx`, `aiTutorScoping.js`, `practiceService.js`) | Hoàn thành (100%) | Gỡ UUID giả và `localStorage` proposal hack; chặn báo cáo fallback thiếu `interactionId`; nối `/teacher-handle` & `/manager-review`; mở `ai_moderation` cho Manager kèm `managerCampusId`; `176/176` tests pass, `oxlint` `0` errors, `vite build` `2.01s` |
+
+
+## [06/12/2026] Frontend merge reconciliation
+
+Merge 7e77bdf into TNhan/branch. Preserve local Admin provisioning and Parent/Student linking changes together with incoming diagnostic, tuition, worksheet, schedule, remedial and AI tutor workflow changes. Four documentation conflicts resolved by retaining both sides; previous UPDATE records archived in daily.md. Merged-tree production build passed (2.27s); 185/185 tests passed. Runtime integration unverified.
+
+## [06/12/2026] Campus directory scope correction
+
+Inspected Identity CampusesController and GetCampusesHandler: GET /api/v1/campuses lists active campuses; no campus create/update/delete endpoint exists in the checked backend source. Removed the account provisioning shortcut from the campus directory in AdminWorkspace. Account provisioning remains in account management. Production build passed; runtime UI unverified.
+
+| Item | Status |
+| --- | --- |
+| Campus directory account shortcut removal | Complete; build passed |
+| Campus mutation API | Not implemented in inspected backend |
+
+
+## [06/12/2026] Remove Admin header timestamps
+
+Removed last-sync and last-check timestamp badges from AdminWorkspace headers, including campus and monitoring pages and the legacy role page where present. Removed the unused Clock import. Refresh behavior remains available. Production build passed; browser interaction unverified.
+
+| Item | Status |
+| --- | --- |
+| Admin header timestamp removal | Complete; production build passed |
+
+
+## [06/12/2026] Existing AI connectivity API integration
+
+Extracted SettingsConsole from AdminWorkspace and connected its explicit connectivity action to existing aiService.pingVisionModels, GET /api/ai-engine/textbooks/ping-vision through the configured Gateway route. Show per-model provider, ID, status, HTTP code and latency, with loading, failure and empty states. No automatic model calls on mount. Do not render raw upstream errors, keys or recommendations as active tutor configuration. Removed browser-only settings save/reset and fixed default configuration metrics. Clearly mark platform, tutor model, quota, rate limit and maintenance editing unavailable because no matching settings API exists in inspected sources. No backend modifications.
+
+Validation: both frontend production builds passed; targeted lint has zero errors (existing workspace warnings remain); Web_Client 185/185 tests passed. Local Gateway health responded Healthy and existing OCR endpoint returned four Gemini models with status OK and HTTP 200. Browser click interaction not verified. No new settings persistence or enforcement is claimed.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| OCR connectivity API | Integrated | Existing API local call: 4/4 HTTP 200; frontend builds passed |
+| Settings save / quotas / maintenance | Awaiting backend API | No endpoint added; session-only save removed |
+
+
+## [06/12/2026] Operations refresh icon
+
+Replace the misleading health-check button caption with an icon-only refresh control in AdminWorkspace operations. Provide title and aria-label 'Làm mới'; retain existing refresh callback, loading animation and disabled state. Production build passed. No backend changes or real health-check capability added.
+
+| Item | Status |
+| --- | --- |
+| Operations refresh icon | Complete; build passed |
+
+
+## [06/12/2026] Student linking code loading feedback
+
+AccountSettingsPage prioritizes isLoadingLinkCode over empty-code fallback in both the linking card and summary. Show Đang tải mã… while retrieving/regenerating the PIN; reserve empty-state text for idle requests without a code. Both frontend production builds passed; Web_Client regression suite 185/185 passed. Browser interaction unverified.
+
+| Item | Status |
+| --- | --- |
+| Student linking code loading feedback | Complete; production build passed |
