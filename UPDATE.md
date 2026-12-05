@@ -1,8 +1,13 @@
 # CẬP NHẬT TIẾN ĐỘ (UPDATE) - V-EVAL WEB CLIENT
 
-## [05/12/2026] - Hiển Thị Phương Án Đã Chọn / Bỏ Trống & Fallback Lời Giải Trong Sổ Tay Lỗi Sai (SM-2)
+## [05/12/2026] - Hoàn Thiện Core Flow 6 (`95% SEM`, `0/1 Knapsack`, Họp 3 Bên), Đồng Bộ Role Phụ Huynh & Sổ Tay Lỗi Sai (`WrongOption`)
 
-- **Sổ Tay Lỗi Sai SM-2 ([`MistakeNotebookSM2View.jsx`](./src/components/dashboard/MistakeNotebookSM2View.jsx))**:
-  - Hiển thị rõ trạng thái chọn đáp án ngay tiêu đề khối `Các phương án trả lời`: nhãn đỏ `Bạn đã chọn: X` (kèm highlight phương án sai) hoặc nhãn vàng `Bạn chưa chọn đáp án (bỏ trống)` khi học sinh bỏ qua câu đó.
-  - Bổ sung khối fallback khi câu hỏi chưa có lời giải chi tiết kèm nút 1-chạm `Hỏi Gia sư AI giải thích →` nối thẳng `onOpenAiTutorWithContext`.
-- **Kiểm Thử**: `npm run build` hoàn tất trong **3.19s** (`0` lỗi).
+- **Toa Bù Điểm `0/1 Knapsack`, Quỹ Giờ Ôn & Sửa Crash Modal Ôn Tập ([prescriptionEligibility.js](./src/utils/prescriptionEligibility.js), [ScorePredictionPanel.jsx](./src/components/dashboard/ScorePredictionPanel.jsx), [PrescriptionPracticeModal.jsx](./src/components/modals/PrescriptionPracticeModal.jsx), [practiceService.js](./src/services/practiceService.js))**:
+  - Gỡ điều kiện khóa `100%` lộ trình, thêm bộ chọn `Quỹ giờ ôn` (`3.0h .. 10.0h`), nhãn `Khoảng tin cậy 95% SEM`, bỏ `GENERIC_TOPIC_FALLBACKS` / mặc định `845/920`, và sửa `ReferenceError: prescriptionItem is not defined` thành `prescription` trong `PrescriptionPracticeModal.jsx`.
+- **Hiển Thị Chỉ Số Định Lượng Thật, Bàn Giao Cấp 3 & Họp 3 Bên ([EarlyWarningsMentorPanel.jsx](./src/components/dashboard/EarlyWarningsMentorPanel.jsx), [ParentEarlyWarningsAndTeacherView.jsx](./src/components/dashboard/ParentEarlyWarningsAndTeacherView.jsx), [practiceService.js](./src/services/practiceService.js))**:
+  - Gỡ `localStorage` bàn giao, nối `/escalate` & chọn `OFFLINE`/`ONLINE`, sửa nút xác nhận Phụ huynh gọi `/confirm-counseling` thật; hiển thị badge `Học 7 ngày`, `Chuyên cần (%)`, `Cờ thi thử` và mẫu ghi chú Toa Knapsack.
+- **Sửa Lệch Dữ Liệu & Gỡ Fallback Giả Ở Toàn Bộ Giao Diện Phụ Huynh ([ParentDashboardView.jsx](./src/components/dashboard/ParentDashboardView.jsx), [ParentChildResultsView.jsx](./src/components/dashboard/ParentChildResultsView.jsx))**:
+  - Sửa `ParentDashboardView` đọc đúng `forecast.predictedScore`, `forecast.scoreRange.{min,max}`, `balanceSheet.targetScore`, nạp `getMyRoadmap(currentChildId)` lấy `completedMilestones/totalMilestones` và hiển thị thẻ lịch Họp 3 Bên; sửa `ParentChildResultsView` đọc `studentDash.radarCompetency` & `childRoadmap.stages` thật.
+- **Đồng Bộ Tính Năng Từ `develop` ([MistakeNotebookSM2View.jsx](./src/components/dashboard/MistakeNotebookSM2View.jsx))**:
+  - Giữ nguyên nâng cấp Sổ tay lỗi sai hiển thị `Bạn đã chọn: X` / `Bạn chưa chọn đáp án (bỏ trống)` + `Hỏi Gia sư AI giải thích →`, lọc kho đề thi `AdaptiveQuizModal`/`ExamDatabaseModal` và tối ưu phòng thi thử `ExamRoom`.
+- **Kiểm Thử**: Cập nhật [prescriptionEligibility.test.js](./tests/prescriptionEligibility.test.js) & [practiceService.flow6.test.js](./tests/practiceService.flow6.test.js); `node --test tests/*.test.js` đạt **173/173 pass** (`0` fail); `npx oxlint` **0 errors**; `npm run build` hoàn tất trong **1.57s**.

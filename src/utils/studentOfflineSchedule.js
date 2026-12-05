@@ -13,8 +13,10 @@ export function studentOfflineSessions(timetable, studentId, readPlan, remedialS
       topicTitle: topics.join(' · ') || 'Chờ giảng viên giao chuyên đề chữa đề / sửa lỗi',
       teacherName: session.teacherName || session.primaryTeacherName || '',
       microGroupName: group?.tableName || session.microGroupName || '',
-      groupFocus: group?.focusWeakness || '',
+      groupFocus: group?.focusWeakness || session.groupFocus || '',
+      assignedWorksheetId: session.assignedWorksheetId || null,
       assignedWorksheetTitle: group?.worksheet?.isDistributed ? group.worksheet.title : session.assignedWorksheetTitle,
+      worksheetAssignedAt: session.worksheetAssignedAt || null,
       preparationNote: plan?.part1?.preClassPreparationNote || '',
       hasTeacherPlan: topics.length > 0
     };

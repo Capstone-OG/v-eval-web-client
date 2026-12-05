@@ -81,7 +81,7 @@ import {
 import MockAssessmentPage from './components/diagnostic/MockAssessmentPage';
 import { authService } from './services/authService';
 import { Bot, CheckCircle2 } from 'lucide-react';
-import { ScorePredictionPanel, MistakeNotebookSM2View } from './components/dashboard';
+import { ScorePredictionPanel, MistakeNotebookSM2View, StudentWorksheetsSection } from './components/dashboard';
 import { practiceService } from './services/practiceService';
 import { userService } from './services/userService';
 import { tokenStorage } from './services/apiClient';
@@ -990,6 +990,7 @@ export default function App() {
           studentId={currentUser?.userId || currentUser?.id || currentUser?.studentId}
           onOpenPracticeModal={handleOpenAdaptiveQuiz}
           onOpenAiTutor={openAiTutor}
+          onOpenAiTutorWithContext={handleOpenAiTutorWithQuestion}
           onNavigateRoadmap={openRoadmap}
         />
       );
@@ -1197,6 +1198,12 @@ export default function App() {
               onOpenZPD={handleOpenAdaptiveQuiz}
               onOpenAnalytics={() => setActiveTab('analytics')}
             />
+            {activation.paid && (
+              <StudentWorksheetsSection
+                studentId={currentUser?.userId || currentUser?.id || currentUser?.studentId}
+                onOpenAiTutorWithContext={handleOpenAiTutorWithQuestion}
+              />
+            )}
             <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
               <DiagnosticOnboardingCard
                 activation={activation}

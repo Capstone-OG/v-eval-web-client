@@ -36,12 +36,6 @@ const STATUS_META = {
   }
 };
 
-const GENERIC_TOPIC_FALLBACKS = [
-  'Chuyên đề Toán & Tư duy Logic trọng tâm',
-  'Chuyên đề Đọc hiểu & Sử dụng Ngôn ngữ',
-  'Chuyên đề Giải quyết vấn đề KHTN - KHXH'
-];
-
 function formatCalculationSource(source) {
   const code = String(source || '').toUpperCase();
   if (code === 'AUTO_INIT') return 'Tổng hợp từ lịch sử làm bài';
@@ -50,12 +44,9 @@ function formatCalculationSource(source) {
   return 'Từ bài thi thử gần nhất';
 }
 
-function formatPrescriptionTitle(item, idx = 0) {
+function formatPrescriptionTitle(item) {
   const raw = String(item?.patternName || '').trim();
-  if (!raw || /Chuyên đề trọng tâm|Kỹ năng cần bổ trợ/i.test(raw)) {
-    return GENERIC_TOPIC_FALLBACKS[idx % GENERIC_TOPIC_FALLBACKS.length];
-  }
-  return raw;
+  return raw || 'Chuyên đề cần củng cố';
 }
 
 export default function ScorePredictionPanel({
@@ -67,6 +58,7 @@ export default function ScorePredictionPanel({
   const [forecastData, setForecastData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [recalculating, setRecalculating] = useState(false);
+  const [timeBudgetHours, setTimeBudgetHours] = useState(6);
   const [activePrescription, setActivePrescription] = useState(null);
   const [eligibility, setEligibility] = useState({ studentId: null, allowed: false });
   const requestVersion = useRef(0);
@@ -110,17 +102,21 @@ export default function ScorePredictionPanel({
     };
   }, [loadForecast]);
 
-  const handleRecalculate = async () => {
+  const handleRecalculate = async (overrideBudget = null) => {
     if (recalculating) return;
     setRecalculating(true);
     try {
+      const budget = typeof overrideBudget === 'number' && Number.isFinite(overrideBudget)
+        ? overrideBudget
+        : timeBudgetHours;
       const res = await practiceService.recalculatePrediction({
         studentId,
-        triggerSource: 'MANUAL'
+        triggerSource: 'MANUAL',
+        timeBudgetHours: budget
       });
       await loadForecast(true);
       toast.success(
-        `Đã cập nhật điểm dự kiến mới nhất: ${res?.predictedScore ?? forecastData?.forecast?.predictedScore} điểm!`
+        `Đã tối ưu Toa Knapsack (${budget}h): Dự báo ${res?.predictedScore ?? forecastData?.forecast?.predictedScore} điểm [${res?.scoreRange?.min ?? '—'}–${res?.scoreRange?.max ?? '—'}]!`
       );
     } catch (err) {
       toast.error(err?.message || 'Không thể cập nhật điểm dự kiến lúc này.');
@@ -196,7 +192,9 @@ export default function ScorePredictionPanel({
                 </div>
               </div>
               {scoreRange && <div className="text-right">
-                <div className="text-[10px] text-slate-300 font-semibold">Khoảng điểm dự kiến</div>
+                <div className="text-[10px] text-slate-300 font-semibold">
+                  Khoảng tin cậy 95%{forecast?.sem ? ` (SEM ±${forecast.sem})` : ''}
+                </div>
                 <div className="text-xs font-extrabold text-amber-300">
                   {minScore} — {maxScore} điểm
                 </div>
@@ -318,10 +316,10 @@ export default function ScorePredictionPanel({
 
               {scoreRange && <div className="p-3 rounded-2xl bg-white/10 border border-white/15 text-right">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
-                  Khoảng điểm dự kiến
+                  Khoảng tin cậy 95% SEM{forecast?.sem ? ` (±${forecast.sem})` : ''}
                 </div>
                 <div className="text-base font-black text-amber-300 mt-0.5">
-                  {minScore} điểm — {maxScore} điểm
+                  [{minScore} — {maxScore} điểm]
                 </div>
               </div>}
             </div>
@@ -330,7 +328,7 @@ export default function ScorePredictionPanel({
             <div className="space-y-2">
               <div className="flex items-center justify-between text-[11px] text-slate-300 font-semibold">
                 <span>0 điểm</span>
-                {scoreRange && <span className="text-cyan-300">Khoảng điểm có thể đạt: {minScore} — {maxScore} điểm</span>}
+                {scoreRange && <span className="text-cyan-300">Vùng tin cậy 95% SEM: [{minScore} — {maxScore} điểm]</span>}
                 <span>1200 điểm</span>
               </div>
 
@@ -427,19 +425,40 @@ export default function ScorePredictionPanel({
 
         {/* Recommended Topics List */}
         {showPrescription && <div className="space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-sm lg:text-base font-extrabold text-slate-900 flex items-center gap-2">
                 <Zap className="w-4 h-4 text-amber-500 fill-amber-500" />
-                <span>Đơn học tập cải thiện điểm</span>
+                <span>Toa Bù Điểm Tối Ưu Knapsack ROI</span>
               </h3>
               <p className="text-xs text-slate-500">
-                Được sắp xếp theo những phần dễ gỡ điểm nhất trong thời gian ngắn — làm đúng từ 2/3 số câu để hoàn thành chủ đề
+                Thuật toán 0/1 Knapsack chọn các chuyên đề tăng điểm cao nhất trong quỹ giờ ôn của em (hoàn thành 2/3 câu để gạch nợ)
               </p>
             </div>
-            <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-extrabold">
-              Đã hoàn thành {prescriptions.filter((p) => p.isRemedied).length}/{prescriptions.length} chủ đề
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
+                <span>Quỹ giờ ôn:</span>
+                <select
+                  value={timeBudgetHours}
+                  onChange={(e) => {
+                    const nextBudget = Number(e.target.value);
+                    setTimeBudgetHours(nextBudget);
+                    handleRecalculate(nextBudget);
+                  }}
+                  disabled={recalculating}
+                  className="bg-transparent font-extrabold text-indigo-700 focus:outline-none cursor-pointer"
+                >
+                  <option value={3}>3.0 giờ</option>
+                  <option value={4.5}>4.5 giờ</option>
+                  <option value={6}>6.0 giờ</option>
+                  <option value={8}>8.0 giờ</option>
+                  <option value={10}>10.0 giờ</option>
+                </select>
+              </label>
+              <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-extrabold">
+                Đã hoàn thành {prescriptions.filter((p) => p.isRemedied).length}/{prescriptions.length} chuyên đề
+              </span>
+            </div>
           </div>
 
           {prescriptions.length === 0 ? (

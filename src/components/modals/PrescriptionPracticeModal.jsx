@@ -296,8 +296,8 @@ export default function PrescriptionPracticeModal({
                       key={q.questionId}
                       {...makeQuestionDragProps({
                         questionId: q.questionId,
-                        skill: prescriptionItem?.skillName || session?.skillName || 'Luyện tập bổ trợ',
-                        skillId: prescriptionItem?.skillId || session?.skillId || null,
+                        skill: prescription?.patternName || prescription?.skillName || session?.skillName || 'Luyện tập bổ trợ',
+                        skillId: prescription?.skillId || prescription?.skill_id || session?.skillId || null,
                         question: q.content || '',
                         options: (q.options || []).map((o) => `${o.optionId}. ${o.content}`),
                         selectedWrong: isCorrect === false ? chosen : undefined,
@@ -392,8 +392,8 @@ export default function PrescriptionPracticeModal({
               <div
                 {...makeQuestionDragProps({
                   questionId: activeQuestion.questionId,
-                  skill: prescriptionItem?.skillName || session?.skillName || 'Luyện tập bổ trợ',
-                  skillId: prescriptionItem?.skillId || session?.skillId || null,
+                  skill: prescription?.patternName || prescription?.skillName || session?.skillName || 'Luyện tập bổ trợ',
+                  skillId: prescription?.skillId || prescription?.skill_id || session?.skillId || null,
                   question: activeQuestion.content || '',
                   options: (activeQuestion.options || []).map((o) => `${o.optionId}. ${o.content}`),
                 })}

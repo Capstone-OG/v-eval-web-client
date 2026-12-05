@@ -173,4 +173,38 @@ describe('practiceService Core Flow 6 APIs', () => {
     assert.strictEqual(emptyDaily.questions.length, 0);
     assert.strictEqual(emptyDaily._source, 'empty_backend');
   });
+
+  it('sends time_budget_hours on recalculatePrediction and calls real escalate/confirm-counseling endpoints', async () => {
+    globalThis.fetch = async (url, options = {}) => {
+      const parsedBody = options.body ? JSON.parse(options.body) : null;
+      capturedCalls.push({
+        url,
+        method: options.method || 'GET',
+        body: parsedBody
+      });
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: (k) => (k.toLowerCase() === 'content-type' ? 'application/json' : null) },
+        json: async () => ({ success: true, data: { status: 'OK' } })
+      };
+    };
+
+    await practiceService.recalculatePrediction({ triggerSource: 'MANUAL', timeBudgetHours: 4.5 });
+    await practiceService.escalateEarlyWarningAlert(FLOW6_DEFAULTS.ALERT_RED_ID, {
+      notes: 'Cần Quản lý cơ sở xếp lịch họp 3 bên'
+    });
+    await practiceService.confirmAlertCounseling(FLOW6_DEFAULTS.ALERT_RED_ID, {
+      studentId: FLOW6_DEFAULTS.STUDENT_ID,
+      parentNotes: 'Phụ huynh xác nhận tham dự'
+    });
+
+    assert.strictEqual(capturedCalls.length, 3);
+    assert.strictEqual(capturedCalls[0].body.time_budget_hours, 4.5);
+    assert.ok(capturedCalls[1].url.includes(`/api/practice/early-warnings/${FLOW6_DEFAULTS.ALERT_RED_ID}/escalate`));
+    assert.strictEqual(capturedCalls[1].body.notes, 'Cần Quản lý cơ sở xếp lịch họp 3 bên');
+    assert.ok(capturedCalls[2].url.includes(`/api/practice/early-warnings/${FLOW6_DEFAULTS.ALERT_RED_ID}/confirm-counseling`));
+    assert.strictEqual(capturedCalls[2].body.student_id, FLOW6_DEFAULTS.STUDENT_ID);
+    assert.strictEqual(capturedCalls[2].body.parent_notes, 'Phụ huynh xác nhận tham dự');
+  });
 });
