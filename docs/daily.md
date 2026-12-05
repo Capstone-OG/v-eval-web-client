@@ -1,5 +1,15 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [05/12/2026] - Đồng Bộ Dữ Liệu Thật Màn Kết Quả Chẩn Đoán (Bỏ `5%/98%`, `5 Lĩnh Vực`, `900+` & `**FOUNDATION**`)
+
+- **Hiển Thị Tỷ Lệ Đúng Thực Tế Trên Thẻ Kỹ Năng ([`diagnosticDisplay.js`](../src/utils/diagnosticDisplay.js), [`DiagnosticAssessmentPage.jsx`](../src/components/diagnostic/DiagnosticAssessmentPage.jsx), [`DiagnosticSkillOverviewCard.jsx`](../src/components/diagnostic/DiagnosticSkillOverviewCard.jsx))**:
+  - Nâng cấp `normalizeSkillPriors` + `resolveSkillDisplayMetrics`: ưu tiên sử dụng `accuracyPercentage` và `correctCount/totalQuestions` thật từ bài làm (`0%` khi sai/bỏ qua, `100%` khi đúng), khắc phục việc hiển thị sàn `5%`/`98%` từ `P(L0)` BKT/IRT và sửa `LinearProgress` không còn gán tối thiểu `5%`.
+- **Gỡ Hardcode Biểu Đồ Radar & Format Nhận Xét AI ([`diagnosticDisplay.js`](../src/utils/diagnosticDisplay.js), [`DiagnosticAssessmentPage.jsx`](../src/components/diagnostic/DiagnosticAssessmentPage.jsx))**:
+  - Tiêu đề biểu đồ Radar đọc động số miền từ `radar_chart.length`; chú giải mục tiêu lấy trực tiếp từ `benchmark_pct`; nhận xét AI render `**...**` qua `formatAiCommentarySegments` thành `<strong>` thuần và Việt hóa các mã lớp `FOUNDATION`/`ACCELERATION`/`BREAKTHROUGH`.
+- **Kiểm Thử**: Bổ sung [`diagnosticDisplay.test.js`](../tests/diagnosticDisplay.test.js); `node --test tests/*.test.js` đạt **167/167 Passed** (`0` lỗi); `npx oxlint` đạt **0 errors** (`49` warnings); `npm run build` hoàn tất trong **7.42s**.
+
+---
+
 ## [04/12/2026] - Triển Khai Giao Diện Luồng 2: Mục Tiêu Điểm V-ACT, Báo Giá Học Phí Theo Năng Lực, Cổng 30% & Duyệt Nâng Nhóm K-Means (`> 80%`)
 
 - **Đặt Mục Tiêu & Báo Giá Học Phí Cá Nhân Hóa PayOS ([`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx), [`PayOsCheckoutModal.jsx`](../src/components/modals/PayOsCheckoutModal.jsx), [`paymentService.js`](../src/services/paymentService.js), [`tuitionFlow2.js`](../src/utils/tuitionFlow2.js))**:

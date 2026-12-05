@@ -78,6 +78,7 @@ import { contentService } from '../../services/contentService';
 import { practiceService } from '../../services/practiceService';
 import apiClient, { tokenStorage } from '../../services/apiClient';
 import MathText from '../common/MathText';
+import { formatAiCommentarySegments, resolveSkillDisplayMetrics } from '../../utils/diagnosticDisplay';
 import DiagnosticResultSummary from './DiagnosticResultSummary';
 import { createExamClock } from './examClock';
 import { createSubmissionSnapshot } from './submissionSnapshot';
@@ -290,6 +291,25 @@ function normalizeRadarChart(rawRadarChart, domainScores = []) {
 }
 
 function normalizeSkillPriors(rawSkillPriors, skillBreakdowns = [], questions = []) {
+  const breakdownById = new Map();
+  const breakdownByName = new Map();
+  for (const sb of Array.isArray(skillBreakdowns) ? skillBreakdowns : []) {
+    const idKey = String(sb.skillId || sb.skill_id || '').trim().toLowerCase();
+    const nameKey = String(sb.skillName || sb.skill_name || '').trim().toLowerCase();
+    if (idKey && !breakdownById.has(idKey)) breakdownById.set(idKey, sb);
+    if (nameKey && !breakdownByName.has(nameKey)) breakdownByName.set(nameKey, sb);
+  }
+
+  const questionCountsById = new Map();
+  for (const q of Array.isArray(questions) ? questions : []) {
+    const idKey = String(q.skillId || q.skill_id || '').trim().toLowerCase();
+    if (!idKey) continue;
+    const entry = questionCountsById.get(idKey) || { total: 0, correct: 0 };
+    entry.total += 1;
+    if (q.isCorrect) entry.correct += 1;
+    questionCountsById.set(idKey, entry);
+  }
+
   if (Array.isArray(rawSkillPriors) && rawSkillPriors.length > 0) {
     return rawSkillPriors.map((sp, idx) => {
       const rawPL0 = sp.pL0 ?? sp.pl0 ?? sp.p_l0;
@@ -303,18 +323,43 @@ function normalizeSkillPriors(rawSkillPriors, skillBreakdowns = [], questions = 
         ? parsedTheta
         : Number.isFinite(pL0) ? Math.log(Math.max(0.05, Math.min(0.98, pL0)) / (1 - Math.max(0.05, Math.min(0.98, pL0)))) : undefined;
       if (!Number.isFinite(pL0) && !Number.isFinite(thetaSkill)) return null;
+
+      const skillId = sp.skillId || sp.skill_id || `sk_${idx + 1}`;
+      const skillName = sp.skillName || sp.skill_name || '';
+      const matchedSb =
+        breakdownById.get(String(skillId).trim().toLowerCase()) ||
+        breakdownByName.get(String(skillName).trim().toLowerCase());
+      const qCount = questionCountsById.get(String(skillId).trim().toLowerCase());
+
+      const totalQuestions = Number(sp.totalQuestions ?? sp.total_questions ?? matchedSb?.totalQuestions ?? qCount?.total ?? 0);
+      const correctCount = Number(sp.correctCount ?? sp.correct_count ?? matchedSb?.correctCount ?? qCount?.correct ?? 0);
+      const rawAcc = sp.accuracyPercentage ?? sp.accuracy_pct ?? matchedSb?.accuracyPercentage;
+      const parsedAcc = rawAcc != null
+        ? Number(rawAcc)
+        : totalQuestions > 0
+          ? Math.round((correctCount / totalQuestions) * 10000) / 100
+          : undefined;
+
       return {
-        skill_id: sp.skillId || sp.skill_id || `sk_${idx + 1}`,
-        skillId: sp.skillId || sp.skill_id || `sk_${idx + 1}`,
-        skill_name: sp.skillName || sp.skill_name || '',
-        skillName: sp.skillName || sp.skill_name || '',
+        skill_id: skillId,
+        skillId,
+        skill_name: skillName,
+        skillName,
         domain_id: sp.domainId || sp.domain_id || '',
         domain_name: sp.domainName || sp.domain_name || '',
         domainName: sp.domainName || sp.domain_name || '',
+        subject_name: sp.subjectName || sp.subject_name || matchedSb?.subjectName || '',
+        subjectName: sp.subjectName || sp.subject_name || matchedSb?.subjectName || '',
         theta_skill: Number.isFinite(thetaSkill) ? Math.round(thetaSkill * 100) / 100 : undefined,
         thetaSkill: Number.isFinite(thetaSkill) ? Math.round(thetaSkill * 100) / 100 : undefined,
         p_l0: Number.isFinite(pL0) ? Math.round(pL0 * 10000) / 10000 : undefined,
         pL0: Number.isFinite(pL0) ? Math.round(pL0 * 10000) / 10000 : undefined,
+        accuracy_pct: Number.isFinite(parsedAcc) ? parsedAcc : undefined,
+        accuracyPercentage: Number.isFinite(parsedAcc) ? parsedAcc : undefined,
+        total_questions: totalQuestions,
+        totalQuestions,
+        correct_count: correctCount,
+        correctCount,
         source: sp.source || 'measured'
       };
     }).filter(Boolean);
@@ -330,6 +375,8 @@ function normalizeSkillPriors(rawSkillPriors, skillBreakdowns = [], questions = 
       const skillId = sb.skillId || sb.skill_id || `sk_${idx + 1}`;
       const skillName = sb.skillName || sb.skill_name || '';
       const domainName = sb.domainName || sb.domain_name || '';
+      const totalQuestions = Number(sb.totalQuestions ?? sb.total_questions ?? 0);
+      const correctCount = Number(sb.correctCount ?? sb.correct_count ?? 0);
       return {
         skill_id: skillId,
         skillId,
@@ -338,10 +385,18 @@ function normalizeSkillPriors(rawSkillPriors, skillBreakdowns = [], questions = 
         domain_id: sb.domainId || sb.domain_id || '',
         domain_name: domainName,
         domainName,
+        subject_name: sb.subjectName || sb.subject_name || '',
+        subjectName: sb.subjectName || sb.subject_name || '',
         theta_skill: thetaSkill,
         thetaSkill,
         p_l0: pL0,
         pL0,
+        accuracy_pct: acc,
+        accuracyPercentage: acc,
+        total_questions: totalQuestions,
+        totalQuestions,
+        correct_count: correctCount,
+        correctCount,
         source: 'measured'
       };
     }).filter(Boolean);
@@ -386,6 +441,12 @@ function normalizeSkillPriors(rawSkillPriors, skillBreakdowns = [], questions = 
           thetaSkill,
           p_l0: pL0,
           pL0,
+          accuracy_pct: Math.round((g.correct / Math.max(1, g.total)) * 10000) / 100,
+          accuracyPercentage: Math.round((g.correct / Math.max(1, g.total)) * 10000) / 100,
+          total_questions: g.total,
+          totalQuestions: g.total,
+          correct_count: g.correct,
+          correctCount: g.correct,
           source: 'measured'
         };
       });
@@ -1306,7 +1367,6 @@ export default function DiagnosticAssessmentPage({
         weakSkills: apiResponse?.weakSkills || [],
         skillBreakdowns: apiResponse?.skillBreakdowns || [],
         subjectBreakdowns: apiResponse?.subjectBreakdowns || [],
-        skillPriors: normalizedPriors,
         pacing: {
           totalCorrect: apiResponse?.totalCorrect ?? totalCorrect,
           totalQuestions: apiResponse?.totalQuestions ?? questions.length,
@@ -1643,7 +1703,10 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div className="flex items-center gap-2 text-sm font-black text-slate-900">
                       <BarChart3 className="w-4 h-4 text-blue-600" />
-                      <span>Biểu Đồ Radar Năng Lực 5 Lĩnh Vực</span>
+                      <span>
+                        Biểu Đồ Radar Năng Lực
+                        {currentDisplayResult.radar_chart?.length ? ` (${currentDisplayResult.radar_chart.length} Miền)` : ''}
+                      </span>
                     </div>
                     <div className="text-xs text-slate-500 font-bold">Thang đo %</div>
                   </div>
@@ -1676,10 +1739,16 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                       <span className="w-3 h-3 rounded-full bg-blue-600"></span>
                       <span>Kết quả của bạn</span>
                     </div>
-                    <div className={`flex items-center gap-2 text-indigo-600 ${currentDisplayResult.radar_chart?.some((item) => Number.isFinite(item.benchmark_pct)) ? '' : 'hidden'}`}>
-                      <span className="w-3 h-3 rounded-full bg-indigo-500"></span>
-                      <span>Chuẩn đầu vào 900+</span>
-                    </div>
+                    {(() => {
+                      const bm = currentDisplayResult.radar_chart?.find((item) => Number.isFinite(item.benchmark_pct));
+                      if (!bm) return null;
+                      return (
+                        <div className="flex items-center gap-2 text-indigo-600">
+                          <span className="w-3 h-3 rounded-full bg-indigo-500"></span>
+                          <span>Mục tiêu chuẩn ({Math.round(bm.benchmark_pct)}%)</span>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -1691,8 +1760,14 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                       <Bot className="w-4 h-4 text-purple-600" />
                       <span>Nhận Xét &amp; Gợi Ý Học Tập Từ Cố Vấn AI</span>
                     </div>
-                    <p className="text-xs sm:text-sm text-slate-800 leading-relaxed italic bg-white p-4 rounded-2xl border border-purple-200 shadow-xs whitespace-pre-line">
-                      "{currentDisplayResult.ai_commentary || 'Chưa có nhận xét AI cho bài kiểm tra này.'}"
+                    <p className="text-xs sm:text-sm text-slate-800 leading-relaxed bg-white p-4 rounded-2xl border border-purple-200 shadow-xs whitespace-pre-line">
+                      {currentDisplayResult.ai_commentary ? (
+                        formatAiCommentarySegments(currentDisplayResult.ai_commentary).map((seg, i) =>
+                          seg.bold ? <strong key={i} className="font-bold text-slate-900">{seg.text}</strong> : <span key={i}>{seg.text}</span>
+                        )
+                      ) : (
+                        'Chưa có nhận xét AI cho bài kiểm tra này.'
+                      )}
                     </p>
                   </div>
 
@@ -2786,7 +2861,10 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2 text-sm font-black text-slate-900">
                   <BarChart3 className="w-4 h-4 text-blue-600" />
-                  <span>Biểu Đồ Radar Năng Lực 5 Lĩnh Vực</span>
+                  <span>
+                    Biểu Đồ Radar Năng Lực
+                    {resultData.radar_chart?.length ? ` (${resultData.radar_chart.length} Miền)` : ''}
+                  </span>
                 </div>
                 <div className="text-xs text-slate-500 font-bold">Thang đo %</div>
               </div>
@@ -2819,10 +2897,16 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                   <span className="w-3 h-3 rounded-full bg-blue-600"></span>
                   <span>Kết quả của bạn</span>
                 </div>
-                <div className={`flex items-center gap-2 text-indigo-600 ${resultData.radar_chart?.some((item) => Number.isFinite(item.benchmark_pct)) ? '' : 'hidden'}`}>
-                  <span className="w-3 h-3 rounded-full bg-indigo-500"></span>
-                  <span>Chuẩn đầu vào 900+</span>
-                </div>
+                {(() => {
+                  const bm = resultData.radar_chart?.find((item) => Number.isFinite(item.benchmark_pct));
+                  if (!bm) return null;
+                  return (
+                    <div className="flex items-center gap-2 text-indigo-600">
+                      <span className="w-3 h-3 rounded-full bg-indigo-500"></span>
+                      <span>Mục tiêu chuẩn ({Math.round(bm.benchmark_pct)}%)</span>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
@@ -2835,8 +2919,14 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                   <Bot className="w-4 h-4 text-purple-600" />
                   <span>Nhận Xét &amp; Gợi Ý Học Tập Từ Cố Vấn AI</span>
                 </div>
-                <p className="text-xs sm:text-sm text-slate-800 leading-relaxed italic bg-white p-4 rounded-2xl border border-purple-200 shadow-xs">
-                  "{resultData.ai_commentary || 'Chưa có nhận xét AI cho bài kiểm tra này.'}"
+                <p className="text-xs sm:text-sm text-slate-800 leading-relaxed bg-white p-4 rounded-2xl border border-purple-200 shadow-xs">
+                  {resultData.ai_commentary ? (
+                    formatAiCommentarySegments(resultData.ai_commentary).map((seg, i) =>
+                      seg.bold ? <strong key={i} className="font-bold text-slate-900">{seg.text}</strong> : <span key={i}>{seg.text}</span>
+                    )
+                  ) : (
+                    'Chưa có nhận xét AI cho bài kiểm tra này.'
+                  )}
                 </p>
               </div>
 
