@@ -3266,3 +3266,8 @@ Validation: both frontend production builds passed; targeted lint has zero error
 ## [06/12/2026] Operations refresh icon
 
 Replace the misleading health-check button caption with an icon-only refresh control in AdminWorkspace operations. Provide title and aria-label 'Làm mới'; retain existing refresh callback, loading animation and disabled state. Production build passed. No backend changes or real health-check capability added.
+
+
+## [06/12/2026] Student linking code loading feedback
+
+AccountSettingsPage prioritizes isLoadingLinkCode over empty-code fallback in both the linking card and summary. Show Đang tải mã… while retrieving/regenerating the PIN; reserve empty-state text for idle requests without a code. Both frontend production builds passed; Web_Client regression suite 185/185 passed. Browser interaction unverified.

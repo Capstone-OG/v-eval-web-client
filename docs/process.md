@@ -2114,3 +2114,12 @@ Replace the misleading health-check button caption with an icon-only refresh con
 | Item | Status |
 | --- | --- |
 | Operations refresh icon | Complete; build passed |
+
+
+## [06/12/2026] Student linking code loading feedback
+
+AccountSettingsPage prioritizes isLoadingLinkCode over empty-code fallback in both the linking card and summary. Show Đang tải mã… while retrieving/regenerating the PIN; reserve empty-state text for idle requests without a code. Both frontend production builds passed; Web_Client regression suite 185/185 passed. Browser interaction unverified.
+
+| Item | Status |
+| --- | --- |
+| Student linking code loading feedback | Complete; production build passed |

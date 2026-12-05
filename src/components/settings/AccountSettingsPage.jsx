@@ -727,7 +727,7 @@ export default function AccountSettingsPage({
           <div className="flex items-center gap-3">
             <div className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs">
               <span className="text-slate-400">Mã kết nối: </span>
-              <strong className="text-cyan-300 font-mono">{parentConnectCode || 'Chưa có'}</strong>
+              <strong className="text-cyan-300 font-mono">{isLoadingLinkCode ? 'Đang tải mã…' : parentConnectCode || 'Chưa có'}</strong>
             </div>
             <div className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs">
               <span className="text-slate-400">Mục tiêu: </span>
@@ -1287,7 +1287,7 @@ export default function AccountSettingsPage({
                 {/* Code Display Box */}
                 <div className="p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-between gap-3">
                   <span className="font-mono text-xl sm:text-2xl font-black tracking-widest text-[#FACC15] select-all">
-                    {parentConnectCode || 'Chưa có mã liên kết'}
+                    {isLoadingLinkCode ? 'Đang tải mã…' : parentConnectCode || 'Chưa có mã liên kết'}
                   </span>
                   <button
                     type="button"
