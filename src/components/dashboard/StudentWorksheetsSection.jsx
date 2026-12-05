@@ -1,7 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { FileText, Layers, Play, CheckCircle2, Clock } from 'lucide-react';
 import { practiceService } from '../../services/practiceService';
-import { getCompletedWorksheetMap } from '../../utils/assignedWorksheet';
+import {
+  formatCompactGroupLabel,
+  formatCompactWorksheetTitle,
+  getCompletedWorksheetMap
+} from '../../utils/assignedWorksheet';
 import AssignedWorksheetModal from '../modals/AssignedWorksheetModal';
 
 export default function StudentWorksheetsSection({
@@ -78,14 +82,17 @@ export default function StudentWorksheetsSection({
               >
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/70 px-2.5 py-0.5 rounded-full">
+                    <span
+                      title={ws.groupName}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200/70 px-2.5 py-0.5 rounded-full"
+                    >
                       <Layers className="w-3 h-3" />
-                      {ws.groupName}
+                      {formatCompactGroupLabel(ws.groupName)}
                     </span>
                     {done ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
                         <CheckCircle2 className="w-3 h-3" />
-                        Đã xong ({done.correctCount}/{done.totalQuestions} câu)
+                        Đã xong ({done.correctCount}/{done.totalQuestions})
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
@@ -95,8 +102,11 @@ export default function StudentWorksheetsSection({
                     )}
                   </div>
 
-                  <h4 className="text-sm font-extrabold text-slate-900 leading-snug">
-                    {ws.assignedWorksheetTitle}
+                  <h4
+                    title={ws.assignedWorksheetTitle}
+                    className="text-sm font-extrabold text-slate-900 leading-snug line-clamp-2"
+                  >
+                    {formatCompactWorksheetTitle(ws.assignedWorksheetTitle)}
                   </h4>
 
                   <p className="text-xs text-slate-500">
@@ -105,10 +115,10 @@ export default function StudentWorksheetsSection({
 
                   {weakTags.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
-                      {weakTags.slice(0, 3).map((tag, i) => (
+                      {weakTags.slice(0, 2).map((tag, i) => (
                         <span
                           key={i}
-                          className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-medium text-slate-700"
+                          className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-medium text-slate-700 truncate max-w-[220px]"
                         >
                           {tag}
                         </span>

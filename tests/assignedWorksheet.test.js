@@ -4,9 +4,22 @@ import apiClient from '../src/services/apiClient.js';
 import { practiceService } from '../src/services/practiceService.js';
 import {
   extractWorksheetQuestions,
+  formatCompactGroupLabel,
+  formatCompactWorksheetTitle,
   gradeWorksheetSubmission,
   resolveWorksheetLevelOption
 } from '../src/utils/assignedWorksheet.js';
+
+test('compact worksheet title and group label helpers strip verbose prefixes cleanly', () => {
+  assert.equal(
+    formatCompactGroupLabel('Nhóm 03 - Bàn trọng tâm: Bài toán tối ưu'),
+    'Nhóm 03'
+  );
+  assert.equal(
+    formatCompactWorksheetTitle('Phiếu bài tập vi mô: Củng cố Đọc hiểu Suy luận (Mức Trung bình)'),
+    'Đọc hiểu Suy luận (Mức Trung bình)'
+  );
+});
 
 test('resolveWorksheetLevelOption resolves BASIC, MEDIUM, ADVANCED Bloom brackets', () => {
   assert.deepEqual(

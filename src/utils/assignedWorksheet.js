@@ -27,6 +27,22 @@ export const WORKSHEET_LEVEL_OPTIONS = [
   }
 ];
 
+export function formatCompactGroupLabel(groupName) {
+  const raw = String(groupName || '').trim();
+  if (!raw) return 'Nhóm học tập';
+  const [head] = raw.split(/\s+-\s+/);
+  return head?.trim() || raw;
+}
+
+export function formatCompactWorksheetTitle(title) {
+  const raw = String(title || '').trim();
+  if (!raw) return 'Phiếu bài tập củng cố';
+  return raw
+    .replace(/^Phiếu bài tập vi mô:\s*Củng cố\s*/i, '')
+    .replace(/^Phiếu bài tập vi mô:\s*/i, '')
+    .trim() || raw;
+}
+
 export function resolveWorksheetLevelOption(levelId = 'MEDIUM') {
   return WORKSHEET_LEVEL_OPTIONS.find((item) => item.id === levelId) || WORKSHEET_LEVEL_OPTIONS[1];
 }
