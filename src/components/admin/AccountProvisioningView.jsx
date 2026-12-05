@@ -1,38 +1,37 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Users, 
-  UserPlus, 
-  ShieldCheck, 
-  ShieldAlert, 
-  Building2, 
-  Mail, 
-  Phone, 
-  Key, 
-  Sparkles, 
-  Search, 
-  Filter, 
-  CheckCircle2, 
-  AlertCircle, 
-  Copy, 
-  RefreshCw, 
-  GraduationCap, 
-  BookOpen, 
-  Lock, 
-  Unlock, 
-  UserCheck, 
-  Briefcase, 
-  Crown, 
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import {
+  Users,
+  UserPlus,
+  ShieldCheck,
+  ShieldAlert,
+  Building2,
+  Mail,
+  Key,
+  Sparkles,
+  Search,
+  CheckCircle2,
+  AlertCircle,
+  Copy,
+  RefreshCw,
+  GraduationCap,
+  BookOpen,
+  UserCheck,
+  Briefcase,
+  Crown,
   X,
   Check,
   Loader2,
   Archive,
   RotateCcw,
   UserX,
-  AlertTriangle
+  AlertTriangle,
+  ChevronDown,
+  ArrowRight
 } from 'lucide-react';
+import { fetchAllAccounts, groupAccounts, filterAccounts } from '../../utils/accountDirectory';
+import AccountPagination from './AccountPagination';
 import { userService } from '../../services/userService';
-import { validateContact } from '../../utils/formValidation';
-import { PROVISIONING_FIELDS, buildProvisioningPayload } from '../../utils/provisioningFields';
+import { PROVISIONING_FIELDS, validateProvisioningFields, getProvisioningApiFieldErrors } from '../../utils/provisioningFields';
 import { getAccountRoles, accountRoleLabel } from '../../utils/accountRoles';
 import { authService } from '../../services/authService';
 import { validateEmailComprehensive } from '../../utils/emailValidator';
@@ -89,6 +88,114 @@ const ROLE_CONFIG = {
   }
 };
 
+const SPECIALTY_OPTIONS = [
+  'Toán học',
+  'Tư duy Logic & Phân tích số liệu',
+  'Ngôn ngữ - Tiếng Việt',
+  'Ngôn ngữ - Tiếng Anh',
+  'Vật lý',
+  'Hóa học',
+  'Sinh học',
+  'Lịch sử',
+  'Địa lý',
+  'Giáo dục Kinh tế & Pháp luật',
+];
+
+function ModalRoundedSelect({
+  label,
+  required = false,
+  icon: Icon,
+  placeholder,
+  value,
+  options,
+  onSelect,
+  isOpen,
+  onToggle,
+  onClose,
+  placement = 'down',
+  ariaLabel,
+  triggerProps = {},
+  errorNode = null,
+}) {
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handlePointerDown = (event) => {
+      if (containerRef.current && !containerRef.current.contains(event.target)) {
+        onClose();
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [isOpen, onClose]);
+
+  const selectedOption = options.find((opt) => opt.value === value) || null;
+
+  return (
+    <div ref={containerRef} className="relative">
+      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+        {label} {required && <span className="text-rose-500">*</span>}
+      </label>
+      <button
+        type="button"
+        {...triggerProps}
+        aria-label={ariaLabel || label}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        onClick={onToggle}
+        className={`w-full min-w-0 flex items-center justify-between gap-2.5 cursor-pointer rounded-2xl border px-3.5 py-2.5 text-left text-xs font-semibold transition-all focus:outline-none ${isOpen
+          ? 'border-blue-400 bg-white text-slate-900 ring-4 ring-blue-500/10 shadow-xs'
+          : 'border-slate-200/90 bg-slate-50/80 hover:bg-white hover:border-slate-300 text-slate-800'
+          }`}
+      >
+        <span className="flex items-center gap-2 min-w-0">
+          {Icon && <Icon className={`h-4 w-4 shrink-0 ${value ? 'text-blue-600' : 'text-slate-400'}`} />}
+          <span className={`truncate ${selectedOption ? 'text-slate-900' : 'text-slate-400 font-medium'}`}>
+            {selectedOption ? selectedOption.label : placeholder}
+          </span>
+        </span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180 text-blue-600' : ''}`} />
+      </button>
+
+      {isOpen && (
+        <div
+          role="listbox"
+          aria-label={ariaLabel || label}
+          className={`absolute left-0 right-0 z-40 rounded-2xl border border-slate-200/90 bg-white p-1.5 max-h-56 overflow-y-auto animate-fade-in ${placement === 'up'
+            ? 'bottom-full mb-1.5 shadow-[0_-14px_34px_-8px_rgba(15,23,42,0.18),0_-4px_10px_-2px_rgba(15,23,42,0.06)]'
+            : 'top-full mt-1.5 shadow-[0_14px_34px_-8px_rgba(15,23,42,0.18),0_4px_10px_-2px_rgba(15,23,42,0.06)]'
+            }`}
+        >
+          {options.map((opt) => {
+            const isSelected = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => {
+                  onSelect(opt.value);
+                  onClose();
+                }}
+                className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${isSelected
+                  ? 'bg-blue-50 text-blue-700'
+                  : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                  }`}
+              >
+                <span className="truncate">{opt.label}</span>
+                {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {errorNode}
+    </div>
+  );
+}
+
 const getInitials = (name) => {
   if (!name) return 'U';
   const parts = name.trim().split(/\s+/);
@@ -144,9 +251,8 @@ const getUnitDisplay = (user, primaryRole) => {
   };
 };
 
-export default function AccountProvisioningView({ onBackToDashboard, currentUser }) {
-  const [users, setUsers] = useState([]);
-  const [totalCount, setTotalCount] = useState(0);
+export default function AccountProvisioningView({ currentUser, onShowRoleInformation, initialFilters }) {
+  const [allUsers, setAllUsers] = useState([]);
   const [page, setPage] = useState(1);
   const [campusFilter, setCampusFilter] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
@@ -156,11 +262,10 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
   const [campuses, setCampuses] = useState([]);
 
   // Status & Role Filters
-  const [selectedRole, setSelectedRole] = useState('ALL');
-  const [statusTab, setStatusTab] = useState('ACTIVE'); // 'ACTIVE' | 'INACTIVE' | 'ALL'
+  const [selectedRole, setSelectedRole] = useState(initialFilters?.role || 'ALL');
+  const [statusTab, setStatusTab] = useState(initialFilters?.status || 'ACTIVE'); // 'ACTIVE' | 'INACTIVE' | 'ALL'
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeCount, setActiveCount] = useState(0);
-  const [inactiveCount, setInactiveCount] = useState(0);
+
 
   // Status Action Modals (Soft Delete / Reactivate)
   const [deactivateModalUser, setDeactivateModalUser] = useState(null);
@@ -179,6 +284,8 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
     password: ''
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [modalCampusMenuOpen, setModalCampusMenuOpen] = useState(false);
+  const [modalSpecialtyMenuOpen, setModalSpecialtyMenuOpen] = useState(false);
   useEffect(() => {
     if (!showModal && !deactivateModalUser && !reactivateModalUser) return;
     const handleEscape = (event) => {
@@ -186,6 +293,14 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       event.preventDefault();
       event.stopPropagation();
       if (showModal) {
+        if (modalCampusMenuOpen) {
+          setModalCampusMenuOpen(false);
+          return;
+        }
+        if (modalSpecialtyMenuOpen) {
+          setModalSpecialtyMenuOpen(false);
+          return;
+        }
         if (!isSubmitting) setShowModal(false);
       } else if (!isUpdatingStatus) {
         if (reactivateModalUser) setReactivateModalUser(null);
@@ -194,10 +309,50 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
     };
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);
-  }, [showModal, deactivateModalUser, reactivateModalUser, isSubmitting, isUpdatingStatus]);
+  }, [showModal, deactivateModalUser, reactivateModalUser, isSubmitting, isUpdatingStatus, modalCampusMenuOpen, modalSpecialtyMenuOpen]);
   const [errorMsg, setErrorMsg] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const provisionFormRef = useRef(null);
+  const emailCheckVersion = useRef(0);
+  const focusFieldError = (errors) => {
+    const field = ['campusId', 'fullName', 'email', 'phone', 'specialty', 'password', 'roleName'].find(name => errors[name]);
+    requestAnimationFrame(() => provisionFormRef.current?.querySelector(`[name="${field}"]`)?.focus());
+  };
+  const fieldError = (name) => fieldErrors[name] ? (
+    <p id={`provision-${name}-error`} role="alert" className="mt-1 text-xs text-rose-600">{fieldErrors[name]}</p>
+  ) : null;
+  const fieldProps = (name) => ({
+    name,
+    'aria-invalid': Boolean(fieldErrors[name]),
+    'aria-describedby': fieldErrors[name] ? `provision-${name}-error` : undefined,
+    style: fieldErrors[name] ? { borderColor: '#f43f5e' } : undefined,
+  });
   const [successInfo, setSuccessInfo] = useState(null);
   const [copiedKey, setCopiedKey] = useState(false);
+  const [copiedEmailId, setCopiedEmailId] = useState(null);
+  const [campusMenuOpen, setCampusMenuOpen] = useState(false);
+  const campusMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!campusMenuOpen) return;
+    const handlePointerDown = (event) => {
+      if (campusMenuRef.current && !campusMenuRef.current.contains(event.target)) {
+        setCampusMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setCampusMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [campusMenuOpen]);
 
   // Multi-layer Email Validation State
   const [emailValidationStatus, setEmailValidationStatus] = useState('idle'); // 'idle' | 'checking' | 'valid' | 'invalid'
@@ -205,6 +360,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
   const [emailSuggestedFix, setEmailSuggestedFix] = useState(null);
 
   const handleEmailBlur = async (rawEmail) => {
+    const version = ++emailCheckVersion.current;
     const trimmed = (rawEmail || '').trim().toLowerCase();
     if (!trimmed) {
       setEmailValidationStatus('idle');
@@ -221,19 +377,21 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       const res = await validateEmailComprehensive(trimmed, (em) =>
         authService.validateEmail(em)
       );
+      if (version !== emailCheckVersion.current) return;
 
       if (res.isValid) {
         setEmailValidationStatus('valid');
         setEmailValidationMsg(res.message || 'Email hợp lệ (Máy chủ thư MX hoạt động).');
         setEmailSuggestedFix(null);
-        setErrorMsg('');
+        setFieldErrors(previous => ({ ...previous, email: undefined }));
       } else {
         setEmailValidationStatus('invalid');
         setEmailValidationMsg(res.message || 'Email không hợp lệ.');
         setEmailSuggestedFix(res.suggestedEmail || null);
-        setErrorMsg(res.message || 'Email không hợp lệ.');
+        setFieldErrors(previous => ({ ...previous, email: res.message || 'Email không hợp lệ.' }));
       }
     } catch {
+      if (version !== emailCheckVersion.current) return;
       setEmailValidationStatus('idle');
     }
   };
@@ -245,7 +403,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
 
   useEffect(() => {
     loadUsers();
-  }, [selectedRole, statusTab, page, campusFilter, appliedSearch]);
+  }, []);
 
 
   const loadCampuses = async () => {
@@ -264,23 +422,12 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
     setIsLoading(true);
     setLoadError('');
     try {
-      const params = {
-        role: selectedRole === 'ALL' ? undefined : selectedRole,
-        search: appliedSearch || undefined,
-        campusId: campusFilter || undefined,
-        isActive: statusTab === 'ALL' ? undefined : (statusTab === 'ACTIVE'),
-        page,
-        pageSize: 50
-      };
-      const res = await userService.getUsers(params);
+      const accounts = await fetchAllAccounts(params => userService.getUsers(params));
       if (version !== requestVersion.current) return;
-      setUsers(res.items || []);
-      setTotalCount(res.totalCount || 0);
-      if (typeof res.activeCount === 'number') setActiveCount(res.activeCount);
-      if (typeof res.inactiveCount === 'number') setInactiveCount(res.inactiveCount);
+      setAllUsers(accounts);
     } catch (err) {
       if (version !== requestVersion.current) return;
-      setUsers([]);
+      setAllUsers([]);
       setLoadError('Không tải được danh sách tài khoản. Vui lòng thử lại.');
       console.warn('Lỗi tải danh sách người dùng:', err);
       toast.error('Không tải được danh sách tài khoản. Vui lòng thử lại.');
@@ -302,6 +449,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       pass += chars.charAt(crypto.getRandomValues(new Uint32Array(1))[0] % chars.length);
     }
     setFormData(prev => ({ ...prev, password: pass }));
+    setFieldErrors(previous => ({ ...previous, password: undefined }));
   };
 
   const handleConfirmDeactivate = async () => {
@@ -340,22 +488,15 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
   const handleSubmitProvision = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    const validationError = validateContact(formData, { requireEmail: true });
-    if (validationError) {
-      setErrorMsg(validationError);
-      toast.error(validationError);
+    if (isSubmitting) return;
+    const errors = validateProvisioningFields(formData);
+    setFieldErrors(errors);
+    if (Object.keys(errors).length) {
+      focusFieldError(errors);
       return;
     }
-    try { buildProvisioningPayload(formData); }
-    catch (error) { setErrorMsg(error.message); toast.error(error.message); return; }
-
-    const trimmedEmail = (formData.email || '').trim().toLowerCase();
-    if (!trimmedEmail) {
-      const err = 'Vui lòng nhập Email công tác.';
-      setErrorMsg(err);
-      toast.error(err);
-      return;
-    }
+    const trimmedEmail = formData.email.trim().toLowerCase();
+    emailCheckVersion.current += 1;
 
     setIsSubmitting(true);
 
@@ -369,8 +510,9 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
         setEmailValidationStatus('invalid');
         setEmailValidationMsg(emailCheck.message || 'Email không hợp lệ.');
         setEmailSuggestedFix(emailCheck.suggestedEmail || null);
-        setErrorMsg(emailCheck.message || 'Email không hợp lệ.');
-        toast.error(emailCheck.message || 'Email không hợp lệ.');
+        const errors = { email: emailCheck.message || 'Email không hợp lệ.' };
+        setFieldErrors(errors);
+        focusFieldError(errors);
         setIsSubmitting(false);
         return;
       }
@@ -408,13 +550,13 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       setEmailValidationMsg('');
       setEmailSuggestedFix(null);
     } catch (err) {
-      const msg =
-        err.response?.data?.error?.description ||
-        err.response?.data?.error?.message ||
-        err.message ||
-        'Lỗi cấp tài khoản';
-      setErrorMsg(msg);
-      toast.error(msg);
+      const errors = getProvisioningApiFieldErrors(err);
+      if (Object.keys(errors).length) {
+        setFieldErrors(errors);
+        focusFieldError(errors);
+      } else {
+        setErrorMsg(err.message || 'Không thể tạo tài khoản. Vui lòng thử lại.');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -428,121 +570,271 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
     setTimeout(() => setCopiedKey(false), 3000);
   };
 
-  // Stats calculation
-  const teacherCount = users.filter(u => u.roles?.includes('TEACHER')).length;
-  const managerCount = users.filter(u => u.roles?.includes('ACADEMIC_MANAGER') || u.roles?.includes('ACADEMIC_DIRECTOR')).length;
-  const studentParentCount = users.filter(u => u.roles?.includes('STUDENT') || u.roles?.includes('PARENT')).length;
-  const activeRate = users.length > 0 ? Math.round((users.filter(u => u.isActive).length / users.length) * 100) : 100;
+  const handleCopyEmail = (user) => {
+    if (!user?.email) return;
+    navigator.clipboard.writeText(user.email);
+    setCopiedEmailId(user.userId);
+    toast.success(`Đã sao chép email ${user.email}`);
+    setTimeout(() => {
+      setCopiedEmailId(prev => (prev === user.userId ? null : prev));
+    }, 2000);
+  };
+
+  // Keep totals independent of the selected role and visible table page.
+  const directory = useMemo(() => groupAccounts(allUsers), [allUsers]);
+  const scopedUsers = useMemo(() => filterAccounts(allUsers, {
+    status: statusTab, campusId: campusFilter, search: appliedSearch,
+  }), [allUsers, statusTab, campusFilter, appliedSearch]);
+  const roleGroups = useMemo(() => groupAccounts(scopedUsers), [scopedUsers]);
+  const staffUsers = scopedUsers.filter(user => getAccountRoles(user).some(role =>
+    ['TEACHER', 'ACADEMIC_MANAGER', 'ACADEMIC_DIRECTOR', 'ADMINISTRATOR'].includes(role)));
+  const matchingUsers = selectedRole === 'STAFF' ? staffUsers : (roleGroups[selectedRole] || []);
+  const totalCount = matchingUsers.length;
+  const pageCount = Math.max(1, Math.ceil(totalCount / 50));
+  const visiblePage = Math.min(page, pageCount);
+  const users = matchingUsers.slice((visiblePage - 1) * 50, visiblePage * 50);
+  const activeCount = allUsers.filter(user => user.isActive).length;
+  const inactiveCount = allUsers.length - activeCount;
+  const teacherCount = directory.TEACHER?.length || 0;
+  const managerCount = new Set([
+    ...(directory.ACADEMIC_MANAGER || []), ...(directory.ACADEMIC_DIRECTOR || []),
+  ].map(user => user.userId)).size;
+
+  const currentUserId = currentUser?.userId || currentUser?.id;
+  const startItemIndex = totalCount === 0 ? 0 : (visiblePage - 1) * 50 + 1;
+  const endItemIndex = Math.min(visiblePage * 50, totalCount);
+  const selectedCampus = campuses.find(c => c.campusId === campusFilter) || null;
+  const selectedCampusLabel = selectedCampus ? selectedCampus.name : 'Tất cả cơ sở';
+  const statBarWidth = (count) => (
+    allUsers.length > 0 && count > 0
+      ? `${Math.max(8, Math.min(100, Math.round((count / allUsers.length) * 100)))}%`
+      : '0%'
+  );
+
+  useEffect(() => {
+    if (page !== visiblePage) setPage(visiblePage);
+  }, [page, visiblePage]);
 
   return (
     <div className="space-y-6 animate-fade-in w-full pb-12">
-      
-      {/* Top Banner Header */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-6 lg:p-8 text-white border border-indigo-900/60 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded-full text-xs font-bold tracking-wide">
-            <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Phân Hệ Quản Trị Cán Bộ & Cấp Phát Quyền (IAM)</span>
-          </div>
-          <h1 className="text-2xl lg:text-3xl font-black tracking-tight text-white flex items-center gap-3">
-            <span>Cấp Phát Tài Khoản Nội Bộ Đa Vai Trò</span>
-            <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-mono font-bold">
-              Quản lý truy cập
-            </span>
-          </h1>
-          <p className="text-slate-300 text-xs lg:text-sm max-w-2xl leading-relaxed">
-            Khởi tạo trực tiếp tài khoản Giảng viên, Quản lý học thuật cơ sở, Giám đốc đào tạo và Quản trị viên. Tài khoản kích hoạt ngay lập tức mà không cần xác thực OTP email.
-          </p>
-        </div>
 
-        <div className="flex items-center gap-3 shrink-0">
-          {onBackToDashboard && (
+      {/* Top Banner Header */}
+      <div className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-6 lg:p-8 text-white border border-indigo-900/60 shadow-2xl">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-blue-600/20 blur-3xl" />
+        <div className="pointer-events-none absolute right-56 -bottom-20 h-56 w-56 rounded-full bg-indigo-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute left-1/3 top-1/2 h-40 w-40 rounded-full bg-emerald-500/10 blur-2xl" />
+        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded-full text-xs font-bold tracking-wide backdrop-blur-sm">
+              <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Phân Hệ Quản Trị Cán Bộ & Cấp Phát Quyền (IAM)</span>
+            </div>
+            <h1 className="text-2xl lg:text-3xl font-black tracking-tight text-white flex flex-wrap items-center gap-3">
+              <span>Cấp Phát Tài Khoản Nội Bộ Đa Vai Trò</span>
+              <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-mono font-bold">
+                Quản lý truy cập
+              </span>
+            </h1>
+            <p className="text-slate-300 text-xs lg:text-sm max-w-2xl leading-relaxed">
+              Khởi tạo trực tiếp tài khoản Giảng viên, Quản lý học thuật cơ sở và Giám đốc đào tạo. Tài khoản kích hoạt ngay lập tức mà không cần xác thực OTP email.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            {onShowRoleInformation && (
+              <button type="button" onClick={onShowRoleInformation} className="px-4 py-2.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-2xl border border-slate-700 cursor-pointer">
+                Thông tin vai trò
+              </button>
+            )}
             <button
-              onClick={onBackToDashboard}
-              className="px-4 py-2.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-2xl border border-slate-700 transition-all cursor-pointer"
+              onClick={() => {
+                setErrorMsg('');
+                setFieldErrors({});
+                setModalCampusMenuOpen(false);
+                setModalSpecialtyMenuOpen(false);
+                emailCheckVersion.current += 1;
+                setEmailValidationStatus('idle');
+                setEmailValidationMsg('');
+                setEmailSuggestedFix(null);
+                setShowModal(true);
+                setFormData(prev => ({ ...prev, password: '' }));
+              }}
+              className="px-5 py-2.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-blue-600/30 hover:shadow-blue-600/50 flex items-center gap-2 transition-all transform hover:-translate-y-0.5 cursor-pointer"
             >
-              Quay lại Bảng điều khiển
+              <UserPlus className="w-4 h-4" />
+              <span>+ Cấp Tài Khoản Mới</span>
             </button>
-          )}
-          <button
-            onClick={() => {
-              setErrorMsg('');
-              setShowModal(true);
-              setFormData(prev => ({ ...prev, password: '' }));
-            }}
-            className="px-5 py-2.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-blue-600/30 hover:shadow-blue-600/50 flex items-center gap-2 transition-all transform hover:-translate-y-0.5 cursor-pointer"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>+ Cấp Tài Khoản Mới</span>
-          </button>
+          </div>
         </div>
       </div>
 
       {/* Real-time Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div 
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div
+          role="button"
+          tabIndex={0}
           onClick={() => { setStatusTab('ACTIVE'); setPage(1); }}
-          className={`bg-white rounded-2xl p-5 border shadow-xs flex items-center gap-4 cursor-pointer transition-all ${
-            statusTab === 'ACTIVE' ? 'ring-2 ring-emerald-500 border-emerald-300' : 'border-slate-200/80 hover:border-emerald-300'
-          }`}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setStatusTab('ACTIVE');
+              setPage(1);
+            }
+          }}
+          className={`group relative cursor-pointer overflow-hidden rounded-3xl border p-4 sm:p-5 transition-all duration-300 hover:-translate-y-1 ${statusTab === 'ACTIVE'
+            ? 'border-emerald-300/90 bg-gradient-to-br from-emerald-50/75 via-white to-teal-50/45 shadow-[0_14px_32px_-10px_rgba(16,185,129,0.34),inset_0_1px_0_rgba(255,255,255,0.95)]'
+            : 'border-slate-200/80 bg-gradient-to-br from-white via-white to-emerald-50/30 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-emerald-300/80 hover:shadow-[0_14px_30px_-10px_rgba(16,185,129,0.24)]'
+            }`}
           title="Bấm để lọc danh sách tài khoản đang hoạt động"
         >
-          <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-6 h-6" />
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-400 via-teal-500 to-emerald-500" />
+          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-emerald-400/20 blur-2xl transition-all duration-300 group-hover:bg-emerald-400/30" />
+          <CheckCircle2
+            size={72}
+            className="pointer-events-none absolute -right-2 -bottom-3 text-emerald-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-emerald-500/[0.08]"
+          />
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-emerald-700 transition-colors">
+                Đang hoạt động
+              </div>
+              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
+                {activeCount}
+              </div>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-500 text-white flex items-center justify-center shrink-0 shadow-lg shadow-emerald-500/30 ring-4 ring-emerald-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
+              <CheckCircle2 size={20} />
+            </div>
           </div>
-          <div>
-            <div className="text-xs font-bold text-slate-500">Đang hoạt động</div>
-            <div className="text-2xl font-black text-slate-900 mt-0.5">{activeCount}</div>
-            <div className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1 mt-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-500 shadow-[0_0_8px_rgba(16,185,129,0.45)] transition-all duration-500"
+              style={{ width: statBarWidth(activeCount) }}
+            />
+          </div>
+          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50/90 border border-emerald-200/70 px-2.5 py-0.5 font-bold text-emerald-700 shadow-2xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               <span>Sẵn sàng truy cập</span>
-            </div>
+            </span>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-            <GraduationCap className="w-6 h-6" />
+        <div className="group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-indigo-50/35 p-4 sm:p-5 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] transition-all duration-300 hover:-translate-y-1 hover:border-indigo-300/80 hover:shadow-[0_14px_30px_-10px_rgba(79,70,229,0.24)]">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-500" />
+          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-indigo-400/20 blur-2xl transition-all duration-300 group-hover:bg-indigo-400/30" />
+          <GraduationCap
+            size={72}
+            className="pointer-events-none absolute -right-2 -bottom-3 text-indigo-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-indigo-500/[0.08]"
+          />
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-indigo-700 transition-colors">
+                Giảng viên Cơ sở
+              </div>
+              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
+                {teacherCount}
+              </div>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-indigo-500/30 ring-4 ring-indigo-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
+              <GraduationCap size={20} />
+            </div>
           </div>
-          <div>
-            <div className="text-xs font-bold text-slate-500">Giảng viên Cơ sở</div>
-            <div className="text-2xl font-black text-slate-900 mt-0.5">{teacherCount}</div>
-            <div className="text-[11px] text-indigo-600 font-semibold mt-0.5">
+          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.45)] transition-all duration-500"
+              style={{ width: statBarWidth(teacherCount) }}
+            />
+          </div>
+          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center rounded-full bg-indigo-50/90 border border-indigo-200/70 px-2.5 py-0.5 font-semibold text-indigo-700 shadow-2xs">
               Phụ trách các lớp luyện thi
-            </div>
+            </span>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-            <Briefcase className="w-6 h-6" />
+        <div className="group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-amber-50/40 p-4 sm:p-5 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] transition-all duration-300 hover:-translate-y-1 hover:border-amber-300/80 hover:shadow-[0_14px_30px_-10px_rgba(245,158,11,0.26)]">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500" />
+          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-amber-400/20 blur-2xl transition-all duration-300 group-hover:bg-amber-400/30" />
+          <Briefcase
+            size={72}
+            className="pointer-events-none absolute -right-2 -bottom-3 text-amber-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-amber-500/[0.08]"
+          />
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-amber-700 transition-colors">
+                Quản lý / Giám đốc
+              </div>
+              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
+                {managerCount}
+              </div>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-amber-500/30 ring-4 ring-amber-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
+              <Briefcase size={20} />
+            </div>
           </div>
-          <div>
-            <div className="text-xs font-bold text-slate-500">Quản lý / Giám đốc</div>
-            <div className="text-2xl font-black text-slate-900 mt-0.5">{managerCount}</div>
-            <div className="text-[11px] text-amber-600 font-semibold mt-0.5">
+          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 shadow-[0_0_8px_rgba(245,158,11,0.45)] transition-all duration-500"
+              style={{ width: statBarWidth(managerCount) }}
+            />
+          </div>
+          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center rounded-full bg-amber-50/90 border border-amber-200/70 px-2.5 py-0.5 font-semibold text-amber-700 shadow-2xs">
               Học thuật & điều phối
-            </div>
+            </span>
           </div>
         </div>
 
-        <div 
+        <div
+          role="button"
+          tabIndex={0}
           onClick={() => { setStatusTab('INACTIVE'); setPage(1); }}
-          className={`bg-white rounded-2xl p-5 border shadow-xs flex items-center gap-4 cursor-pointer transition-all ${
-            statusTab === 'INACTIVE' ? 'ring-2 ring-rose-500 border-rose-300' : 'border-slate-200/80 hover:border-rose-300'
-          }`}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setStatusTab('INACTIVE');
+              setPage(1);
+            }
+          }}
+          className={`group relative cursor-pointer overflow-hidden rounded-3xl border p-4 sm:p-5 transition-all duration-300 hover:-translate-y-1 ${statusTab === 'INACTIVE'
+            ? 'border-rose-300/90 bg-gradient-to-br from-rose-50/75 via-white to-red-50/45 shadow-[0_14px_32px_-10px_rgba(244,63,94,0.34),inset_0_1px_0_rgba(255,255,255,0.95)]'
+            : 'border-slate-200/80 bg-gradient-to-br from-white via-white to-rose-50/30 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-rose-300/80 hover:shadow-[0_14px_30px_-10px_rgba(244,63,94,0.24)]'
+            }`}
           title="Bấm để xem danh sách tài khoản đã ngừng hoạt động (đã ẩn)"
         >
-          <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-            <Archive className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-bold text-slate-500">Đã ngừng hoạt động</div>
-            <div className="text-2xl font-black text-rose-700 mt-0.5">{inactiveCount}</div>
-            <div className="text-[11px] text-rose-600 font-semibold mt-0.5 flex items-center gap-1">
-              <span>Bị ẩn khỏi danh sách</span>
-              <span className="underline text-[10px]">(Bấm để xem)</span>
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-400 via-red-500 to-rose-500" />
+          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-rose-400/20 blur-2xl transition-all duration-300 group-hover:bg-rose-400/30" />
+          <Archive
+            size={72}
+            className="pointer-events-none absolute -right-2 -bottom-3 text-rose-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-rose-500/[0.08]"
+          />
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-rose-700 transition-colors">
+                Đã ngừng hoạt động
+              </div>
+              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-rose-700 font-mono tabular-nums">
+                {inactiveCount}
+              </div>
             </div>
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-rose-500 to-red-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-rose-500/30 ring-4 ring-rose-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
+              <Archive size={20} />
+            </div>
+          </div>
+          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-rose-400 to-red-500 shadow-[0_0_8px_rgba(244,63,94,0.45)] transition-all duration-500"
+              style={{ width: statBarWidth(inactiveCount) }}
+            />
+          </div>
+          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center rounded-full bg-slate-100/90 border border-slate-200/70 px-2 py-0.5 font-medium text-slate-500">
+              Bị ẩn
+            </span>
+            <span className="font-bold text-rose-600 flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+              Xem danh sách <ArrowRight size={12} />
+            </span>
           </div>
         </div>
       </div>
@@ -587,23 +879,22 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       )}
 
       {/* Unified Command Toolbar: Status Switcher + Search + Role Filter Pills */}
-      <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-4">
-        
-        {/* Top Row: Segmented Status Switcher & Search Box */}
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-          <div className="inline-flex p-1 bg-slate-100/90 rounded-2xl border border-slate-200/70 max-w-full overflow-x-auto scrollbar-none">
+      <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-[0_4px_20px_-6px_rgba(15,23,42,0.05)] space-y-3.5">
+
+        {/* Top Row: Segmented Status Switcher + Campus + Search Box */}
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="inline-flex p-1 bg-slate-100/85 rounded-2xl border border-slate-200/70 max-w-full overflow-x-auto no-scrollbar self-start">
             <button
               type="button"
               onClick={() => { setStatusTab('ACTIVE'); setPage(1); }}
-              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                statusTab === 'ACTIVE'
-                  ? 'bg-white text-emerald-700 shadow-xs ring-1 ring-slate-200/80'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${statusTab === 'ACTIVE'
+                ? 'bg-white text-emerald-700 shadow-sm ring-1 ring-slate-900/5'
+                : 'text-slate-600 hover:text-slate-900'
+                }`}
             >
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span>Đang hoạt động</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-100 text-emerald-800 font-black">
+              <span className="px-1.5 py-0.5 rounded-full text-[10.5px] bg-emerald-100/90 text-emerald-800 font-extrabold tabular-nums">
                 {activeCount}
               </span>
             </button>
@@ -611,15 +902,14 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
             <button
               type="button"
               onClick={() => { setStatusTab('INACTIVE'); setPage(1); }}
-              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                statusTab === 'INACTIVE'
-                  ? 'bg-white text-rose-700 shadow-xs ring-1 ring-slate-200/80'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${statusTab === 'INACTIVE'
+                ? 'bg-white text-rose-700 shadow-sm ring-1 ring-slate-900/5'
+                : 'text-slate-600 hover:text-slate-900'
+                }`}
             >
               <Archive className="w-3.5 h-3.5 text-rose-500 shrink-0" />
               <span>Đã ngừng hoạt động (Ẩn)</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] bg-rose-100 text-rose-800 font-black">
+              <span className="px-1.5 py-0.5 rounded-full text-[10.5px] bg-rose-100/90 text-rose-800 font-extrabold tabular-nums">
                 {inactiveCount}
               </span>
             </button>
@@ -627,75 +917,174 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
             <button
               type="button"
               onClick={() => { setStatusTab('ALL'); setPage(1); }}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                statusTab === 'ALL'
-                  ? 'bg-white text-slate-800 shadow-xs ring-1 ring-slate-200/80'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
+              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${statusTab === 'ALL'
+                ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-900/5'
+                : 'text-slate-500 hover:text-slate-800'
+                }`}
             >
               Tất cả ({activeCount + inactiveCount})
             </button>
           </div>
 
-          {/* Search & Refresh Actions */}
-          <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
-            <div className="relative flex-1 sm:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm theo Tên, Email, Số điện thoại..."
-                className="w-full pl-9 pr-4 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-              />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0 xl:flex-1 xl:justify-end">
+            <div ref={campusMenuRef} className="relative w-full sm:w-44 shrink-0">
+              <button
+                type="button"
+                aria-label="Lọc tài khoản theo cơ sở"
+                aria-haspopup="listbox"
+                aria-expanded={campusMenuOpen}
+                onClick={() => setCampusMenuOpen(prev => !prev)}
+                className={`w-full min-w-0 flex items-center justify-between gap-2 cursor-pointer rounded-2xl border py-2 pl-3 pr-2.5 text-xs font-semibold shadow-2xs transition-all ${campusMenuOpen || campusFilter
+                  ? 'border-blue-400 bg-white text-slate-900 ring-3 ring-blue-500/15'
+                  : 'border-slate-200/90 bg-slate-50/80 hover:bg-white text-slate-700 hover:border-slate-300'
+                  }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <Building2 className={`h-3.5 w-3.5 shrink-0 ${campusFilter ? 'text-blue-600' : 'text-slate-400'}`} />
+                  <span className="truncate">{selectedCampusLabel}</span>
+                </span>
+                <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150 ${campusMenuOpen ? 'rotate-180 text-blue-600' : ''}`} />
+              </button>
+
+              {campusMenuOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Danh sách cơ sở"
+                  className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 z-30 w-full sm:w-76 rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-[0_14px_34px_-8px_rgba(15,23,42,0.16),0_4px_10px_-2px_rgba(15,23,42,0.06)] animate-fade-in"
+                >
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={campusFilter === ''}
+                    onClick={() => {
+                      setCampusFilter('');
+                      setPage(1);
+                      setCampusMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${campusFilter === ''
+                      ? 'bg-blue-50 text-blue-700'
+                      : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                      }`}
+                  >
+                    <span className="truncate">Tất cả cơ sở</span>
+                    {campusFilter === '' && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600" />}
+                  </button>
+                  {campuses.map((c) => {
+                    const isSelected = campusFilter === c.campusId;
+                    return (
+                      <button
+                        type="button"
+                        key={c.campusId}
+                        role="option"
+                        aria-selected={isSelected}
+                        onClick={() => {
+                          setCampusFilter(c.campusId);
+                          setPage(1);
+                          setCampusMenuOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${isSelected
+                          ? 'bg-blue-50 text-blue-700'
+                          : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                          }`}
+                      >
+                        <span className="truncate">{c.name}</span>
+                        {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
-            <button
-              type="submit"
-              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0"
-            >
-              Tìm kiếm
-            </button>
-            <button
-              type="button"
-              onClick={loadUsers}
-              className="p-2 text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition-all cursor-pointer shrink-0"
-              title="Làm mới danh sách"
-            >
-              <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-            </button>
-          </form>
+            {/* Search & Refresh Actions */}
+            <form onSubmit={handleSearchSubmit} className="flex min-w-0 flex-1 items-center gap-2 xl:max-w-[330px]">
+              <div className="relative min-w-0 flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm Tên, Email, SĐT..."
+                  className={`w-full pl-8.5 ${searchQuery ? 'pr-7' : 'pr-3'} py-2 text-xs bg-slate-50/80 border border-slate-200/90 rounded-xl font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-3 focus:ring-blue-500/15 focus:border-blue-500 focus:bg-white transition-all`}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setAppliedSearch('');
+                      setPage(1);
+                    }}
+                    aria-label="Xóa từ khóa tìm kiếm"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                className="px-3.5 py-2 bg-gradient-to-b from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 text-white text-xs font-bold rounded-xl shadow-xs transition-all cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Tìm kiếm
+              </button>
+              <button
+                type="button"
+                onClick={loadUsers}
+                className="p-2 text-slate-500 hover:text-slate-800 bg-white hover:bg-slate-50 border border-slate-200/90 rounded-xl shadow-2xs transition-all cursor-pointer shrink-0"
+                title="Làm mới danh sách"
+              >
+                <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-blue-600' : ''}`} />
+              </button>
+            </form>
+          </div>
         </div>
 
-        {/* Bottom Row: Role Filter Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pt-3 border-t border-slate-100 scrollbar-none">
+        {/* Bottom Row: Role Filter Pills (Wrap cleanly so no pill is cut off) */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-slate-100">
           <button
             type="button"
             onClick={() => { setSelectedRole('ALL'); setPage(1); }}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-              selectedRole === 'ALL'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${selectedRole === 'ALL'
+              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/20 border border-transparent'
+              : 'bg-slate-50/90 text-slate-600 border border-slate-200/80 hover:bg-slate-100 hover:text-slate-900'
+              }`}
           >
-            Tất cả vai trò ({totalCount})
+            <span>Tất cả vai trò</span>
+            <span className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-extrabold tabular-nums ${selectedRole === 'ALL'
+              ? 'bg-white/20 text-white'
+              : 'bg-white text-slate-600 border border-slate-200/70'
+              }`}>
+              {scopedUsers.length}
+            </span>
+          </button>
+          <button type="button" onClick={() => { setSelectedRole('STAFF'); setPage(1); }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 border cursor-pointer ${selectedRole === 'STAFF' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-600 border-slate-200'}`}>
+            Cán bộ & Chuyên môn ({staffUsers.length})
           </button>
           {Object.entries(ROLE_CONFIG).map(([roleKey, conf]) => {
             const Icon = conf.icon;
             const isSelected = selectedRole === roleKey;
+            const count = roleGroups[roleKey]?.length || 0;
             return (
               <button
                 type="button"
                 key={roleKey}
                 onClick={() => { setSelectedRole(roleKey); setPage(1); }}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                  isSelected
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${isSelected
+                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/20 border border-transparent'
+                  : 'bg-slate-50/90 text-slate-600 border border-slate-200/80 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{conf.label}</span>
+                <span className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-extrabold tabular-nums ${isSelected
+                  ? 'bg-white/20 text-white'
+                  : 'bg-white text-slate-600 border border-slate-200/70'
+                  }`}>
+                  {count}
+                </span>
               </button>
             );
           })}
@@ -711,36 +1100,201 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
         )}
       </div>
 
-      {/* Main Users Data Table */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+      {/* Main Users Data Table (Desktop/Tablet) + Card List (Mobile) */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-[0_4px_24px_-6px_rgba(15,23,42,0.06)] overflow-hidden">
+        {/* Mobile Card View (< md) */}
+        <div className="md:hidden divide-y divide-slate-100">
+          {isLoading ? (
+            Array.from({ length: 4 }).map((_, idx) => (
+              <div key={idx} className="p-4 space-y-3 animate-pulse">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-slate-200/80 shrink-0" />
+                  <div className="space-y-2 flex-1">
+                    <div className="h-3.5 w-32 rounded-md bg-slate-200/80" />
+                    <div className="h-3 w-48 rounded-md bg-slate-100" />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-6 w-28 rounded-full bg-slate-100" />
+                  <div className="h-6 w-20 rounded-full bg-slate-100" />
+                </div>
+                <div className="h-9 w-full rounded-xl bg-slate-100" />
+              </div>
+            ))
+          ) : users.length === 0 ? (
+            <div className="p-8 text-center text-slate-400">
+              {statusTab === 'INACTIVE' ? (
+                <div className="space-y-1.5">
+                  <Archive className="w-9 h-9 mx-auto text-slate-300 stroke-[1.5]" />
+                  <div className="font-bold text-slate-700 text-sm">Không có tài khoản ngừng hoạt động phù hợp bộ lọc.</div>
+                  <div className="text-xs text-slate-400">Thử thay đổi vai trò, cơ sở hoặc từ khóa tìm kiếm.</div>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <Users className="w-9 h-9 mx-auto text-slate-300 stroke-[1.5]" />
+                  <div className="font-bold text-slate-700 text-sm">Không tìm thấy tài khoản nào phù hợp bộ lọc.</div>
+                  <div className="text-xs text-slate-400">Thử thay đổi từ khóa tìm kiếm hoặc vai trò.</div>
+                </div>
+              )}
+            </div>
+          ) : (
+            users.map((user) => {
+              const primaryRole = getAccountRoles(user)[0] || '';
+              const roleConf = ROLE_CONFIG[primaryRole] || {
+                label: primaryRole || 'Chưa có thông tin vai trò',
+                badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
+                avatarClass: 'from-slate-600 to-slate-800',
+                icon: Users
+              };
+              const RoleIcon = roleConf.icon;
+              const unitInfo = getUnitDisplay(user, primaryRole);
+              const isSelf = user.userId === currentUserId;
+              const isEmailCopied = copiedEmailId === user.userId;
+
+              return (
+                <div key={user.userId} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative shrink-0">
+                        <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${roleConf.avatarClass || 'from-blue-600 to-indigo-600'} text-white font-black text-xs flex items-center justify-center shadow-xs ring-1 ring-inset ring-black/10`}>
+                          {getInitials(user.fullName)}
+                        </div>
+                        <span
+                          className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${user.isActive ? 'bg-emerald-500' : 'bg-rose-500'
+                            }`}
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-extrabold text-slate-900 text-[13.5px] leading-snug flex items-center gap-1.5 truncate">
+                          <span className="truncate">{user.fullName}</span>
+                          {isSelf && (
+                            <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/70 text-[10px] font-bold shrink-0">
+                              Bạn
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11.5px] text-slate-500 flex items-center gap-1.5 mt-0.5 min-w-0">
+                          <span className="truncate">{user.email}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyEmail(user)}
+                            aria-label={`Sao chép email ${user.email}`}
+                            className="p-0.5 text-slate-400 hover:text-slate-700 shrink-0 cursor-pointer"
+                          >
+                            {isEmailCopied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {user.isActive ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50/90 text-emerald-700 border border-emerald-200/80 shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        <span>Hoạt động</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50/90 text-rose-700 border border-rose-200/80 shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                        <span>Ngừng</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${roleConf.badgeClass}`}>
+                      <RoleIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{roleConf.label}</span>
+                    </span>
+                    <span className="text-[11px] text-slate-400 font-medium tabular-nums">
+                      Tạo: {new Date(user.createdAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                    </span>
+                  </div>
+
+                  <div className="text-xs bg-slate-50/80 rounded-xl px-3 py-2 border border-slate-100">
+                    <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                      <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <span className="truncate">{unitInfo.title}</span>
+                    </div>
+                    <div className={`text-[11px] font-semibold mt-0.5 pl-5 ${unitInfo.subtitleColor}`}>
+                      {unitInfo.subtitle}
+                    </div>
+                  </div>
+
+                  {user.isActive ? (
+                    <button
+                      type="button"
+                      disabled={isSelf}
+                      onClick={() => setDeactivateModalUser(user)}
+                      className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border font-bold text-xs transition-all ${isSelf
+                        ? 'border-slate-200/70 bg-slate-50 text-slate-400 cursor-not-allowed'
+                        : 'border-slate-200/90 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-600 cursor-pointer'
+                        }`}
+                    >
+                      <UserX className="w-3.5 h-3.5 shrink-0" />
+                      <span>Ngừng hoạt động</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setReactivateModalUser(user)}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-700 font-bold text-xs transition-all cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                      <span>Khôi phục tài khoản</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Desktop & Tablet Table View (>= md) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50/90 border-b border-slate-200/90 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
-                <th className="py-4 px-6 whitespace-nowrap">Tài Khoản / Họ Tên</th>
-                <th className="py-4 px-4 whitespace-nowrap">Vai Trò (RBAC)</th>
-                <th className="py-4 px-4 whitespace-nowrap">Đơn Vị / Chuyên Môn</th>
-                <th className="py-4 px-4 whitespace-nowrap">Trạng Thái</th>
-                <th className="py-4 px-4 whitespace-nowrap">Ngày Tạo</th>
-                <th className="py-4 px-6 text-right whitespace-nowrap">Thao Tác</th>
+              <tr className="bg-slate-50/80 border-b border-slate-200/90 text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
+                <th className="py-3.5 pl-5 pr-3 whitespace-nowrap">Tài Khoản / Họ Tên</th>
+                <th className="py-3.5 px-3 whitespace-nowrap">Vai Trò (RBAC)</th>
+                <th className="py-3.5 px-3 whitespace-nowrap">Đơn Vị / Chuyên Môn</th>
+                <th className="py-3.5 px-3 whitespace-nowrap">Trạng Thái</th>
+                <th className="py-3.5 px-3 whitespace-nowrap">Ngày Tạo</th>
+                <th className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap sticky right-0 bg-slate-50/95 backdrop-blur-xs xl:static xl:bg-transparent">Thao Tác</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
               {isLoading ? (
-                <tr>
-                  <td colSpan="6" className="py-12 text-center text-slate-400">
-                    <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-500 mb-2" />
-                    <span>Đang tải danh sách tài khoản từ cơ sở dữ liệu...</span>
-                  </td>
-                </tr>
+                Array.from({ length: 6 }).map((_, idx) => (
+                  <tr key={idx} className="animate-pulse">
+                    <td className="py-4 pl-5 pr-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-slate-200/80 shrink-0" />
+                        <div className="space-y-2">
+                          <div className="h-3.5 w-28 rounded-md bg-slate-200/80" />
+                          <div className="h-3 w-40 rounded-md bg-slate-100" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-4 px-3"><div className="h-6 w-24 rounded-full bg-slate-100" /></td>
+                    <td className="py-4 px-3">
+                      <div className="space-y-1.5">
+                        <div className="h-3.5 w-36 rounded-md bg-slate-200/70" />
+                        <div className="h-3 w-24 rounded-md bg-slate-100" />
+                      </div>
+                    </td>
+                    <td className="py-4 px-3"><div className="h-6 w-20 rounded-full bg-slate-100" /></td>
+                    <td className="py-4 px-3"><div className="h-3.5 w-18 rounded-md bg-slate-100" /></td>
+                    <td className="py-4 pl-3 pr-5 text-right"><div className="h-8 w-28 rounded-xl bg-slate-100 ml-auto" /></td>
+                  </tr>
+                ))
               ) : users.length === 0 ? (
                 <tr>
                   <td colSpan="6" className="py-12 text-center text-slate-400">
                     {statusTab === 'INACTIVE' ? (
                       <div className="space-y-1.5 py-4">
                         <Archive className="w-9 h-9 mx-auto text-slate-300 stroke-[1.5]" />
-                        <div className="font-bold text-slate-700 text-sm">Không có tài khoản nào trong danh mục đã ngừng hoạt động.</div>
-                        <div className="text-xs text-slate-400">Tất cả tài khoản hệ thống hiện đang ở trạng thái hoạt động bình thường.</div>
+                        <div className="font-bold text-slate-700 text-sm">Không có tài khoản ngừng hoạt động phù hợp bộ lọc.</div>
+                        <div className="text-xs text-slate-400">Thử thay đổi vai trò, cơ sở hoặc từ khóa tìm kiếm.</div>
                       </div>
                     ) : (
                       <div className="space-y-1.5 py-4">
@@ -762,33 +1316,49 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                   };
                   const RoleIcon = roleConf.icon;
                   const unitInfo = getUnitDisplay(user, primaryRole);
+                  const isSelf = user.userId === currentUserId;
+                  const isEmailCopied = copiedEmailId === user.userId;
 
                   return (
-                    <tr key={user.userId} className="hover:bg-slate-50/80 transition-colors group">
+                    <tr key={user.userId} className="hover:bg-slate-50/85 transition-colors duration-150 group">
                       {/* Column 1: Name, Avatar & Contact */}
-                      <td className="py-4 px-6 whitespace-nowrap">
-                        <div className="flex items-center gap-3.5">
+                      <td className="py-3.5 pl-5 pr-3">
+                        <div className="flex items-center gap-3 min-w-0">
                           <div className="relative shrink-0">
-                            <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${roleConf.avatarClass || 'from-blue-600 to-indigo-600'} text-white font-black text-xs flex items-center justify-center shadow-xs`}>
+                            <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${roleConf.avatarClass || 'from-blue-600 to-indigo-600'} text-white font-black text-xs flex items-center justify-center shadow-xs ring-1 ring-inset ring-black/10`}>
                               {getInitials(user.fullName)}
                             </div>
                             <span
-                              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${
-                                user.isActive ? 'bg-emerald-500' : 'bg-rose-500'
-                              }`}
+                              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${user.isActive ? 'bg-emerald-500' : 'bg-rose-500'
+                                }`}
                             />
                           </div>
-                          <div>
-                            <div className="font-extrabold text-slate-900 text-[13px] leading-snug">
-                              {user.fullName}
+                          <div className="min-w-0">
+                            <div className="font-extrabold text-slate-900 text-[13px] leading-snug flex items-center gap-1.5">
+                              <span className="truncate max-w-[180px] xl:max-w-[220px]" title={user.fullName}>{user.fullName}</span>
+                              {isSelf && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/70 text-[10px] font-bold shrink-0">
+                                  Bạn
+                                </span>
+                              )}
                             </div>
-                            <div className="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5 font-mono">
-                              <span className="flex items-center gap-1">
-                                <Mail className="w-3 h-3 text-slate-400 shrink-0" />
-                                <span>{user.email}</span>
-                              </span>
+                            <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5 min-w-0">
+                              <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                              <span className="truncate max-w-[140px] xl:max-w-[170px]" title={user.email}>{user.email}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyEmail(user)}
+                                title="Sao chép email"
+                                aria-label={`Sao chép email ${user.email}`}
+                                className={`p-0.5 rounded transition-all cursor-pointer shrink-0 ${isEmailCopied
+                                  ? 'text-emerald-600 opacity-100'
+                                  : 'text-slate-400 hover:text-slate-700 opacity-0 group-hover:opacity-100 focus:opacity-100'
+                                  }`}
+                              >
+                                {isEmailCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                              </button>
                               {user.phone && user.phone !== '0900000000' && (
-                                <span className="text-slate-400">
+                                <span className="text-slate-400 tabular-nums whitespace-nowrap hidden xl:inline">
                                   • {user.phone}
                                 </span>
                               )}
@@ -798,35 +1368,35 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                       </td>
 
                       {/* Column 2: Role Pill (Single-line strict) */}
-                      <td className="py-4 px-4 whitespace-nowrap">
-                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap shrink-0 ${roleConf.badgeClass}`}>
+                      <td className="py-3.5 px-3 whitespace-nowrap">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap shrink-0 ${roleConf.badgeClass}`}>
                           <RoleIcon className="w-3.5 h-3.5 shrink-0" />
                           <span>{roleConf.label}</span>
                         </span>
                       </td>
 
-                      {/* Column 3: Unit / Campus & Specialty (Single-line strict) */}
-                      <td className="py-4 px-4 whitespace-nowrap">
-                        <div>
-                          <div className="font-bold text-slate-800 flex items-center gap-1.5 text-xs whitespace-nowrap" title={user.campusName || unitInfo.title}>
+                      {/* Column 3: Unit / Campus & Specialty */}
+                      <td className="py-3.5 px-3">
+                        <div className="max-w-[180px] xl:max-w-[215px]">
+                          <div className="font-bold text-slate-800 flex items-center gap-1.5 text-xs" title={user.campusName || unitInfo.title}>
                             <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span>{unitInfo.title}</span>
+                            <span className="truncate">{unitInfo.title}</span>
                           </div>
-                          <div className={`text-[11px] font-semibold mt-0.5 pl-5 whitespace-nowrap ${unitInfo.subtitleColor}`}>
+                          <div className={`text-[11px] font-semibold mt-0.5 pl-5 truncate ${unitInfo.subtitleColor}`} title={unitInfo.subtitle}>
                             {unitInfo.subtitle}
                           </div>
                         </div>
                       </td>
 
                       {/* Column 4: Active Status Badge (Single-line strict) */}
-                      <td className="py-4 px-4 whitespace-nowrap">
+                      <td className="py-3.5 px-3 whitespace-nowrap">
                         {user.isActive ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50/90 text-emerald-700 border border-emerald-200/80 whitespace-nowrap shrink-0">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
                             <span>Hoạt động</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200/80 whitespace-nowrap shrink-0">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50/90 text-rose-700 border border-rose-200/80 whitespace-nowrap shrink-0">
                             <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
                             <span>Ngừng hoạt động</span>
                           </span>
@@ -834,7 +1404,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                       </td>
 
                       {/* Column 5: Created Date */}
-                      <td className="py-4 px-4 text-xs text-slate-500 font-mono whitespace-nowrap">
+                      <td className="py-3.5 px-3 text-xs text-slate-500 font-medium tabular-nums whitespace-nowrap">
                         {new Date(user.createdAt).toLocaleDateString('vi-VN', {
                           day: '2-digit',
                           month: '2-digit',
@@ -842,15 +1412,18 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                         })}
                       </td>
 
-                      {/* Column 6: Action Button (Single-line strict) */}
-                      <td className="py-4 px-6 text-right whitespace-nowrap">
+                      {/* Column 6: Action Button (Sticky on narrow tablet, static on wide desktop) */}
+                      <td className="py-3.5 pl-3 pr-5 text-right whitespace-nowrap sticky right-0 bg-white group-hover:bg-slate-50 shadow-[-8px_0_12px_-8px_rgba(15,23,42,0.08)] xl:static xl:bg-transparent xl:group-hover:bg-transparent xl:shadow-none">
                         {user.isActive ? (
                           <button
                             type="button"
-                            disabled={user.userId === (currentUser?.userId || currentUser?.id)}
+                            disabled={isSelf}
                             onClick={() => setDeactivateModalUser(user)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-600 font-bold text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
-                            title="Ngừng hoạt động (Ẩn tài khoản khỏi hệ thống)"
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-bold text-[11.5px] transition-all whitespace-nowrap shrink-0 ${isSelf
+                              ? 'border-slate-200/70 bg-slate-50 text-slate-400 cursor-not-allowed'
+                              : 'border-slate-200/90 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-600 hover:text-rose-600 cursor-pointer shadow-2xs'
+                              }`}
+                            title={isSelf ? 'Không thể ngừng hoạt động tài khoản đang đăng nhập' : 'Ngừng hoạt động (Ẩn tài khoản khỏi hệ thống)'}
                           >
                             <UserX className="w-3.5 h-3.5 shrink-0" />
                             <span>Ngừng hoạt động</span>
@@ -859,7 +1432,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                           <button
                             type="button"
                             onClick={() => setReactivateModalUser(user)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-700 font-bold text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-700 font-bold text-[11.5px] transition-all cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
                             title="Khôi phục tài khoản về trạng thái hoạt động"
                           >
                             <RotateCcw className="w-3.5 h-3.5 shrink-0" />
@@ -874,32 +1447,36 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
             </tbody>
           </table>
         </div>
-      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
-        <label className="flex items-center gap-2">Cơ sở
-          <select aria-label="Lọc tài khoản theo cơ sở" value={campusFilter} onChange={e => { setCampusFilter(e.target.value); setPage(1); }} className="rounded-lg border border-slate-300 p-2">
-            <option value="">Tất cả cơ sở</option>
-            {campuses.map(c => <option key={c.campusId} value={c.campusId}>{c.name}</option>)}
-          </select>
-        </label>
-        <div className="flex items-center gap-3">
-          <button type="button" disabled={page <= 1 || isLoading} onClick={() => setPage(p => p - 1)} className="rounded-lg border px-3 py-2 disabled:opacity-40">Trang trước</button>
-          <span>Trang {page} / {Math.max(1, Math.ceil(totalCount / 50))}</span>
-          <button type="button" disabled={page * 50 >= totalCount || isLoading} onClick={() => setPage(p => p + 1)} className="rounded-lg border px-3 py-2 disabled:opacity-40">Trang sau</button>
+        {/* Integrated Table Footer: Result Count + Numbered Pagination */}
+        <div className="border-t border-slate-200/80 bg-slate-50/60 px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="tabular-nums">
+              {totalCount > 0 ? (
+                <>
+                  Hiển thị <strong className="font-bold text-slate-700">{startItemIndex}–{endItemIndex}</strong> / <strong className="font-bold text-slate-700">{totalCount}</strong> tài khoản
+                </>
+              ) : (
+                '0 tài khoản'
+              )}
+            </span>
+          </div>
+
+          <AccountPagination page={visiblePage} pageCount={pageCount} disabled={isLoading} onChange={setPage} />
         </div>
       </div>
+
       {loadError && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{loadError}</p>}
 
       {/* Provision New Account Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fade-in overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 lg:p-8 shadow-2xl border border-slate-100 space-y-6 my-8">
-            
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl border border-slate-200/80 overflow-hidden">
+
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+            <div className="shrink-0 flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-slate-50/90 via-blue-50/40 to-white px-6 pt-5 pb-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold shadow-md shadow-blue-500/25 ring-4 ring-blue-500/10">
                   <UserPlus className="w-5 h-5" />
                 </div>
                 <div>
@@ -916,259 +1493,316 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                 aria-label="Đóng form cấp tài khoản"
                 disabled={isSubmitting}
                 onClick={() => { if (!isSubmitting) setShowModal(false); }}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl"
+                className="p-2 text-slate-400 hover:text-slate-700 bg-white hover:bg-slate-100 border border-slate-200/70 rounded-2xl transition-colors cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            {errorMsg && (
-              <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-700 font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmitProvision} className="space-y-4">
-              
-              {/* Role Selector Grid */}
-              <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-2">
-                  1. Chọn vai trò chức danh <span className="text-rose-500">*</span>
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {Object.entries(ROLE_CONFIG).map(([roleKey, conf]) => {
-                    const isSelected = formData.roleName === roleKey;
-                    const Icon = conf.icon;
-                    return (
-                      <button
-                        type="button"
-                        key={roleKey}
-                        onClick={() => {
-                          setFormData(prev => ({ ...prev, roleName: roleKey,
-                            campusId: PROVISIONING_FIELDS[roleKey].campus ? prev.campusId : '',
-                            specialty: '' }));
-                          setErrorMsg('');
-                        }}
-                        className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                          isSelected
-                            ? 'bg-blue-50/80 border-blue-500 ring-2 ring-blue-500/20 shadow-xs'
-                            : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
-                        }`}
-                      >
-                        <Icon className={`w-4 h-4 mb-1.5 ${isSelected ? 'text-blue-600' : 'text-slate-500'}`} />
-                        <div className="text-[11px] font-extrabold text-slate-900 leading-tight">
-                          {conf.label}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {PROVISIONING_FIELDS[formData.roleName].note && <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-800">{PROVISIONING_FIELDS[formData.roleName].note}</p>}
-              {/* Campus Selector */}
-              {PROVISIONING_FIELDS[formData.roleName].campus && <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                  {PROVISIONING_FIELDS[formData.roleName].campusLabel} <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  value={formData.campusId}
-                  required
-                  onChange={(e) => setFormData(prev => ({ ...prev, campusId: e.target.value }))}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Chọn cơ sở</option>
-                  {campuses.map(c => (
-                    <option key={c.campusId} value={c.campusId}>
-                      {c.name} ({c.code})
-                    </option>
-                  ))}
-                </select>
-              </div>}
-
-              {/* Full Name & Email */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                    {PROVISIONING_FIELDS[formData.roleName].nameLabel} <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.fullName}
-                    onChange={(e) => setFormData(prev => ({ ...prev, fullName: e.target.value }))}
-                    placeholder="Ví dụ: Nguyễn Văn An"
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                    Email đăng nhập <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="email"
-                      value={formData.email}
-                      onChange={(e) => {
-                        setFormData(prev => ({ ...prev, email: e.target.value }));
-                        if (emailValidationStatus !== 'idle') setEmailValidationStatus('idle');
-                        setEmailValidationMsg('');
-                        setEmailSuggestedFix(null);
-                        setErrorMsg('');
-                      }}
-                      onBlur={() => handleEmailBlur(formData.email)}
-                      placeholder="hoten@example.com"
-                      className={`w-full pl-3 pr-8 py-2 text-xs bg-slate-50 border rounded-xl font-semibold text-slate-800 focus:outline-none transition-all ${
-                        emailValidationStatus === 'invalid'
-                          ? 'border-rose-400 bg-rose-50/50 text-rose-900 focus:ring-2 focus:ring-rose-400/30'
-                          : emailValidationStatus === 'valid'
-                          ? 'border-emerald-500 bg-emerald-50/40 text-slate-900 focus:ring-2 focus:ring-emerald-500/20'
-                          : 'border-slate-200 focus:ring-2 focus:ring-blue-500'
-                      }`}
-                      required
-                    />
-                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
-                      {emailValidationStatus === 'checking' && (
-                        <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin" />
-                      )}
-                      {emailValidationStatus === 'valid' && (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      )}
-                      {emailValidationStatus === 'invalid' && (
-                        <AlertCircle className="w-4 h-4 text-rose-600" />
-                      )}
-                    </div>
+            <form ref={provisionFormRef} noValidate data-inline-validation="true" onSubmit={handleSubmitProvision}
+              onBlurCapture={(event) => {
+                const name = event.target.name;
+                if (name && name !== 'roleName' && event.target.tagName !== 'BUTTON') {
+                  const errors = validateProvisioningFields({ ...formData, [name]: event.target.value });
+                  setFieldErrors(previous => ({ ...previous, [name]: errors[name] }));
+                }
+              }}
+              onChangeCapture={(event) => {
+                const name = event.target.name;
+                if (name === 'email') emailCheckVersion.current += 1;
+                if (name && fieldErrors[name]) {
+                  const errors = validateProvisioningFields({ ...formData, [name]: event.target.value });
+                  setFieldErrors(previous => ({ ...previous, [name]: errors[name] }));
+                }
+              }} className="flex flex-col flex-1 min-h-0">
+              <fieldset disabled={isSubmitting} className="contents">
+              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
+                {errorMsg && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-700 font-semibold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{errorMsg}</span>
                   </div>
+                )}
 
-                  {/* Realtime Email Validation Feedback */}
-                  {emailValidationStatus === 'checking' && (
-                    <p className="text-[10.5px] font-bold text-blue-600 mt-1 flex items-center gap-1 animate-fade">
-                      <Loader2 className="w-3 h-3 animate-spin shrink-0" />
-                      <span>Đang kiểm tra tính hợp lệ & máy chủ thư (DNS MX)...</span>
-                    </p>
-                  )}
-                  {emailValidationStatus === 'valid' && (
-                    <p className="text-[10.5px] font-bold text-emerald-600 mt-1 flex items-center gap-1 animate-fade">
-                      <CheckCircle2 className="w-3 h-3 shrink-0" />
-                      <span>{emailValidationMsg || 'Email hợp lệ (Máy chủ thư MX hoạt động)'}</span>
-                    </p>
-                  )}
-                  {emailValidationStatus === 'invalid' && (
-                    <div className="mt-1 space-y-1 animate-fade">
-                      <p className="text-[10.5px] font-bold text-rose-600 flex items-start gap-1 leading-tight">
-                        <AlertCircle className="w-3 h-3 shrink-0 mt-0.5" />
-                        <span>{emailValidationMsg}</span>
-                      </p>
-                      {emailSuggestedFix && (
+                {/* Role Selector Grid */}
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-2">
+                    1. Chọn vai trò chức danh <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {['TEACHER', 'ACADEMIC_MANAGER', 'ACADEMIC_DIRECTOR'].map((roleKey) => {
+                      const conf = ROLE_CONFIG[roleKey];
+                      const isSelected = formData.roleName === roleKey;
+                      const Icon = conf.icon;
+                      return (
                         <button
                           type="button"
+                          key={roleKey}
+                          name="roleName"
                           onClick={() => {
-                            setFormData(prev => ({ ...prev, email: emailSuggestedFix }));
-                            handleEmailBlur(emailSuggestedFix);
+                            setFormData(prev => ({
+                              ...prev, roleName: roleKey,
+                              campusId: PROVISIONING_FIELDS[roleKey].campus ? prev.campusId : '',
+                              specialty: ''
+                            }));
+                            setModalCampusMenuOpen(false);
+                            setModalSpecialtyMenuOpen(false);
+                            setFieldErrors(previous => ({ ...previous, roleName: undefined, campusId: undefined, specialty: undefined }));
+                            setErrorMsg('');
                           }}
-                          className="text-[10.5px] font-extrabold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1"
+                          className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${isSelected
+                            ? 'bg-gradient-to-r from-blue-50 via-indigo-50/60 to-white border-blue-500 ring-2 ring-blue-500/15 shadow-xs'
+                            : 'bg-slate-50/80 border-slate-200/90 hover:bg-white hover:border-slate-300'
+                            }`}
                         >
-                          <span>Sửa thành: <strong>{emailSuggestedFix}</strong></span>
+                          <span className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 transition-colors ${isSelected
+                            ? 'bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-xs'
+                            : 'bg-white text-slate-500 border border-slate-200/80'
+                            }`}>
+                            <Icon className="w-3.5 h-3.5" />
+                          </span>
+                          <div className={`text-[11.5px] font-extrabold leading-tight ${isSelected ? 'text-blue-950' : 'text-slate-700'}`}>
+                            {conf.label}
+                          </div>
                         </button>
-                      )}
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {fieldError('roleName')}
+                {PROVISIONING_FIELDS[formData.roleName].note && (
+                  <p className="rounded-2xl bg-blue-50/90 border border-blue-100 px-3.5 py-2.5 text-xs text-blue-800">
+                    {PROVISIONING_FIELDS[formData.roleName].note}
+                  </p>
+                )}
+
+                {/* Campus Selector (Custom Rounded Dropdown) */}
+                {PROVISIONING_FIELDS[formData.roleName].campus && (
+                  <ModalRoundedSelect
+                    label={PROVISIONING_FIELDS[formData.roleName].campusLabel}
+                    required
+                    icon={Building2}
+                    placeholder="Chọn cơ sở"
+                    value={formData.campusId}
+                    options={campuses.map(c => ({
+                      value: c.campusId,
+                      label: `${c.name} (${c.code})`,
+                    }))}
+                    isOpen={modalCampusMenuOpen}
+                    onToggle={() => {
+                      setModalSpecialtyMenuOpen(false);
+                      setModalCampusMenuOpen(prev => !prev);
+                    }}
+                    onClose={() => setModalCampusMenuOpen(false)}
+                    onSelect={(campusId) => {
+                      setFormData(prev => ({ ...prev, campusId }));
+                      setFieldErrors(previous => ({ ...previous, campusId: undefined }));
+                      setErrorMsg('');
+                    }}
+                    triggerProps={fieldProps('campusId')}
+                    errorNode={fieldError('campusId')}
+                    ariaLabel={PROVISIONING_FIELDS[formData.roleName].campusLabel}
+                  />
+                )}
+
+                {/* Full Name & Email */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                      {PROVISIONING_FIELDS[formData.roleName].nameLabel} <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      {...fieldProps('fullName')}
+                      value={formData.fullName}
+                      onChange={(e) => setFormData(prev => ({ ...prev, fullName: e.target.value }))}
+                      placeholder="Ví dụ: Nguyễn Văn An"
+                      className="w-full px-3.5 py-2.5 text-xs bg-slate-50/80 border border-slate-200/90 rounded-2xl font-semibold text-slate-800 placeholder:font-medium placeholder:text-slate-400 focus:bg-white focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all"
+                      required
+                    />
+                    {fieldError('fullName')}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                      Email đăng nhập <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="email"
+                        {...fieldProps('email')}
+                        value={formData.email}
+                        onChange={(e) => {
+                          setFormData(prev => ({ ...prev, email: e.target.value }));
+                          if (emailValidationStatus !== 'idle') setEmailValidationStatus('idle');
+                          setEmailValidationMsg('');
+                          setEmailSuggestedFix(null);
+                          setErrorMsg('');
+                        }}
+                        onBlur={() => handleEmailBlur(formData.email)}
+                        placeholder="hoten@example.com"
+                        className={`w-full pl-3.5 pr-9 py-2.5 text-xs bg-slate-50/80 border rounded-2xl font-semibold text-slate-800 placeholder:font-medium placeholder:text-slate-400 focus:bg-white focus:outline-none transition-all ${emailValidationStatus === 'invalid'
+                          ? 'border-rose-400 bg-rose-50/50 text-rose-900 focus:ring-4 focus:ring-rose-400/15'
+                          : emailValidationStatus === 'valid'
+                            ? 'border-emerald-500 bg-emerald-50/40 text-slate-900 focus:ring-4 focus:ring-emerald-500/15'
+                            : 'border-slate-200/90 focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10'
+                          }`}
+                        required
+                      />
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                        {emailValidationStatus === 'checking' && (
+                          <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin" />
+                        )}
+                        {emailValidationStatus === 'valid' && (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        )}
+                        {emailValidationStatus === 'invalid' && (
+                          <AlertCircle className="w-4 h-4 text-rose-600" />
+                        )}
+                      </div>
+                      {fieldError('email')}
                     </div>
+
+                    {/* Realtime Email Validation Feedback */}
+                    {emailValidationStatus === 'checking' && (
+                      <p className="text-[10.5px] font-bold text-blue-600 mt-1 flex items-center gap-1 animate-fade">
+                        <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                        <span>Đang kiểm tra email...</span>
+                      </p>
+                    )}
+                    {emailValidationStatus === 'valid' && (
+                      <p className="text-[10.5px] font-bold text-emerald-600 mt-1 flex items-center gap-1 animate-fade">
+                        <CheckCircle2 className="w-3 h-3 shrink-0" />
+                        <span>{emailValidationMsg || 'Email hợp lệ (Máy chủ thư MX hoạt động)'}</span>
+                      </p>
+                    )}
+                    {emailValidationStatus === 'invalid' && (
+                      <div className="mt-1 space-y-1 animate-fade">
+                        {emailSuggestedFix && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormData(prev => ({ ...prev, email: emailSuggestedFix }));
+                              handleEmailBlur(emailSuggestedFix);
+                            }}
+                            className="text-[10.5px] font-extrabold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-0.5 rounded-full transition-colors cursor-pointer inline-flex items-center gap-1"
+                          >
+                            <span>Sửa thành: <strong>{emailSuggestedFix}</strong></span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Phone & Specialty */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                      Số điện thoại liên lạc <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      {...fieldProps('phone')}
+                      value={formData.phone}
+                      onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
+                      placeholder="0912345678"
+                      className="w-full px-3.5 py-2.5 text-xs bg-slate-50/80 border border-slate-200/90 rounded-2xl font-semibold text-slate-800 placeholder:font-medium placeholder:text-slate-400 focus:bg-white focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all"
+                    />
+                    {fieldError('phone')}
+                  </div>
+
+                  {PROVISIONING_FIELDS[formData.roleName].specialty && (
+                    <ModalRoundedSelect
+                      label="Bộ môn / Chuyên môn"
+                      required
+                      icon={GraduationCap}
+                      placeholder="Chọn bộ môn / chuyên môn"
+                      value={formData.specialty}
+                      options={SPECIALTY_OPTIONS.map(name => ({ value: name, label: name }))}
+                      isOpen={modalSpecialtyMenuOpen}
+                      onToggle={() => {
+                        setModalCampusMenuOpen(false);
+                        setModalSpecialtyMenuOpen(prev => !prev);
+                      }}
+                      onClose={() => setModalSpecialtyMenuOpen(false)}
+                      onSelect={(specialty) => {
+                        setFormData(prev => ({ ...prev, specialty }));
+                        setFieldErrors(previous => ({ ...previous, specialty: undefined }));
+                        setErrorMsg('');
+                      }}
+                      placement="up"
+                      triggerProps={fieldProps('specialty')}
+                      errorNode={fieldError('specialty')}
+                      ariaLabel="Bộ môn / Chuyên môn"
+                    />
                   )}
                 </div>
-              </div>
 
-              {/* Phone & Specialty */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Password Initial Setup */}
                 <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                    Số điện thoại liên lạc <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={formData.phone}
-                    onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
-                    placeholder="0912345678"
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-extrabold text-slate-700">
+                      Mật khẩu khởi tạo <span className="text-rose-500">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleGeneratePassword}
+                      className="text-[11px] font-bold text-blue-700 bg-blue-50/90 hover:bg-blue-100 border border-blue-200/70 px-2.5 py-1 rounded-full flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      <span>Sinh mật khẩu mạnh</span>
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Key className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      {...fieldProps('password')}
+                      value={formData.password}
+                      autoComplete="new-password"
+                      minLength={8}
+                      placeholder="Nhập mật khẩu khởi tạo"
+                      onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
+                      className="w-full pl-10 pr-3.5 py-2.5 text-xs bg-slate-50/80 border border-slate-200/90 rounded-2xl font-mono font-bold text-slate-800 placeholder:font-sans placeholder:font-medium placeholder:text-slate-400 focus:bg-white focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all"
+                      required
+                    />
+                  </div>
+                  {fieldError('password')}
+                  <p className="mt-1.5 text-[11px] text-slate-500">Ít nhất 8 ký tự, có chữ hoa, chữ thường và chữ số. Không có khoảng trắng ở đầu/cuối.</p>
                 </div>
 
-                {PROVISIONING_FIELDS[formData.roleName].specialty && <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                    Bộ môn / Chuyên môn <span className="text-rose-500">*</span>
-                  </label>
-                  <select
-                    value={formData.specialty}
-                    required
-                    onChange={(e) => setFormData(prev => ({ ...prev, specialty: e.target.value }))}
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="">Chọn bộ môn / chuyên môn</option>
-                    <option value="Toán & Tư duy Logic">Toán & Tư duy Logic</option>
-                    <option value="Ngôn ngữ Tiếng Việt & Đọc hiểu">Ngôn ngữ Tiếng Việt & Đọc hiểu</option>
-                    <option value="Tiếng Anh Học thuật">Tiếng Anh Học thuật</option>
-                    <option value="Khoa học Tự nhiên & Số liệu">Khoa học Tự nhiên & Số liệu</option>
-                    <option value="Khoa học Xã hội">Khoa học Xã hội</option>
-                  </select>
-                </div>}
-              </div>
-
-              {/* Password Initial Setup */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-extrabold text-slate-700">
-                    Mật khẩu khởi tạo <span className="text-rose-500">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleGeneratePassword}
-                    className="text-[11px] font-bold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <Sparkles className="w-3 h-3" />
-                    <span>Sinh mật khẩu mạnh</span>
-                  </button>
+                {/* Notice */}
+                <div className="flex items-start gap-2.5 px-3.5 py-2.5 bg-gradient-to-r from-blue-50/90 to-indigo-50/50 border border-blue-200/60 rounded-2xl text-[11px] text-blue-800 font-medium leading-relaxed">
+                  <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Kích hoạt trực tiếp:</strong> Tài khoản được cấp theo vai trò đã chọn và có thể đăng nhập ngay sau khi tạo thành công.
+                  </span>
                 </div>
-                <div className="relative">
-                  <Key className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={formData.password}
-                    autoComplete="new-password"
-                    minLength={8}
-                    placeholder="Nhập mật khẩu khởi tạo"
-                    onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
-                    className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  />
-                </div>
-                <p className="mt-2 text-xs text-slate-500">Ít nhất 8 ký tự, có chữ hoa, chữ thường và chữ số. Không có khoảng trắng ở đầu/cuối.</p>
-              </div>
-
-              {/* Notice */}
-              <div className="p-3.5 bg-blue-50 border border-blue-100 rounded-2xl text-[11px] text-blue-800 font-medium leading-relaxed">
-                <strong>Kích hoạt trực tiếp:</strong> Tài khoản được cấp theo vai trò đã chọn và có thể đăng nhập ngay sau khi tạo thành công.
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+              </fieldset>
+              <div className="shrink-0 flex items-center justify-end gap-2.5 px-6 py-3.5 border-t border-slate-100 bg-slate-50/80">
                 <button
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => { if (!isSubmitting) setShowModal(false); }}
-                  className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 rounded-xl cursor-pointer"
+                  className="px-4 py-2.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200/80 rounded-2xl transition-colors cursor-pointer"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                  className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-blue-600/25 hover:shadow-blue-600/40 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-60"
                 >
                   {isSubmitting ? (
                     <>
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang lưu vào CSDL...</span>
+                      <span>Đang tạo tài khoản...</span>
                     </>
                   ) : (
                     <>
@@ -1178,7 +1812,6 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                   )}
                 </button>
               </div>
-
             </form>
           </div>
         </div>
@@ -1187,7 +1820,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       {/* Modal xác nhận Ngừng hoạt động (Soft Delete / Inactive) */}
       {deactivateModalUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto shadow-inner">
               <UserX className="w-6 h-6 stroke-[2.5]" />
             </div>
@@ -1255,7 +1888,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       {/* Modal xác nhận Khôi phục hoạt động */}
       {reactivateModalUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-inner">
               <RotateCcw className="w-6 h-6 stroke-[2.5]" />
             </div>

@@ -189,7 +189,6 @@ const ROLE_PORTAL_DEFINITIONS = {
     tabs: [
       { id: 'dashboard', label: 'Tổng quan', icon: BarChart3 },
       { id: 'provision', label: 'Tài khoản', icon: Users },
-      { id: 'user_roles', label: 'Vai trò & Phân quyền', icon: ShieldCheck },
       { id: 'campuses', label: 'Cơ sở đào tạo', icon: Building2 },
       { id: 'system_settings', label: 'Cấu hình hệ thống', icon: Sparkles },
       { id: 'operations', label: 'Giám sát & Sao lưu', icon: LayoutGrid }

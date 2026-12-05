@@ -181,4 +181,3 @@ export function markWorksheetCompleted(studentId, worksheetId, summary) {
   }
   return next;
 }
-

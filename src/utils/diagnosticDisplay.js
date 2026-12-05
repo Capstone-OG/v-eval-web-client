@@ -84,4 +84,3 @@ export function resolveSkillDisplayMetrics(sp = {}) {
     isMeasured
   };
 }
-

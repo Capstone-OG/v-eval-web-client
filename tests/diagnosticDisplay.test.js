@@ -42,4 +42,3 @@ test('resolveSkillDisplayMetrics uses actual 0% / 100% exam accuracy instead of 
     { pct: 35, hasCounts: false, totalQuestions: 0, correctCount: 0, isMeasured: false }
   );
 });
-

@@ -1296,16 +1296,17 @@ export default function PlarNodeStudioPanel({
 
                 <div className="flex justify-end">
                   {stage.status === 'COMPLETED' || node.status === 'COMPLETED' || node.assessmentStatus === 'MASTERED' ? (
-                    <Button
-                      variant="contained"
-                      color="primary"
+                    <button
+                      type="button"
                       onClick={() => {
                         setHoldPreviewReview(false);
                         setSelectedTab('LEARN');
                       }}
+                      className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 px-5 py-2.5 text-sm font-extrabold text-white shadow-md shadow-indigo-500/20 transition-all hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
                     >
-                      Chuyển nhanh sang Lý thuyết
-                    </Button>
+                      <span>Chuyển nhanh sang Lý thuyết</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
                   ) : !previewResult ? (
                     <button
                       type="button"
@@ -1535,9 +1536,14 @@ export default function PlarNodeStudioPanel({
                   <span className="text-xs font-semibold text-emerald-700">
                     Bạn đã hoàn thành phần Lý thuyết của chặng này.
                   </span>
-                  <Button variant="contained" color="success" onClick={() => setSelectedTab('APPLY')}>
-                    Chuyển nhanh sang Luyện tập
-                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTab('APPLY')}
+                    className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 px-5 py-2.5 text-sm font-extrabold text-white shadow-md shadow-emerald-600/20 transition-all hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
+                  >
+                    <span>Chuyển nhanh sang Luyện tập</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
                 </>
               ) : (
                 <>

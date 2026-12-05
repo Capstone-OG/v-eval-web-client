@@ -169,10 +169,18 @@ const RECENT_ACTIVITIES = [
 
 const formatNum = (val) => (typeof val === 'number' && Number.isFinite(val) ? val.toLocaleString('vi-VN') : '—');
 
-export default function AdminDashboard({ data, loading, updatedAt, currentUser, onNavigate, reload, onRefresh }) {
+export default function AdminDashboard({ data, loading, currentUser, onNavigate, reload, onRefresh }) {
   const [roleCounts, setRoleCounts] = useState({});
   const [rolesLoading, setRolesLoading] = useState(true);
   const [hoveredRole, setHoveredRole] = useState(null);
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNow(new Date());
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -248,100 +256,89 @@ export default function AdminDashboard({ data, loading, updatedAt, currentUser, 
   const activeRoleItem = hoveredRole ? roleChartData.find((r) => r.role === hoveredRole) : null;
   const maxRoleCount = Math.max(1, ...Object.values(roleCounts).filter(Number.isFinite));
   const stat = (val) => (loading ? '…' : formatNum(val));
+  const totalBarWidth = !loading && Number.isFinite(total) && total > 0 ? '100%' : '0%';
+  const activeBarWidth = !loading && Number.isFinite(active) && active > 0
+    ? `${Math.max(8, Math.min(100, percent))}%`
+    : '0%';
+  const staffBarWidth = !rolesLoading && Number.isFinite(staffTotal) && staffTotal > 0
+    ? `${total > 0 ? Math.max(8, Math.min(100, Math.round((staffTotal / total) * 100))) : 100}%`
+    : '0%';
+  const campusBarWidth = !loading && (data.campuses?.length || 0) > 0 ? '100%' : '0%';
 
   return (
-    <div className="space-y-8 animate-fade pb-10">
+    <div className="space-y-6 animate-fade pb-10">
       {/* 1. Executive Master Command Center Header */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 lg:p-8 text-white border border-indigo-900/60 shadow-2xl">
-        <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-blue-600/20 blur-3xl" />
-        <div className="pointer-events-none absolute right-60 -bottom-24 h-72 w-72 rounded-full bg-purple-600/20 blur-3xl" />
-        <div className="pointer-events-none absolute left-1/3 top-1/2 h-48 w-48 rounded-full bg-emerald-500/10 blur-2xl" />
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-5 lg:p-6 text-white border border-indigo-500/25 shadow-[0_20px_45px_-15px_rgba(15,23,42,0.55)]">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.07)_1px,transparent_1px)] [background-size:20px_20px] opacity-60" />
+        <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-blue-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute right-52 -bottom-20 h-56 w-56 rounded-full bg-purple-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute left-1/3 top-1/2 h-40 w-40 rounded-full bg-emerald-500/10 blur-2xl" />
 
-        <div className="relative z-10 space-y-6">
-          {/* Top Bar with Status Pills & Sync Time */}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-800/80 pb-5">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-500/10 px-3.5 py-1 text-xs font-bold text-blue-300 backdrop-blur-md shadow-sm">
-                <ShieldCheck size={14} className="text-blue-400" />
-                V-EVAL CORE IAM v2.6 · TOÀN HỆ THỐNG
+        <div className="relative z-10 space-y-5">
+          {/* Top Bar with Status Pill & Integrated Sync/Refresh Control */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-500/15 px-3 py-1 text-xs font-bold text-blue-200 backdrop-blur-md shadow-sm">
+              <ShieldCheck size={14} className="text-blue-400" />
+              Quản trị hệ thống
+            </span>
+
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] pl-3 pr-1.5 py-1 text-xs text-slate-200 backdrop-blur-md">
+              <Clock size={13} className="text-blue-400 shrink-0" />
+              <strong className="text-white font-mono tabular-nums tracking-wide">
+                {now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              </strong>
+              <span className="hidden sm:inline text-slate-400 text-[11px] font-medium">
+                · {now.toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-300 backdrop-blur-md">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                100% Microservices Online
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-400/30 bg-purple-500/10 px-3 py-1 text-xs font-medium text-purple-300">
-                <Radio size={12} className="text-purple-400" />
-                Chuẩn ISO/IEC 27001
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3 text-xs text-slate-400">
-              <Clock size={14} className="text-slate-400" />
-              <span>Đồng bộ gần nhất: <strong className="text-slate-200">{updatedAt?.toLocaleTimeString('vi-VN') || 'Đang cập nhật'}</strong></span>
-            </div>
-          </div>
-
-          {/* Main Title & Action Center */}
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="space-y-3 max-w-3xl">
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white flex items-center gap-3">
-                <span>Trung tâm Quản trị & Điều phối Hệ thống</span>
-              </h1>
-              <p className="text-xs sm:text-sm leading-relaxed text-slate-300 max-w-2xl">
-                Xin chào, <strong className="text-white font-bold">{currentUser?.fullName || 'Quản trị viên Hệ thống'}</strong>. 
-                Giám sát tập trung dữ liệu tài khoản người dùng, phân quyền bảo mật IAM 6 cấp, mạng lưới đa cơ sở ĐHQG-HCM và độ sẵn sàng các dịch vụ vi mô.
-              </p>
-            </div>
-
-            {/* Quick Action Buttons */}
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
               {onRefresh && (
                 <button
                   type="button"
                   disabled={loading}
                   onClick={onRefresh}
-                  className="inline-flex items-center gap-2 rounded-2xl border border-slate-700 bg-slate-800/80 px-4 py-3 text-xs font-bold text-slate-200 backdrop-blur-sm transition-all hover:bg-slate-700 hover:text-white disabled:opacity-50 cursor-pointer shadow-md"
+                  aria-label="Làm mới dữ liệu"
+                  title="Làm mới dữ liệu"
+                  className="ml-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/10 bg-white/10 text-slate-200 transition-all hover:bg-blue-500/30 hover:border-blue-400/40 hover:text-white disabled:opacity-50 cursor-pointer"
                 >
-                  <RefreshCw size={15} className={loading ? 'animate-spin text-blue-400' : ''} />
-                  Làm mới dữ liệu
+                  <RefreshCw size={12} className={loading ? 'animate-spin text-blue-300' : ''} />
                 </button>
               )}
+            </div>
+          </div>
+
+          {/* Main Title & Glass Action Dock */}
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-start sm:items-center gap-4">
+              <div className="hidden sm:flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-blue-400/30 bg-gradient-to-tr from-blue-600/30 to-indigo-500/30 text-blue-300 shadow-lg shadow-blue-500/15 ring-4 ring-blue-500/10 backdrop-blur-md">
+                <ShieldCheck size={24} />
+              </div>
+              <div className="space-y-1">
+                <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
+                  Tổng quan hệ thống
+                </h1>
+                <p className="text-xs sm:text-sm leading-relaxed text-slate-300/90 max-w-xl">
+                  Xin chào, <strong className="text-white font-bold">{currentUser?.fullName || 'Quản trị viên Hệ thống'}</strong>. Theo dõi tài khoản và các cơ sở đào tạo tại đây.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0 self-start lg:self-auto rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 backdrop-blur-md">
               <button
                 type="button"
                 onClick={() => onNavigate('provision')}
-                className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 px-5 py-3 text-xs font-extrabold text-white shadow-xl shadow-blue-600/35 transition-all hover:from-blue-500 hover:to-indigo-500 active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-200 transition-all hover:bg-white/10 hover:text-white cursor-pointer"
               >
-                <UserPlus size={16} />
-                + Cấp tài khoản mới
+                <Users size={15} className="text-blue-300" />
+                Quản lý tài khoản
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('campuses')}
-                className="inline-flex items-center gap-2 rounded-2xl border border-slate-700 bg-slate-800/80 px-4 py-3 text-xs font-bold text-slate-200 backdrop-blur-sm transition-all hover:bg-slate-700 hover:text-white cursor-pointer shadow-md"
+                className="group inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-blue-600/30 transition-all hover:from-blue-500 hover:to-indigo-500 active:scale-[0.98] cursor-pointer"
               >
                 <Building2 size={15} />
-                Mạng lưới cơ sở
+                Xem cơ sở đào tạo
+                <ArrowRight size={13} className="opacity-80 transition-transform group-hover:translate-x-0.5" />
               </button>
-            </div>
-          </div>
-
-          {/* Embedded Hero Metrics Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-slate-800/70 text-xs">
-            <div className="flex items-center gap-2 text-slate-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-blue-400" />
-              <span>Chính sách: <strong className="text-white">Multi-Tenant Scoped</strong></span>
-            </div>
-            <div className="flex items-center gap-2 text-slate-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              <span>Hạ tầng: <strong className="text-white">5 Microservices + Redis</strong></span>
-            </div>
-            <div className="flex items-center gap-2 text-slate-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-purple-400" />
-              <span>Độ trễ Gateway: <strong className="text-white">18ms (Latency)</strong></span>
-            </div>
-            <div className="flex items-center gap-2 text-slate-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-              <span>Sao lưu: <strong className="text-white">Snapshot AES-256</strong></span>
             </div>
           </div>
         </div>
@@ -355,29 +352,39 @@ export default function AdminDashboard({ data, loading, updatedAt, currentUser, 
           tabIndex={0}
           onClick={() => onNavigate('provision')}
           onKeyDown={(e) => e.key === 'Enter' && onNavigate('provision')}
-          className="group relative cursor-pointer overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-6 shadow-sm transition-all hover:-translate-y-1 hover:border-blue-400 hover:shadow-xl"
+          className="group relative cursor-pointer overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-blue-50/35 p-4 sm:p-5 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] transition-all duration-300 hover:-translate-y-1 hover:border-blue-300/80 hover:shadow-[0_14px_30px_-10px_rgba(37,99,235,0.24)]"
         >
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-600 to-indigo-600" />
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 group-hover:text-blue-600 transition-colors">
-              Tổng tài khoản
-            </span>
-            <div className="rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 p-3 text-white shadow-md shadow-blue-500/25">
-              <Users size={22} />
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-blue-600" />
+          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-blue-400/20 blur-2xl transition-all duration-300 group-hover:bg-blue-400/30" />
+          <Users
+            size={72}
+            className="pointer-events-none absolute -right-2 -bottom-3 text-blue-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-blue-500/[0.08]"
+          />
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-blue-700 transition-colors">
+                Tổng tài khoản
+              </div>
+              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
+                {stat(total)}
+              </div>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-blue-500/30 ring-4 ring-blue-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
+              <Users size={20} />
             </div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 font-mono">
-              {stat(total)}
-            </span>
-            <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
-              Toàn hệ thống
-            </span>
+          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 shadow-[0_0_8px_rgba(37,99,235,0.45)] transition-all duration-500"
+              style={{ width: totalBarWidth }}
+            />
           </div>
-          <div className="mt-4 flex items-center justify-between text-xs text-slate-500 border-t border-slate-100 pt-3">
-            <span>Bao gồm 6 nhóm vai trò IAM</span>
-            <span className="font-extrabold text-blue-600 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-              Quản lý <ArrowRight size={13} />
+          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center rounded-full bg-blue-50/90 border border-blue-200/70 px-2 py-0.5 font-semibold text-blue-700 truncate">
+              Tất cả vai trò
+            </span>
+            <span className="font-extrabold text-blue-600 flex items-center gap-1 shrink-0 group-hover:translate-x-0.5 transition-transform">
+              Quản lý <ArrowRight size={12} />
             </span>
           </div>
         </div>
@@ -386,31 +393,42 @@ export default function AdminDashboard({ data, loading, updatedAt, currentUser, 
         <div
           role="button"
           tabIndex={0}
-          onClick={() => onNavigate('provision')}
-          onKeyDown={(e) => e.key === 'Enter' && onNavigate('provision')}
-          className="group relative cursor-pointer overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-6 shadow-sm transition-all hover:-translate-y-1 hover:border-emerald-400 hover:shadow-xl"
+          onClick={() => onNavigate('provision', { status: 'ACTIVE' })}
+          onKeyDown={(e) => e.key === 'Enter' && onNavigate('provision', { status: 'ACTIVE' })}
+          className="group relative cursor-pointer overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-emerald-50/35 p-4 sm:p-5 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] transition-all duration-300 hover:-translate-y-1 hover:border-emerald-300/80 hover:shadow-[0_14px_30px_-10px_rgba(16,185,129,0.24)]"
         >
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-emerald-500 to-teal-600" />
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 group-hover:text-emerald-600 transition-colors">
-              Đang hoạt động
-            </span>
-            <div className="rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-600 p-3 text-white shadow-md shadow-emerald-500/25">
-              <CheckCircle2 size={22} />
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-400 via-teal-500 to-emerald-500" />
+          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-emerald-400/20 blur-2xl transition-all duration-300 group-hover:bg-emerald-400/30" />
+          <CheckCircle2
+            size={72}
+            className="pointer-events-none absolute -right-2 -bottom-3 text-emerald-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-emerald-500/[0.08]"
+          />
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-emerald-700 transition-colors">
+                Đang hoạt động
+              </div>
+              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
+                {stat(active)}
+              </div>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-500 text-white flex items-center justify-center shrink-0 shadow-lg shadow-emerald-500/30 ring-4 ring-emerald-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
+              <CheckCircle2 size={20} />
             </div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 font-mono">
-              {stat(active)}
-            </span>
-            <span className="text-xs font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-              {percent}% kích hoạt
-            </span>
+          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-500 shadow-[0_0_8px_rgba(16,185,129,0.45)] transition-all duration-500"
+              style={{ width: activeBarWidth }}
+            />
           </div>
-          <div className="mt-4 flex items-center justify-between text-xs text-slate-500 border-t border-slate-100 pt-3">
-            <span>Đã xác thực & sẵn sàng</span>
-            <span className="font-extrabold text-emerald-600 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-              Xem chi tiết <ArrowRight size={13} />
+          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50/90 border border-emerald-200/70 px-2 py-0.5 font-semibold text-emerald-700 truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+              <span className="truncate">Đã xác thực & sẵn sàng</span>
+            </span>
+            <span className="font-extrabold text-emerald-600 flex items-center gap-1 shrink-0 group-hover:translate-x-0.5 transition-transform">
+              Xem chi tiết <ArrowRight size={12} />
             </span>
           </div>
         </div>
@@ -419,31 +437,41 @@ export default function AdminDashboard({ data, loading, updatedAt, currentUser, 
         <div
           role="button"
           tabIndex={0}
-          onClick={() => onNavigate('user_roles')}
-          onKeyDown={(e) => e.key === 'Enter' && onNavigate('user_roles')}
-          className="group relative cursor-pointer overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-6 shadow-sm transition-all hover:-translate-y-1 hover:border-purple-400 hover:shadow-xl"
+          onClick={() => onNavigate('provision', { role: 'STAFF', status: 'ALL' })}
+          onKeyDown={(e) => e.key === 'Enter' && onNavigate('provision', { role: 'STAFF', status: 'ALL' })}
+          className="group relative cursor-pointer overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-purple-50/35 p-4 sm:p-5 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] transition-all duration-300 hover:-translate-y-1 hover:border-purple-300/80 hover:shadow-[0_14px_30px_-10px_rgba(147,51,234,0.24)]"
         >
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-purple-600 to-indigo-600" />
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 group-hover:text-purple-600 transition-colors">
-              Cán bộ & Chuyên môn
-            </span>
-            <div className="rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 p-3 text-white shadow-md shadow-purple-500/25">
-              <GraduationCap size={22} />
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-purple-500 via-indigo-500 to-purple-600" />
+          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-purple-400/20 blur-2xl transition-all duration-300 group-hover:bg-purple-400/30" />
+          <GraduationCap
+            size={72}
+            className="pointer-events-none absolute -right-2 -bottom-3 text-purple-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-purple-500/[0.08]"
+          />
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-purple-700 transition-colors">
+                Cán bộ & Chuyên môn
+              </div>
+              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
+                {rolesLoading ? '…' : formatNum(staffTotal)}
+              </div>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-purple-500/30 ring-4 ring-purple-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
+              <GraduationCap size={20} />
             </div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 font-mono">
-              {rolesLoading ? '…' : formatNum(staffTotal)}
-            </span>
-            <span className="text-xs font-bold text-purple-800 bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200">
-              Giảng viên & QL
-            </span>
+          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-purple-500 to-indigo-500 shadow-[0_0_8px_rgba(147,51,234,0.45)] transition-all duration-500"
+              style={{ width: staffBarWidth }}
+            />
           </div>
-          <div className="mt-4 flex items-center justify-between text-xs text-slate-500 border-t border-slate-100 pt-3">
-            <span>Giám đốc, QL & Thầy cô</span>
-            <span className="font-extrabold text-purple-600 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-              Phân quyền <ArrowRight size={13} />
+          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center rounded-full bg-purple-50/90 border border-purple-200/70 px-2 py-0.5 font-semibold text-purple-700 truncate">
+              Giám đốc, QL & Thầy cô
+            </span>
+            <span className="font-extrabold text-purple-600 flex items-center gap-1 shrink-0 group-hover:translate-x-0.5 transition-transform">
+              Xem chi tiết <ArrowRight size={12} />
             </span>
           </div>
         </div>
@@ -454,29 +482,39 @@ export default function AdminDashboard({ data, loading, updatedAt, currentUser, 
           tabIndex={0}
           onClick={() => onNavigate('campuses')}
           onKeyDown={(e) => e.key === 'Enter' && onNavigate('campuses')}
-          className="group relative cursor-pointer overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-6 shadow-sm transition-all hover:-translate-y-1 hover:border-amber-400 hover:shadow-xl"
+          className="group relative cursor-pointer overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-amber-50/40 p-4 sm:p-5 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] transition-all duration-300 hover:-translate-y-1 hover:border-amber-300/80 hover:shadow-[0_14px_30px_-10px_rgba(245,158,11,0.26)]"
         >
-          <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-amber-500 to-orange-600" />
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 group-hover:text-amber-600 transition-colors">
-              Cơ sở đào tạo
-            </span>
-            <div className="rounded-xl bg-gradient-to-tr from-amber-500 to-orange-600 p-3 text-white shadow-md shadow-amber-500/25">
-              <Building2 size={22} />
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500" />
+          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-amber-400/20 blur-2xl transition-all duration-300 group-hover:bg-amber-400/30" />
+          <Building2
+            size={72}
+            className="pointer-events-none absolute -right-2 -bottom-3 text-amber-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-amber-500/[0.08]"
+          />
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-amber-700 transition-colors">
+                Cơ sở đào tạo
+              </div>
+              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
+                {stat(data.campuses?.length)}
+              </div>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-amber-500/30 ring-4 ring-amber-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
+              <Building2 size={20} />
             </div>
           </div>
-          <div className="mt-4 flex items-baseline gap-2">
-            <span className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 font-mono">
-              {stat(data.campuses?.length)}
-            </span>
-            <span className="text-xs font-bold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
-              ĐHQG TP.HCM
-            </span>
+          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 shadow-[0_0_8px_rgba(245,158,11,0.45)] transition-all duration-500"
+              style={{ width: campusBarWidth }}
+            />
           </div>
-          <div className="mt-4 flex items-center justify-between text-xs text-slate-500 border-t border-slate-100 pt-3">
-            <span>Chi nhánh trực thuộc</span>
-            <span className="font-extrabold text-amber-600 flex items-center gap-1 group-hover:translate-x-1 transition-transform">
-              Xem danh mục <ArrowRight size={13} />
+          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center rounded-full bg-amber-50/90 border border-amber-200/70 px-2 py-0.5 font-semibold text-amber-700 truncate">
+              Chi nhánh trực thuộc
+            </span>
+            <span className="font-extrabold text-amber-600 flex items-center gap-1 shrink-0 group-hover:translate-x-0.5 transition-transform">
+              Xem danh mục <ArrowRight size={12} />
             </span>
           </div>
         </div>
@@ -493,10 +531,10 @@ export default function AdminDashboard({ data, loading, updatedAt, currentUser, 
               </div>
               <div>
                 <h2 className="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2">
-                  Biểu đồ Phân bố Tài khoản theo Vai trò
+                  Tài khoản theo vai trò
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Đối sánh trực quan cơ cấu 6 nhóm quyền người dùng trên toàn hệ thống
+                  Số lượng tài khoản của từng vai trò
                 </p>
               </div>
             </div>
@@ -510,7 +548,7 @@ export default function AdminDashboard({ data, loading, updatedAt, currentUser, 
                 onClick={() => onNavigate('user_roles')}
                 className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 hover:underline cursor-pointer"
               >
-                Ma trận RBAC <ArrowRight size={13} />
+                Thông tin vai trò <ArrowRight size={13} />
               </button>
             </div>
           </div>
@@ -601,6 +639,15 @@ export default function AdminDashboard({ data, loading, updatedAt, currentUser, 
                       key={r.role}
                       onMouseEnter={() => setHoveredRole(r.role)}
                       onMouseLeave={() => setHoveredRole(null)}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => onNavigate('provision', { role: r.role, status: 'ALL' })}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          onNavigate('provision', { role: r.role, status: 'ALL' });
+                        }
+                      }}
                       className={`group flex items-center justify-between p-3 rounded-2xl border transition-all cursor-pointer ${
                         isHovered
                           ? 'bg-slate-100/90 border-slate-300 shadow-sm scale-[1.02]'
@@ -642,7 +689,7 @@ export default function AdminDashboard({ data, loading, updatedAt, currentUser, 
           {/* Rainbow Spectrum Strip Below */}
           <div className="space-y-1.5 pt-3 border-t border-slate-100">
             <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
-              <span>Quang phổ phân bổ đồng nhất toàn hệ thống:</span>
+              <span>Tỷ lệ tài khoản theo vai trò</span>
               <span className="font-mono text-slate-700 font-bold">
                 {rolesLoading ? '…' : `${totalRolesAssigned} tài khoản được phân quyền`}
               </span>
@@ -667,13 +714,6 @@ export default function AdminDashboard({ data, loading, updatedAt, currentUser, 
 
         <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
           <span>* Phân tích đối sánh tương đối dựa trên số lượng tài khoản thực tế.</span>
-          <button
-            type="button"
-            onClick={() => onNavigate('provision')}
-            className="font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
-          >
-            + Cấp phát tài khoản mới
-          </button>
         </div>
       </section>
 
@@ -695,7 +735,7 @@ export default function AdminDashboard({ data, loading, updatedAt, currentUser, 
           {[
             {
               id: 'provision',
-              title: 'Cấp phát & Quản lý Tài khoản',
+              title: 'Quản lý tài khoản',
               desc: 'Cấp mới tài khoản Giảng viên, Quản lý, Giám đốc, tra cứu và phân quyền theo cơ sở.',
               icon: UserPlus,
               iconBg: 'bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-blue-500/25',
@@ -704,11 +744,11 @@ export default function AdminDashboard({ data, loading, updatedAt, currentUser, 
             },
             {
               id: 'user_roles',
-              title: 'Tra cứu Ma trận Vai trò',
-              desc: 'Chi tiết 6 vai trò, phạm vi quyền hạn và chính sách bảo mật RBAC toàn nền tảng.',
+              title: 'Thông tin vai trò',
+              desc: 'Xem trách nhiệm và phạm vi truy cập của từng vai trò.',
               icon: ShieldCheck,
               iconBg: 'bg-gradient-to-tr from-purple-600 to-indigo-600 text-white shadow-purple-500/25',
-              badge: 'Bảo mật IAM',
+              badge: '6 vai trò',
               badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
             },
             {
