@@ -49,6 +49,7 @@ const ALERT_BADGE_META = {
 };
 
 const QUICK_RESOLUTION_TEMPLATES = [
+  'Đã định hướng học sinh bám sát Toa bù điểm Knapsack ROI và theo dõi thêm 7 ngày tới.',
   'Đã kèm 1-1 theo nhóm và giao phiếu bài tập trọng tâm bổ trợ kiến thức.',
   'Đã trao đổi trực tiếp với học sinh, rà soát lại sổ tay câu sai và thống nhất lịch tự học mỗi tối.',
   'Đã gửi thông tin tiến độ học tập sang Cổng Phụ huynh để phối hợp nhắc nhở chuyên cần.'
@@ -590,6 +591,25 @@ export default function EarlyWarningsMentorPanel({
                           <span className="text-rose-600 font-extrabold">
                             (Thiếu {alert.deficitScore ?? Math.max(0, (alert.targetScore || 0) - alert.currentPredictedScore)}đ)
                           </span>
+                        </span>
+                      )}
+                      {alert.weeklyStudyHours !== null && alert.weeklyStudyHours !== undefined && (
+                        <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">
+                          Học 7 ngày: <strong className="text-indigo-700">{alert.weeklyStudyHours}</strong>
+                          {alert.committedStudyHours ? `/${alert.committedStudyHours}h` : 'h'}
+                          {alert.studyCommitmentPct !== null && alert.studyCommitmentPct !== undefined && (
+                            <span className="ml-1 text-slate-500">({alert.studyCommitmentPct}%)</span>
+                          )}
+                        </span>
+                      )}
+                      {alert.attendanceRate !== null && alert.attendanceRate !== undefined && (
+                        <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">
+                          Chuyên cần: <strong className={alert.attendanceRate < 50 ? 'text-rose-600' : 'text-emerald-700'}>{alert.attendanceRate}%</strong>
+                        </span>
+                      )}
+                      {Number(alert.flaggedSubmissionsCount || 0) > 0 && (
+                        <span className="px-2.5 py-0.5 rounded-lg bg-rose-100 border border-rose-300 text-xs font-black text-rose-800">
+                          Cờ thi thử: {alert.flaggedSubmissionsCount} bài vi phạm
                         </span>
                       )}
                     </div>
