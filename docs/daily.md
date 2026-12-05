@@ -1,5 +1,16 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [05/12/2026] - Bo Tròn Dropdown & Hoàn Thiện Giao Diện Modal Cấp Tài Khoản Mới (`AccountProvisioningView`)
+
+- **Custom Rounded Dropdowns Trong Modal ([`AccountProvisioningView.jsx`](../src/components/admin/AccountProvisioningView.jsx))**:
+  - Thay thế hai `<select>` gốc tại form **Cấp Tài Khoản Mới** (**Cơ sở công tác / phụ trách** và **Bộ môn / Chuyên môn**) bằng component `ModalRoundedSelect`: nút kích hoạt bo tròn `rounded-2xl`, bảng chọn nổi `rounded-2xl` (menu **Bộ môn / Chuyên môn** mở lên trên tránh che/cắt mép chân modal), từng mục bo `rounded-xl` kèm dấu tick `Check`, hỗ trợ click ra ngoài và phím `Escape` đóng dropdown trước khi đóng modal, đồng thời tích hợp trọn vẹn `fieldProps` / `fieldErrors` và `focusFieldError`.
+- **Tinh Chỉnh Thẩm Mỹ Form Cấp Tài Khoản Mới**:
+  - Nâng cấp header modal với nền gradient dịu nhẹ, hộp icon gradient `rounded-2xl` có halo `ring-4` và nút đóng bo tròn; đồng bộ toàn bộ ô nhập liệu (`Họ và tên`, `Email`, `Số điện thoại`, `Mật khẩu`) và các nút chân form sang `rounded-2xl` với focus ring êm mắt.
+  - Bỏ viền focus đen thô trên thẻ chọn vai trò chức danh, thêm chip icon nổi khối và trạng thái chọn gradient xanh dương sắc nét; đổi nút `Sinh mật khẩu mạnh` thành pill gọn gàng và gắn icon khiên cho khung thông báo `Kích hoạt trực tiếp`.
+- **Kiểm Thử**: `npx oxlint src/components/admin/AccountProvisioningView.jsx` đạt **0 errors** (3 cảnh báo sẵn có); `node --test tests/*.test.js` đạt **166/166 Passed**; `npm run build` hoàn tất trong **2.44s** (`0` lỗi).
+
+---
+
 ## [05/12/2026] - Đồng bộ 10 chuyên môn giáo viên
 
 - Dropdown cấp tài khoản giáo viên dùng đúng 10 chuỗi chuyên môn hiện có từ API users; giá trị option và nhãn giống nhau, gửi nguyên tên qua specialty tới API provision và cột Teachers.specialty.
@@ -3036,31 +3047,26 @@
 
 - \*_Khắc Phục Lỗi Kéo Thả Bị Chặn (`WordStyleFormulaCanvas.jsx`)_:
   - Bổ sung `onDragOver` (`e.preventDefault()`, `e.dataTransfer.dropEffect = 'copy'`) và `onDrop` trực tiếp vào từng thẻ `<span contentEditable>`.
-  - Giáo viên và học sinh giờ đây có thể kéo thả công thức hoặc Bảng biến thiên thả vào bất kỳ vị trí nào: giữa các chữ cái, đầu dòng, cuối dòng hay toàn bộ khung soạn thảo đều ăn 100%.
-
-- \*_Khắc Phục Hiện Tượng Di Chuột Lại Không Hiện Bảng (`HierarchicalMathPalette.jsx`)_:
-  - Gỡ bỏ hoàn toàn pseudo-element `before:` ở mức `z-[999]` từng che khuất cạnh phải danh mục sidebar và cướp sự kiện chuột.
-  - Giảm độ trễ hiển thị xuống 150ms siêu nhạy, bổ sung bảo vệ an toàn `if (!item) return;` trong các hàm xử lý kéo thả và nhấp chuột.
-
----
-
-## [01/11/2026] - Khắc Phục Hiện Tượng Thẻ Hover Bị Biến Mất Khi Rê Chuột Qua (Hover Bridge & Grace Period) & Hỗ Trợ Kéo Thả Trực Tiếp
-
-- \*_Khắc Phục Triệt Để Hiện Tượng Thẻ Bảng Hiển Thị Bị Mất Khi Rê Chuột Sang (`HierarchicalMathPalette.jsx`)_:
-  - _Bộ Đệm Thời Gian Trì Hoãn (Grace Period 320ms)_: Khi con trỏ chuột rời nút công thức trong sidebar, thẻ hiển thị không bị đóng tức thì mà chờ 320ms, cho phép người dùng di chuyển chuột sang bảng xem trước một cách êm ái, tự nhiên mà không bị tắt đột ngột ("không còn bị mất tiêu ảo").
-  - _Lớp Đệm Tàng Hình Nối Liền (Hover Bridge)_: Tích hợp pseudo-element `before:absolute before:-left-3 before:top-0 before:w-4 before:h-full` phủ kín khoảng hở 8px giữa sidebar và thẻ hover, bảo đảm chuột luôn nằm trong vùng tương tác khi di chuyển qua lại.
-  - _Giữ Thẻ Mở Ổn Định Khi Rê Chuột Vào Trong (`pointer-events-auto`)_: Bổ sung sự kiện `handleCardMouseEnter` để hủy lệnh tắt, giúp người dùng thoải mái cuộn ngang xem chi tiết các cột của Bảng Biến Thiên (`overflow-x-auto`), đọc ghi chú sư phạm hoặc chọn văn bản.
-  - _Hỗ Trợ Thao Tác Kéo Thả Trực Tiếp Từ Thẻ Hover_: Người dùng có thể kéo trực tiếp từ khối Bảng biến thiên, công thức hoặc nút "✋ Kéo thả" trên thẻ hover thả ngay vào bài soạn, hoặc bấm "⚡ Nhấp chèn ngay" để chèn nhanh vào vị trí con trỏ.
-
----
-
 ... [truncated for diff preview]
-- **[05/12/2026] Phạm vi cấp tài khoản**: Form chỉ cho chọn TEACHER, ACADEMIC_MANAGER, ACADEMIC_DIRECTOR theo yêu cầu; bỏ lựa chọn STUDENT, PARENT, ADMINISTRATOR khỏi form, vẫn giữ danh bạ các vai trò. Build đạt; 3/3 kiểm thử provisioningFields đạt. Đối chiếu FE-24/ADM_01, ADM_02, ADM_09: quản lý tài khoản và RBAC cùng nhóm chức năng; chưa thấy yêu cầu bắt buộc tách hai trang. Trang user_roles hiện mô tả quyền, không chỉnh sửa quyền thực tế.
+## [05/12/2026] - Sửa ô nhập mã liên kết phụ huynh
 
-- **[05/12/2026] Thông tin vai trò dạng popup**: Bỏ trang user_roles khỏi sidebar, danh sách tab và menu role. Chuyển mô tả 6 vai trò sang RoleInformationModal, mở từ nút Thông tin vai trò trong Quản lý tài khoản hoặc điểm tra cứu ở Tổng quan; bỏ nút cấp tài khoản trùng lặp trong nội dung mô tả. Popup dùng dialog, hỗ trợ Esc, nút đóng, focus và khóa cuộn nền. Build đạt; 163/163 kiểm thử hiện có đạt; chưa kiểm tra tương tác trực tiếp trên trình duyệt.
+- Bỏ maxLength 12 ký tự để nhập đầy đủ mã học sinh; thay hướng dẫn 6 ký tự bằng hướng dẫn nhập đầy đủ và ví dụ VEVAL-STU-39302.
+- Git xác nhận dòng giới hạn được thêm trong cb6fe12a49f9ff8781490fb4a581b10de4f9c8fd, tác giả NguyenDuyKhoii, 19/11/2026.
+- npm run build đạt; có cảnh báo thư viện JSXGraph eval/chunk lớn. Chưa kiểm tra liên kết tài khoản thực tế; backend hiện hỗ trợ PIN/GUID/VE-prefix, chưa xác minh mã VEVAL-STU được chấp nhận.
 
-- **[05/12/2026] Điều hướng Tổng quan kèm bộ lọc**: Tổng tài khoản mở danh bạ tất cả trạng thái/vai trò; Đang hoạt động mở bộ lọc ACTIVE; Cán bộ & Chuyên môn mở nhóm STAFF gồm giáo viên, quản lý cơ sở, giám đốc, quản trị viên; từng vai trò trong biểu đồ mở đúng tab role với tất cả trạng thái. Cơ sở đào tạo vẫn mở danh mục cơ sở. Build đạt; 6/6 kiểm thử accountDirectory đạt; chưa kiểm tra tương tác trực tiếp trên browser.
+- [05/12/2026] Đổi ví dụ mã liên kết phụ huynh thành VEVAL-STU-XXXXX; kiểm tra nội dung placeholder đạt.
 
-- **[05/12/2026] Tổng quan chỉ tra cứu**: Gỡ nút Cấp tài khoản mới ở banner và nút Cấp phát tài khoản mới dưới biểu đồ. Đổi tên lối tắt thành Quản lý tài khoản; thao tác tạo mới tập trung tại trang Quản lý tài khoản. Build thành công.
+## [05/12/2026] - Dùng API thật cho mã liên kết học sinh
 
-- **[05/12/2026] Tinh gọn nội dung Tổng quan**: Đổi tiêu đề thành Tổng quan hệ thống, mô tả ngắn gọn về tài khoản và cơ sở; bỏ nhãn Microservices Online, ISO và dải thông tin kỹ thuật chính sách/hạ tầng/độ trễ/sao lưu. Nút làm mới chỉ còn icon với title và aria-label. Chuẩn hóa lời dẫn biểu đồ và thông tin vai trò sang tiếng Việt dễ hiểu. Build đạt; chưa xác minh giao diện trực tiếp trên browser.
+- AccountSettingsPage gọi GET /api/v1/users/me/parent-link-overview khi tải thông tin học sinh, hiển thị activePinCode và trạng thái liên kết từ linkedParents.
+- Nút tạo mã gọi regeneratePin=true; xóa Math.random và ghi veval_parent_code vào localStorage. Không lấy mã từ parentData cũ. Khóa tạo/sao chép khi đang tải, hiển thị lỗi API thay cho mã tự sinh.
+- Hai bản frontend npm run build đạt, còn cảnh báo dependency JSXGraph eval/chunk lớn. Chưa kiểm thử liên kết tài khoản thực tế hoặc deploy.
+
+- [05/12/2026] Sửa crash dashboard sau liên kết con: thay assignedTeacherDisplay chưa khai báo bằng teacherName đã có fallback. Cả hai frontend build đạt; kiểm tra no-undef với môi trường browser đạt, còn cảnh báo unused có sẵn. Chưa xác minh qua phiên đăng nhập thực tế.
+
+
+## [06/12/2026] Admin checkpoint
+
+Improve account provisioning modal, role information, rounded selectors and inline/API field validation.
+
+Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.

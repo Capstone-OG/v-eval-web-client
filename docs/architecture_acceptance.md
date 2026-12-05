@@ -3900,16 +3900,28 @@ The creation form now offers only TEACHER, ACADEMIC_MANAGER and ACADEMIC_DIRECTO
 
 ## [05/12/2026] - Role information dialog
 
-The standalone role page has been replaced with RoleInformationModal. Account Management exposes a role information button, and dashboard role references open the same dialog without navigation. Sidebar, portal tabs and default role menus no longer expose a standalone roles page. Existing role descriptions, capabilities and scope remain informational; duplicate provisioning actions were removed from the dialog. Native dialog provides focus containment, Escape dismissal and focus restoration; body scrolling is locked while open. Production build and all 163 existing tests passed. Direct browser interaction has not been verified.
+... [truncated for diff preview]
+## [05/12/2026] - Parent linking input length
 
-## [05/12/2026] - Dashboard account drill-down filters
+Removed the 12-character input limit and misleading six-character instructions in ParentDashboardView. Full student codes can now be entered while preserving uppercase normalization and allowed code characters.
 
-Dashboard account links now carry initial role/status filters through AdminWorkspace into AccountProvisioningView. Total accounts opens all statuses and roles; active accounts selects ACTIVE; staff selects the union of TEACHER, ACADEMIC_MANAGER, ACADEMIC_DIRECTOR and ADMINISTRATOR. Role rows support pointer, Enter and Space navigation to the corresponding role across all statuses. A visible STAFF tab exposes the active group filter. Campus navigation and role information dialog remain separate. Production build and all six existing accountDirectory tests passed; browser interactions were not directly verified.
+Git attributes the added maxLength line to NguyenDuyKhoii in cb6fe12a49f9ff8781490fb4a581b10de4f9c8fd dated 19 November 2026. Production build passed with dependency warnings. End-to-end linking was not tested; the inspected backend resolves PIN/GUID/VE-prefix codes and acceptance of VEVAL-STU codes remains unverified.
 
-## [05/12/2026] - Dashboard account creation entry points removed
+- [05/12/2026] Replaced the numeric example with VEVAL-STU-XXXXX in the parent linking placeholder and empty-input guidance. Text verification passed; no behavioral changes.
 
-Removed the create-account buttons from the dashboard hero and chart footer. The account shortcut is labeled Account Management; creation remains available in AccountProvisioningView. Dashboard KPI drill-down filters remain intact. Production build passed.
+## [05/12/2026] - Backend-issued linking PIN in account settings
 
-## [05/12/2026] - Plain-language overview content
+Replaced AccountSettingsPage random VEVAL-STU code generation and browser-local code persistence with GET /api/v1/users/me/parent-link-overview. Initial student loading displays activePinCode and derives linkage from linkedParents. Regeneration calls the same endpoint with regeneratePin=true. Legacy parent profile codes no longer populate the display. Loading disables regeneration and copying; errors do not fall back to invented codes. The backend currently expires PINs after 30 minutes.
 
-The overview banner now uses concise account and campus language. Removed fixed online/compliance badges and the policy, infrastructure, latency and backup strip. Refresh retains its existing callback as an icon-only control with an accessible name and native tooltip. Chart and role-information labels use plain Vietnamese. Production build passed; direct browser rendering was not verified.
+Validation: production builds passed in both frontend checkouts, with dependency warnings. No authenticated end-to-end linking or deployment was performed. Both participants must use compatible backend data for linking.
+
+## [05/12/2026] - Linked parent dashboard render repair
+
+Replaced the undefined assignedTeacherDisplay reference in both approved and pending roadmap descriptions with the existing teacherName value and its missing-teacher fallback. This repairs a render-time ReferenceError reached after a child becomes linked; no linking API or relation data was changed. Both production builds and browser-aware no-undef checks passed, with existing unused-import/dependency warnings. Authenticated browser verification remains pending.
+
+
+## [06/12/2026] Admin checkpoint
+
+Improve account provisioning modal, role information, rounded selectors and inline/API field validation.
+
+Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.

@@ -117,19 +117,19 @@ export default function RoleInformationModal({ onClose }) {
   return (
     <dialog ref={dialogRef} aria-labelledby="role-information-title" onCancel={onClose}
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
-      className="m-auto w-[calc(100%_-_2rem)] max-w-6xl max-h-[calc(100dvh_-_2rem)] overflow-y-auto rounded-3xl bg-slate-50 p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50">
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-slate-200 bg-white p-5">
+      className="m-auto h-[min(900px,calc(100dvh_-_2rem))] w-[calc(100%_-_2rem)] max-w-6xl max-h-[calc(100dvh_-_2rem)] overflow-hidden rounded-3xl bg-slate-50 p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/50 open:flex open:flex-col">
+      <div className="shrink-0 flex items-center justify-between gap-4 border-b border-slate-200 bg-white p-5">
         <div>
           <h2 id="role-information-title" className="text-xl font-black">Thông tin vai trò</h2>
           <p className="mt-1 text-sm text-slate-500">Tra cứu trách nhiệm, phạm vi dữ liệu và chức năng của 6 vai trò.</p>
         </div>
         <button type="button" autoFocus onClick={onClose} aria-label="Đóng thông tin vai trò" className="rounded-full p-2 hover:bg-slate-100 cursor-pointer"><X size={22} /></button>
       </div>
-      <div className="p-4 sm:p-6">
-          <div className="grid gap-6 lg:grid-cols-12">
+      <div className="min-h-0 flex-1 p-4 sm:p-6">
+          <div className="grid h-full min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-4 lg:grid-cols-12 lg:grid-rows-1 lg:gap-6">
             {/* Left: Role List (4 Cols) */}
-            <div className="lg:col-span-4 space-y-2.5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 px-1 mb-2">
+            <div className="grid grid-cols-2 content-start gap-2 lg:col-span-4 lg:grid-cols-1">
+              <h3 className="col-span-full text-xs font-bold uppercase tracking-wider text-slate-400 px-1 mb-2">
                 Danh sách Vai trò Hệ thống
               </h3>
               {Object.keys(ROLE_DETAILS).map((roleKey) => {
@@ -141,7 +141,7 @@ export default function RoleInformationModal({ onClose }) {
                     key={roleKey}
                     type="button"
                     onClick={() => setSelectedRole(roleKey)}
-                    className={`w-full flex items-center justify-between rounded-2xl border p-4 text-left transition-all cursor-pointer ${
+                    className={`w-full flex items-center justify-between rounded-2xl border p-2 lg:p-3 text-left transition-all cursor-pointer ${
                       isSelected
                         ? 'border-blue-600 bg-white shadow-md ring-2 ring-blue-500/20'
                         : 'border-slate-200 bg-white hover:border-blue-200 hover:bg-slate-50/80'
@@ -167,7 +167,7 @@ export default function RoleInformationModal({ onClose }) {
             </div>
 
             {/* Right: Role Dossier (8 Cols) */}
-            <div className="lg:col-span-8">
+            <div key={selectedRole} tabIndex={0} role="region" aria-label="Chi tiết vai trò" className="min-h-0 overflow-y-auto overscroll-contain rounded-2xl lg:col-span-8">
               {(() => {
                 const currentRoleInfo = ROLE_DETAILS[selectedRole] || ROLE_DETAILS.administrator;
                 const CurrentIcon = currentRoleInfo.icon;

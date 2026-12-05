@@ -5,6 +5,7 @@ export default function FormValidationBoundary({ children }) {
   return <div className="contents" onSubmitCapture={event => {
     const form = event.target;
     if (form.tagName !== 'FORM') return;
+    if (form.dataset.inlineValidation === 'true') return;
     for (const field of Array.from(form.elements)) {
       const message = getFormFieldError(field);
       if (!message) continue;

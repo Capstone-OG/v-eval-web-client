@@ -31,8 +31,7 @@ import {
 import { fetchAllAccounts, groupAccounts, filterAccounts } from '../../utils/accountDirectory';
 import AccountPagination from './AccountPagination';
 import { userService } from '../../services/userService';
-import { validateContact } from '../../utils/formValidation';
-import { PROVISIONING_FIELDS, buildProvisioningPayload } from '../../utils/provisioningFields';
+import { PROVISIONING_FIELDS, validateProvisioningFields, getProvisioningApiFieldErrors } from '../../utils/provisioningFields';
 import { getAccountRoles, accountRoleLabel } from '../../utils/accountRoles';
 import { authService } from '../../services/authService';
 import { validateEmailComprehensive } from '../../utils/emailValidator';
@@ -89,6 +88,114 @@ const ROLE_CONFIG = {
   }
 };
 
+const SPECIALTY_OPTIONS = [
+  'Toán học',
+  'Tư duy Logic & Phân tích số liệu',
+  'Ngôn ngữ - Tiếng Việt',
+  'Ngôn ngữ - Tiếng Anh',
+  'Vật lý',
+  'Hóa học',
+  'Sinh học',
+  'Lịch sử',
+  'Địa lý',
+  'Giáo dục Kinh tế & Pháp luật',
+];
+
+function ModalRoundedSelect({
+  label,
+  required = false,
+  icon: Icon,
+  placeholder,
+  value,
+  options,
+  onSelect,
+  isOpen,
+  onToggle,
+  onClose,
+  placement = 'down',
+  ariaLabel,
+  triggerProps = {},
+  errorNode = null,
+}) {
+  const containerRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handlePointerDown = (event) => {
+      if (containerRef.current && !containerRef.current.contains(event.target)) {
+        onClose();
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [isOpen, onClose]);
+
+  const selectedOption = options.find((opt) => opt.value === value) || null;
+
+  return (
+    <div ref={containerRef} className="relative">
+      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+        {label} {required && <span className="text-rose-500">*</span>}
+      </label>
+      <button
+        type="button"
+        {...triggerProps}
+        aria-label={ariaLabel || label}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        onClick={onToggle}
+        className={`w-full min-w-0 flex items-center justify-between gap-2.5 cursor-pointer rounded-2xl border px-3.5 py-2.5 text-left text-xs font-semibold transition-all focus:outline-none ${isOpen
+          ? 'border-blue-400 bg-white text-slate-900 ring-4 ring-blue-500/10 shadow-xs'
+          : 'border-slate-200/90 bg-slate-50/80 hover:bg-white hover:border-slate-300 text-slate-800'
+          }`}
+      >
+        <span className="flex items-center gap-2 min-w-0">
+          {Icon && <Icon className={`h-4 w-4 shrink-0 ${value ? 'text-blue-600' : 'text-slate-400'}`} />}
+          <span className={`truncate ${selectedOption ? 'text-slate-900' : 'text-slate-400 font-medium'}`}>
+            {selectedOption ? selectedOption.label : placeholder}
+          </span>
+        </span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform duration-200 ${isOpen ? 'rotate-180 text-blue-600' : ''}`} />
+      </button>
+
+      {isOpen && (
+        <div
+          role="listbox"
+          aria-label={ariaLabel || label}
+          className={`absolute left-0 right-0 z-40 rounded-2xl border border-slate-200/90 bg-white p-1.5 max-h-56 overflow-y-auto animate-fade-in ${placement === 'up'
+            ? 'bottom-full mb-1.5 shadow-[0_-14px_34px_-8px_rgba(15,23,42,0.18),0_-4px_10px_-2px_rgba(15,23,42,0.06)]'
+            : 'top-full mt-1.5 shadow-[0_14px_34px_-8px_rgba(15,23,42,0.18),0_4px_10px_-2px_rgba(15,23,42,0.06)]'
+            }`}
+        >
+          {options.map((opt) => {
+            const isSelected = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => {
+                  onSelect(opt.value);
+                  onClose();
+                }}
+                className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${isSelected
+                  ? 'bg-blue-50 text-blue-700'
+                  : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                  }`}
+              >
+                <span className="truncate">{opt.label}</span>
+                {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {errorNode}
+    </div>
+  );
+}
+
 const getInitials = (name) => {
   if (!name) return 'U';
   const parts = name.trim().split(/\s+/);
@@ -144,7 +251,7 @@ const getUnitDisplay = (user, primaryRole) => {
   };
 };
 
-export default function AccountProvisioningView({ onBackToDashboard, currentUser, onShowRoleInformation, initialFilters }) {
+export default function AccountProvisioningView({ currentUser, onShowRoleInformation, initialFilters }) {
   const [allUsers, setAllUsers] = useState([]);
   const [page, setPage] = useState(1);
   const [campusFilter, setCampusFilter] = useState('');
@@ -177,6 +284,8 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
     password: ''
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [modalCampusMenuOpen, setModalCampusMenuOpen] = useState(false);
+  const [modalSpecialtyMenuOpen, setModalSpecialtyMenuOpen] = useState(false);
   useEffect(() => {
     if (!showModal && !deactivateModalUser && !reactivateModalUser) return;
     const handleEscape = (event) => {
@@ -184,6 +293,14 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       event.preventDefault();
       event.stopPropagation();
       if (showModal) {
+        if (modalCampusMenuOpen) {
+          setModalCampusMenuOpen(false);
+          return;
+        }
+        if (modalSpecialtyMenuOpen) {
+          setModalSpecialtyMenuOpen(false);
+          return;
+        }
         if (!isSubmitting) setShowModal(false);
       } else if (!isUpdatingStatus) {
         if (reactivateModalUser) setReactivateModalUser(null);
@@ -192,8 +309,24 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
     };
     document.addEventListener('keydown', handleEscape);
     return () => document.removeEventListener('keydown', handleEscape);
-  }, [showModal, deactivateModalUser, reactivateModalUser, isSubmitting, isUpdatingStatus]);
+  }, [showModal, deactivateModalUser, reactivateModalUser, isSubmitting, isUpdatingStatus, modalCampusMenuOpen, modalSpecialtyMenuOpen]);
   const [errorMsg, setErrorMsg] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const provisionFormRef = useRef(null);
+  const emailCheckVersion = useRef(0);
+  const focusFieldError = (errors) => {
+    const field = ['campusId', 'fullName', 'email', 'phone', 'specialty', 'password', 'roleName'].find(name => errors[name]);
+    requestAnimationFrame(() => provisionFormRef.current?.querySelector(`[name="${field}"]`)?.focus());
+  };
+  const fieldError = (name) => fieldErrors[name] ? (
+    <p id={`provision-${name}-error`} role="alert" className="mt-1 text-xs text-rose-600">{fieldErrors[name]}</p>
+  ) : null;
+  const fieldProps = (name) => ({
+    name,
+    'aria-invalid': Boolean(fieldErrors[name]),
+    'aria-describedby': fieldErrors[name] ? `provision-${name}-error` : undefined,
+    style: fieldErrors[name] ? { borderColor: '#f43f5e' } : undefined,
+  });
   const [successInfo, setSuccessInfo] = useState(null);
   const [copiedKey, setCopiedKey] = useState(false);
   const [copiedEmailId, setCopiedEmailId] = useState(null);
@@ -227,6 +360,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
   const [emailSuggestedFix, setEmailSuggestedFix] = useState(null);
 
   const handleEmailBlur = async (rawEmail) => {
+    const version = ++emailCheckVersion.current;
     const trimmed = (rawEmail || '').trim().toLowerCase();
     if (!trimmed) {
       setEmailValidationStatus('idle');
@@ -243,19 +377,21 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       const res = await validateEmailComprehensive(trimmed, (em) =>
         authService.validateEmail(em)
       );
+      if (version !== emailCheckVersion.current) return;
 
       if (res.isValid) {
         setEmailValidationStatus('valid');
         setEmailValidationMsg(res.message || 'Email hợp lệ (Máy chủ thư MX hoạt động).');
         setEmailSuggestedFix(null);
-        setErrorMsg('');
+        setFieldErrors(previous => ({ ...previous, email: undefined }));
       } else {
         setEmailValidationStatus('invalid');
         setEmailValidationMsg(res.message || 'Email không hợp lệ.');
         setEmailSuggestedFix(res.suggestedEmail || null);
-        setErrorMsg(res.message || 'Email không hợp lệ.');
+        setFieldErrors(previous => ({ ...previous, email: res.message || 'Email không hợp lệ.' }));
       }
     } catch {
+      if (version !== emailCheckVersion.current) return;
       setEmailValidationStatus('idle');
     }
   };
@@ -313,6 +449,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       pass += chars.charAt(crypto.getRandomValues(new Uint32Array(1))[0] % chars.length);
     }
     setFormData(prev => ({ ...prev, password: pass }));
+    setFieldErrors(previous => ({ ...previous, password: undefined }));
   };
 
   const handleConfirmDeactivate = async () => {
@@ -351,22 +488,15 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
   const handleSubmitProvision = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    const validationError = validateContact(formData, { requireEmail: true });
-    if (validationError) {
-      setErrorMsg(validationError);
-      toast.error(validationError);
+    if (isSubmitting) return;
+    const errors = validateProvisioningFields(formData);
+    setFieldErrors(errors);
+    if (Object.keys(errors).length) {
+      focusFieldError(errors);
       return;
     }
-    try { buildProvisioningPayload(formData); }
-    catch (error) { setErrorMsg(error.message); toast.error(error.message); return; }
-
-    const trimmedEmail = (formData.email || '').trim().toLowerCase();
-    if (!trimmedEmail) {
-      const err = 'Vui lòng nhập Email công tác.';
-      setErrorMsg(err);
-      toast.error(err);
-      return;
-    }
+    const trimmedEmail = formData.email.trim().toLowerCase();
+    emailCheckVersion.current += 1;
 
     setIsSubmitting(true);
 
@@ -380,8 +510,9 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
         setEmailValidationStatus('invalid');
         setEmailValidationMsg(emailCheck.message || 'Email không hợp lệ.');
         setEmailSuggestedFix(emailCheck.suggestedEmail || null);
-        setErrorMsg(emailCheck.message || 'Email không hợp lệ.');
-        toast.error(emailCheck.message || 'Email không hợp lệ.');
+        const errors = { email: emailCheck.message || 'Email không hợp lệ.' };
+        setFieldErrors(errors);
+        focusFieldError(errors);
         setIsSubmitting(false);
         return;
       }
@@ -419,13 +550,13 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       setEmailValidationMsg('');
       setEmailSuggestedFix(null);
     } catch (err) {
-      const msg =
-        err.response?.data?.error?.description ||
-        err.response?.data?.error?.message ||
-        err.message ||
-        'Lỗi cấp tài khoản';
-      setErrorMsg(msg);
-      toast.error(msg);
+      const errors = getProvisioningApiFieldErrors(err);
+      if (Object.keys(errors).length) {
+        setFieldErrors(errors);
+        focusFieldError(errors);
+      } else {
+        setErrorMsg(err.message || 'Không thể tạo tài khoản. Vui lòng thử lại.');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -515,17 +646,16 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                 Thông tin vai trò
               </button>
             )}
-            {onBackToDashboard && (
-              <button
-                onClick={onBackToDashboard}
-                className="px-4 py-2.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-2xl border border-slate-700 transition-all cursor-pointer backdrop-blur-sm"
-              >
-                Quay lại Bảng điều khiển
-              </button>
-            )}
             <button
               onClick={() => {
                 setErrorMsg('');
+                setFieldErrors({});
+                setModalCampusMenuOpen(false);
+                setModalSpecialtyMenuOpen(false);
+                emailCheckVersion.current += 1;
+                setEmailValidationStatus('idle');
+                setEmailValidationMsg('');
+                setEmailSuggestedFix(null);
                 setShowModal(true);
                 setFormData(prev => ({ ...prev, password: '' }));
               }}
@@ -1341,12 +1471,12 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       {/* Provision New Account Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl border border-slate-100 overflow-hidden">
+          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl border border-slate-200/80 overflow-hidden">
 
             {/* Modal Header */}
-            <div className="shrink-0 flex items-center justify-between border-b border-slate-100 px-6 pt-5 pb-3.5">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+            <div className="shrink-0 flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-slate-50/90 via-blue-50/40 to-white px-6 pt-5 pb-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold shadow-md shadow-blue-500/25 ring-4 ring-blue-500/10">
                   <UserPlus className="w-5 h-5" />
                 </div>
                 <div>
@@ -1363,14 +1493,30 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                 aria-label="Đóng form cấp tài khoản"
                 disabled={isSubmitting}
                 onClick={() => { if (!isSubmitting) setShowModal(false); }}
-                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+                className="p-2 text-slate-400 hover:text-slate-700 bg-white hover:bg-slate-100 border border-slate-200/70 rounded-2xl transition-colors cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmitProvision} className="flex flex-col flex-1 min-h-0">
-              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-3.5">
+            <form ref={provisionFormRef} noValidate data-inline-validation="true" onSubmit={handleSubmitProvision}
+              onBlurCapture={(event) => {
+                const name = event.target.name;
+                if (name && name !== 'roleName' && event.target.tagName !== 'BUTTON') {
+                  const errors = validateProvisioningFields({ ...formData, [name]: event.target.value });
+                  setFieldErrors(previous => ({ ...previous, [name]: errors[name] }));
+                }
+              }}
+              onChangeCapture={(event) => {
+                const name = event.target.name;
+                if (name === 'email') emailCheckVersion.current += 1;
+                if (name && fieldErrors[name]) {
+                  const errors = validateProvisioningFields({ ...formData, [name]: event.target.value });
+                  setFieldErrors(previous => ({ ...previous, [name]: errors[name] }));
+                }
+              }} className="flex flex-col flex-1 min-h-0">
+              <fieldset disabled={isSubmitting} className="contents">
+              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-4">
                 {errorMsg && (
                   <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-700 font-semibold flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1383,7 +1529,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                   <label className="block text-xs font-extrabold text-slate-700 mb-2">
                     1. Chọn vai trò chức danh <span className="text-rose-500">*</span>
                   </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {['TEACHER', 'ACADEMIC_MANAGER', 'ACADEMIC_DIRECTOR'].map((roleKey) => {
                       const conf = ROLE_CONFIG[roleKey];
                       const isSelected = formData.roleName === roleKey;
@@ -1392,21 +1538,30 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                         <button
                           type="button"
                           key={roleKey}
+                          name="roleName"
                           onClick={() => {
                             setFormData(prev => ({
                               ...prev, roleName: roleKey,
                               campusId: PROVISIONING_FIELDS[roleKey].campus ? prev.campusId : '',
                               specialty: ''
                             }));
+                            setModalCampusMenuOpen(false);
+                            setModalSpecialtyMenuOpen(false);
+                            setFieldErrors(previous => ({ ...previous, roleName: undefined, campusId: undefined, specialty: undefined }));
                             setErrorMsg('');
                           }}
-                          className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-2.5 ${isSelected
-                            ? 'bg-blue-50/80 border-blue-500 ring-2 ring-blue-500/20 shadow-xs'
-                            : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                          className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${isSelected
+                            ? 'bg-gradient-to-r from-blue-50 via-indigo-50/60 to-white border-blue-500 ring-2 ring-blue-500/15 shadow-xs'
+                            : 'bg-slate-50/80 border-slate-200/90 hover:bg-white hover:border-slate-300'
                             }`}
                         >
-                          <Icon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-blue-600' : 'text-slate-500'}`} />
-                          <div className="text-[11px] font-extrabold text-slate-900 leading-tight">
+                          <span className={`w-7 h-7 rounded-xl flex items-center justify-center shrink-0 transition-colors ${isSelected
+                            ? 'bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-xs'
+                            : 'bg-white text-slate-500 border border-slate-200/80'
+                            }`}>
+                            <Icon className="w-3.5 h-3.5" />
+                          </span>
+                          <div className={`text-[11.5px] font-extrabold leading-tight ${isSelected ? 'text-blue-950' : 'text-slate-700'}`}>
                             {conf.label}
                           </div>
                         </button>
@@ -1415,50 +1570,68 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                   </div>
                 </div>
 
-                {PROVISIONING_FIELDS[formData.roleName].note && <p className="rounded-xl bg-blue-50 p-2.5 text-xs text-blue-800">{PROVISIONING_FIELDS[formData.roleName].note}</p>}
-                {/* Campus Selector */}
-                {PROVISIONING_FIELDS[formData.roleName].campus && <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                    {PROVISIONING_FIELDS[formData.roleName].campusLabel} <span className="text-rose-500">*</span>
-                  </label>
-                  <select
-                    value={formData.campusId}
+                {fieldError('roleName')}
+                {PROVISIONING_FIELDS[formData.roleName].note && (
+                  <p className="rounded-2xl bg-blue-50/90 border border-blue-100 px-3.5 py-2.5 text-xs text-blue-800">
+                    {PROVISIONING_FIELDS[formData.roleName].note}
+                  </p>
+                )}
+
+                {/* Campus Selector (Custom Rounded Dropdown) */}
+                {PROVISIONING_FIELDS[formData.roleName].campus && (
+                  <ModalRoundedSelect
+                    label={PROVISIONING_FIELDS[formData.roleName].campusLabel}
                     required
-                    onChange={(e) => setFormData(prev => ({ ...prev, campusId: e.target.value }))}
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="">Chọn cơ sở</option>
-                    {campuses.map(c => (
-                      <option key={c.campusId} value={c.campusId}>
-                        {c.name} ({c.code})
-                      </option>
-                    ))}
-                  </select>
-                </div>}
+                    icon={Building2}
+                    placeholder="Chọn cơ sở"
+                    value={formData.campusId}
+                    options={campuses.map(c => ({
+                      value: c.campusId,
+                      label: `${c.name} (${c.code})`,
+                    }))}
+                    isOpen={modalCampusMenuOpen}
+                    onToggle={() => {
+                      setModalSpecialtyMenuOpen(false);
+                      setModalCampusMenuOpen(prev => !prev);
+                    }}
+                    onClose={() => setModalCampusMenuOpen(false)}
+                    onSelect={(campusId) => {
+                      setFormData(prev => ({ ...prev, campusId }));
+                      setFieldErrors(previous => ({ ...previous, campusId: undefined }));
+                      setErrorMsg('');
+                    }}
+                    triggerProps={fieldProps('campusId')}
+                    errorNode={fieldError('campusId')}
+                    ariaLabel={PROVISIONING_FIELDS[formData.roleName].campusLabel}
+                  />
+                )}
 
                 {/* Full Name & Email */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
                       {PROVISIONING_FIELDS[formData.roleName].nameLabel} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
+                      {...fieldProps('fullName')}
                       value={formData.fullName}
                       onChange={(e) => setFormData(prev => ({ ...prev, fullName: e.target.value }))}
                       placeholder="Ví dụ: Nguyễn Văn An"
-                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-3.5 py-2.5 text-xs bg-slate-50/80 border border-slate-200/90 rounded-2xl font-semibold text-slate-800 placeholder:font-medium placeholder:text-slate-400 focus:bg-white focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all"
                       required
                     />
+                    {fieldError('fullName')}
                   </div>
 
                   <div>
-                    <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
                       Email đăng nhập <span className="text-rose-500">*</span>
                     </label>
                     <div className="relative">
                       <input
                         type="email"
+                        {...fieldProps('email')}
                         value={formData.email}
                         onChange={(e) => {
                           setFormData(prev => ({ ...prev, email: e.target.value }));
@@ -1469,15 +1642,15 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                         }}
                         onBlur={() => handleEmailBlur(formData.email)}
                         placeholder="hoten@example.com"
-                        className={`w-full pl-3 pr-8 py-2 text-xs bg-slate-50 border rounded-xl font-semibold text-slate-800 focus:outline-none transition-all ${emailValidationStatus === 'invalid'
-                          ? 'border-rose-400 bg-rose-50/50 text-rose-900 focus:ring-2 focus:ring-rose-400/30'
+                        className={`w-full pl-3.5 pr-9 py-2.5 text-xs bg-slate-50/80 border rounded-2xl font-semibold text-slate-800 placeholder:font-medium placeholder:text-slate-400 focus:bg-white focus:outline-none transition-all ${emailValidationStatus === 'invalid'
+                          ? 'border-rose-400 bg-rose-50/50 text-rose-900 focus:ring-4 focus:ring-rose-400/15'
                           : emailValidationStatus === 'valid'
-                            ? 'border-emerald-500 bg-emerald-50/40 text-slate-900 focus:ring-2 focus:ring-emerald-500/20'
-                            : 'border-slate-200 focus:ring-2 focus:ring-blue-500'
+                            ? 'border-emerald-500 bg-emerald-50/40 text-slate-900 focus:ring-4 focus:ring-emerald-500/15'
+                            : 'border-slate-200/90 focus:border-blue-400 focus:ring-4 focus:ring-blue-500/10'
                           }`}
                         required
                       />
-                      <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2">
                         {emailValidationStatus === 'checking' && (
                           <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin" />
                         )}
@@ -1488,13 +1661,14 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                           <AlertCircle className="w-4 h-4 text-rose-600" />
                         )}
                       </div>
+                      {fieldError('email')}
                     </div>
 
                     {/* Realtime Email Validation Feedback */}
                     {emailValidationStatus === 'checking' && (
                       <p className="text-[10.5px] font-bold text-blue-600 mt-1 flex items-center gap-1 animate-fade">
                         <Loader2 className="w-3 h-3 animate-spin shrink-0" />
-                        <span>Đang kiểm tra tính hợp lệ & máy chủ thư (DNS MX)...</span>
+                        <span>Đang kiểm tra email...</span>
                       </p>
                     )}
                     {emailValidationStatus === 'valid' && (
@@ -1505,10 +1679,6 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                     )}
                     {emailValidationStatus === 'invalid' && (
                       <div className="mt-1 space-y-1 animate-fade">
-                        <p className="text-[10.5px] font-bold text-rose-600 flex items-start gap-1 leading-tight">
-                          <AlertCircle className="w-3 h-3 shrink-0 mt-0.5" />
-                          <span>{emailValidationMsg}</span>
-                        </p>
                         {emailSuggestedFix && (
                           <button
                             type="button"
@@ -1516,7 +1686,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                               setFormData(prev => ({ ...prev, email: emailSuggestedFix }));
                               handleEmailBlur(emailSuggestedFix);
                             }}
-                            className="text-[10.5px] font-extrabold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1"
+                            className="text-[10.5px] font-extrabold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-0.5 rounded-full transition-colors cursor-pointer inline-flex items-center gap-1"
                           >
                             <span>Sửa thành: <strong>{emailSuggestedFix}</strong></span>
                           </button>
@@ -1527,102 +1697,112 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                 </div>
 
                 {/* Phone & Specialty */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
-                    <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
                       Số điện thoại liên lạc <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="tel"
                       required
+                      {...fieldProps('phone')}
                       value={formData.phone}
                       onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
                       placeholder="0912345678"
-                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-3.5 py-2.5 text-xs bg-slate-50/80 border border-slate-200/90 rounded-2xl font-semibold text-slate-800 placeholder:font-medium placeholder:text-slate-400 focus:bg-white focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all"
                     />
+                    {fieldError('phone')}
                   </div>
 
-                  {PROVISIONING_FIELDS[formData.roleName].specialty && <div>
-                    <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                      Bộ môn / Chuyên môn <span className="text-rose-500">*</span>
-                    </label>
-                    <select
-                      value={formData.specialty}
+                  {PROVISIONING_FIELDS[formData.roleName].specialty && (
+                    <ModalRoundedSelect
+                      label="Bộ môn / Chuyên môn"
                       required
-                      onChange={(e) => setFormData(prev => ({ ...prev, specialty: e.target.value }))}
-                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="">Chọn bộ môn / chuyên môn</option>
-                      <option value="Toán học">Toán học</option>
-                      <option value="Tư duy Logic & Phân tích số liệu">Tư duy Logic & Phân tích số liệu</option>
-                      <option value="Ngôn ngữ - Tiếng Việt">Ngôn ngữ - Tiếng Việt</option>
-                      <option value="Ngôn ngữ - Tiếng Anh">Ngôn ngữ - Tiếng Anh</option>
-                      <option value="Vật lý">Vật lý</option>
-                      <option value="Hóa học">Hóa học</option>
-                      <option value="Sinh học">Sinh học</option>
-                      <option value="Lịch sử">Lịch sử</option>
-                      <option value="Địa lý">Địa lý</option>
-                      <option value="Giáo dục Kinh tế & Pháp luật">Giáo dục Kinh tế & Pháp luật</option>
-                    </select>
-                  </div>}
+                      icon={GraduationCap}
+                      placeholder="Chọn bộ môn / chuyên môn"
+                      value={formData.specialty}
+                      options={SPECIALTY_OPTIONS.map(name => ({ value: name, label: name }))}
+                      isOpen={modalSpecialtyMenuOpen}
+                      onToggle={() => {
+                        setModalCampusMenuOpen(false);
+                        setModalSpecialtyMenuOpen(prev => !prev);
+                      }}
+                      onClose={() => setModalSpecialtyMenuOpen(false)}
+                      onSelect={(specialty) => {
+                        setFormData(prev => ({ ...prev, specialty }));
+                        setFieldErrors(previous => ({ ...previous, specialty: undefined }));
+                        setErrorMsg('');
+                      }}
+                      placement="up"
+                      triggerProps={fieldProps('specialty')}
+                      errorNode={fieldError('specialty')}
+                      ariaLabel="Bộ môn / Chuyên môn"
+                    />
+                  )}
                 </div>
 
                 {/* Password Initial Setup */}
                 <div>
-                  <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center justify-between mb-1.5">
                     <label className="text-xs font-extrabold text-slate-700">
                       Mật khẩu khởi tạo <span className="text-rose-500">*</span>
                     </label>
                     <button
                       type="button"
                       onClick={handleGeneratePassword}
-                      className="text-[11px] font-bold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-[11px] font-bold text-blue-700 bg-blue-50/90 hover:bg-blue-100 border border-blue-200/70 px-2.5 py-1 rounded-full flex items-center gap-1 transition-colors cursor-pointer"
                     >
                       <Sparkles className="w-3 h-3" />
                       <span>Sinh mật khẩu mạnh</span>
                     </button>
                   </div>
                   <div className="relative">
-                    <Key className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Key className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
+                      {...fieldProps('password')}
                       value={formData.password}
                       autoComplete="new-password"
                       minLength={8}
                       placeholder="Nhập mật khẩu khởi tạo"
                       onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
-                      className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full pl-10 pr-3.5 py-2.5 text-xs bg-slate-50/80 border border-slate-200/90 rounded-2xl font-mono font-bold text-slate-800 placeholder:font-sans placeholder:font-medium placeholder:text-slate-400 focus:bg-white focus:border-blue-400 focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all"
                       required
                     />
                   </div>
+                  {fieldError('password')}
                   <p className="mt-1.5 text-[11px] text-slate-500">Ít nhất 8 ký tự, có chữ hoa, chữ thường và chữ số. Không có khoảng trắng ở đầu/cuối.</p>
                 </div>
 
                 {/* Notice */}
-                <div className="px-3.5 py-2.5 bg-blue-50 border border-blue-100 rounded-2xl text-[11px] text-blue-800 font-medium leading-relaxed">
-                  <strong>Kích hoạt trực tiếp:</strong> Tài khoản được cấp theo vai trò đã chọn và có thể đăng nhập ngay sau khi tạo thành công.
+                <div className="flex items-start gap-2.5 px-3.5 py-2.5 bg-gradient-to-r from-blue-50/90 to-indigo-50/50 border border-blue-200/60 rounded-2xl text-[11px] text-blue-800 font-medium leading-relaxed">
+                  <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Kích hoạt trực tiếp:</strong> Tài khoản được cấp theo vai trò đã chọn và có thể đăng nhập ngay sau khi tạo thành công.
+                  </span>
                 </div>
               </div>
 
               {/* Action Buttons */}
-              <div className="shrink-0 flex items-center justify-end gap-3 px-6 py-3.5 border-t border-slate-100 bg-slate-50/70">
+              </fieldset>
+              <div className="shrink-0 flex items-center justify-end gap-2.5 px-6 py-3.5 border-t border-slate-100 bg-slate-50/80">
                 <button
                   type="button"
                   disabled={isSubmitting}
                   onClick={() => { if (!isSubmitting) setShowModal(false); }}
-                  className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 rounded-xl cursor-pointer"
+                  className="px-4 py-2.5 text-xs font-bold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200/80 rounded-2xl transition-colors cursor-pointer"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                  className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-blue-600/25 hover:shadow-blue-600/40 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-60"
                 >
                   {isSubmitting ? (
                     <>
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Đang lưu vào CSDL...</span>
+                      <span>Đang tạo tài khoản...</span>
                     </>
                   ) : (
                     <>

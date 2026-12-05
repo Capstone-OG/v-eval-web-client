@@ -103,6 +103,7 @@
 | 55 | **Tối Ưu Hóa Chiều Dài Cuộn Khung Chương Trình & Loại Bỏ Thuật Ngữ Kỹ Thuật Cho Role Teacher** | `CurriculumExplorerView.jsx`, `UnifiedNodeDetailView.jsx`, `ExamBankView.jsx`, `ExamWorkspaceHeader.jsx`, `TextbookStandardView.jsx`, `TextbookIngestView.jsx` | 🟢 Hoàn thành | 100% | Tái cấu trúc giao diện Tra cứu Khung chương trình: tích hợp 4 Tab chọn nhanh Khối lớp (Lớp 10 • 11 • 12) ngay đỉnh danh sách giúp giảm 70% chiều dài cuộn; áp dụng cơ chế cuộn nội bộ độc lập (Split Independent Scroll) kèm sticky view cho cả 2 cột; bổ sung nút Mở/Thu gọn tất cả; tinh giản độ dày thẻ chương; loại bỏ nhãn `(Read-only)`, thay bằng `Khung chương trình chuẩn`; ẩn nút `+ Thêm Chương` với Giảng viên; gỡ bỏ hoàn toàn trọng số % và số trang phân đoạn `Đã nạp SGK`; chuẩn hóa 3 khối kiến thức trong `UnifiedNodeDetailView`, chuyển đổi mã mức độ nhận thức L1-L4 sang tên gọi sư phạm chuẩn mực (`Nhận biết`, `Thông hiểu`, `Vận dụng`, `Vận dụng cao`); đồng bộ xóa bỏ `(Read-only)` trên toàn bộ các view học liệu; `npm run build` & 24/24 unit tests pass 100% |
 | 56 | **Chuẩn Hóa Điều Kiện Hiển Thị Nút Hẹn Tư Vấn 3 Bên Trong Danh Sách Cần Hỗ Trợ** | `EarlyWarningsMentorPanel.jsx` | 🟢 Hoàn thành | 100% | Ràng buộc điều kiện hiển thị nút `Hẹn Tư Vấn 3 Bên` chỉ xuất hiện duy nhất khi học sinh thuộc diện Cảnh báo Đỏ (`alert.alertType === 'RED'`); các diện nhắc nhở vàng hoặc lệch mục tiêu chỉ hiển thị nút `Ghi Nhận Can Thiệp`, ngăn ngừa phát sinh lịch họp 3 bên không cần thiết |
 | 57 | **Đồng Bộ & Hoàn Thiện UI Tổng Quan Admin & Quản Lý Tài Khoản** | `AdminDashboard.jsx`, `AccountProvisioningView.jsx` | 🟢 Hoàn thành | 100% | Đồng bộ 4 thẻ KPI/Stat (`rounded-3xl p-4 sm:p-5`, dải `h-1`, watermark `72px`, halo icon `w-11 h-11`, thanh tỷ lệ `h-1.5`, chân thẻ pill, bỏ nhãn nhỏ cạnh số liệu ở Tổng quan); hoàn thiện banner Tổng quan (dot-grid, emblem kính mờ, action dock, đồng hồ thời gian thực kèm nút làm mới); `oxlint` 0 errors, `163/163` tests pass, build `2.53s` |
+| 58 | **Bo Tròn Dropdown & Hoàn Thiện Modal Cấp Tài Khoản Mới** | `AccountProvisioningView.jsx` | 🟢 Hoàn thành | 100% | Thay thế `<select>` Cơ sở & Bộ môn/Chuyên môn bằng `ModalRoundedSelect` (`rounded-2xl` + menu nổi bo tròn, hỗ trợ `Escape`, click ngoài và `fieldErrors`); nâng cấp header, thẻ vai trò, input `rounded-2xl`, nút pill sinh mật khẩu và footer gradient; `oxlint` 0 errors, `166/166` tests pass, build `2.44s` |
 
 
 
@@ -1981,3 +1982,60 @@ Banner tập trung vào tài khoản và cơ sở đào tạo, không hiển th�
 | Hạng mục | Vị trí | Trạng thái | Kiểm tra |
 | --- | --- | --- | --- |
 | Tinh gọn banner và lời dẫn | AdminDashboard.jsx | Hoàn tất | Production build đạt; browser chưa xác minh trực tiếp |
+
+## [05/12/2026] - Cuộn độc lập chi tiết vai trò
+
+Popup dùng khung flex giới hạn theo viewport, header cố định và grid min-height 0. Vùng chi tiết là vùng cuộn duy nhất, hỗ trợ focus bàn phím và chặn cuộn lan.
+
+| Hạng mục | Vị trí | Trạng thái | Kiểm tra |
+| --- | --- | --- | --- |
+| Cố định khung và danh sách vai trò | RoleInformationModal.jsx | Hoàn tất | Build đạt; browser chưa kiểm tra trực tiếp |
+
+## [05/12/2026] - Bỏ nút quay lại trong Quản lý tài khoản
+
+Điều hướng Tổng quan dùng sidebar hiện có.
+
+| Hạng mục | Vị trí | Trạng thái | Kiểm tra |
+| --- | --- | --- | --- |
+| Gỡ nút quay lại | AccountProvisioningView.jsx | Hoàn tất | Production build đạt |
+
+## [05/12/2026] - Inline validation form cấp tài khoản
+
+validateProvisioningFields trả bản đồ lỗi, dùng chung với buildProvisioningPayload. getProvisioningApiFieldErrors ánh xạ lỗi dictionary/propertyName/code của backend vào ô tương ứng. AccountProvisioningView render thông báo theo trường, focus lỗi đầu và dùng noValidate/data-inline-validation để tránh FormValidationBoundary chặn bằng popup. Email kiểm tra bất đồng bộ có version để bỏ kết quả cũ; dữ liệu đang gửi được khóa bằng fieldset.
+
+| Hạng mục | Vị trí | Trạng thái | Kiểm tra |
+| --- | --- | --- | --- |
+| Lỗi riêng từng input và focus | AccountProvisioningView.jsx | Hoàn tất | Build đạt; chưa kiểm tra browser trực tiếp |
+| Validator và ánh xạ lỗi API | provisioningFields.js, provisioningFields.test.js | Hoàn tất | 166/166 tests toàn bộ đạt, gồm 3 ca mới cho lỗi nhiều trường, role và API |
+| Bỏ native popup riêng form inline | FormValidationBoundary.jsx | Hoàn tất | Opt-out theo data attribute, giữ guard cho form khác |
+
+## [05/12/2026] - Parent linking input
+
+ParentDashboardView nhập mã học sinh, tự động in hoa và giữ chữ, số, dấu gạch ngang; không giới hạn độ dài tại input. API quyết định mã có hợp lệ hay không.
+
+| Hạng mục | Trạng thái | Kiểm chứng |
+| --- | --- | --- |
+| Bỏ giới hạn mã liên kết và sửa hướng dẫn | Hoàn thành | Production build đạt; chưa kiểm tra liên kết thực tế |
+
+- [05/12/2026] Đổi ví dụ mã liên kết phụ huynh thành VEVAL-STU-XXXXX; kiểm tra nội dung placeholder đạt.
+
+## [05/12/2026] - Backend-issued parent linking PIN
+
+AccountSettingsPage lấy activePinCode qua userService.getStudentParentLinkOverview; tạo lại qua regeneratePin=true. Backend lưu PIN và thời hạn, frontend không tự sinh/lưu mã liên kết. Trạng thái liên kết lấy từ linkedParents. API được gọi cho role student, không truyền studentId để dùng danh tính đăng nhập.
+
+| Hạng mục | Trạng thái | Kiểm chứng |
+| --- | --- | --- |
+| Thay mã tự sinh bằng PIN backend | Hoàn thành | Production build đạt; chưa kiểm thử runtime hoặc deploy |
+
+- [05/12/2026] Sửa crash dashboard sau liên kết con: thay assignedTeacherDisplay chưa khai báo bằng teacherName đã có fallback. Cả hai frontend build đạt; kiểm tra no-undef với môi trường browser đạt, còn cảnh báo unused có sẵn. Chưa xác minh qua phiên đăng nhập thực tế.
+
+
+## [06/12/2026] Admin checkpoint
+
+Improve account provisioning modal, role information, rounded selectors and inline/API field validation.
+
+Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.
+
+| Role | Status |
+| --- | --- |
+| Admin | Implemented; prepared as a separate role commit |
