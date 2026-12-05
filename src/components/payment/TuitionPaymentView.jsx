@@ -35,6 +35,7 @@ import { tokenStorage } from '../../services/apiClient';
 import { setTuitionPaid } from '../curriculum/curriculumAccess';
 import {
   clampTargetScore,
+  computeCoursePriceBreakdown,
   formatVnd,
   mergeCourseWithQuote
 } from '../../utils/tuitionFlow2';
@@ -246,7 +247,7 @@ export default function TuitionPaymentView({
         maxClassSize: c.maxClassSize || 20,
         price: Number(c.tuitionFee || 0),
         totalSessions: c.totalSessions || 40,
-        pricePerSession: c.pricePerSession || 300000,
+        pricePerSession: c.pricePerSession || 10000,
         maxEnrollmentProgressPct: c.maxEnrollmentProgressPct || 30,
         progressOverridePct: c.progressOverridePct ?? null,
         totalClassesCount: c.totalClassesCount || 0,
@@ -731,6 +732,7 @@ export default function TuitionPaymentView({
         >
           {resolvedPackages.map((pkg) => {
             const isSelected = selectedPlan === pkg.id;
+            const breakdown = computeCoursePriceBreakdown(pkg);
             const formattedPrice = formatVnd(pkg.isEnrollmentClosed ? pkg.originalAmount : pkg.finalAmount);
             const formattedOriginal = formatVnd(pkg.originalAmount);
             const hasDiscount = !pkg.isEnrollmentClosed && pkg.discountAmount > 0;
@@ -813,7 +815,7 @@ export default function TuitionPaymentView({
                         {formattedPrice}
                       </span>
                       <span className="text-xs text-slate-500 font-medium">
-                        / {pkg.isEnrollmentClosed ? pkg.totalSessions : pkg.payableSessions} buổi
+                        {breakdown.summaryLabel}
                       </span>
                     </div>
                   </div>
@@ -845,25 +847,33 @@ export default function TuitionPaymentView({
                   ) : (
                     <div className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 space-y-2 text-xs">
                       <div className="flex justify-between gap-2 text-slate-600">
-                        <span>Đơn giá</span>
+                        <span>Đơn giá chữa đề</span>
                         <span className="font-semibold text-slate-900 whitespace-nowrap">{formatVnd(pkg.unitPrice)}/buổi</span>
                       </div>
                       <div className="flex justify-between gap-2 text-slate-600">
-                        <span>Buổi còn lại</span>
-                        <span className="font-semibold text-slate-900 whitespace-nowrap">{pkg.remainingSessions} / {pkg.totalSessions} buổi</span>
+                        <span>Buổi chữa đề còn lại</span>
+                        <span className="font-semibold text-slate-900 whitespace-nowrap">
+                          {breakdown.remainingSessions} / {breakdown.totalSessions} buổi ({formatVnd(breakdown.remainingAmount)})
+                        </span>
                       </div>
-                      <div className={`flex justify-between gap-2 ${pkg.exemptSessions > 0 ? 'text-emerald-700' : 'text-slate-500'}`}>
-                        <span>Đã vững (≥ 85%)</span>
+                      <div className={`flex justify-between gap-2 ${breakdown.exemptSessions > 0 ? 'text-emerald-700' : 'text-slate-500'}`}>
+                        <span>Miễn chữa đề (≥ 85%)</span>
                         <span className="font-semibold whitespace-nowrap">
-                          {pkg.exemptSessions > 0
-                            ? `−${pkg.exemptSessions} buổi (−${formatVnd(pkg.exemptSessions * pkg.unitPrice)})`
+                          {breakdown.exemptSessions > 0
+                            ? `−${breakdown.exemptSessions} buổi (−${formatVnd(breakdown.exemptAmount)})`
                             : '0 buổi'}
                         </span>
                       </div>
-                      {pkg.makeupSessions > 0 && (
+                      <div className="pt-1.5 border-t border-slate-200/70 flex justify-between gap-2 text-slate-800">
+                        <span className="font-medium">Buổi trực tiếp thực học</span>
+                        <span className="font-bold text-slate-900 whitespace-nowrap">
+                          {breakdown.directSessions} buổi ({formatVnd(breakdown.directAmount)})
+                        </span>
+                      </div>
+                      {breakdown.makeupSessions > 0 && (
                         <div className="flex justify-between gap-2 text-amber-700">
-                          <span>Học bù phần yếu (50%)</span>
-                          <span className="font-semibold whitespace-nowrap">+{pkg.makeupSessions} buổi (+{formatVnd(pkg.makeupSessions * (pkg.makeupUnitPrice ?? Math.round(pkg.unitPrice * 0.5)))})</span>
+                          <span>Video record đã qua (20%)</span>
+                          <span className="font-semibold whitespace-nowrap">+{breakdown.makeupSessions} video (+{formatVnd(breakdown.makeupAmount)})</span>
                         </div>
                       )}
                       {pkg.placementPreview && (

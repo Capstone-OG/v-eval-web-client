@@ -16,6 +16,7 @@ import confetti from 'canvas-confetti';
 import paymentService from '../../services/paymentService';
 import { monitorPayment } from '../../utils/paymentMonitor';
 import { getPaymentStatusView } from '../../utils/paymentStatus';
+import { formatPayableSessionsSummary } from '../../utils/tuitionFlow2';
 import { toast } from '../../context/ToastContext';
 
 export default function PayOsCheckoutModal({
@@ -178,8 +179,7 @@ export default function PayOsCheckoutModal({
                   <div className="flex justify-between">
                     <span className="text-slate-600">Số buổi thanh toán:</span>
                     <span className="font-bold text-slate-900">
-                      {paymentData.payableSessions} buổi
-                      {paymentData.exemptSessions > 0 ? ` (Miễn ${paymentData.exemptSessions} buổi vững ≥ 85%)` : ''}
+                      {formatPayableSessionsSummary(paymentData)}
                     </span>
                   </div>
                 )}
@@ -250,9 +250,7 @@ export default function PayOsCheckoutModal({
                   <div className="flex justify-between items-center">
                     <span className="text-slate-500 font-medium">Chi tiết số buổi:</span>
                     <span className="font-bold text-emerald-700 text-right">
-                      {paymentData.payableSessions} buổi
-                      {paymentData.exemptSessions > 0 ? ` • Miễn ${paymentData.exemptSessions}` : ''}
-                      {paymentData.makeupSessions > 0 ? ` • Bù ${paymentData.makeupSessions}` : ''}
+                      {formatPayableSessionsSummary(paymentData)}
                     </span>
                   </div>
                 )}

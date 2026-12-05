@@ -180,8 +180,8 @@ export default function AcademicManagerDashboardView({
     planType: 'STANDARD',
     durationWeeks: 12,
     totalSessions: 40,
-    pricePerSession: 300000,
-    tuitionFee: 12000000,
+    pricePerSession: 10000,
+    tuitionFee: 400000,
     maxEnrollmentProgressPct: 30,
     progressOverridePct: '',
     maxClassSize: 20
@@ -877,8 +877,8 @@ export default function AcademicManagerDashboardView({
       planType: 'STANDARD',
       durationWeeks: 14,
       totalSessions: 40,
-      pricePerSession: 300000,
-      tuitionFee: 12000000,
+      pricePerSession: 10000,
+      tuitionFee: 400000,
       maxEnrollmentProgressPct: 30,
       progressOverridePct: '',
       maxClassSize: 20
@@ -894,8 +894,8 @@ export default function AcademicManagerDashboardView({
       planType: 'STANDARD',
       durationWeeks: 14,
       totalSessions: 40,
-      pricePerSession: 300000,
-      tuitionFee: 12000000,
+      pricePerSession: 10000,
+      tuitionFee: 400000,
       maxEnrollmentProgressPct: 30,
       progressOverridePct: '',
       maxClassSize: 20
@@ -959,8 +959,8 @@ export default function AcademicManagerDashboardView({
       planType: 'STANDARD',
       durationWeeks: 14,
       totalSessions: 40,
-      pricePerSession: 300000,
-      tuitionFee: 12000000,
+      pricePerSession: 10000,
+      tuitionFee: 400000,
       maxEnrollmentProgressPct: 30,
       progressOverridePct: '',
       maxClassSize: 20
@@ -971,7 +971,7 @@ export default function AcademicManagerDashboardView({
   const handleOpenEditCourse = (crs) => {
     setEditingCourseId(crs.courseId);
     const totalSessions = Number(crs.totalSessions || 40);
-    const pricePerSession = Number(crs.pricePerSession || (totalSessions > 0 ? Math.round(Number(crs.tuitionFee || 0) / totalSessions) : 300000));
+    const pricePerSession = Number(crs.pricePerSession || (totalSessions > 0 ? Math.round(Number(crs.tuitionFee || 0) / totalSessions) : 10000));
     setCourseForm({
       code: crs.code || '',
       name: crs.name || '',
@@ -1009,7 +1009,7 @@ export default function AcademicManagerDashboardView({
     setCourseBusy(true);
     try {
       const totalSessions = Math.max(1, Number(courseForm.totalSessions || 40));
-      const pricePerSession = Math.max(0, Number(courseForm.pricePerSession || 300000));
+      const pricePerSession = Math.max(0, Number(courseForm.pricePerSession || 10000));
       const parsedOverride = String(courseForm.progressOverridePct ?? '').trim();
       const hasOverride = parsedOverride !== '';
 
@@ -1052,8 +1052,8 @@ export default function AcademicManagerDashboardView({
         planType: 'STANDARD',
         durationWeeks: 14,
         totalSessions: 40,
-        pricePerSession: 300000,
-        tuitionFee: 12000000,
+        pricePerSession: 10000,
+        tuitionFee: 400000,
         maxEnrollmentProgressPct: 30,
         progressOverridePct: '',
         maxClassSize: 20
@@ -1966,7 +1966,7 @@ export default function AcademicManagerDashboardView({
                         </div>
                         <div className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
                           <span>
-                            {crs.totalSessions || 40} buổi × {Number(crs.pricePerSession || 300000).toLocaleString('vi-VN')}đ • {crs.durationWeeks} tuần • Tối đa {crs.maxClassSize || 20} HS/lớp
+                            {crs.totalSessions || 40} buổi × {Number(crs.pricePerSession || 10000).toLocaleString('vi-VN')}đ • {crs.durationWeeks} tuần • Tối đa {crs.maxClassSize || 20} HS/lớp
                           </span>
                           {crs.progressOverridePct !== null && crs.progressOverridePct !== undefined && (
                             <span className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${
@@ -2816,7 +2816,7 @@ export default function AcademicManagerDashboardView({
                   <input
                     type="number"
                     min="0"
-                    step="10000"
+                    step="1000"
                     value={courseForm.pricePerSession}
                     onChange={(e) => {
                       const nextUnit = e.target.value;
