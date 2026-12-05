@@ -14,3 +14,5 @@
 - Sửa ReferenceError assignedTeacherDisplay khi dashboard có con đã liên kết; dùng teacherName. Build và browser no-undef đạt; chưa kiểm thử đăng nhập thực tế.
 
 - Admin: Improve account provisioning modal, role information, rounded selectors and inline/API field validation.
+
+- Parent: Accept full child linking codes and fix linked-child dashboard teacher name reference.

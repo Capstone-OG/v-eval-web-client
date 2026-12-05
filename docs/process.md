@@ -2039,3 +2039,14 @@ Validation: production build passed. Web_Client suite: 166 tests passed. Runtime
 | Role | Status |
 | --- | --- |
 | Admin | Implemented; prepared as a separate role commit |
+
+
+## [06/12/2026] Parent checkpoint
+
+Accept full child linking codes and fix linked-child dashboard teacher name reference.
+
+Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.
+
+| Role | Status |
+| --- | --- |
+| Parent | Implemented; prepared as a separate role commit |

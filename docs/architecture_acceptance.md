@@ -3925,3 +3925,10 @@ Replaced the undefined assignedTeacherDisplay reference in both approved and pen
 Improve account provisioning modal, role information, rounded selectors and inline/API field validation.
 
 Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.
+
+
+## [06/12/2026] Parent checkpoint
+
+Accept full child linking codes and fix linked-child dashboard teacher name reference.
+
+Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.
