@@ -278,11 +278,17 @@ export default function TuitionPaymentView({
           ? statusRes.payments : await paymentService.getStudentPayments(studentId);
         const refreshed = await refreshPendingPayments(history, (orderCode) => paymentService.getPaymentStatus(orderCode), studentId);
         if (request !== tuitionRequest.current) return;
+        const confirmedNow = refreshed.some((item) => getPaymentStatusView(item.status).success);
+        const latestStatus = confirmedNow && statusRes.isPaid !== true
+          ? await paymentService.getStudentTuitionStatus(studentId).catch(() => statusRes)
+          : statusRes;
+        if (request !== tuitionRequest.current) return;
+        setTuitionStatus(latestStatus);
         setTransactionHistory(refreshed);
         setSelectedReceipt((previous) => previous
           ? refreshed.find((item) => previous.paymentId ? item.paymentId === previous.paymentId : String(item.orderCode) === String(previous.orderCode)) || previous
           : null);
-        const paid = statusRes.isPaid === true;
+        const paid = latestStatus?.isPaid === true || confirmedNow;
         setIsPaid(paid);
         setTuitionPaid(studentId, paid);
       }
