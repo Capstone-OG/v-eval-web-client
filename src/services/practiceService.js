@@ -262,13 +262,17 @@ const normalizePrescriptionItem = (item, idx = 0) => {
 
 const normalizeForecastResponse = (raw, fallbackStudentId) => {
   const studentId = ensureGuid(raw?.studentId, fallbackStudentId);
-  const predictedScore = Number(raw?.forecast?.predictedScore ?? raw?.predictedScore ?? 845);
+  const rawPred = raw?.forecast?.predictedScore ?? raw?.predictedScore;
+  const rawTarget = raw?.balanceSheet?.targetScore ?? raw?.targetScore;
+  const predictedScore = rawPred !== undefined && rawPred !== null && Number.isFinite(Number(rawPred)) ? Number(rawPred) : null;
   const sem = raw?.forecast?.sem ?? raw?.semScore ?? null;
   const scoreRange = readForecastRange(raw);
-  const targetScore = Number(raw?.balanceSheet?.targetScore ?? raw?.targetScore ?? 920);
-  const deficitScore = Number(
-    raw?.balanceSheet?.deficitScore ?? raw?.deficitScore ?? Math.max(0, targetScore - predictedScore)
-  );
+  const targetScore = rawTarget !== undefined && rawTarget !== null && Number.isFinite(Number(rawTarget)) ? Number(rawTarget) : null;
+  const rawDeficit = raw?.balanceSheet?.deficitScore ?? raw?.deficitScore;
+  const deficitScore =
+    rawDeficit !== undefined && rawDeficit !== null && Number.isFinite(Number(rawDeficit))
+      ? Number(rawDeficit)
+      : (predictedScore !== null && targetScore !== null ? Math.max(0, targetScore - predictedScore) : 0);
   const status =
     raw?.balanceSheet?.status ||
     raw?.status ||
@@ -286,6 +290,8 @@ const normalizeForecastResponse = (raw, fallbackStudentId) => {
       scoreRange,
       sem,
       confidenceRate: Number(raw?.forecast?.confidenceRate ?? raw?.confidenceRate ?? 0.95),
+      timeBudgetHours: raw?.forecast?.timeBudgetHours ?? raw?.timeBudgetHours ?? null,
+      totalRecommendedHours: raw?.forecast?.totalRecommendedHours ?? raw?.totalRecommendedHours ?? null,
       lastUpdated: raw?.forecast?.lastUpdated || raw?.createdAt || new Date().toISOString(),
       calculationSource: raw?.forecast?.calculationSource || raw?.calculationSource || 'MOCK_EXAM'
     },
@@ -2609,7 +2615,8 @@ export const practiceService = {
   async recalculatePrediction({
     studentId = null,
     triggerSource = 'MANUAL',
-    referenceSubmissionId = null
+    referenceSubmissionId = null,
+    timeBudgetHours = null
   } = {}) {
     const currentUser = tokenStorage.getUser();
     const resolvedStudentId = ensureGuid(
@@ -2618,16 +2625,20 @@ export const practiceService = {
     );
     const resolvedRefId = referenceSubmissionId ? ensureGuid(referenceSubmissionId, null) : null;
     const headers = { 'X-User-Id': resolvedStudentId };
+    const payload = {
+      student_id: resolvedStudentId,
+      trigger_source: triggerSource || 'MANUAL',
+      reference_submission_id: resolvedRefId
+    };
+    if (timeBudgetHours !== null && timeBudgetHours !== undefined && Number.isFinite(Number(timeBudgetHours))) {
+      payload.time_budget_hours = Number(timeBudgetHours);
+    }
 
     try {
       const data = (
         await apiClient.post(
           '/api/practice/predictions/recalculate',
-          {
-            student_id: resolvedStudentId,
-            trigger_source: triggerSource || 'MANUAL',
-            reference_submission_id: resolvedRefId
-          },
+          payload,
           { headers }
         )
       ).data;
@@ -2856,6 +2867,7 @@ export const practiceService = {
     {
       mentorId = null,
       counselingDate,
+      counselingFormat = 'OFFLINE',
       counselingLocation = 'Phòng Tư Vấn Học Đường - Cơ sở chính',
       proposedTargetScore = 850,
       mentorNotes = ''
@@ -2870,6 +2882,7 @@ export const practiceService = {
     const isoDate = counselingDate
       ? new Date(counselingDate).toISOString()
       : new Date(Date.now() + 2 * 86400000).toISOString();
+    const normalizedFormat = String(counselingFormat || 'OFFLINE').trim().toUpperCase() === 'ONLINE' ? 'ONLINE' : 'OFFLINE';
     const numericTarget = Math.min(1200, Math.max(0, Math.round(Number(proposedTargetScore || 850))));
     const headers = { 'X-User-Id': resolvedMentorId };
 
@@ -2880,6 +2893,7 @@ export const practiceService = {
           {
             mentor_id: resolvedMentorId,
             counseling_date: isoDate,
+            counseling_format: normalizedFormat,
             counseling_location: String(counselingLocation || 'Phòng Tư Vấn Học Đường - Cơ sở chính').trim(),
             proposed_target_score: numericTarget,
             mentor_notes: String(mentorNotes || '').trim()
@@ -2890,36 +2904,56 @@ export const practiceService = {
       emitFlow6Updated({ type: 'counseling_scheduled', alertId: resolvedAlertId });
       return { ...data, _source: 'backend' };
     } catch (err) {
-      console.warn('[Core Flow 6] scheduleAlertCounseling fallback activated:', err?.message);
-      const formattedNote = `[Lịch hẹn Tư vấn 3 bên: ${new Date(isoDate).toLocaleString('vi-VN')} tại ${counselingLocation} • Đề xuất điều chỉnh đích: ${numericTarget}đ] ${mentorNotes || ''}`.trim();
-      const nowIso = new Date().toISOString();
-      const localState = readFlow6LocalState();
-      writeFlow6LocalState({
-        ...localState,
-        alerts: {
-          ...(localState.alerts || {}),
-          [resolvedAlertId]: {
-            ...(localState.alerts?.[resolvedAlertId] || {}),
-            isRead: true,
-            handledBy: resolvedMentorId,
-            resolutionNotes: formattedNote,
-            resolvedAt: nowIso
-          }
-        }
-      });
-      emitFlow6Updated({ type: 'counseling_scheduled', alertId: resolvedAlertId });
-      return {
-        alertId: resolvedAlertId,
-        studentId: '3fa85f64-5717-4562-b3fc-2c963f66af99',
-        counselingDate: isoDate,
-        counselingLocation,
-        proposedTargetScore: numericTarget,
-        mentorId: resolvedMentorId,
-        status: 'SCHEDULED',
-        message: `Đã xếp lịch tư vấn 3 bên (Giáo viên - Học sinh - Phụ huynh) với mục tiêu đề xuất ${numericTarget}/1200 điểm.`,
-        _source: 'seed_fallback'
-      };
+      console.error('[Core Flow 6] scheduleAlertCounseling error:', err?.message);
+      throw err;
     }
+  },
+
+  async escalateEarlyWarningAlert(alertId, { notes = '', targetRecipient = 'CAMPUS_MANAGER' } = {}) {
+    const currentUser = tokenStorage.getUser();
+    const resolvedTeacherId = ensureGuid(
+      currentUser?.id || currentUser?.userId,
+      FLOW6_DEFAULTS.MENTOR_ID
+    );
+    const resolvedAlertId = ensureGuid(alertId, FLOW6_DEFAULTS.ALERT_RED_ID);
+    const headers = { 'X-User-Id': resolvedTeacherId };
+
+    const data = (
+      await apiClient.post(
+        `/api/practice/early-warnings/${resolvedAlertId}/escalate`,
+        {
+          notes: String(notes || '').trim(),
+          target_recipient: String(targetRecipient || 'CAMPUS_MANAGER')
+        },
+        { headers }
+      )
+    ).data;
+    emitFlow6Updated({ type: 'alert_escalated', alertId: resolvedAlertId });
+    return { ...data, _source: 'backend' };
+  },
+
+  async confirmAlertCounseling(alertId, { studentId = null, parentNotes = '' } = {}) {
+    const currentUser = tokenStorage.getUser();
+    const resolvedUserId = ensureGuid(
+      currentUser?.id || currentUser?.userId,
+      FLOW6_DEFAULTS.STUDENT_ID
+    );
+    const resolvedAlertId = ensureGuid(alertId, FLOW6_DEFAULTS.ALERT_RED_ID);
+    const resolvedStudentId = studentId ? ensureGuid(studentId, null) : null;
+    const headers = { 'X-User-Id': resolvedUserId };
+
+    const data = (
+      await apiClient.post(
+        `/api/practice/early-warnings/${resolvedAlertId}/confirm-counseling`,
+        {
+          student_id: resolvedStudentId,
+          parent_notes: String(parentNotes || '').trim() || null
+        },
+        { headers }
+      )
+    ).data;
+    emitFlow6Updated({ type: 'counseling_confirmed', alertId: resolvedAlertId });
+    return { ...data, _source: 'backend' };
   },
 
   async getMistakeNotebook({
