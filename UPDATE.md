@@ -1,13 +1,13 @@
 # CẬP NHẬT TIẾN ĐỘ (UPDATE) - V-EVAL WEB CLIENT
 
-## [05/12/2026] - Hoàn Thiện Core Flow 6 (`95% SEM`, `0/1 Knapsack`, Họp 3 Bên), Đồng Bộ Role Phụ Huynh & Sổ Tay Lỗi Sai (`WrongOption`)
+## [05/12/2026] - Sổ Tay Lỗi Sai Phong Cách Quyển Vở Kẻ Dòng & Chữ Viết Tay, Popup Ôn Tập 2 Cột Rộng & Thiết Kế Lại Modal Báo Lỗi
 
-- **Toa Bù Điểm `0/1 Knapsack`, Quỹ Giờ Ôn & Sửa Crash Modal Ôn Tập ([prescriptionEligibility.js](./src/utils/prescriptionEligibility.js), [ScorePredictionPanel.jsx](./src/components/dashboard/ScorePredictionPanel.jsx), [PrescriptionPracticeModal.jsx](./src/components/modals/PrescriptionPracticeModal.jsx), [practiceService.js](./src/services/practiceService.js))**:
-  - Gỡ điều kiện khóa `100%` lộ trình, thêm bộ chọn `Quỹ giờ ôn` (`3.0h .. 10.0h`), nhãn `Khoảng tin cậy 95% SEM`, bỏ `GENERIC_TOPIC_FALLBACKS` / mặc định `845/920`, và sửa `ReferenceError: prescriptionItem is not defined` thành `prescription` trong `PrescriptionPracticeModal.jsx`.
-- **Hiển Thị Chỉ Số Định Lượng Thật, Bàn Giao Cấp 3 & Họp 3 Bên ([EarlyWarningsMentorPanel.jsx](./src/components/dashboard/EarlyWarningsMentorPanel.jsx), [ParentEarlyWarningsAndTeacherView.jsx](./src/components/dashboard/ParentEarlyWarningsAndTeacherView.jsx), [practiceService.js](./src/services/practiceService.js))**:
-  - Gỡ `localStorage` bàn giao, nối `/escalate` & chọn `OFFLINE`/`ONLINE`, sửa nút xác nhận Phụ huynh gọi `/confirm-counseling` thật; hiển thị badge `Học 7 ngày`, `Chuyên cần (%)`, `Cờ thi thử` và mẫu ghi chú Toa Knapsack.
-- **Sửa Lệch Dữ Liệu & Gỡ Fallback Giả Ở Toàn Bộ Giao Diện Phụ Huynh ([ParentDashboardView.jsx](./src/components/dashboard/ParentDashboardView.jsx), [ParentChildResultsView.jsx](./src/components/dashboard/ParentChildResultsView.jsx))**:
-  - Sửa `ParentDashboardView` đọc đúng `forecast.predictedScore`, `forecast.scoreRange.{min,max}`, `balanceSheet.targetScore`, nạp `getMyRoadmap(currentChildId)` lấy `completedMilestones/totalMilestones` và hiển thị thẻ lịch Họp 3 Bên; sửa `ParentChildResultsView` đọc `studentDash.radarCompetency` & `childRoadmap.stages` thật.
-- **Đồng Bộ Tính Năng Từ `develop` ([MistakeNotebookSM2View.jsx](./src/components/dashboard/MistakeNotebookSM2View.jsx))**:
-  - Giữ nguyên nâng cấp Sổ tay lỗi sai hiển thị `Bạn đã chọn: X` / `Bạn chưa chọn đáp án (bỏ trống)` + `Hỏi Gia sư AI giải thích →`, lọc kho đề thi `AdaptiveQuizModal`/`ExamDatabaseModal` và tối ưu phòng thi thử `ExamRoom`.
-- **Kiểm Thử**: Cập nhật [prescriptionEligibility.test.js](./tests/prescriptionEligibility.test.js) & [practiceService.flow6.test.js](./tests/practiceService.flow6.test.js); `node --test tests/*.test.js` đạt **173/173 pass** (`0` fail); `npx oxlint` **0 errors**; `npm run build` hoàn tất trong **1.57s**.
+- **Trang Chi Tiết Sổ Tay Phong Cách Quyển Vở Mở ([`MistakeNotebookSM2View.jsx`](./src/components/dashboard/MistakeNotebookSM2View.jsx), [`index.html`](./index.html), [`index.css`](./src/index.css))**:
+  - Tích hợp font chữ viết tay tiếng Việt **`Patrick Hand`** (`.font-handwriting`) và giấy vở kẻ dòng có lề đỏ (`.notebook-paper-left`, `.notebook-paper-right`), bìa sổ màu kem ấm cùng **gáy lò xo ở giữa 2 trang**.
+  - Hiển thị phần **`1. Sai chỗ nào?`** và **`3. Ghi chú cá nhân`** bằng **nét chữ viết tay mực xanh (`#1E3A8A`) trên giấy kẻ dòng** (`.notebook-lined-note`), bổ sung nút **`Báo lỗi`** ngay trên thanh công cụ trang sổ.
+- **Popup Ôn Tập Lỗi Sai 2 Cột Rộng (`max-w-6xl`) & Tối Ưu Tải Lịch Ôn ([`MistakeNotebookSM2View.jsx`](./src/components/dashboard/MistakeNotebookSM2View.jsx))**:
+  - Mở rộng popup ôn tập sang bố cục 2 cột (cột trái làm bài + ngữ liệu `ExamRichContent` + lời giải; cột phải thống kê tiến độ phiên, bảng chuyển câu `1..N`, hồ sơ SM-2 `0/3 → 3/3` và thẻ ghi chú chữ viết tay).
+  - Truyền đúng `reviewQuestionId`, thêm nút **`Thu gọn`** cạnh `Xem thêm`, cache `DAILY_REVIEW_CACHE` và spinner `Đang tải...`.
+- **Thiết Kế Lại Giao Diện Báo Lỗi Câu Hỏi ([`FlagQuestionModal.jsx`](./src/components/common/FlagQuestionModal.jsx))**:
+  - Chuyển sang layout editorial sắc gọn (`rounded-xl`, `max-w-xl`), thẻ lý do 2 cột dạng checkbox card, khung xem trước câu hỏi viền nhấn trái và ghi chú rõ ràng.
+- **Kiểm Thử**: `npm run build` hoàn tất trong **2.61s** (`0` lỗi).

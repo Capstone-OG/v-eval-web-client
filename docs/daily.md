@@ -1,5 +1,15 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [05/12/2026] - Sửa Lỗi Chấm Lệch Biến Thể Ôn Tập SM-2, Thiết Kế Lại Khối Ôn Tập Theo Dạng & Popup Ôn Tập Chi Tiết Có Báo Lỗi
+
+- **Sửa Lỗi Chấm Lệch Câu Biến Thể ([`MistakeNotebookSM2View.jsx`](../src/components/dashboard/MistakeNotebookSM2View.jsx))**:
+  - Truyền `reviewQuestionId: activeReviewQ.reviewQuestionId || activeReviewQ.originalQuestionId` khi gọi `practiceService.submitDailyMistakeReview`, đảm bảo câu biến thể hiển thị và câu dùng để chấm đáp án + lời giải luôn khớp 100%; sửa điều kiện chuyển câu sang `activeReviewList.length`.
+- **Thiết Kế Lại Khối `Ôn tập riêng theo từng dạng bài` & Popup Ôn Tập Chi Tiết ([`MistakeNotebookSM2View.jsx`](../src/components/dashboard/MistakeNotebookSM2View.jsx))**:
+  - Giảm bo góc (`rounded-lg` / `rounded-md` / `rounded-xl`), thay MUI Paper bo lớn bằng thẻ Tailwind sắc nét kèm thanh màu môn học; bổ sung thanh tiến độ, badge loại câu/streak SM-2 (`X/3`), hiển thị ngữ liệu qua `ExamRichContent`, nút **`Báo lỗi`** (`FlagQuestionModal` chế độ `reportOnly`), lịch nhắc ôn tiếp theo và nút **`Hỏi Gia sư AI`**.
+- **Kiểm Thử**: `npm run build` hoàn tất trong **5.03s** (`0` lỗi).
+
+---
+
 ## [05/12/2026] - Hiển Thị Phương Án Đã Chọn / Bỏ Trống & Fallback Lời Giải Trong Sổ Tay Lỗi Sai (SM-2)
 
 - **Sổ Tay Lỗi Sai SM-2 ([`MistakeNotebookSM2View.jsx`](../src/components/dashboard/MistakeNotebookSM2View.jsx))**:
