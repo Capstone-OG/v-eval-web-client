@@ -1,6 +1,6 @@
 # CẬP NHẬT TIẾN ĐỘ (UPDATE) - V-EVAL WEB CLIENT
 
-## [05/12/2026] - Sổ Tay Lỗi Sai Phong Cách Quyển Vở Kẻ Dòng & Chữ Viết Tay, Popup Ôn Tập 2 Cột Rộng, Core Flow 6, Role Phụ Huynh & Fix Polling PayOS
+## [05/12/2026] - Sổ Tay Quyển Vở Kẻ Dòng, Core Flow 6, Role Phụ Huynh, Fix Polling PayOS & Workflow 3 Cấp Báo Cáo Gia Sư AI
 
 - **Trang Chi Tiết Sổ Tay Phong Cách Quyển Vở Mở ([`MistakeNotebookSM2View.jsx`](./src/components/dashboard/MistakeNotebookSM2View.jsx), [`index.html`](./index.html), [`index.css`](./src/index.css))**:
   - Tích hợp font chữ viết tay tiếng Việt **`Patrick Hand`** (`.font-handwriting`) và giấy vở kẻ dòng có lề đỏ (`.notebook-paper-left`, `.notebook-paper-right`), bìa sổ màu kem ấm cùng **gáy lò xo ở giữa 2 trang**; hiển thị `1. Sai chỗ nào?` & `3. Ghi chú cá nhân` trên giấy kẻ dòng, bổ sung nút `Báo lỗi`.
@@ -14,4 +14,8 @@
   - Sửa `ParentDashboardView` đọc đúng `forecast.predictedScore`, `forecast.scoreRange.{min,max}`, `balanceSheet.targetScore`, nạp `getMyRoadmap(currentChildId)` lấy `completedMilestones/totalMilestones` và hiển thị thẻ lịch Họp 3 Bên; sửa `ParentChildResultsView` đọc `studentDash.radarCompetency` & `childRoadmap.stages` thật.
 - **Fix Polling Thanh Toán PayOS & Mở Khóa Tức Thì ([PayOsCheckoutModal.jsx](./src/components/modals/PayOsCheckoutModal.jsx), [TuitionPaymentView.jsx](./src/components/payment/TuitionPaymentView.jsx))**:
   - Xóa bỏ `setIsPolling(false)` gây lỗi `ReferenceError` trong `PayOsCheckoutModal.jsx` và cập nhật mở khóa lộ trình ngay khi `refreshPendingPayments` đối soát thành công đơn `PENDING` trên `TuitionPaymentView.jsx`.
-- **Kiểm Thử**: Cập nhật [prescriptionEligibility.test.js](./tests/prescriptionEligibility.test.js) & [practiceService.flow6.test.js](./tests/practiceService.flow6.test.js); `node --test tests/*.test.js` đạt **175/175 pass** (`0` fail); `npx oxlint` **0 errors**; `npx vite build` hoàn tất trong **1.85s**.
+- **Workflow 3 Cấp Báo Cáo Câu Trả Lời Gia Sư AI ([`practiceService.js`](./src/services/practiceService.js), [`AISocraticTutorModal.jsx`](./src/components/modals/AISocraticTutorModal.jsx), [`Sidebar.jsx`](./src/components/layout/Sidebar.jsx), [`aiTutorScoping.js`](./src/utils/aiTutorScoping.js), [`AiTutorModerationView.jsx`](./src/components/dashboard/AiTutorModerationView.jsx))**:
+  - Gỡ UUID giả trong `reportAiTutorInteraction` và gỡ fake `try/catch` fallbacks khi kiểm duyệt; nối `teacherHandleAiTutorReport` và `managerReviewAiTutorReport`.
+  - Chặn `AISocraticTutorModal.jsx` báo cáo tin nhắn chào/fallback không có `interactionId` thật; mở mục `Kiểm duyệt Gia sư AI` cho `ACADEMIC_MANAGER` trong `Sidebar.jsx` kèm lọc theo cơ sở trong `aiTutorScoping.js`.
+  - Nâng cấp `AiTutorModerationView.jsx` bỏ hoàn toàn `localStorage` (`TUTOR_PROPOSALS_STORAGE_KEY`), hiển thị trạng thái workflow PostgreSQL (`PENDING_TEACHER_REVIEW`, `PENDING_MANAGER_REVIEW`, `APPROVED_BY_MANAGER`, `REJECTED_RETURN_TO_TEACHER`), khu vực 3 tab cho Giáo viên gửi Manager duyệt và bảng Phê duyệt/Trả lại cho Manager/Director.
+- **Kiểm Thử**: Cập nhật [prescriptionEligibility.test.js](./tests/prescriptionEligibility.test.js), [practiceService.flow6.test.js](./tests/practiceService.flow6.test.js) & [aiTutorScoping.test.js](./tests/aiTutorScoping.test.js); `node --test tests/*.test.js` đạt **176/176 pass** (`0` fail, `0` skipped); `npx oxlint` trên 5 file chỉnh sửa đạt **0 errors**; `npx vite build` hoàn tất trong **2.01s**.

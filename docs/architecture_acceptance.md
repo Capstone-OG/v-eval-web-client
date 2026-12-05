@@ -4260,3 +4260,15 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
 - **Variant Grading & Queue Length Fix**: Passed `reviewQuestionId` (`activeReviewQ.reviewQuestionId || activeReviewQ.originalQuestionId`) to `practiceService.submitDailyMistakeReview` so isomorphic review variants are graded against their own answer key and explanation instead of falling back to the original question, and fixed stepper completion checks to use `activeReviewList.length`.
 - **UI Redesign & Reporting**: Redesigned the per-skill review grid and SM-2 review modal with tighter radii (`rounded-lg`/`rounded-xl`), subject accent bars, progress bar, variant/streak badges, reading passage hydration via `ExamRichContent`, non-disruptive `FlagQuestionModal` (`reportOnly`) question reporting, SM-2 next-review summary, and 1-click AI Tutor handoff.
 - **Verification**: `npm run build` succeeded in **5.03s** with **0 errors**.
+
+---
+
+## [05/12/2026] - End-to-End 3-Tier AI Tutor Answer Error Report Workflow (`AISocraticTutorModal.jsx`, `AiTutorModerationView.jsx`, `Sidebar.jsx`, `aiTutorScoping.js`, `practiceService.js`)
+
+- **Real Interaction ID Reporting & Failure Transparency (`practiceService.js`, `AISocraticTutorModal.jsx`)**:
+  - Removed the hardcoded fallback UUID (`98e1f0fd-aed6-45f6-beac-be24686b573c`) from `reportAiTutorInteraction` and removed misleading `catch` fake-success fallbacks from `overrideTutorExemplar`, `addTutorNovelTrap`, and `resolveTutorReport`; added `teacherHandleAiTutorReport` and `managerReviewAiTutorReport`.
+  - Updated `AISocraticTutorModal.jsx` to block reporting greeting/fallback messages without a database-persisted `interactionId`, surface explicit `reportError` feedback, and mark successfully reported turns (`isReported: true`).
+- **Role-Scoped 3-Tier Moderation Workbench (`Sidebar.jsx`, `aiTutorScoping.js`, `AiTutorModerationView.jsx`, `aiTutorScoping.test.js`)**:
+  - Added `Kiểm duyệt Gia sư AI` (`ai_moderation`) to Manager's sidebar navigation and extended `filterTutorInteractionsByRole` in `aiTutorScoping.js` with `isManager` + `managerCampusId` filtering alongside strict teacher class scoping.
+  - Eliminated `localStorage` `TUTOR_PROPOSALS_STORAGE_KEY` from `AiTutorModerationView.jsx`, replacing it with live PostgreSQL workflow states (`PENDING_TEACHER_REVIEW`, `PENDING_MANAGER_REVIEW`, `APPROVED_BY_MANAGER`, `REJECTED_RETURN_TO_TEACHER`), a 3-tab teacher handling & submission workbench, and `isApprover` (`APPROVED` / `REJECTED`) controls with `managerReviewNotes`.
+- **Verification**: Updated [`tests/aiTutorScoping.test.js`](../tests/aiTutorScoping.test.js); `node --test tests/*.test.js` passed **176/176** tests (`0` failures, `0` skipped); `npx oxlint` on the 5 edited files reported **0 errors** (`25` pre-existing warnings); `npx vite build` succeeded in **2.01s**.
