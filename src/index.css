@@ -240,3 +240,25 @@ textarea,
     transform: translateX(-55%);
   }
 }
+
+/* ==================== MISTAKE NOTEBOOK PAPER & HANDWRITING ==================== */
+.font-handwriting {
+  font-family: 'Patrick Hand', 'Segoe Print', 'Comic Sans MS', cursive;
+  letter-spacing: 0.015em;
+}
+
+.notebook-paper-ruled {
+  background-color: #fefae8;
+  background-image: repeating-linear-gradient(
+    180deg,
+    transparent 0px,
+    transparent 29px,
+    rgba(180, 150, 95, 0.34) 29px,
+    rgba(180, 150, 95, 0.34) 30px
+  );
+}
+
+.notebook-lined-note {
+  background-color: #ffffff;
+  line-height: 1.65;
+}
