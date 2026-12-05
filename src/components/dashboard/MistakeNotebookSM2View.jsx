@@ -672,8 +672,19 @@ export default function MistakeNotebookSM2View({
               {/* Danh sách đáp án A, B, C, D hiện rõ Đúng / Sai */}
               {activeBookItem._options.length > 0 && (
                 <div className="space-y-2.5">
-                  <div className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-                    Các phương án trả lời
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+                      Các phương án trả lời
+                    </span>
+                    <span
+                      className={`text-[11px] font-semibold ${
+                        activeBookItem._wrongOption ? 'text-rose-600' : 'text-amber-700'
+                      }`}
+                    >
+                      {activeBookItem._wrongOption
+                        ? `Bạn đã chọn: ${activeBookItem._wrongOption}`
+                        : 'Bạn chưa chọn đáp án (bỏ trống)'}
+                    </span>
                   </div>
                   {activeBookItem._options.map((opt) => {
                     const isRight = opt.key === activeBookItem._correctOption;
@@ -710,7 +721,7 @@ export default function MistakeNotebookSM2View({
                         )}
                         {isWrongPick && (
                           <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-black text-rose-600">
-                            <XCircle className="w-4 h-4" /> Đã chọn sai
+                            <XCircle className="w-4 h-4" /> Bạn đã chọn
                           </span>
                         )}
                       </div>
@@ -719,7 +730,7 @@ export default function MistakeNotebookSM2View({
                 </div>
               )}
 
-              {activeBookItem._explanation && (
+              {activeBookItem._explanation ? (
                 <div className="pt-4 border-t border-slate-100 space-y-1.5">
                   <div className="text-[11px] font-black uppercase tracking-wider text-slate-400">
                     Lời giải tham khảo
@@ -727,6 +738,28 @@ export default function MistakeNotebookSM2View({
                   <div className="text-xs sm:text-sm text-slate-700 leading-relaxed">
                     <MathText text={activeBookItem._explanation} />
                   </div>
+                </div>
+              ) : (
+                <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs text-slate-500">Câu hỏi này chưa có lời giải chi tiết.</span>
+                  {onOpenAiTutorWithContext && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenAiTutorWithContext({
+                          questionId: activeBookItem.questionId,
+                          question: activeBookItem._content,
+                          skill: activeBookItem.skillName,
+                          options: activeBookItem._options.map((o) => `${o.key}. ${o.content}`),
+                          selectedWrong: activeBookItem._wrongOption || undefined,
+                          correctOption: activeBookItem._correctOption || undefined
+                        })
+                      }
+                      className="text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                    >
+                      Hỏi Gia sư AI giải thích →
+                    </button>
+                  )}
                 </div>
               )}
             </div>
