@@ -16,6 +16,7 @@ import confetti from 'canvas-confetti';
 import paymentService from '../../services/paymentService';
 import { monitorPayment } from '../../utils/paymentMonitor';
 import { getPaymentStatusView } from '../../utils/paymentStatus';
+import { formatPayableSessionsSummary } from '../../utils/tuitionFlow2';
 import { toast } from '../../context/ToastContext';
 
 export default function PayOsCheckoutModal({
@@ -66,12 +67,12 @@ export default function PayOsCheckoutModal({
       orderCode: paymentData.orderCode,
       getStatus: (orderCode) => paymentService.getPaymentStatus(orderCode),
       onSuccess: (payment) => {
-        setStatus('SUCCESS'); setIsPolling(false);
+        setStatus('SUCCESS'); setIsChecking(false);
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
         callbacks.current.onPaymentSuccess?.(payment);
       },
       onFailure: (payment) => {
-        setStatus(payment.status); setIsPolling(false);
+        setStatus(payment.status); setIsChecking(false);
         callbacks.current.onPaymentFailure?.(payment);
       },
       onConnected: () => setConnectionError(false),
@@ -174,6 +175,20 @@ export default function PayOsCheckoutModal({
                   <span className="text-slate-600">Học sinh thụ hưởng:</span>
                   <span className="font-bold text-slate-900">{paymentData.studentName}</span>
                 </div>
+                {paymentData.payableSessions > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Số buổi thanh toán:</span>
+                    <span className="font-bold text-slate-900">
+                      {formatPayableSessionsSummary(paymentData)}
+                    </span>
+                  </div>
+                )}
+                {paymentData.targetScore > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Mục tiêu ĐGNL:</span>
+                    <span className="font-bold text-indigo-700">{paymentData.targetScore} / 1200 điểm</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span className="text-slate-600">Trạng thái lộ trình:</span>
                   <span className="font-bold text-emerald-600 flex items-center gap-1">
@@ -231,6 +246,20 @@ export default function PayOsCheckoutModal({
                     {copied && <span className="text-[10px] text-emerald-600">Đã chép!</span>}
                   </button>
                 </div>
+                {paymentData.payableSessions > 0 && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500 font-medium">Chi tiết số buổi:</span>
+                    <span className="font-bold text-emerald-700 text-right">
+                      {formatPayableSessionsSummary(paymentData)}
+                    </span>
+                  </div>
+                )}
+                {paymentData.targetScore > 0 && (
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500 font-medium">Mục tiêu kích hoạt:</span>
+                    <span className="font-bold text-indigo-600">{paymentData.targetScore} / 1200 điểm</span>
+                  </div>
+                )}
                 <div className="border-t border-slate-200 pt-2 flex justify-between items-center">
                   <span className="text-slate-700 font-bold">Tổng tiền học phí:</span>
                   <span className="text-lg font-black text-blue-600">{formattedAmount}</span>

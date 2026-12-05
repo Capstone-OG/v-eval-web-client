@@ -263,6 +263,10 @@ export function useExamWorkspaceController({ onNavigateTab, enableClipboardPaste
     if (!enableClipboardPaste || !currentExam || isLocked || fullStudioTarget) return undefined;
 
     const handlePaste = (e) => {
+      if (e.defaultPrevented) return;
+      if (e.target && typeof e.target.closest === 'function' && e.target.closest('[contenteditable="true"], textarea, input')) {
+        return;
+      }
       const items = e.clipboardData?.items;
       if (!items) return;
       let imageFile = null;

@@ -13,3 +13,4 @@ export { default as EarlyWarningsMentorPanel } from './EarlyWarningsMentorPanel'
 export { default as MistakeNotebookSM2View } from './MistakeNotebookSM2View';
 export { default as AiTutorModerationView } from './AiTutorModerationView';
 export { default as StudentScheduleView } from './StudentScheduleView';
+export { default as StudentWorksheetsSection } from './StudentWorksheetsSection';

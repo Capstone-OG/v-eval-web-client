@@ -190,48 +190,67 @@ function ExamDetectedChart({ chart }) {
       </div>
 
       <div className="p-4">
-        <div className="w-full h-64">
-          <ResponsiveContainer width="100%" height="100%">
-            {chart.type === 'pie' ? (
-              <PieChart>
-                <Pie
-                  data={chart.items}
-                  dataKey="value"
-                  nameKey="label"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={44}
-                  outerRadius={88}
-                  paddingAngle={2}
-                  label={({ name, value }) => `${name}: ${value}%`}
-                  labelLine={{ stroke: '#94a3b8', strokeWidth: 1 }}
-                >
-                  {chart.items.map((_, index) => (
-                    <Cell
-                      key={`slice-${index}`}
-                      fill={CHART_PALETTE[index % CHART_PALETTE.length]}
-                      stroke="#ffffff"
-                      strokeWidth={2}
-                    />
-                  ))}
-                </Pie>
-                <Tooltip
-                  formatter={(value) => [`${value}%`, 'Tỷ lệ']}
-                  contentStyle={{
-                    borderRadius: 12,
-                    borderColor: '#cbd5e1',
-                    fontSize: 12,
-                    boxShadow: '0 8px 20px rgba(15,23,42,0.08)'
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-              </PieChart>
-            ) : (
+        {chart.type === 'pie' ? (
+          <div className="space-y-3">
+            <div className="w-full h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart margin={{ top: 12, right: 16, bottom: 12, left: 16 }}>
+                  <Pie
+                    data={chart.items}
+                    dataKey="value"
+                    nameKey="label"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={38}
+                    outerRadius={74}
+                    paddingAngle={2}
+                    isAnimationActive={false}
+                    label={({ value }) => `${value}%`}
+                    labelLine={{ stroke: '#94a3b8', strokeWidth: 1 }}
+                  >
+                    {chart.items.map((_, index) => (
+                      <Cell
+                        key={`slice-${index}`}
+                        fill={CHART_PALETTE[index % CHART_PALETTE.length]}
+                        stroke="#ffffff"
+                        strokeWidth={2}
+                      />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    formatter={(value) => [`${value}%`, 'Tỷ lệ']}
+                    contentStyle={{
+                      borderRadius: 12,
+                      borderColor: '#cbd5e1',
+                      fontSize: 12,
+                      boxShadow: '0 8px 20px rgba(15,23,42,0.08)'
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5 pt-2 border-t border-slate-100">
+              {chart.items.map((item, index) => (
+                <div key={`legend-${index}`} className="flex items-start gap-2 text-xs text-slate-700 leading-snug">
+                  <span
+                    className="w-2.5 h-2.5 rounded-xs shrink-0 mt-1"
+                    style={{ backgroundColor: CHART_PALETTE[index % CHART_PALETTE.length] }}
+                  />
+                  <span className="flex-1 min-w-0">{item.label}</span>
+                  <span className="font-bold text-slate-900 tabular-nums shrink-0">{item.value}%</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="w-full h-64">
+            <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chart.items} margin={{ top: 22, right: 16, left: -6, bottom: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 11.5, fill: '#334155', fontWeight: 500 }}
+                  interval={0}
+                  tick={{ fontSize: 10.5, fill: '#334155', fontWeight: 500 }}
                   axisLine={{ stroke: '#cbd5e1' }}
                   tickLine={false}
                 />
@@ -251,7 +270,7 @@ function ExamDetectedChart({ chart }) {
                     boxShadow: '0 8px 20px rgba(15,23,42,0.08)'
                   }}
                 />
-                <Bar dataKey="value" name="Tỷ lệ (%)" radius={[8, 8, 0, 0]} maxBarSize={52}>
+                <Bar dataKey="value" name="Tỷ lệ (%)" radius={[8, 8, 0, 0]} maxBarSize={52} isAnimationActive={false}>
                   {chart.items.map((_, index) => (
                     <Cell key={`bar-${index}`} fill={CHART_PALETTE[index % CHART_PALETTE.length]} />
                   ))}
@@ -263,9 +282,9 @@ function ExamDetectedChart({ chart }) {
                   />
                 </Bar>
               </BarChart>
-            )}
-          </ResponsiveContainer>
-        </div>
+            </ResponsiveContainer>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -288,7 +307,7 @@ function rewriteRelativeMarkdownImages(text, baseUrl) {
  * - KaTeX & MathGraph rendering via MathText
  * - Clickable inline images -> Lightbox
  */
-export default function ExamRichContent({
+const ExamRichContent = React.memo(function ExamRichContent({
   text,
   inline = false,
   detectCharts = true,
@@ -351,4 +370,6 @@ export default function ExamRichContent({
       ))}
     </div>
   );
-}
+});
+
+export default ExamRichContent;

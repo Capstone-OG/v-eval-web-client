@@ -48,16 +48,8 @@ const ALERT_BADGE_META = {
   }
 };
 
-const getStoredEscalations = () => {
-  try {
-    const raw = localStorage.getItem('veval_alert_escalations');
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-};
-
 const QUICK_RESOLUTION_TEMPLATES = [
+  'Đã định hướng học sinh bám sát Toa bù điểm Knapsack ROI và theo dõi thêm 7 ngày tới.',
   'Đã kèm 1-1 theo nhóm và giao phiếu bài tập trọng tâm bổ trợ kiến thức.',
   'Đã trao đổi trực tiếp với học sinh, rà soát lại sổ tay câu sai và thống nhất lịch tự học mỗi tối.',
   'Đã gửi thông tin tiến độ học tập sang Cổng Phụ huynh để phối hợp nhắc nhở chuyên cần.'
@@ -99,15 +91,15 @@ export default function EarlyWarningsMentorPanel({
   // Schedule Tripartite Counseling Modal State
   const [counselingTarget, setCounselingTarget] = useState(null);
   const [counselingDate, setCounselingDate] = useState(getDefaultFutureDateTimeLocal);
+  const [counselingFormat, setCounselingFormat] = useState('OFFLINE');
   const [counselingLocation, setCounselingLocation] = useState(
-    'Phòng tư vấn học đường (hoặc Trực tuyến Google Meet)'
+    'Phòng tư vấn học đường - Cơ sở chính'
   );
   const [proposedTargetScore, setProposedTargetScore] = useState(900);
   const [mentorNotes, setMentorNotes] = useState('');
   const [submittingCounseling, setSubmittingCounseling] = useState(false);
 
   // TCH-05: Escalation state to Branch Manager
-  const [escalations, setEscalations] = useState(getStoredEscalations);
   const [escalateTarget, setEscalateTarget] = useState(null);
   const [escalateNotes, setEscalateNotes] = useState('');
   const [submittingEscalate, setSubmittingEscalate] = useState(false);
@@ -126,30 +118,22 @@ export default function EarlyWarningsMentorPanel({
     return () => unsubscribe();
   }, []);
 
-  const handleConfirmEscalate = (e) => {
+  const handleConfirmEscalate = async (e) => {
     e.preventDefault();
-    if (!escalateTarget || !escalateNotes.trim()) return;
+    if (!escalateTarget || !escalateNotes.trim() || submittingEscalate) return;
     setSubmittingEscalate(true);
 
-    const alertId = String(escalateTarget.alertId);
-    const newRecord = {
-      alertId,
-      studentId: escalateTarget.studentId,
-      studentName: escalateTarget.studentName,
-      escalatedAt: new Date().toISOString(),
-      notes: escalateNotes.trim(),
-      mentorName: currentUser?.fullName || 'Giảng viên phụ trách'
-    };
-
-    const updated = { ...escalations, [alertId]: newRecord };
-    setEscalations(updated);
     try {
-      localStorage.setItem('veval_alert_escalations', JSON.stringify(updated));
+      await practiceService.escalateEarlyWarningAlert(escalateTarget.alertId, {
+        notes: escalateNotes.trim(),
+        targetRecipient: 'CAMPUS_MANAGER'
+      });
       toast.success('Đã chuyển cấp cảnh báo lên Quản lý cơ sở thành công! Quản lý cơ sở sẽ chủ trì buổi họp 3 bên.');
       setEscalateTarget(null);
       setEscalateNotes('');
-    } catch {
-      toast.error('Không thể lưu trạng thái chuyển cấp.');
+      await loadDashboard();
+    } catch (err) {
+      toast.error(err?.response?.data?.error?.message || err?.message || 'Không thể lưu trạng thái chuyển cấp.');
     } finally {
       setSubmittingEscalate(false);
     }
@@ -267,6 +251,7 @@ export default function EarlyWarningsMentorPanel({
       const res = await practiceService.scheduleAlertCounseling(counselingTarget.alertId, {
         mentorId: currentUser?.id,
         counselingDate: new Date(counselingDate).toISOString(),
+        counselingFormat,
         counselingLocation,
         proposedTargetScore: numericScore,
         mentorNotes
@@ -608,6 +593,25 @@ export default function EarlyWarningsMentorPanel({
                           </span>
                         </span>
                       )}
+                      {alert.weeklyStudyHours !== null && alert.weeklyStudyHours !== undefined && (
+                        <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">
+                          Học 7 ngày: <strong className="text-indigo-700">{alert.weeklyStudyHours}</strong>
+                          {alert.committedStudyHours ? `/${alert.committedStudyHours}h` : 'h'}
+                          {alert.studyCommitmentPct !== null && alert.studyCommitmentPct !== undefined && (
+                            <span className="ml-1 text-slate-500">({alert.studyCommitmentPct}%)</span>
+                          )}
+                        </span>
+                      )}
+                      {alert.attendanceRate !== null && alert.attendanceRate !== undefined && (
+                        <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">
+                          Chuyên cần: <strong className={alert.attendanceRate < 50 ? 'text-rose-600' : 'text-emerald-700'}>{alert.attendanceRate}%</strong>
+                        </span>
+                      )}
+                      {Number(alert.flaggedSubmissionsCount || 0) > 0 && (
+                        <span className="px-2.5 py-0.5 rounded-lg bg-rose-100 border border-rose-300 text-xs font-black text-rose-800">
+                          Cờ thi thử: {alert.flaggedSubmissionsCount} bài vi phạm
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
@@ -653,12 +657,12 @@ export default function EarlyWarningsMentorPanel({
                                 className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
                               >
                                 <CalendarClock className="w-3.5 h-3.5" />
-                                <span>Lập Lịch Họp 3 Bên</span>
+                                <span>{alert.counselingDate ? 'Cập Nhật Lịch Họp 3 Bên' : 'Lập Lịch Họp 3 Bên'}</span>
                               </button>
-                            ) : escalations[alert.alertId] ? (
+                            ) : alert.escalatedAt ? (
                               <span className="px-3 py-1.5 rounded-xl bg-purple-100 text-purple-800 text-xs font-extrabold flex items-center gap-1.5 border border-purple-200">
                                 <CheckCircle2 className="w-3.5 h-3.5 text-purple-700" />
-                                <span>Đã chuyển Quản lý cơ sở (Chờ họp 3 bên)</span>
+                                <span>Cấp 3 – Đã chuyển Quản lý cơ sở</span>
                               </span>
                             ) : (
                               <button
@@ -711,19 +715,58 @@ export default function EarlyWarningsMentorPanel({
                     </span>
                   </div>
 
-                  {/* Hiển thị ghi chú bàn giao nếu đã chuyển Quản lý cơ sở */}
-                  {escalations[alert.alertId] && (
+                  {/* Hiển thị ghi chú bàn giao từ Giảng viên lên Quản lý cơ sở */}
+                  {alert.escalatedAt && (
                     <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 text-xs text-purple-900 space-y-1">
                       <div className="flex items-center justify-between font-extrabold">
                         <span className="flex items-center gap-1.5">
                           <Building2 className="w-3.5 h-3.5 text-purple-700" />
-                          <span>Hồ sơ đã bàn giao lên Quản lý cơ sở để tổ chức Họp 3 bên:</span>
+                          <span>Giảng viên đã chuyển Quản lý cơ sở tổ chức Họp 3 bên:</span>
                         </span>
                         <span className="text-[10px] text-purple-600 font-normal">
-                          {new Date(escalations[alert.alertId].escalatedAt).toLocaleString('vi-VN')}
+                          {new Date(alert.escalatedAt).toLocaleString('vi-VN')}
                         </span>
                       </div>
-                      <p className="italic">"{escalations[alert.alertId].notes}"</p>
+                      {alert.escalationNotes && <p className="italic">&quot;{alert.escalationNotes}&quot;</p>}
+                    </div>
+                  )}
+
+                  {/* Hiển thị lịch Họp 3 bên & trạng thái Phụ huynh xác nhận */}
+                  {alert.counselingDate && (
+                    <div className="p-3 rounded-xl bg-indigo-50/80 border border-indigo-200 text-xs text-indigo-950 space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-extrabold flex items-center gap-1.5 text-indigo-800">
+                          <CalendarClock className="w-3.5 h-3.5" />
+                          <span>
+                            Lịch Họp 3 Bên ({alert.counselingFormat === 'ONLINE' ? 'Trực tuyến' : 'Trực tiếp'}):{' '}
+                            {new Date(alert.counselingDate).toLocaleString('vi-VN')}
+                          </span>
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                            alert.counselingStatus === 'PARENT_CONFIRMED'
+                              ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                              : alert.counselingStatus === 'COMPLETED'
+                                ? 'bg-slate-100 text-slate-700 border-slate-200'
+                                : 'bg-amber-100 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          {alert.counselingStatus === 'PARENT_CONFIRMED'
+                            ? 'Phụ huynh đã xác nhận'
+                            : alert.counselingStatus === 'COMPLETED'
+                              ? 'Đã hoàn tất họp'
+                              : 'Chờ phụ huynh xác nhận'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-indigo-800">
+                        Địa điểm: <strong>{alert.counselingLocation || 'Cơ sở chính'}</strong>
+                        {alert.proposedTargetScore ? ` · Mục tiêu đề xuất: ${alert.proposedTargetScore}đ` : ''}
+                      </div>
+                      {alert.parentNotes && (
+                        <div className="text-[11px] text-emerald-800 bg-white/80 rounded-lg px-2.5 py-1.5 border border-emerald-200">
+                          <strong>Phản hồi Phụ huynh:</strong> {alert.parentNotes}
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -881,6 +924,38 @@ export default function EarlyWarningsMentorPanel({
                       className="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-black text-purple-800 focus:outline-none focus:ring-2 focus:ring-purple-500/25"
                     />
                   </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                  Hình thức họp <span className="text-rose-500">*</span>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { value: 'OFFLINE', label: 'Trực tiếp tại cơ sở' },
+                    { value: 'ONLINE', label: 'Trực tuyến (Google Meet / Zoom)' }
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        setCounselingFormat(opt.value);
+                        if (opt.value === 'ONLINE' && counselingLocation.includes('Phòng tư vấn')) {
+                          setCounselingLocation('Google Meet trực tuyến (link gửi qua cổng phụ huynh)');
+                        } else if (opt.value === 'OFFLINE' && counselingLocation.includes('Google Meet')) {
+                          setCounselingLocation('Phòng tư vấn học đường - Cơ sở chính');
+                        }
+                      }}
+                      className={`px-3 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                        counselingFormat === opt.value
+                          ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
+                          : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 

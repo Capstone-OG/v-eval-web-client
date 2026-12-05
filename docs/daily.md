@@ -73,6 +73,116 @@
   - Thay nút `<Button variant="contained" color="success">` bị vuông và chữ tối màu ở cuối pha **Learn** (`Chuyển nhanh sang Luyện tập`) bằng nút Tailwind `rounded-2xl` gradient `from-emerald-600 to-teal-600` chữ trắng kèm icon `ArrowRight`, đồng bộ với các nút hành động phía trên.
   - Đồng bộ nút `Chuyển nhanh sang Lý thuyết` ở cuối pha **Preview** sang `rounded-2xl` gradient `from-indigo-600 to-blue-600` chữ trắng kèm `ArrowRight`.
 - **Kiểm Thử**: `npx oxlint` trên `PlarNodeStudioPanel.jsx` đạt **0 errors**; `node --test tests/*.test.js` đạt **157/157 Passed** (`0` lỗi); `npm run build` hoàn tất trong **2.72s** (`0` lỗi).
+## [05/12/2026] - Hoàn Thiện Workflow 3 Cấp Báo Cáo Câu Trả Lời Gia Sư AI (`Student -> Teacher -> Manager`)
+
+- **Gỡ UUID Giả & Khóa Báo Cáo Tin Nhắn Hệ Thống ([`practiceService.js`](../src/services/practiceService.js), [`AISocraticTutorModal.jsx`](../src/components/modals/AISocraticTutorModal.jsx))**:
+  - Gỡ fallback UUID cứng `'98e1f0fd-aed6-45f6-beac-be24686b573c'` trong `reportAiTutorInteraction` và gỡ catch-block giả thành công trên `overrideTutorExemplar`, `addTutorNovelTrap`, `resolveTutorReport`; bổ sung `teacherHandleAiTutorReport` & `managerReviewAiTutorReport`.
+  - Chặn báo cáo tin nhắn chào/fallback thiếu `interactionId` từ DB, bổ sung `reportError` và đánh dấu `isReported: true` sau khi lưu DB thành công.
+- **Mở Quyền Kiểm Duyệt Cho Manager & Đồng Bộ Workbench 3 Cấp ([`Sidebar.jsx`](../src/components/layout/Sidebar.jsx), [`aiTutorScoping.js`](../src/utils/aiTutorScoping.js), [`AiTutorModerationView.jsx`](../src/components/dashboard/AiTutorModerationView.jsx), [`aiTutorScoping.test.js`](../tests/aiTutorScoping.test.js))**:
+  - Bổ sung mục `Kiểm duyệt Gia sư AI` vào Sidebar của `MANAGER` và mở rộng `filterTutorInteractionsByRole` hỗ trợ `managerCampusId`.
+  - Gỡ `localStorage` `TUTOR_PROPOSALS_STORAGE_KEY` ở `AiTutorModerationView.jsx`, dùng trực tiếp `workflow_status` từ PostgreSQL (`PENDING_TEACHER_REVIEW`, `PENDING_MANAGER_REVIEW`, `APPROVED_BY_MANAGER`, `REJECTED_RETURN_TO_TEACHER`), trang bị 3 tab xử lý cho Giáo viên gửi Manager và nút Duyệt/Trả lại (`APPROVED`/`REJECTED`) cho Manager/Director.
+- **Kiểm Thử**: `node --test tests/*.test.js` đạt **176/176 pass** (`0` fail, `0` skipped); `npx oxlint` đạt **0 errors**; `npx vite build` hoàn tất trong **2.01s**.
+
+---
+
+## [05/12/2026] - Sửa Lỗi Chấm Lệch Biến Thể Ôn Tập SM-2, Thiết Kế Lại Khối Ôn Tập Theo Dạng & Popup Ôn Tập Chi Tiết Có Báo Lỗi
+
+- **Sửa Lỗi Chấm Lệch Câu Biến Thể ([`MistakeNotebookSM2View.jsx`](../src/components/dashboard/MistakeNotebookSM2View.jsx))**:
+  - Truyền `reviewQuestionId: activeReviewQ.reviewQuestionId || activeReviewQ.originalQuestionId` khi gọi `practiceService.submitDailyMistakeReview`, đảm bảo câu biến thể hiển thị và câu dùng để chấm đáp án + lời giải luôn khớp 100%; sửa điều kiện chuyển câu sang `activeReviewList.length`.
+- **Thiết Kế Lại Khối `Ôn tập riêng theo từng dạng bài` & Popup Ôn Tập Chi Tiết ([`MistakeNotebookSM2View.jsx`](../src/components/dashboard/MistakeNotebookSM2View.jsx))**:
+  - Giảm bo góc (`rounded-lg` / `rounded-md` / `rounded-xl`), thay MUI Paper bo lớn bằng thẻ Tailwind sắc nét kèm thanh màu môn học; bổ sung thanh tiến độ, badge loại câu/streak SM-2 (`X/3`), hiển thị ngữ liệu qua `ExamRichContent`, nút **`Báo lỗi`** (`FlagQuestionModal` chế độ `reportOnly`), lịch nhắc ôn tiếp theo và nút **`Hỏi Gia sư AI`**.
+- **Kiểm Thử**: `npm run build` hoàn tất trong **5.03s** (`0` lỗi).
+
+---
+
+## [05/12/2026] - Hiển Thị Phương Án Đã Chọn / Bỏ Trống & Fallback Lời Giải Trong Sổ Tay Lỗi Sai (SM-2)
+
+- **Sổ Tay Lỗi Sai SM-2 ([`MistakeNotebookSM2View.jsx`](../src/components/dashboard/MistakeNotebookSM2View.jsx))**:
+  - Bổ sung nhãn trạng thái rõ ràng cạnh mục `Các phương án trả lời`: `Bạn đã chọn: X` (highlight đỏ đáp án học sinh chọn sai kèm nhãn `Bạn đã chọn`) hoặc `Bạn chưa chọn đáp án (bỏ trống)` (nhãn vàng) khi học sinh chưa khoanh đáp án.
+  - Bổ sung thông báo fallback + nút `Hỏi Gia sư AI giải thích →` kết nối `onOpenAiTutorWithContext` khi câu hỏi chưa có `explanation`.
+- **Kiểm Thử**: `npm run build` hoàn tất trong **3.19s** (`0` lỗi).
+
+---
+
+## [05/12/2026] - Thiết Kế Lại Trang Luyện Tập Quiz Full-Width, Phòng Làm Đề Có Sẵn, Bộ Lọc Kho Đề & Sửa Lỗi Ảnh Studio
+
+- **Trang Luyện Tập Quiz & Kho Đề Có Sẵn ([`AdaptiveQuizModal.jsx`](../src/components/modals/AdaptiveQuizModal.jsx))**:
+  - Thiết kế lại toàn bộ trang `Luyện tập Quiz` full-width (`w-full`, đồng bộ 1 màu nhấn `blue-600`) với 2 chế độ: `Tạo đề ngẫu nhiên` và `Kho đề có sẵn` (cột lọc trái theo phân loại đề, môn học, số lượng câu + lưới 3 cột trên màn hình rộng).
+  - Làm `Đề luyện có sẵn` bằng giao diện `ExamRoomBody` không full màn hình và không chống gian lận; hỗ trợ parse chuẩn `snake_case` từ `GET /api/content/exams/{id}`, chấm điểm tức thì và xem lại bằng `AttemptAnswerReviewList`.
+- **Bộ Lọc Kho Đề Thi ([`ExamDatabaseModal.jsx`](../src/components/curriculum/ExamDatabaseModal.jsx))**:
+  - Thêm lọc theo tag (`Full Mock ĐGNL`, `Tổng hợp ĐGNL`, `Đầu vào (Diagnostic)`, `Luyện theo môn`, `Luyện chuyên đề`, `Quiz`), lọc theo **Số lượng câu** (`≤ 30`, `31–60`, `61–119`, `≥ 120`) và badge loại đề trên từng thẻ đề.
+- **Sửa Lỗi Ảnh Trong Studio Biên Soạn Đề ([`ExamStudioView.jsx`](../src/components/curriculum/ExamStudioView.jsx), [`MathText.jsx`](../src/components/common/MathText.jsx), [`WordStyleFormulaCanvas.jsx`](../src/components/curriculum/WordStyleFormulaCanvas.jsx), [`useExamWorkspaceController.js`](../src/components/curriculum/useExamWorkspaceController.js))**:
+  - Ghép ảnh cắt `imageUrl`/`images[]` khi mở câu hỏi trong `CurriculumStudioEditor`; bảo vệ thẻ ảnh Markdown không bị `MathText` chèn `$` vào chuỗi base64; thêm `e.stopPropagation()` và guard `e.defaultPrevented` chống `Ctrl+V` dán trùng 2 ảnh.
+- **Kiểm Thử**: `npm run build` hoàn tất trong **1.68s** (`0` lỗi).
+
+---
+
+## [05/12/2026] - Hoàn Thiện Phòng Thi Thử V-ACT (Biểu Đồ, Bảng, Báo Lỗi Không Gián Đoạn) & Theo Dõi Câu Làm Nhanh `< 5s` Đa Vai Trò (FE-Only)
+
+- **Phòng Thi Thử V-ACT 120 Câu ([`ExamRoom.jsx`](../src/components/diagnostic/ExamRoom.jsx), [`ExamRichContent.jsx`](../src/components/curriculum/ExamRichContent.jsx), [`examParserUtils.js`](../src/utils/examParserUtils.js), [`mathGraphUtils.js`](../src/utils/mathGraphUtils.js), [`InteractiveMathRenderer.jsx`](../src/components/common/InteractiveMathRenderer.jsx), [`FlagQuestionModal.jsx`](../src/components/common/FlagQuestionModal.jsx), [`MockAssessmentPage.jsx`](../src/components/diagnostic/MockAssessmentPage.jsx))**:
+  - Chuyển sang dùng `ExamRichContent` cho `passage_content`, nội dung câu hỏi và đáp án; hiển thị `passage_image_url` trực tiếp trong phòng thi.
+  - Bọc `React.memo(ExamRichContent)`, tắt `isAnimationActive={false}` chống nhấp nháy nhãn `%` mỗi giây, đặt `interval={0}` trên `<XAxis>`, và tách chú thích biểu đồ tròn xuống lưới HTML gọn gàng không đè chữ.
+  - Xử lý lỗi KaTeX lẻ cặp `\left[`/`\right]`, tách câu dẫn dính trước bảng Markdown, lọc bỏ chân trang PDF `HẾT ----...` dính ở đáp án cuối và chặn render đồ thị bậc 3 mặc định trên ngữ liệu Hóa/Lý/Sinh.
+  - Bổ sung nút `Báo lỗi` chế độ `reportOnly` (ghi nhận về `POST /api/content/questions/{id}/flag`, không đổi câu và không gián đoạn bài thi); bật lại `ENABLE_MOCK_EXAM_PROCTORING = true`.
+- **Nhận Diện & Hiển Thị Tối Giản Câu Làm Nhanh `< 5s` Cho Học Sinh, Phụ Huynh, Giảng Viên, Manager & Director ([`mockExam.js`](../src/utils/mockExam.js), [`backgroundMockSubmit.js`](../src/utils/backgroundMockSubmit.js), [`AttemptAnswerReviewList.jsx`](../src/components/common/AttemptAnswerReviewList.jsx), [`SubmissionHistoryView.jsx`](../src/components/diagnostic/SubmissionHistoryView.jsx), [`TeacherSubmissionHistoryView.jsx`](../src/components/dashboard/TeacherSubmissionHistoryView.jsx), [`TeacherProctoringReviewModal.jsx`](../src/components/modals/TeacherProctoringReviewModal.jsx), [`Sidebar.jsx`](../src/components/layout/Sidebar.jsx), [`App.jsx`](../src/App.jsx))**:
+  - Giữ nguyên `timeSpentSeconds` từ API `GetMockExamDetail` & fallback nộp bài nền; thêm `extractAnswerTimeSeconds`, `isRapidClickAnswer`, `summarizeRapidClicks`.
+  - Hiển thị tối giản bằng icon đồng hồ màu vàng (khi `< 5s`) kèm tooltip mô tả khi di chuột, bộ lọc `Nhanh < 5s` và dòng tóm tắt tỷ lệ; hỗ trợ Phụ huynh xem chi tiết `MOCK_EXAM` và mở mục `Lịch sử làm bài HS` cho Manager (theo cơ sở) & Director (toàn hệ thống).
+- **Kiểm Thử**: Cập nhật [`mockExam.test.js`](../tests/mockExam.test.js) đạt **16/16 Passed**; `npm run build` hoàn tất trong **1.81s** (`0` lỗi).
+
+---
+
+## [05/12/2026] - Đồng Bộ API Thật & UI Core Flow 6 (Dự Báo `95% SEM`, Toa `0/1 Knapsack`, Bàn Giao & Họp 3 Bên)
+
+- **Mở Khóa Toa Bù Điểm `0/1 Knapsack` & Nâng Cấp Khối Dự Báo `95% SEM` ([`prescriptionEligibility.js`](../src/utils/prescriptionEligibility.js), [`ScorePredictionPanel.jsx`](../src/components/dashboard/ScorePredictionPanel.jsx), [`practiceService.js`](../src/services/practiceService.js))**:
+  - Cập nhật `canShowPrescription` chỉ yêu cầu dữ liệu dự báo thật (`_source === 'backend'`, `_hasValidScores === true`) và `predictedScore < targetScore` (bỏ điều kiện cứng `completedMilestones === totalMilestones` vốn khóa học sinh đang học giữa lộ trình).
+  - Thêm bộ chọn **`Quỹ giờ ôn`** (`3.0h .. 10.0h`) gọi `recalculatePrediction` kèm `time_budget_hours`, hiển thị rõ nhãn `Khoảng tin cậy 95% SEM` và `Toa Bù Điểm Tối Ưu Knapsack ROI`, gỡ `GENERIC_TOPIC_FALLBACKS`, gỡ giá trị mặc định cứng `845`/`920` trong `normalizeForecastResponse` và sửa `ReferenceError: prescriptionItem is not defined` trong [`PrescriptionPracticeModal.jsx`](../src/components/modals/PrescriptionPracticeModal.jsx) (`npm run build` **1.76s**, `oxlint` **0 warnings, 0 errors**).
+- **Đồng Bộ Chỉ Số Định Lượng 3 Cấp, Bàn Giao Cấp 3 & Lịch Họp 3 Bên Qua PostgreSQL ([`EarlyWarningsMentorPanel.jsx`](../src/components/dashboard/EarlyWarningsMentorPanel.jsx), [`ParentEarlyWarningsAndTeacherView.jsx`](../src/components/dashboard/ParentEarlyWarningsAndTeacherView.jsx), [`practiceService.js`](../src/services/practiceService.js))**:
+  - Loại bỏ `localStorage` (`veval_alert_escalations`), nối nút chuyển cấp của Giảng viên với `POST /api/practice/early-warnings/{id}/escalate` và hiển thị trạng thái `Cấp 3 – Đã chuyển Quản lý cơ sở`.
+  - Bổ sung chọn hình thức họp (`OFFLINE` / `ONLINE`) và badge `Chờ phụ huynh xác nhận` / `Phụ huynh đã xác nhận`, kèm các badge chỉ số định lượng thật từ DB (`Học 7 ngày` / cam kết + `%`, `Chuyên cần (%)`, `Cờ thi thử`) và mẫu ghi chú Toa Knapsack trên `EarlyWarningsMentorPanel.jsx`; đồng thời sửa `ParentEarlyWarningsAndTeacherView` (gọi thật `confirmAlertCounseling` thay cho hàm lỗi + toast giả), hiển thị ghi chú bàn giao của Giảng viên và lịch/địa điểm/hình thức họp từ Quản lý cơ sở.
+- **Sửa Lệch Schema & Gỡ Dữ Liệu Giả Trên Cổng Phụ Huynh ([`ParentDashboardView.jsx`](../src/components/dashboard/ParentDashboardView.jsx), [`ParentChildResultsView.jsx`](../src/components/dashboard/ParentChildResultsView.jsx))**:
+  - Sửa `ParentDashboardView` đọc đúng `forecast.predictedScore`, `forecast.scoreRange.{min,max}`, `balanceSheet.targetScore`, nạp `getMyRoadmap(currentChildId)` để hiển thị `completedMilestones/totalMilestones` thật (xóa hoàn toàn công thức `879`, `± 36`, `900đ`, `64.5%`, `6/24`, `78`) và hiển thị thẻ lịch Họp 3 Bên ngay trên Tổng quan.
+  - Sửa `ParentChildResultsView` đọc `studentDash.radarCompetency` và `childRoadmap.stages` thật thay cho mảng cứng `defaultDomains` (`75/82/68/72`) & 3 chặng giả (`8+10+6`).
+- **Sửa Crash Callback `PayOsCheckoutModal` & Tự Mở Khóa Ngay Khi Refresh Giao Dịch `PENDING` ([`PayOsCheckoutModal.jsx`](../src/components/modals/PayOsCheckoutModal.jsx), [`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx))**:
+  - Loại bỏ lời gọi `setIsPolling(false)` không tồn tại (thay bằng `setIsChecking(false)`) gây `ReferenceError` khi polling PayOS thành công hoặc thất bại.
+  - Đồng bộ lại `latestStatus` và gọi `setIsPaid(true)` / `setTuitionPaid(studentId, true)` ngay trong `TuitionPaymentView.loadTuitionAndHistory` khi `refreshPendingPayments` xác nhận đơn vừa chuyển `SUCCESS`/`PAID`.
+- **Kiểm Thử**: Cập nhật [`prescriptionEligibility.test.js`](../tests/prescriptionEligibility.test.js) & bổ sung ca test trong [`practiceService.flow6.test.js`](../tests/practiceService.flow6.test.js); `node --test tests/*.test.js` đạt **175/175 Passed** (`0` lỗi); `npx oxlint` **0 errors**; `npx vite build` hoàn tất trong **1.85s**.
+
+## [05/12/2026] - Đồng Bộ Dữ Liệu Thật Màn Kết Quả Chẩn Đoán (Bỏ `5%/98%`, `5 Lĩnh Vực`, `900+` & `**FOUNDATION**`)
+
+- **Hiển Thị Tỷ Lệ Đúng Thực Tế Trên Thẻ Kỹ Năng ([`diagnosticDisplay.js`](../src/utils/diagnosticDisplay.js), [`DiagnosticAssessmentPage.jsx`](../src/components/diagnostic/DiagnosticAssessmentPage.jsx), [`DiagnosticSkillOverviewCard.jsx`](../src/components/diagnostic/DiagnosticSkillOverviewCard.jsx))**:
+  - Nâng cấp `normalizeSkillPriors` + `resolveSkillDisplayMetrics`: ưu tiên sử dụng `accuracyPercentage` và `correctCount/totalQuestions` thật từ bài làm (`0%` khi sai/bỏ qua, `100%` khi đúng), khắc phục việc hiển thị sàn `5%`/`98%` từ `P(L0)` BKT/IRT và sửa `LinearProgress` không còn gán tối thiểu `5%`.
+- **Gỡ Hardcode Biểu Đồ Radar & Format Nhận Xét AI ([`diagnosticDisplay.js`](../src/utils/diagnosticDisplay.js), [`DiagnosticAssessmentPage.jsx`](../src/components/diagnostic/DiagnosticAssessmentPage.jsx))**:
+  - Tiêu đề biểu đồ Radar đọc động số miền từ `radar_chart.length`; chú giải mục tiêu lấy trực tiếp từ `benchmark_pct`; nhận xét AI render `**...**` qua `formatAiCommentarySegments` thành `<strong>` thuần và Việt hóa các mã lớp `FOUNDATION`/`ACCELERATION`/`BREAKTHROUGH`.
+- **Đồng Bộ Đơn Giá Chữa Đề `10.000 ₫/buổi`, Dòng Chốt `Buổi trực tiếp thực học` & Video Record `20%` ([`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx), [`PayOsCheckoutModal.jsx`](../src/components/modals/PayOsCheckoutModal.jsx), [`tuitionFlow2.js`](../src/utils/tuitionFlow2.js), [`AcademicManagerDashboardView.jsx`](../src/components/dashboard/AcademicManagerDashboardView.jsx))**:
+  - Bổ sung helper `computeCoursePriceBreakdown` & `formatPayableSessionsSummary` trong `tuitionFlow2.js` để hiển thị rõ từng bước cộng trừ trên thẻ học phí & modal PayOS: `Buổi chữa đề còn lại` kèm thành tiền (`280.000 ₫`), `Miễn chữa đề (≥ 85%)` (`-30.000 ₫`), dòng chốt `Buổi trực tiếp thực học` (`25 buổi (250.000 ₫)`), `Video record đã qua (20%)` (`+11 video (+22.000 ₫)`), và nhãn `/ 25 buổi trực tiếp + 11 video` cạnh tổng tiền `272.000 ₫`; cập nhật mặc định `10.000 ₫/buổi` (`400.000 ₫` / `40` buổi), tỷ lệ record `0.2` và `step="1000"`.
+- **Nối Đầu-Cuối Giao & Làm Phiếu Bài Tập Nhóm Vi Mô K-Means ([`AssignedWorksheetModal.jsx`](../src/components/modals/AssignedWorksheetModal.jsx), [`StudentWorksheetsSection.jsx`](../src/components/dashboard/StudentWorksheetsSection.jsx), [`assignedWorksheet.js`](../src/utils/assignedWorksheet.js), [`ClassMicroGroupsModal.jsx`](../src/components/modals/ClassMicroGroupsModal.jsx), [`ScheduleSessionDialog.jsx`](../src/components/dashboard/ScheduleSessionDialog.jsx), [`StudentScheduleView.jsx`](../src/components/dashboard/StudentScheduleView.jsx), [`practiceService.js`](../src/services/practiceService.js), [`App.jsx`](../src/App.jsx))**:
+  - Giảng viên chọn mức độ phiếu (`Cơ bản` / `Trung bình` / `Vận dụng`) khi phát phiếu trên `ClassMicroGroupsModal` để sinh đề 5 câu thật qua `Content_Service`; Học sinh nhận trực tiếp trên Tổng quan lẫn Thời khóa biểu + chi tiết buổi học và làm bài tương tác ngay trên `AssignedWorksheetModal` giao diện trắng tinh gọn (thanh chuyển câu `1..5`, rút gọn nhãn nhóm & tiêu đề qua `formatCompactGroupLabel`/`formatCompactWorksheetTitle`, hỗ trợ cả `snake_case` `single_questions`/`question_id`/`correct_option` của `Content_Service`, ngữ liệu đọc hiểu, công thức `MathText`, chấm điểm & lời giải từng câu, lưu lịch sử `TOPIC_QUIZ`).
+- **Kiểm Thử**: Bổ sung [`diagnosticDisplay.test.js`](../tests/diagnosticDisplay.test.js), [`assignedWorksheet.test.js`](../tests/assignedWorksheet.test.js) & cập nhật [`tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js); toàn bộ `node --test tests/*.test.js` đạt **172/172 Passed** (`0` lỗi); `npx oxlint` đạt **0 errors** (`1 warning`); `npm run build` hoàn tất trong **1.76s**.
+
+---
+
+## [04/12/2026] - Triển Khai Giao Diện Luồng 2: Mục Tiêu Điểm V-ACT, Báo Giá Học Phí Theo Năng Lực, Cổng 30% & Duyệt Nâng Nhóm K-Means (`> 80%`)
+
+- **Đặt Mục Tiêu & Báo Giá Học Phí Cá Nhân Hóa PayOS ([`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx), [`PayOsCheckoutModal.jsx`](../src/components/modals/PayOsCheckoutModal.jsx), [`paymentService.js`](../src/services/paymentService.js), [`tuitionFlow2.js`](../src/utils/tuitionFlow2.js))**:
+  - Bổ sung thanh thiết lập **Mục tiêu điểm ĐGNL V-ACT (`400..1200`)** ngay trước bước đăng ký khóa học và truyền `targetScore` xuống API `create-link` PayOS.
+  - Kết nối `GET /api/practice/payments/quote` & `GET /api/practice/payments/quotes`: hiển thị tiến độ lớp (`%` vs trần ghép ngang `30%`), tự động đóng nút thanh toán & gợi ý chuyển khóa mới nếu `> 30%`, hiển thị bảng khấu trừ buổi vững `>= 85%` / cộng buổi bù lỗ hổng `< 70%`, danh sách chuyên đề được lược bỏ khỏi lộ trình và lớp K-Means dự kiến.
+- **Cấu Hình Khóa Học Theo Buổi & Duyệt Đề Xuất Nâng Lên Nhóm Nâng Cao ([`PromotionRecommendationsPanel.jsx`](../src/components/classes/PromotionRecommendationsPanel.jsx), [`AcademicManagerDashboardView.jsx`](../src/components/dashboard/AcademicManagerDashboardView.jsx), [`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx), [`practiceService.js`](../src/services/practiceService.js))**:
+  - Mở rộng form Tạo/Sửa khóa học của Quản lý cơ sở bổ sung `Số buổi chuẩn`, `Đơn giá / buổi` (tự nhân ra tổng học phí), `Ngưỡng đóng cổng (%)`, và `% Tiến độ khóa (tùy chọn)`.
+  - Tích hợp `PromotionRecommendationsPanel` vào cả `AcademicManagerDashboardView` lẫn tab **Đề Xuất Nâng Nhóm (`> 80%`)** trên `TeacherDashboardView` kết nối `GET promotion-recommendations` và `POST promotion-recommendations/{id}/review`.
+- **Chuẩn Hóa Ngôn Ngữ Thân Thiện Người Dùng & Sửa Nhãn Miễn `0` Buổi ([`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx), [`PromotionRecommendationsPanel.jsx`](../src/components/classes/PromotionRecommendationsPanel.jsx), [`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx))**:
+  - Viết lại toàn bộ nhãn kỹ thuật hướng về học sinh/phụ huynh (`Lớp phù hợp với bạn`, `Tình trạng khóa học`, `Chi tiết học phí của bạn`, `Giảm buổi bạn đã nắm vững`, `Buổi học bù phần còn yếu`, `Xác Nhận Mục Tiêu ... Điểm & Thanh Toán`, `Học Viên Đủ Điều Kiện Lên Lớp Nâng Cao`, tab `Gợi Ý Lên Lớp Nâng Cao`).
+  - Sửa điều kiện hiển thị pill xanh ở đầu thẻ học phí để chỉ hiện khi `exemptSessions > 0` (`Giảm X buổi bạn đã nắm vững`), tránh hiển thị `Miễn 0 buổi vững >= 85%` khi số buổi giảm bằng `0`.
+- **Màn Hình Chốt Chặn 30 Câu & Thiết Kế Lại Banner Sảnh Đánh Giá Đầu Vào Tone Trắng ([`DiagnosticRequiredGateScreen.jsx`](../src/components/activation/DiagnosticRequiredGateScreen.jsx), [`DiagnosticAssessmentPage.jsx`](../src/components/diagnostic/DiagnosticAssessmentPage.jsx), [`studentActivation.js`](../src/utils/studentActivation.js), [`App.jsx`](../src/App.jsx))**:
+  - Cân chỉnh màn hình chốt chặn **tone trắng sạch sẽ** (`max-w-[960px]`, bố cục 2 cột trên nền `bg-slate-50/70`): cột trái giữ đúng thông tin cốt lõi (`30 câu trắc nghiệm`, `45 phút làm bài`, 3 ý chính và nút **Bắt đầu làm bài kiểm tra**), cột phải ghép tranh minh họa nền trắng (`login_exam_illustration.png`) cân đối trên màn hình rộng.
+  - Chuyển đổi khung tiêu đề **Đánh giá năng lực đầu vào** và phần hiển thị trạng thái tải/lỗi/chưa làm bài trong `DiagnosticAssessmentPage.jsx` sang thẻ trắng sạch gọn (`bg-white border-slate-200`), bỏ nền tối xanh đậm cũ và nút emoji.
+  - Bổ sung `getDiagnosticGateState` (`'checking' | 'blocked' | 'allow'`) giúp hiển thị màn chờ kiểm tra trạng thái gọn nhẹ trước khi chốt chặn, không làm nháy dashboard khi vừa đăng nhập.
+- **Hiển Thị Khóa Đã Quá Hạn (`> 30%`), Học Bù `50%` & Gọn Giao Diện Học Phí ([`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx), [`tuitionFlow2.js`](../src/utils/tuitionFlow2.js))**:
+  - Giữ nguyên toàn bộ banner, thẻ trạng thái kích hoạt và lưới `Quyền lợi trong đợt học`; xóa bỏ 2 thanh thừa (`Điểm mục tiêu bạn muốn đạt trong kỳ thi ĐGNL` và `Lịch các đợt học đang mở`), hiển thị dòng `Học bù phần yếu (50%)` theo `makeupUnitPrice` (giúp Đợt 1 đang học tách biệt giá rõ rệt với Đợt 2 mới khai giảng), hiển thị pill `Tiết kiệm {discountAmount}` khớp phép trừ từ giá gốc khi có buổi bù, đổi nút CTA thành `Đăng ký & Thanh toán` và tối giản 3 thẻ Đợt 1 / Đợt 2 / Khóa quá hạn `80%`.
+- **Siết Chặt Khóa Hồ Sơ & Phân Quyền Học Sinh Chưa Thanh Toán ([`App.jsx`](../src/App.jsx), [`studentActivation.js`](../src/utils/studentActivation.js), [`useStudentActivation.js`](../src/hooks/useStudentActivation.js), [`Sidebar.jsx`](../src/components/layout/Sidebar.jsx), [`DiagnosticOnboardingCard.jsx`](../src/components/dashboard/DiagnosticOnboardingCard.jsx))**:
+  - Bổ sung `getStudentTabGate`, `isStudentTabLocked` và `canStudentOpenPaidModal` chặn toàn bộ tab trả phí (`Lộ trình cá nhân hóa`, `Luyện tập P-L-A-R`, `Kiến thức nền`, `Sổ tay lỗi sai SM-2`, `Thời khóa biểu`, `Thi thử V-ACT`, `Luyện tập Quiz`, `Báo cáo học tập`, `Kết quả thi thật ĐGNL`) và **Gia sư AI** khi học sinh chưa thanh toán (`activation.step !== 'ready'`), kèm biểu tượng ổ khóa trên `Sidebar`.
+  - Khi còn thiếu hồ sơ (`activation.step === 'profile'`), tự động bật `StudentActivationGuide` 1 lần khi vào Dashboard và chặn cả tab `Học phí theo đợt` (`tuition`) bằng `ActivationChecklist` bắt cập nhật thông tin trước khi đóng tiền.
+  - Sửa `useStudentActivation.js` & `DiagnosticOnboardingCard.jsx` để chỉ tính mở khóa khi Backend Payment Service xác nhận `isPaid === true`.
+- **Kiểm Thử**: Cập nhật [`tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js) & [`studentActivation.test.js`](../tests/studentActivation.test.js); toàn bộ `node --test tests/*.test.js` đạt **165/165 Passed** (`0` lỗi); `npx oxlint` đạt **0 errors** (`17` warnings); `npm run build` hoàn tất trong **2.98s**.
 
 ---
 
@@ -3084,3 +3194,54 @@ Validation: production build passed. Web_Client suite: 166 tests passed. Runtime
 Retrieve and regenerate parent linking PIN through Identity API; remove local code generation and correct Vietnamese feedback.
 
 Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.
+
+
+## [06/12/2026] Merge source update records
+
+# [06/12/2026]
+
+- **Bo tròn dropdown & hoàn thiện giao diện modal Cấp Tài Khoản Mới ([AccountProvisioningView.jsx](./src/components/admin/AccountProvisioningView.jsx))**:
+  - Thay thế hai dropdown `<select>` gốc (**Cơ sở công tác / phụ trách** và **Bộ môn / Chuyên môn**) bằng component `ModalRoundedSelect`: nút kích hoạt và menu nổi bo tròn `rounded-2xl`, từng mục bo `rounded-xl` có dấu tick `Check`, menu chuyên môn mở hướng lên trên tránh cắt mép footer, hỗ trợ đóng bằng click ngoài và `Escape` theo tầng, giữ trọn vẹn `validateProvisioningFields` / `fieldErrors` / `focusFieldError`.
+  - Đồng bộ toàn bộ input và nút form sang `rounded-2xl` với focus ring dịu mắt; làm mới header modal với nền gradient nhẹ và icon halo `ring-4`; bỏ viền focus đen thô trên thẻ chọn vai trò và thay bằng chip icon + trạng thái active gradient xanh dương; tinh chỉnh nút `Sinh mật khẩu mạnh` dạng pill và khung thông báo `Kích hoạt trực tiếp`.
+- **Kiểm thử**: `npx oxlint src/components/admin/AccountProvisioningView.jsx` **0 errors** (3 cảnh báo sẵn có); `node --test tests/*.test.js` **166/166 pass**; `npm run build` thành công (**2.44s**, 0 lỗi).
+
+- Bỏ maxLength 12 ở ô mã liên kết phụ huynh, sửa hướng dẫn nhập đầy đủ; production build đạt. Git: dòng giới hạn được thêm bởi NguyenDuyKhoii trong cb6fe12a (19/11/2026). Chưa kiểm tra liên kết runtime.
+
+- Đổi ví dụ mã liên kết thành VEVAL-STU-XXXXX; kiểm tra nội dung đạt.
+
+- AccountSettingsPage dùng PIN từ API parent-link-overview và regeneratePin=true; xóa tự sinh mã và lưu localStorage. Production build đạt; chưa kiểm thử runtime/deploy.
+
+- Sửa ReferenceError assignedTeacherDisplay khi dashboard có con đã liên kết; dùng teacherName. Build và browser no-undef đạt; chưa kiểm thử đăng nhập thực tế.
+
+- Admin: Improve account provisioning modal, role information, rounded selectors and inline/API field validation.
+
+- Parent: Accept full child linking codes and fix linked-child dashboard teacher name reference.
+
+- Student: Retrieve and regenerate parent linking PIN through Identity API; remove local code generation and correct Vietnamese feedback.
+# CẬP NHẬT TIẾN ĐỘ (UPDATE) - V-EVAL WEB CLIENT
+
+## [05/12/2026] - Sổ Tay Quyển Vở Kẻ Dòng, Core Flow 6, Role Phụ Huynh, Fix Polling PayOS & Workflow 3 Cấp Báo Cáo Gia Sư AI
+
+- **Trang Chi Tiết Sổ Tay Phong Cách Quyển Vở Mở ([`MistakeNotebookSM2View.jsx`](./src/components/dashboard/MistakeNotebookSM2View.jsx), [`index.html`](./index.html), [`index.css`](./src/index.css))**:
+  - Tích hợp font chữ viết tay tiếng Việt **`Patrick Hand`** (`.font-handwriting`) và giấy vở kẻ dòng có lề đỏ (`.notebook-paper-left`, `.notebook-paper-right`), bìa sổ màu kem ấm cùng **gáy lò xo ở giữa 2 trang**; hiển thị `1. Sai chỗ nào?` & `3. Ghi chú cá nhân` trên giấy kẻ dòng, bổ sung nút `Báo lỗi`.
+- **Popup Ôn Tập Lỗi Sai 2 Cột Rộng (`max-w-6xl`) & Modal Báo Lỗi Mới ([`MistakeNotebookSM2View.jsx`](./src/components/dashboard/MistakeNotebookSM2View.jsx), [`FlagQuestionModal.jsx`](./src/components/common/FlagQuestionModal.jsx))**:
+  - Bố cục 2 cột (câu hỏi + `ExamRichContent` + lời giải | thống kê tiến độ + bảng `1..N` + SM-2 + ghi chú), truyền đúng `reviewQuestionId`, nút `Thu gọn`, `DAILY_REVIEW_CACHE` và thiết kế lại `FlagQuestionModal.jsx` lưới lý do 2 cột.
+- **Toa Bù Điểm `0/1 Knapsack`, Quỹ Giờ Ôn & Sửa Crash Modal Ôn Tập ([prescriptionEligibility.js](./src/utils/prescriptionEligibility.js), [ScorePredictionPanel.jsx](./src/components/dashboard/ScorePredictionPanel.jsx), [PrescriptionPracticeModal.jsx](./src/components/modals/PrescriptionPracticeModal.jsx), [practiceService.js](./src/services/practiceService.js))**:
+  - Gỡ điều kiện khóa `100%` lộ trình, thêm bộ chọn `Quỹ giờ ôn` (`3.0h .. 10.0h`), nhãn `Khoảng tin cậy 95% SEM`, bỏ `GENERIC_TOPIC_FALLBACKS` / mặc định `845/920`, và sửa `ReferenceError: prescriptionItem is not defined` thành `prescription` trong `PrescriptionPracticeModal.jsx`.
+- **Hiển Thị Chỉ Số Định Lượng Thật, Bàn Giao Cấp 3 & Họp 3 Bên ([EarlyWarningsMentorPanel.jsx](./src/components/dashboard/EarlyWarningsMentorPanel.jsx), [ParentEarlyWarningsAndTeacherView.jsx](./src/components/dashboard/ParentEarlyWarningsAndTeacherView.jsx), [practiceService.js](./src/services/practiceService.js))**:
+  - Gỡ `localStorage` bàn giao, nối `/escalate` & chọn `OFFLINE`/`ONLINE`, sửa nút xác nhận Phụ huynh gọi `/confirm-counseling` thật; hiển thị badge `Học 7 ngày`, `Chuyên cần (%)`, `Cờ thi thử` và mẫu ghi chú Toa Knapsack.
+- **Sửa Lệch Dữ Liệu & Gỡ Fallback Giả Ở Toàn Bộ Giao Diện Phụ Huynh ([ParentDashboardView.jsx](./src/components/dashboard/ParentDashboardView.jsx), [ParentChildResultsView.jsx](./src/components/dashboard/ParentChildResultsView.jsx))**:
+  - Sửa `ParentDashboardView` đọc đúng `forecast.predictedScore`, `forecast.scoreRange.{min,max}`, `balanceSheet.targetScore`, nạp `getMyRoadmap(currentChildId)` lấy `completedMilestones/totalMilestones` và hiển thị thẻ lịch Họp 3 Bên; sửa `ParentChildResultsView` đọc `studentDash.radarCompetency` & `childRoadmap.stages` thật.
+- **Fix Polling Thanh Toán PayOS & Mở Khóa Tức Thì ([PayOsCheckoutModal.jsx](./src/components/modals/PayOsCheckoutModal.jsx), [TuitionPaymentView.jsx](./src/components/payment/TuitionPaymentView.jsx))**:
+  - Xóa bỏ `setIsPolling(false)` gây lỗi `ReferenceError` trong `PayOsCheckoutModal.jsx` và cập nhật mở khóa lộ trình ngay khi `refreshPendingPayments` đối soát thành công đơn `PENDING` trên `TuitionPaymentView.jsx`.
+- **Workflow 3 Cấp Báo Cáo Câu Trả Lời Gia Sư AI ([`practiceService.js`](./src/services/practiceService.js), [`AISocraticTutorModal.jsx`](./src/components/modals/AISocraticTutorModal.jsx), [`Sidebar.jsx`](./src/components/layout/Sidebar.jsx), [`aiTutorScoping.js`](./src/utils/aiTutorScoping.js), [`AiTutorModerationView.jsx`](./src/components/dashboard/AiTutorModerationView.jsx))**:
+  - Gỡ UUID giả trong `reportAiTutorInteraction` và gỡ fake `try/catch` fallbacks khi kiểm duyệt; nối `teacherHandleAiTutorReport` và `managerReviewAiTutorReport`.
+  - Chặn `AISocraticTutorModal.jsx` báo cáo tin nhắn chào/fallback không có `interactionId` thật; mở mục `Kiểm duyệt Gia sư AI` cho `ACADEMIC_MANAGER` trong `Sidebar.jsx` kèm lọc theo cơ sở trong `aiTutorScoping.js`.
+  - Nâng cấp `AiTutorModerationView.jsx` bỏ hoàn toàn `localStorage` (`TUTOR_PROPOSALS_STORAGE_KEY`), hiển thị trạng thái workflow PostgreSQL (`PENDING_TEACHER_REVIEW`, `PENDING_MANAGER_REVIEW`, `APPROVED_BY_MANAGER`, `REJECTED_RETURN_TO_TEACHER`), khu vực 3 tab cho Giáo viên gửi Manager duyệt và bảng Phê duyệt/Trả lại cho Manager/Director.
+- **Kiểm Thử**: Cập nhật [prescriptionEligibility.test.js](./tests/prescriptionEligibility.test.js), [practiceService.flow6.test.js](./tests/practiceService.flow6.test.js) & [aiTutorScoping.test.js](./tests/aiTutorScoping.test.js); `node --test tests/*.test.js` đạt **176/176 pass** (`0` fail, `0` skipped); `npx oxlint` trên 5 file chỉnh sửa đạt **0 errors**; `npx vite build` hoàn tất trong **2.01s**.
+
+
+
+## [06/12/2026] Frontend merge reconciliation
+
+Merge 7e77bdf into TNhan/branch. Preserve local Admin provisioning and Parent/Student linking changes together with incoming diagnostic, tuition, worksheet, schedule, remedial and AI tutor workflow changes. Four documentation conflicts resolved by retaining both sides; previous UPDATE records archived in daily.md. Merged-tree production build passed (2.27s); 185/185 tests passed. Runtime integration unverified.

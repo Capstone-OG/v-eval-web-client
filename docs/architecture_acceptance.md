@@ -3939,3 +3939,334 @@ Validation: production build passed. Web_Client suite: 166 tests passed. Runtime
 Retrieve and regenerate parent linking PIN through Identity API; remove local code generation and correct Vietnamese feedback.
 
 Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.
+## [24/11/2026] - Remaining frontend checkpoint
+
+Preserved the remaining 24 modified frontend files: simplified Vietnamese copy across public/auth, curriculum, student/parent/admin views; revised sidebar/navigation styling and contextual history headings; added scrollbar styling. These existing changes were excluded from the previous scoped commit and are now included at user request. The successful production build and ten targeted tests from this session already covered this working tree; no source changes were made afterward. Diff formatting checks pass. Browser verification remains pending; no BE files changed.
+
+- [24/11/2026] Changed report tab toolbar and capsule to light backgrounds while retaining the selected blue tab. Inactive text/badges now use readable slate colors. Targeted lint: zero errors, existing warnings; visual review pending.
+
+- [24/11/2026] Redesigned report navigation as three balanced responsive cards with individual blue/teal/violet accents, icon tiles, brief descriptions and selected indicators. Removed nested capsules, technical badges and dark toolbar decoration. Native-loader production build passed; browser visual acceptance pending.
+
+- [24/11/2026] Increased report navigation depth using explicit colored selected-card shadows, gradient icon shadows and a light inset track. Reduced border prominence; hover shadows remain subtle. Native-loader production build passed; visual browser review pending.
+
+- [24/11/2026] Added persistent white surfaces and shadows to unselected report navigation cards; active cards retain stronger colored shadows. Verified inactive class branch; display-only change.
+
+- [24/11/2026] Unified the four student summary cards between overview and reports using StudentSummaryCards: score, target gap, roadmap and streak, with matching colored strips, badges, values and footer panels. Preserved report topic navigation and all overview navigation callbacks in their corresponding cards. Build passed with native config loader; targeted lint zero errors with existing hook warnings; browser review pending. No new fixed student data introduced.
+
+## [24/11/2026] - Develop merge resolution
+
+Resolved the active frontend UPDATE.md conflict with upstream develop 47b7d27. Preserved local student timetable, report navigation and summary cards; integrated upstream roadmap approval, study workspace, scratchpad and CD workflow changes. Ten targeted tests and native-loader production build passed. Conflict-marker scan found no remaining source/document markers in the active frontend. Browser and deployment acceptance remain pending. The separate legacy V-Eval-Web_Client checkout has pre-existing merge conflicts and was not modified in this resolution.
+
+## [24/11/2026] Role-Scoped Timetable, 3-Tier Roadmap Approval & Profile Alignment
+- Aligned `StudentScheduleView` and `TeacherScheduleView` filter dropdowns with actual user enrollments, paid courses, and teacher assignments.
+- Implemented 3-mode `RoadmapApprovalStudioView` (`teacher`, `manager` campus-scoped with director escalation, `director` cross-campus).
+- Enforced strict role-based profile presentation in `AccountSettingsPage`.
+
+## [24/11/2026] AI Tutor Moderation Class-Level Scoping & Teacher Role Isolation Acceptance
+- **Class & Student Scoping**: Restricted AI Tutor interaction reports for teachers (`role === 'teacher'`) strictly to classes dynamically assigned by the campus manager (`practiceService.getClasses({ teacherId })`) and student rosters fetched via `practiceService.getClassHeatmap(selectedClassId)`. Teachers no longer have access to system-wide or cross-class student conversations.
+- **Role Isolation**: Hidden the Academic Director's flagged exam questions review panel (`FlaggedQuestionsReviewPanel`) and mode switcher tab from teachers, keeping their workspace dedicated solely to pedagogical review and proposal submissions (exemplars and cognitive traps).
+- **Privacy & Role Boundary**: Removed the "Toàn bộ" (All) filter tab and access to normal, unreported student chat sessions for teachers, preserving student private study boundaries and restricting teacher review strictly to reported interactions (`student_reported === true`) or active proposals. Academic Directors retain full audit visibility.
+- **Telemetry & Verification**: Synchronized banner telemetry, KPI metrics, search queries, and active selection state with scoped interactions. Added comprehensive unit tests in `tests/aiTutorScoping.test.js` (115/115 total test suite pass rate, clean Vite 8 production build).
+
+## [24/11/2026] Teacher Pedagogical Experience Cleanse & Vite 8 Dependency Optimization Acceptance
+- **Pedagogical UI Simplification**: Cleansed all internal engineering, database, and system architecture jargon from the teacher's AI Tutor moderation workspace (`AiTutorModerationView.jsx`). Replaced technical labels ("GraphRAG Monitor", "PostgreSQL/Supabase Pooler", "Ground Truth", "RAG Knowledge Update", "Director") with intuitive, classroom-oriented Vietnamese pedagogical terminology ("Tình Trạng Lớp Học", "Đáp án chuẩn của đề thi", "Đóng góp chuyên môn", "Ban Chuyên Môn").
+- **Focused 3-Card Teacher KPI Grid**: Replaced the 4-card technical telemetry matrix with a focused 3-card pedagogical summary for teachers ("Báo cáo lớp phụ trách", "Đề xuất của bạn", "Đã hoàn tất"). Completely excised the fourth technical card ("Supabase Pooler / Xem toàn bộ đàm thoại") from the teacher interface while fully preserving the 4-card matrix and audit capabilities for the Academic Director (`isDirector === true`).
+- **Class Label Formatting**: Implemented `formatClassName` normalization helper to eliminate redundant prefix concatenation ("Lớp Lớp...").
+- **Vite 8 Build & Dev Server Optimization**: Streamlined `vite.config.js` by removing manual `optimizeDeps.include` entries for Material UI and Emotion packages, eliminating pre-bundling resolution lockups and dependency scan warnings in Vite 8.
+- **Verification**: Verified 115/115 unit tests pass (`pass 115, fail 0`) and production bundle builds cleanly in 1.61s.
+
+## [24/11/2026] Teacher Dashboard Ergonomics, Focus Mastery Filtering & Student Card View Acceptance
+- **Compact Header & Quick Stats Strip**: Refactored the sprawling upper banner and oversized KPI cards in `TeacherDashboardView.jsx` into a sleek Compact Executive Header accompanied by a 4-metric Quick Stats Strip (Class Roster, Students Requiring Remediation, Skills Needing Reinforcement, Live Timestamp) and an unobtrusive Alert Bar. Reduces upper viewport consumption by >60%, bringing actionable student performance immediately into initial view.
+- **Intelligent Focus Filtering (Elimination of 66-Column Horizontal Scroll)**:
+  - *Default Focus Mode (`focus`)*: Automatically extracts the class's top struggling skills (mastery `< 50%` or flagged with `CRITICAL_RED`/`WARNING_AMBER`, capped at Top 8 weakest skills). Fits the heatmap 100% horizontally within standard viewports without horizontal scrolling.
+  - *Domain Grouping Mode (`domain`)*: Groups 66 competencies into the 4 primary assessment domains (Mathematics, Language Arts, Natural Sciences, Social Sciences) with responsive interactive domain pills for rapid drill-down.
+  - *Full View Mode (`all`)*: Retains complete 66-competency matrix access for longitudinal reporting.
+- **Card-Based Student View (`viewFormat === 'cards'`)**: Introduced a 1-click toggle between Heatmap Matrix (`table`) and Student Cards (`cards`). Each student card displays avatar, name, IRT theta proficiency category, comprehensive mastery percentage bar, prioritized list of 2-3 weak skills (with red badges and percentages), and direct 1-click actions: `[Chi tiết bài làm]` (individual drill-down) and `[Kèm cặp]` (direct 3-5 student micro-group remedial station allocation).
+- **Verification**: All 115 unit tests passed (`node --test tests/*.test.js`), and production build completed cleanly in 1.61s.
+
+## [24/11/2026] Elimination of Hardcoded Fallbacks & 100% Real Data Enforcement Across Teacher Workspace
+- **Dynamic Skill Count in Dashboard**: Removed static "66 competencies" text from tooltips and filters in `TeacherDashboardView.jsx`, computing dynamic counts via `${columns.length || 0}`.
+- **AiTutor Moderation Cleanse**: Removed `'class_01'`, `'PAT_DEFAULT'`, and `'TRAP_LOGIC'` fallbacks from `AiTutorModerationView.jsx`. Uncategorized interactions retain explicit null states without rendering synthetic trap banners or leaking across class scopes.
+- **Schedule & Remedial Room Reality Alignment**: Replaced hardcoded `'Phòng P.204'` / `'Phòng phụ đạo P.204'` across `TeacherScheduleView.jsx` and `ClassMicroGroupsModal.jsx` with real classroom room bindings (`classData?.room`) or truthful unallocated states (`'Chưa xếp phòng'`).
+- **Target Score & Academic History Honesty**: Removed synthetic 850-point target score defaults in `EarlyWarningsMentorPanel.jsx` and `RoadmapApprovalStudioView.jsx`, binding directly to student target or predicted scores. Excised synthetic 780 mock exam scores in `TeacherSubmissionHistoryView.jsx`.
+- **Account Settings Profile Alignment**: Replaced legacy `mockUser` references in `AccountSettingsPage.jsx` electronic report card previews with authentic `currentUser` attributes.
+- **Verification**: All 115 unit tests passed (`node --test tests/*.test.js`), and production build completed in 1.59s.
+
+## [26/11/2026] Teacher Proctoring Queue Student Name, Exam Title & Timestamp Resolution Acceptance
+- **Candidate Name & Metadata Resolution (`TeacherDashboardView.jsx`)**: Combined backend-resolved `exam.studentName` with a local `studentNameMap` derived from the active class heatmap (`heatmap.rows`) and an `examTitleMap` fetched from `contentService.getMockExams()`. Replaced raw UUID rendering in the proctoring table with real Vietnamese student names and compact short codes (`Mã HS: #...`), and fixed submission timestamp parsing across `submittedAt`, `completedAt`, and `startedAt`.
+- **Proctoring Modal Alignment (`TeacherProctoringReviewModal.jsx`)**: Added `fallbackStudentName` and `fallbackExamTitle` props and corrected score reading (`detail?.score ?? detail?.totalScore`).
+- **Verification**: `node --test tests/*.test.js` passed 115/115 tests; `npm run build` completed cleanly in 3.84s.
+
+## [26/11/2026] Sidebar Section Header Single-Line Flex Layout Acceptance
+- **Section Title Flex Fix (`Sidebar.jsx`)**: Replaced `flex-1` on `section.sectionTitle` with `truncate` alongside `h-px flex-1 min-w-3 bg-slate-100` on the trailing divider, preventing 50/50 split wrapping on multi-word section headers such as "Quản Lý Lớp Học" and "Học Liệu & Đề Thi".
+- **Verification**: `node --test tests/*.test.js` passed 115/115 tests; `npm run build` completed cleanly in 1.68s.
+
+## [28/11/2026] Teacher Subject-Scoped Micro-Groups & Heatmap Alignment Acceptance
+- **Class Domain Synchronization (`TeacherDashboardView.jsx`)**: Automatically synchronized `domainFilter` with the active class's `focusDomain`/`domainCode` when loading or switching classes, and forwarded `domainCode`, `focusDomain`, and authenticated teacher display name into `ClassMicroGroupsModal`.
+- **Subject-Scoped Micro-Group Partitioning (`ClassMicroGroupsModal.jsx`, `practiceService.js`)**: Updated `autoPartitionMicroGroups` to send `domainCode` to the backend, scoped modal heatmap loading by `domainCode`, tracked `skillDomainMap`, and filtered `getResolvedWeakSkills` against the active class domain.
+- **Verification**: `node --test tests/*.test.js` passed 115/115 tests; `npm run build` completed cleanly in 3.67s.
+
+## [27/11/2026] Academic Manager Class Coordination Ergonomics, Role-Scoped Roadmap Tabs & Tier-3 Early Warning Separation Acceptance
+- **Class Roster & Timetable Layout (`AcademicManagerDashboardView.jsx`)**: Added domain quick-filter pills and bounded scroll containers (`max-h-[540px]` on the comparative matrix and `max-h-[620px]` on the offline class coordination list), moved the weekly timetable summary onto a dedicated full-width row above the action buttons, and removed duplicate `+` prefixes across 4 action buttons.
+- **Role-Scoped Roadmap Approval Tabs (`RoadmapApprovalStudioView.jsx`)**: Scoped status tabs and queue counts strictly by `mode` (`teacher`, `manager`, `director`) so Academic Managers only see `Chờ Quản lý cơ sở duyệt`, `Đã chuyển Giám đốc (Ngoại lệ)`, and `Đã kích hoạt` without exposing internal teacher drafts (`DRAFT_PENDING_TEACHER`).
+- **Tier-3 Early Warning & Tripartite Counseling Separation (`EarlyWarningsMentorPanel.jsx`)**: Added `mode="manager"` and `campusStudentIds` scoping so Academic Managers only view Tier-3 (`RED`) alerts belonging to their assigned campus and can directly trigger `"Lập Lịch Họp 3 Bên"` (`openCounselingModal`), while preserving the full Tier 1–3 and escalation workflow for Teachers (`mode="teacher"`).
+- **Verification**: `node --test tests/*.test.js` passed 115/115 tests.
+
+## [29/11/2026] Academic Integrity & Real Metric Synchronization for Public Landing Workspace Acceptance
+- **Verified Database Metrics Synchronization (`PublicLandingPage.jsx`)**: Aligned landing metrics directly with live Supabase database entities (`6,368` IRT 2PL calibrated questions, `1,877` DAG micro-skills, `26` official 120-question V-ACT mock exams, and `2` active brick-and-mortar training campuses across Thủ Đức and Quận 10, TP.HCM). Extirpated all unverified marketing figures (`45,000+ students`, `94.8%`, `3.2 million interactions`).
+- **OS-01 Scope Compliance (Admission Probability Eradication)**: Completely removed the unauthorized "Admission Probability NV1 - 82%" widget. Replaced with standardized V-ACT score prediction (e.g. 945/1200) accompanied by 95% Standard Error of Measurement (SEM) confidence intervals (`[915 - 975]`), explicitly designated as an illustrative example of the 2PL psychometric estimation model.
+- **4-Role Ecosystem Matrix (`#roles`)**: Replaced the fabricated testimonial section with an academic 4-role breakdown showcasing distinct workflows for Students, Parents, Teachers, and Academic Campus Managers.
+- **Academic & Legal Integrity Standards (`PublicFooter.jsx`, `PublicHeader.jsx`)**: Replaced false compliance labels with truthful system security attributes ("Phân quyền RBAC 4 vai trò, bảo mật HTTPS"). Removed third-party tool references ("Azota") in favor of "Phòng thi thử trực tuyến có giám sát". Corrected the Item Response Theory designation from 3PL to the active 2PL model. Explicitly attributed the project to "Đồ án tốt nghiệp Kỹ thuật Phần mềm (FA26SE090), Trường Đại học FPT TP.HCM (GVHD: ThS. Nguyễn Trọng Tài)" with an autonomous research disclaimer disavowing formal institutional affiliation with VNU-HCM.
+- **Verification**: Verified 115/115 unit tests pass (`pass 115, fail 0`).
+
+## [29/11/2026] Post-Exam Outcome Tracking & Multi-Stakeholder Training Effectiveness UI Acceptance
+- **OS-01 & BR-A..BR-F Client Architecture (`outcomeValidation.js`, `outcomeService.js`)**: Enforces strict payload sanitization (blocking admission fields and immutable snapshot overrides), integer `0..1200` score validation, non-future exam dates, and client-side defense-in-depth k-anonymity suppression whenever cohort sample size `N < 5`.
+- **Student Self-Reported Outcome Flow (`PostExamOutcomeModal.jsx`, `StudentExamOutcomeCard.jsx`, `AccountSettingsPage.jsx`)**: Displays read-only locked `BASELINE` and `COURSE_END` snapshots, handles duplicate-phase conflict switching (`409` -> edit mode), and renders the 3-milestone comparison card (`Baseline -> Course-End Forecast -> Official Score`) with explicit `"Dữ liệu tự khai"` attribution.
+- **Academic Manager & Director Analytics (`PostExamOutcomeReportPanel.jsx`, `App.jsx`, `roles.js`)**: Delivers campus-isolated reports for Academic Managers and cross-campus comparisons for Academic Directors, displaying sample sizes (`n`), exclusion counts, and methodological disclaimers (`+-1.96 SEM` non-causal observation).
+- **Student-Level Outcome Breakdown & Verification**: UI normalizes course names (`Học phí` -> `Khóa`), isolates campus metrics for Managers, and adds interactive student detail drill-down and proof verification.
+- **Verification**: `npm run build` succeeded with 0 errors; `node --test tests/*.test.js` passed **120/120** unit tests.
+
+## [29/11/2026] Honest Heatmap Empty-Cell Rendering & Micro-Group Roster Mismatch Alert Acceptance
+- **Distinguishing Unassessed Cells from Zero Scores (`TeacherDashboardView.jsx`)**: Replaced fallback `Number(cell?.plt ?? 0)` rendering with explicit `hasData` checking so skills without student heatmap entries render neutral `—` pills with descriptive tooltips and legend entry instead of misleading red `0%` badges, and added `inferDomainCodeFromText` fallback using class name or `currentUser?.specialty` for any teacher account.
+- **Roster Synchronization Notice (`ClassMicroGroupsModal.jsx`)**: Displayed authoritative class roster size (`classData.totalStudents`) and added an inline mismatch notice whenever persisted micro-groups cover fewer/different students than the active class roster so teachers know to re-run partitioning.
+- **Verification**: `node --test tests/*.test.js` passed **115/115** tests; `npm run build` passed with **0 errors** in **4.03s**.
+
+## [29/11/2026] V-ACT Mock Exam Fullscreen Portal, Zero-Scroll Layout & Camera Dock Acceptance
+- **Portal Isolation & Flex Viewport Locking (`MockAssessmentPage.jsx`, `ExamRoom.jsx`, `DiagnosticAssessmentPage.jsx`)**: Mounted the active mock exam room via `createPortal(..., document.body)` with `fixed inset-0 z-[200] h-screen w-screen overflow-y-auto lg:overflow-hidden` and locked `document.body.style.overflow = 'hidden'`. Replaced the fixed `lg:h-[calc(100vh-61px)]` body calculation in `ExamRoomBody` with `flex-1 min-h-0` so fullscreen top header padding never pushes total height past `100vh` or produces an outer scrollbar, and docked the live camera proctoring strip into `sidebarFooter` above the palette legend so it no longer overlaps legend labels.
+- **Fullscreen Lifecycle & Camera Permission Ordering (`MockAssessmentPage.jsx`, `src/utils/mockExam.js`)**: Added `shouldPromptCameraBeforeFullscreen` and `isDocumentFullscreen` helpers so undecided camera permissions prompt in the lobby before entering browser fullscreen, attached continuous vendor-prefixed `fullscreenchange` synchronization across loading transitions, and added a zero-penalty 1-click fullscreen entry gate (`z-[210]`) if fullscreen drops while fetching the exam session.
+- **Immediate Violation Lockout UI & Background Submission (`MockAssessmentPage.jsx`, `src/utils/mockExam.js`)**: Reset `lastViolation.current` and tab-title blink timers (`stopTitleBlink`) upon acknowledging a warning so rapid subsequent fullscreen exits (<1.5s) are never swallowed, verified `requestFullscreen()` resolves before dismissing the warning modal, and on reaching `tabSwitchCount >= 3`, immediately exits fullscreen/camera via `buildLockedViolationResult` to render the post-lockout summary UI with an enabled `"Hoàn tất & Quay lại"` action while `mockExamService.submit` runs asynchronously in the background.
+- **Redesigned V-ACT Mock Exam History & Duplicate-Free Answer Review (`MockExamHistoryTab.jsx`, `StudentHistoryPage.jsx`, `AttemptAnswerReviewList.jsx`, `mockExam.js`)**: Unified local and backend mock submission history (`mergeMockHistoryRecords`), added KPI summary cards, status filters, mentor verdict/proctoring summary banners, client-side answer deduplication (`dedupeReviewQuestions` eliminating 232-item double-counting), responsive wrapping chunk pills, non-overlapping AI Tutor button alignment, and reading passage panels.
+- **Verification**: Expanded `tests/mockExam.test.js`; `node --test tests/*.test.js` passed **127/127** tests; `npm run build` passed with **0 errors** in **2.08s**.
+
+## [01/12/2026] Streamlined White-Blue Illustrated Login Page Acceptance (`picture_login.png` Integration)
+- **Repository Illustration Processing (`src/assets/login_exam_illustration.png`)**: Extracted the clean flat exam-desk illustration directly from `img/picture_login.png` (excluding the cardboard frame, corner rivets, and baked static caption), flood-filled the exterior margin to alpha-transparent while preserving crisp white `"EXAM"` sheet and stopwatch interiors, and hue-shifted coral accents to Royal Blue (`#2563EB`) without altering natural student skin tones.
+- **Minimal Focused Auth Architecture (`WebLoginPage.jsx`, `LoginForm.jsx`, `RegisterForm.jsx`)**: Applied the framed White-Blue brush-stroke layout (`max-w-6xl`, locked desktop viewport `lg:h-dvh lg:overflow-hidden` with zero vertical page scrolling) pairing a clean `"TRUNG TÂM LUYỆN THI / ĐÁNH GIÁ NĂNG LỰC"` typographic title and painted SVG blue brush circle on the left with a floating frosted-white auth card (`lg:max-h-[calc(100dvh-8.5rem)]`, `shrink-0` header and `"Đã có tài khoản? Đăng nhập"` footer toggle enclosing a `flex-1 min-h-0 overflow-y-auto` form body) on the right so client validation errors never clip or push down the card footer. Compacted `RegisterForm` into 2-column rows (`Target Score` + `Campus`) and suppressed duplicate inline banner alerts when field-level errors already display. Stripped all non-auth marketing elements while preserving login, registration, email validation, and OTP password reset flows.
+- **Verification**: `node --test tests/*.test.js` passed **127/127** unit tests (`0` failures, `0` skipped); `npm run build` passed with **0 errors** in **1.58s**.
+
+## [01/12/2026] Student Overview Estimated Score, Target, Exam Countdown & Roadmap Activation Sync Acceptance
+- **Real Roadmap Activation & Progress Synchronization (`useStudentActivation.js`, `DiagnosticOnboardingCard.jsx`, `ConnectedRoadmapPage.jsx`, `HeroBanner.jsx`, `App.jsx`)**:
+  - Updated `useStudentActivation` to query `practiceService.getMyRoadmap` alongside tuition and profile endpoints so students with an already active/approved backend roadmap (`totalMilestones > 0` with paid/approved/progress state) immediately resolve `step: 'ready'` instead of displaying false `"Cần kích hoạt"` labels or getting blocked at `openRoadmap()`.
+  - Prevented `HeroBanner` loading flashes (`isOverviewLoading`) from briefly rendering `"Lộ trình học (Cần kích hoạt)"`, removed the redundant `"Hỏi gia sư AI"` CTA from `HeroBanner.jsx`, replaced static `"Chặng 1 (0/15)"` onboarding copy in `DiagnosticOnboardingCard.jsx` with live `studentDashboard.roadmapProgress` telemetry, updated `firstActiveNode` in `ConnectedRoadmapPage.jsx` to skip `MASTERED` milestones, changed the default roadmap filter tab in `ConnectedRoadmapPage.jsx` from `'ALL'` to `'WEAK'` (`Ưu tiên`), synchronized live header `targetScore` with `authService.getStudentProfile()` + `veval:submission-updated` (and persisted `targetScore` into `updatedUser` in `AccountSettingsPage.jsx`), and removed the redundant `"Không gian tự học chuyên sâu P-L-A-R Studio • Toàn màn hình"` subtitle from `PlarNodeStudioPanel.jsx`.
+- **Right-Edge Vertical Bookmark, Filter-Only Knowledge Header & Sub-Page Navbar Detection (`StudentBookmarkDrawer.jsx`, `StudentHistoryPage.jsx`, `StudentFoundationKnowledgeView.jsx`, `AccountNavbar.jsx`, `Sidebar.jsx`, `App.jsx`)**:
+  - Replaced the bottom-right floating `"Hỏi Gia sư AI"` pill and circular FAB (which overlapped the `"Liên kết tài khoản phụ huynh"` card action buttons) with a slim docked vertical `Gia sư AI` bookmark tab integrated cleanly into `StudentBookmarkDrawer`'s `fixed right-0 top-1/2 -translate-y-1/2` stack (`Tra cứu`, `FX-580`, `Gia sư AI`), preserving drag-and-drop question context (`application/x-veval-question` / `text/plain`) across all student views while keeping page cards completely unobstructed.
+  - Removed the redundant `"Sổ tay lỗi sai"` tab from `StudentHistoryPage.jsx` (`Đầu vào`, `Luyện tập`, `Thi thử`), updated `Sidebar.jsx` / `App.jsx` labels to `"Lịch sử làm bài"`, simplified `StudentFoundationKnowledgeView.jsx` header into a compact filter-only bar (`Lớp`, `Môn`, search) by removing the `"Kiến Thức Nền Chuẩn SGK (GDPT 2018)"` heading block, and added explicit `SUB_TAB_TITLES` + `TAB_ICON_MAP` entries for roadmap sub-pages (`adaptive-practice`, `foundation-knowledge`, `mistake-notebook`, `quiz-practice`, `live`) so `AccountNavbar` displays accurate page titles and icons instead of falling back to `"Tổng quan"`.
+- **Zero-Hardcode API Data Synchronization (`src/utils/studentScore.js`, `src/utils/examCountdown.js`, `practiceService.js`, `AccountNavbar.jsx`, `StudentSummaryCards.jsx`)**:
+  - Eliminated cross-page score, target, and countdown discrepancies (`getAcademicTerms`, `getMyForecast`, `outcomeService.getMyOutcome`, `getDiagnosticHistory`), replaced hardcoded `March 29` (`118 ngày`) with `resolveUpcomingExam`, and removed client SEM range fabrication and `320` / `'275 - 365'` fallbacks.
+- **Verification**: `node --test tests/*.test.js` passed **133/133** unit tests (`0` failures, `0` skipped); `npm run build` passed with **0 errors** in **1.59s**.
+
+## [02/12/2026] Student Sidebar Deduplication & Weekly Schedule Contrast/Border Separation
+- **Navigation Consolidation (`Sidebar.jsx`)**: Removed the redundant `"Gia sư AI"` (`entries.ai`) entry from the student left navigation panel (affecting both desktop `Sidebar` and `MobileSidebar`), directing students exclusively to the always-accessible right-edge `"Gia sư AI"` bookmark tab (`StudentBookmarkDrawer.jsx`) and contextual in-question AI buttons.
+- **Timetable Visual Hierarchy & Border Definition (`WeeklyScheduleCalendar.jsx`, `weeklySchedule.js`, `App.jsx`)**: Removed the redundant in-page `"Thời khóa biểu & Lớp học Offline"` heading/subtitle block and navbar `pageSubtitle` so the header remains single-line; upgraded table grid lines from low-contrast `border-slate-100` to `border-slate-200` with tinted header/time-slot columns (`bg-slate-100/80`, `bg-slate-50/90`) and highlighted today column (`bg-blue-100/75`, `bg-blue-50/45`); elevated KPI metrics (`rounded-xl` chips), filter controls (`border-slate-300/90 shadow-2xs`), and `SessionTile` cards (4-sided status borders + `border-l-4` + `shadow-xs`) clearly off the `#FDFBF7` workspace canvas.
+- **Mistake Notebook Header Deduplication & Grid Overflow Fix (`MistakeNotebookSM2View.jsx`)**: Removed the redundant `"Sổ Tay Lỗi Sai (SM-2)"` `<h1>` block, instructional subtitle, and unused `NotebookPen` icon container while preserving a balanced action toolbar (`Cần ôn` / `Đã thuộc` chips on the left; `Ôn tập tất cả đến hạn` & refresh button on the right). Fixed right-edge horizontal overflow in the 2-column skill-group and question grids by enforcing `minmax(0, 1fr)` tracks with `minWidth: 0` / `overflow: hidden` wrappers, collapsed the skill-group grid to `6` visible items by default with an expand toggle (`Xem tất cả` / `Thu gọn`), and rendered skill formulas cleanly via `<MathText />`.
+- **Inline Question-Level Answer Review & PLAR Banner/Badge Simplification (`PlarNodeStudioPanel.jsx`)**: Unified post-submission answer review across Preview, Remedial, and Apply phases via `resolveOptionReviewState`, highlighting the correct option in green `(Đáp án đúng)` and any wrong user selection in red `(Bạn đã chọn)` directly on the question's option cards alongside a question-level status pill and inline `"Lời giải chi tiết"` panel, eliminating separate summary dropdowns (`Bạn chọn ... Đáp án đúng ...`); removed the redundant `"Đã học ... Tiến độ ..."` badge and non-video instruction text from Phase L; simplified `"Báo lỗi & Đổi câu"` to `"Báo lỗi"`, removed adaptive `Câu #...` badges in Apply, normalized `BLOOM_LABELS` to pure Vietnamese without `L1..L6` codes, and shortened the Apply banner to the concise `85%` mastery unlock goal.
+- **Verification**: `node --test tests/*.test.js` passed **133/133** unit tests (`0` failures, `0` skipped); `npm run build` passed with **0 errors** in **1.65s**.
+
+## Update Note [02/12/2026] – Landing Page Modularization
+- Refactored `src/components/landing/PublicLandingPage.jsx` into 8 modular sections under `src/components/landing/sections/` with `landingData.js`, `WaveDivider.jsx`, and 3 `.webp` assets in `src/assets/`.
+- Verified via `vite build` (`4292 modules transformed`, 0 errors) and `node --test tests/*.test.js` (`133/133 Passed`).
+
+## [02/12/2026] Pending develop merge acceptance
+
+Merged develop b746248 while retaining local documentation history and upstream frontend changes. All four conflicted documentation files are resolved. No backend or lowercase-client changes were made. AdaptiveQuizModal summary memoization was moved before its closed-modal return so hook ordering is stable across renders.
+
+Production build passed with Vite native config loading. All 167 Node tests passed under isolated test processes. Lint passed with existing warnings; build reports dependency eval and large-bundle warnings. Browser and live API checks remain pending.
+
+
+## [03/12/2026] - Compact weekly timetable cards
+
+SessionTile no longer renders the micro-group name or its unassigned fallback. Schedule data, session selection and the detail dialog remain unchanged. Production build and component Oxlint passed. Existing bundle-size and JSXGraph eval warnings remain. Browser appearance has not been verified.
+
+
+## [03/12/2026] - Notebook subject groups and progressive disclosure
+
+- Group wrong-question cards by existing subject metadata from roadmap, notebook or question details; missing metadata goes into an explicit unknown-subject group.
+- Show six questions per subject initially, append six per click, and hide Show more after the final batch. Skill-review groups also expand six at a time. Reset limits on filter changes and refresh.
+- Follow all notebook API pages beyond the former 50-item limit. Hydrate question details in batches of ten instead of truncating at 40. Incomplete notebook loads report an error.
+- Validation: 3 focused Node tests passed (subject grouping, 113 entries across three pages, incomplete-page failure); production build passed; targeted Oxlint reports no errors and five existing React warnings. Existing build bundle-size/JSXGraph eval warnings remain. Live browser/API acceptance has not been performed.
+
+
+## [03/12/2026] - Local notebook filters and subject-aware labels
+
+- Load all notebook pages without cause/mastery API filters. Filter the complete enriched dataset locally; changing filters no longer reloads notebook, roadmap, daily-review or question-detail APIs. Refresh, saves, review completion and existing sync events still reload data.
+- Keep full-dataset summary counts and six-item display limits reset on filter changes. Filter skill-review entries consistently; show a dedicated empty-filter message.
+- Display CARELESS as a general carelessness label for History/Geography and retain the calculation-oriented label for other subjects. The detail selector uses the same subject distinction; backend tag values and defaults are unchanged.
+- Validation: five focused Node tests passed; production build passed. Targeted Oxlint has no errors and five existing React warnings. Existing bundle-size and JSXGraph eval warnings remain. Live browser/network acceptance has not been performed.
+
+
+## [03/12/2026] - Separate carelessness filter buttons
+
+- Split the combined CARELESS filter into two local choices: general carelessness for History/Geography and calculation carelessness for other subjects. Both operate on the original CARELESS records, combined with mastery filtering, without API requests or backend tag changes.
+- Validation: six focused Node tests and production build passed; utility/test Oxlint passed. Existing build bundle-size and JSXGraph eval warnings remain; browser acceptance pending.
+
+
+## [03/12/2026] - Align notebook filters with displayed cause
+
+- Fixed a mismatch: missing cause values appeared as missing-concept cards but were excluded by the missing-concept filter. A shared mistakeTag resolver now drives local filtering, card labels and the detail selector. It trims/normalizes known tags and preserves the existing missing-concept display fallback for missing or unknown values without modifying stored data.
+- Validation: seven focused tests passed, including null/blank/unknown cause regression coverage; production build and utility/test lint passed. Existing build warnings remain. Live browser acceptance pending.
+
+## [03/12/2026] - Compact Subject Group Headings in Student Mistake Notebook
+
+- Refined subject group headings in `src/components/dashboard/MistakeNotebookSM2View.jsx` into a compact, content-hugging `inline-flex` heading (removing the full-width card, icon boxes, glow effects, and redundant count labels):
+  - Crisp `w-1.5 h-7` subject color accent (`subjectAccentBar`), bold display typography (`text-2xl sm:text-[26px] font-black text-slate-900`), clean neutral count tag (`X câu`, `text-sm`), and a bottom underline (`border-b-2`) spanning only the heading width.
+  - Preserved all subject grouping, local filtering, progressive batch disclosure (`NOTEBOOK_BATCH_SIZE = 6`), and accessibility attributes.
+- Validation: `npx oxlint src/components/dashboard/MistakeNotebookSM2View.jsx` passed with 0 errors (5 pre-existing warnings), `node --test tests/mistakeNotebook.test.js` passed 7/7 tests, and `npm run build` succeeded in 2.51s. No backend modifications.
+
+## [03/12/2026] - Sidebar Expandable Group Typography Parity
+
+- Synchronized expandable group item labels (`Kiểm tra & Thi thử`, `Lộ trình của tôi`, `Sách giáo khoa (SGK)`, `Kho Đề Thi`) in `src/components/layout/Sidebar.jsx` from `text-xs` to `text-xs sm:text-sm` (`font-bold text-slate-800` when inactive, `font-extrabold` when active) to match all sibling top-level navigation items.
+- Added the concise `Đầu vào, Thi thử & Quiz` sublabel to `Kiểm tra & Thi thử` for uniform two-line visual rhythm across the student sidebar.
+- Validation: `npx oxlint src/components/layout/Sidebar.jsx` passed with 0 errors (8 pre-existing warnings), and `npm run build` succeeded in 2.33s. No backend modifications.
+
+## [03/12/2026] - Remove Sidebar Footer Status Card Across All Roles
+
+- Removed the bottom gradient Role-Specific Footer Card (both expanded and collapsed variants) from `src/components/layout/Sidebar.jsx` across all roles (`student`, `parent`, `teacher`, `manager`, `director`, `admin`), eliminating the student IRT profile card, linked-student card, teaching status card, campus/council card, and admin IAM card.
+- Cleaned up derived helper variables exclusively used by the removed card while preserving the component props interface for backward compatibility with `App.jsx`.
+- Validation: `npx oxlint src/components/layout/Sidebar.jsx` passed with 0 errors (8 pre-existing warnings), and `npm run build` succeeded in 2.35s. No backend modifications.
+
+
+## [03/12/2026] - Read-only student formula section
+
+- Removed the manual formula edit button, click-to-edit action and formula textarea from the student notebook. Formula content now comes from skill materials/cache; legacy local formula overrides are no longer displayed. Saving a notebook page no longer writes a formula override; personal notes and cause details remain editable.
+- Validation: production build and seven notebook utility tests passed. Component lint has no errors and five existing React warnings; existing build warnings remain. Browser acceptance pending.
+
+
+## [03/12/2026] - Gate APPLY during required remedial work
+
+- Confirmed earlier PLAR tabs allow returning from APPLY to LEARN. While REMEDIAL_REQUIRED, hide the normal theory-to-practice actions, lock APPLY/REFLECT tabs and guard theory progress reporting from advancing the stage. Default to the theory view alongside the rescue package.
+- Keep the submitted rescue result visible instead of immediately hiding the package. Only server-confirmed isRemedialPassed with score=3 and totalQuestions=3 reveals the resume button. Clicking it loads the next adaptive question and synchronizes server stage status. Failed attempts retain the retry action.
+- Validation: focused rescue gate test passed, including partial-score and status-only rejection. Production build passed; targeted lint has no errors and existing warnings. Existing build warnings remain. Live browser/API acceptance pending.
+
+## [03/12/2026] Event-Driven Mock Exam Webcam Capture & Teacher Evidence Extraction
+- **Event-Driven Student Camera Capture & Session Recovery (`MockAssessmentPage.jsx`)**: Replaced the fixed 30s initial delay and 5-minute polling with immediate video-readiness (`readyState >= 2`) check-in capture, synchronous canvas snapshot extraction on tab-switch/fullscreen-exit warnings, pre-submit snapshot upload, and `requestCameraAccess()` recovery when resuming from `sessionStorage`. On the 3rd violation (`count >= 3`), awaits `Promise.allSettled([snapshotPromise, logPromise])` before calling `submit()` so proctoring snapshots and departure logs persist prior to submission lock.
+- **Teacher Class-Scoped Monitoring, History Inspection & Evidence Export (`TeacherDashboardView.jsx`, `TeacherSubmissionHistoryView.jsx`, `TeacherProctoringReviewModal.jsx`, `ProctoringSnapshotsGallery.jsx`, `proctoringEvidence.js`, `mockExamService.js`, `practiceService.js`)**:
+  - Connected `GET /api/practice/mock-exams/teacher-submissions` and `GET /api/practice/mock-exams/{submissionId}/snapshots`, allowing teachers to browse both flagged and non-flagged mock exam submissions across their assigned classes, see `snapshotsCount` badges directly in the queue, and inspect webcam snapshots in both the proctoring review modal and student submission history (removing the hardcoded `850` score fallback and aligning the >=3 violation threshold).
+  - Implemented dependency-free evidence extraction via `ProctoringSnapshotsGallery.jsx` and `proctoringEvidence.js`: image lightbox preview, per-snapshot `.jpg` downloads, RFC-compliant Store-mode `.zip` bundling (`buildZipArchive` + `bien-ban-giam-sat.json` manifest), and printable PDF proctoring audit reports (`openPrintableProctoringReport`).
+- **Verification**: Added unit tests in `tests/proctoringEvidence.test.js`; `node --test tests/*.test.js` passed **139/139** tests (`0` failures); `npm run build` passed in **3.08s** (`0` errors); `npx oxlint` reported **0 errors** across the 9 changed files.
+
+---
+
+## [03/12/2026] Role-Separated Textbook Revision Draft & Non-Destructive Approval Workflow
+- **Isolation & State Precedence (`TextbookStandardView.jsx`, `utils/textbookRevisions.js`, `services/contentService.js`)**:
+  - Blocked `role === 'teacher'` from invoking `updateLesson`, `toggleLessonStatus`, `✨ AI Mở Rộng Dạng Này`, or AI method enrichment, preventing direct shared `localStorage` mutations from leaking into Academic Director views.
+  - Added canonical `buildTextbookTargetKey` (matching BE `TextbookRevisionMapper.BuildTargetKey`), `resolveRevisionSourceId`, `normalizeNullableGuid`, and `resolveEffectiveRevisionContent` so live content shows base textbook chunks plus DB-active `APPROVED` revisions (`GET /api/content/textbook-revisions/active`), while unapproved Teacher `DRAFT` / `PENDING_REVIEW` / `REJECTED` entries remain isolated unless the Teacher explicitly toggles **Xem thử bản nháp**.
+- **Approval Queue, Side-by-Side Diff & Version Rollback UI (`TextbookRevisionModal.jsx`)**:
+  - Wired all 8 endpoints in `contentService.js` (`getActiveTextbookRevisions`, `getMyTextbookDrafts`, `getTextbookRevisionQueue`, `getTextbookRevisionHistory`, `saveTextbookDraft`, `submitTextbookRevision`, `reviewTextbookRevision`, `rollbackTextbookRevision`).
+  - Teachers track **Đề xuất của tôi** and edit/resubmit proposals; Academic Directors inspect side-by-side Before/After diffs (Markdown or KaTeX toggle), approve (archiving any existing active version into `ARCHIVED`) or reject with required notes, and roll back to any `ARCHIVED` version or original snapshot without data loss.
+- **Verification**: Added 8 unit tests in [`tests/textbookRevisions.test.js`](../tests/textbookRevisions.test.js); `node --test tests/*.test.js` passed **155/155** tests (`0` failures, `0` skipped); `npx oxlint` passed with **0 errors** across the 5 changed/created files; `npm run build` succeeded in **1.52s**.
+
+
+## [03/12/2026] Teacher Textbook Revision Studio (3-Part Workflow) Acceptance
+- Mapped `CurriculumStudioEditor` in isolated `revisionDraftConfig` mode into `TextbookStandardView` for Teacher/Lecturer roles across all three sections (Theory & Formulas, Examples & Methods, Questions & Exercises), replacing raw KaTeX textareas with full visual formula, 2D/3D graph, STEM workbench, and structured MCQ editing.
+- Enforced strict draft-only isolation (`draftOnly` question create/edit/delete/AI-generate never mutates published `Questions` or official textbook storage) and added a 3rd Exercises diff tab in `TextbookRevisionModal`.
+- Verified with `npm run build` (0 errors) and `node --test tests/*.test.js` (157/157 passing).
+
+
+## [04/12/2026] Full-Screen Studio Scroll Container Fix Acceptance
+- Fixed clipped vertical scrolling in full-screen `CurriculumStudioEditor` instances (including Teacher Revision Studio overlay in `TextbookStandardView` and `TextbookStudioView`) by constraining the viewport root (`h-screen overflow-hidden` -> `h-full min-h-0 overflow-hidden`) and enabling independent scrolling on `<main>` (`min-h-0 overflow-y-auto`) while preserving natural flow for `embedded` mode.
+
+- Eliminated blocking N+1 question hydration in `MistakeNotebookSM2View` (immediate render + cached background batching + priority single-item fetch) and added 3-minute in-memory caching + optimistic skeleton render + on-demand skill question loading in `TextbookStandardView`.
+- Implemented module-scoped background submission (`src/utils/backgroundMockSubmit.js`) for 120-question mock exams in `MockAssessmentPage` & `App.jsx`, allowing students to exit the exam tab immediately while grading completes asynchronously with live status pill and history auto-sync.
+
+---
+
+## [04/12/2026] Top Navbar Account Dropdown Layering Fix (`AccountNavbar.jsx`, `TextbookStandardView.jsx`)
+- **Stacking Context Isolation**: Raised the global top bar `<header>` in `AccountNavbar.jsx` from `z-30` to `z-40` and lowered the page-local sticky `<header>` in `TextbookStandardView.jsx` from `z-30` to `z-20`, preventing the account/logout menu in the Academic Director workspace from rendering behind the sticky SGK header while remaining cleanly beneath `z-50` overlays/modals.
+- **Verification**: `npx oxlint` reported **0 errors**; `node --test tests/*.test.js` passed **157/157** tests (`0` failures); `npm run build` succeeded in **1.81s** (`0` errors).
+
+---
+
+## [04/12/2026] Flow 2 Skill-Based Tuition Quote, 30% Enrollment Gate, Goal Setting & >80% Promotion UI Acceptance
+- **Personalized Quote, Goal Lock & PayOS Breakdown (`TuitionPaymentView.jsx`, `PayOsCheckoutModal.jsx`, `paymentService.js`, `tuitionFlow2.js`)**:
+  - Added target score selector (`400..1200`) forwarded into `POST /api/practice/payments/create-link` alongside live course quotes from `GET /api/practice/payments/quotes`.
+  - Courses exceeding `maxEnrollmentProgressPct` (`30%`) visually lock checkout, explain the block reason, and offer a one-click jump to the backend-suggested active course (`SuggestedCourse`), while eligible courses render itemized remaining sessions, `>= 85%` exemptions, `< 70%` makeup sessions, exempted skills list, and predicted K-Means cluster/tier placement.
+- **Session Pricing Config & K-Means >80% Promotion Approval UI (`AcademicManagerDashboardView.jsx`, `TeacherDashboardView.jsx`, `PromotionRecommendationsPanel.jsx`, `practiceService.js`)**:
+  - Extended course create/edit modal with `totalSessions`, `pricePerSession`, `maxEnrollmentProgressPct`, and optional `progressOverridePct`.
+  - Added `PromotionRecommendationsPanel.jsx` backed by `getPromotionRecommendations` and `reviewPromotionRecommendation` in both Manager operations and Teacher dashboard tabs.
+- **User-Friendly Vietnamese Copy & Zero-Exemption Badge Fix (`TuitionPaymentView.jsx`, `PromotionRecommendationsPanel.jsx`, `TeacherDashboardView.jsx`)**:
+  - Replaced internal algorithm/jargon labels (`K-Means`, `Trần ghép ngang`, `Công thức học phí theo năng lực`, `bù lỗ hổng`, `Làm chủ`) with student- and parent-friendly Vietnamese phrasing (`Lớp phù hợp với bạn`, `Tình trạng khóa học`, `Chi tiết học phí của bạn`, `Buổi học bù phần còn yếu`, `Học Viên Đủ Điều Kiện Lên Lớp Nâng Cao`, tab `Gợi Ý Lên Lớp Nâng Cao`).
+  - Guarded the green tuition exemption badge so it only renders when `exemptSessions > 0`, falling back to `Tính theo Y buổi còn lại của khóa` when sessions remain without mastery exemption.
+- **Verification**: Added 5 unit tests in [`tests/tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js); `node --test tests/*.test.js` passed **162/162** tests (`0` failures, `0` skipped); `npx oxlint` on the 3 modified UI files reported **0 errors** (`41` pre-existing warnings); `npm run build` succeeded in **1.62s**.
+
+---
+
+## [04/12/2026] Mandatory 30-Question Diagnostic Gate Screen Acceptance (`DiagnosticRequiredGateScreen.jsx`, `studentActivation.js`, `App.jsx`)
+- **Strict Onboarding Gate Logic (`getDiagnosticGateState`, `shouldRequireDiagnosticGate`)**: Returns `'checking'` during initial uncached student loading to prevent dashboard flash, `'blocked'` when `activation.step === 'diagnostic'` without completed diagnostic history or unlocked roadmap, and `'allow'` for `'diagnostic'` tab, already completed/unlocked students, transient API errors, and non-student roles.
+- **Full-Screen Notice & White Lobby Header (`DiagnosticRequiredGateScreen.jsx`, `DiagnosticAssessmentPage.jsx`)**: Renders a clean white two-column onboarding gate (`max-w-[960px]` on `bg-slate-50/70`) paired with a matching clean white assessment header and structured empty/loading/error cards inside `DiagnosticAssessmentPage.jsx` (replacing the heavy dark-navy banner and unstyled paragraph tags).
+- **Minimalist Course Package Cards, 50% Makeup Pricing Display & Closed-Gate Past Course UI (`TuitionPaymentView.jsx`, `tuitionFlow2.js`)**: Preserved the top header banner, activation status card, and 6-card benefits grid while removing the target-score selector bar and active-term schedule strip; mapped `makeupUnitPrice` (`50%` of `unitPrice`), updated the makeup breakdown row to `Học bù phần yếu (50%)`, aligned the green discount badge (`Tiết kiệm ... ₫`) with the net tuition savings whenever makeup sessions apply, simplified the CTA label to `Đăng ký & Thanh toán`, decluttered the 3 course package cards with `whitespace-nowrap`, and sorted active open courses ahead of closed `> 30%` courses.
+- **End-to-End Student Profile & Payment Entitlement Gate (`studentActivation.js`, `useStudentActivation.js`, `Sidebar.jsx`, `DiagnosticOnboardingCard.jsx`, `App.jsx`)**: Enforced centralized two-tier gating via `getStudentTabGate`, `isStudentTabLocked`, and `canStudentOpenPaidModal`: incomplete profiles (`step === 'profile'`) automatically prompt `StudentActivationGuide` and block `tuition` until profile fields are saved; unpaid accounts (`step !== 'ready'`) lock all 10 paid student routes plus `AISocraticTutorModal`/`AdaptiveQuizModal`/`StudentBookmarkDrawer` with visible `Lock` badges in `Sidebar`; tightened `useStudentActivation` so only confirmed server payments (`isPaid === true`) unlock `ready` state.
+- **Verification**: Added unit coverage in [`tests/tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js) and [`tests/studentActivation.test.js`](../tests/studentActivation.test.js); `node --test tests/*.test.js` passed **165/165** tests (`0` failures, `0` skipped); `npx oxlint` reported **0 errors** (`17` pre-existing/hook warnings); `npm run build` succeeded in **2.98s**.
+
+---
+
+## [05/12/2026] - Mock Exam Rich Content Stability, Non-Disruptive Question Reporting & Cross-Role Rapid-Click (`< 5s`) Inspection
+
+- **Rich Content, Chart & Parser Hardening in Mock Exam Room**:
+  - Upgraded `ExamRoom.jsx` to render passages, stems, and answer choices through `ExamRichContent` along with `passage_image_url`.
+  - Memoized `ExamRichContent`, disabled Recharts animation (`isAnimationActive={false}`), set `interval={0}` on `<XAxis>`, and moved PieChart legends into a responsive HTML grid below the chart to eliminate label overlap and clipping.
+  - Hardened `examParserUtils.js`, `mathGraphUtils.js`, and `InteractiveMathRenderer.jsx` to fix unmatched `\left`/`\right` delimiters, split prose merged ahead of Markdown table pipes, strip trailing PDF `HẾT ----...` footers, and prevent default cubic graphs from appearing on non-math science passages.
+- **Non-Disruptive In-Exam Question Reporting**:
+  - Added a `reportOnly` mode to `FlagQuestionModal.jsx` and wired a compact `Báo lỗi` button in `ExamRoom.jsx` / `MockAssessmentPage.jsx` calling `POST /api/content/questions/{id}/flag` without swapping questions or interrupting the active exam; re-enabled `ENABLE_MOCK_EXAM_PROCTORING = true`.
+- **Minimal Cross-Role Rapid-Click (`< 5s`) Visibility (Frontend-Only)**:
+  - Preserved `timeSpentSeconds` in `mockExam.js` and `backgroundMockSubmit.js`, exposing an amber clock icon with hover description tooltip, a conditional `Nhanh < 5s` filter, and a one-line ratio summary across Student, Parent (including `MOCK_EXAM` detail), Teacher, Campus Manager, and Academic Director.
+- **Verification**: `node --test tests/mockExam.test.js` passed (`16/16`); `npm run build` succeeded in `1.81s` with `0` errors.
+
+
+---
+
+## [05/12/2026] - Preset Practice Exams Tab in Adaptive Quiz Studio
+
+- **Preset Practice Exams (`AdaptiveQuizModal.jsx`)**:
+  - Added a two-tab switcher (`Luyện ngẫu nhiên` / `Đề luyện có sẵn`) in the Quiz setup view so students can practice published exams from `GET /api/content/exams` directly alongside random ZPD quiz generation.
+  - Upgraded the quiz question card to render reading passages, cropped `passageImageUrl` assets, charts, and Markdown tables via `ExamRichContent`.
+- **Verification**: `npm run build` succeeded in `1.72s` with `0` errors.
+
+---
+
+## [05/12/2026] - Mistake Notebook Selected vs. Unanswered Display & Explanation Fallback (`MistakeNotebookSM2View.jsx`)
+
+- **Selected Option & Unanswered Indicator**: Added explicit header badges beside `Các phương án trả lời` showing either `Bạn đã chọn: X` (rose highlight + `Bạn đã chọn` badge on the chosen option) or `Bạn chưa chọn đáp án (bỏ trống)` (amber) when `WrongOption` is empty.
+- **Explanation Fallback**: Added a graceful fallback panel with a 1-click `Hỏi Gia sư AI giải thích →` CTA wired to `onOpenAiTutorWithContext` whenever a question lacks a stored explanation.
+- **Verification**: `npm run build` succeeded in `3.19s` with `0` errors.
+
+---
+
+## [05/12/2026] Diagnostic Result Real-Data Synchronization Acceptance (`diagnosticDisplay.js`, `DiagnosticAssessmentPage.jsx`, `DiagnosticSkillOverviewCard.jsx`)
+- **Zero-Clamp Skill Accuracy Display (`resolveSkillDisplayMetrics`)**: Propagated `accuracyPercentage` and `correctCount/totalQuestions` from real exam breakdowns in `normalizeSkillPriors`, displaying exact `0%`/`100%` scores with accurate zero-floor progress bars for measured skills while retaining `P(L0)` fallback exclusively for inferred curriculum priors.
+- **Dynamic Radar Labels & Rich Commentary Rendering (`formatAiCommentarySegments`)**: Derived radar axis count and target benchmark percentage dynamically from live `radar_chart` data, rendered `**bold**` markers into structured `<strong>` elements, and localized legacy English placement tokens (`FOUNDATION` / `ACCELERATION` / `BREAKTHROUGH`).
+- **Exam-Review & 20% Video Record Pricing Alignment (`TuitionPaymentView.jsx`, `PayOsCheckoutModal.jsx`, `tuitionFlow2.js`, `AcademicManagerDashboardView.jsx`)**: Updated card terminology to exam-review sessions (`Đơn giá chữa đề`, `Buổi chữa đề còn lại`, `Miễn chữa đề (≥ 85%)`), added `computeCoursePriceBreakdown` and `formatPayableSessionsSummary` so cards and the PayOS modal explicitly show both session counts and VND subtotals including the closing `Buổi trực tiếp thực học` line (e.g., `25 buổi (250.000 ₫)` plus `+11 video (+22.000 ₫)`) and header suffix (`/ 25 buổi trực tiếp + 11 video`), and synchronized default course fee presets to `10,000 VND`/session (`400,000 VND` / `40` sessions, `2,000 VND`/video, `step="1000"`).
+- **End-to-End Student Micro-Group Worksheet Delivery & Execution (`AssignedWorksheetModal.jsx`, `StudentWorksheetsSection.jsx`, `assignedWorksheet.js`, `ClassMicroGroupsModal.jsx`, `ScheduleSessionDialog.jsx`, `StudentScheduleView.jsx`, `practiceService.js`, `App.jsx`)**: Added Bloom difficulty bracket selection (`BASIC`/`MEDIUM`/`ADVANCED`) on teacher worksheet assignment without synthetic `WS-*` IDs, surfaced real assigned worksheets on paid student Dashboard and Schedule views (`getStudentMicroWorksheets` + `assignedWorksheetId`), and built a clean minimal white single-question stepper modal (`1..5` navigation pills, compact title/group labels via `formatCompactGroupLabel`/`formatCompactWorksheetTitle`) supporting both `snake_case` (`single_questions`, `question_id`, `correct_option`) and `camelCase` `MockExamDetailDto` payloads, reading passages, `MathText` rendering, instant grading, explanations, AI Tutor escalation, and `TOPIC_QUIZ` submission history logging.
+- **Verification**: Added [`tests/diagnosticDisplay.test.js`](../tests/diagnosticDisplay.test.js) and [`tests/assignedWorksheet.test.js`](../tests/assignedWorksheet.test.js), updated [`tests/tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js); `node --test tests/*.test.js` passed **172/172** tests (`0` failures, `0` skipped); `npx oxlint` on the 4 touched files reported **0 errors** (`1` pre-existing hook warning); `npm run build` succeeded in **1.76s**.
+
+---
+
+## [05/12/2026] Core Flow 6 Real-Data Synchronization Acceptance (`ScorePredictionPanel.jsx`, `prescriptionEligibility.js`, `EarlyWarningsMentorPanel.jsx`, `ParentEarlyWarningsAndTeacherView.jsx`, `practiceService.js`)
+- **Knapsack Prescription Unlock, Modal Stability & Interactive `95% SEM` UI**: Updated `canShowPrescription` to depend strictly on valid backend forecast data (`predictedScore < targetScore`) rather than `100%` roadmap completion, added a `Quỹ giờ ôn` time-budget selector (`3.0h–10.0h`) dispatching `time_budget_hours` to `/api/practice/predictions/recalculate`, surfaced explicit `95% SEM` confidence bounds, removed hardcoded `845`/`920` and `GENERIC_TOPIC_FALLBACKS`, and fixed the `ReferenceError: prescriptionItem is not defined` crash inside `PrescriptionPracticeModal.jsx`.
+- **Quantitative 3-Tier Warning Metrics & 3-Party Counseling Sync**: Replaced Teacher `localStorage` alert escalations with `POST /api/practice/early-warnings/{id}/escalate`, added `OFFLINE`/`ONLINE` counseling format selection, confirmation status badges (`PENDING_PARENT_CONFIRM` vs `PARENT_CONFIRMED`), and real DB quantitative telemetry badges (`Học 7 ngày`, `Chuyên cần (%)`, `Cờ thi thử`) in `EarlyWarningsMentorPanel.jsx`, and fixed Parent counseling confirmation in `ParentEarlyWarningsAndTeacherView.jsx` to invoke `POST /api/practice/early-warnings/{id}/confirm-counseling`.
+- **Parent Companion Portal Real-Data Alignment (`ParentDashboardView.jsx`, `ParentChildResultsView.jsx`)**: Replaced mismatched DTO property lookups and synthetic fallbacks (`879`, `± 36`, `900`, `64.5%`, `6/24`, hardcoded `defaultDomains`, synthetic 3-stage roadmap) with direct mapping from `forecast`, `balanceSheet`, `radarCompetency`, and `getMyRoadmap(currentChildId)`, while surfacing active `CounselingDate` alerts on the parent overview.
+- **PayOS Checkout Polling Stability & Immediate Roadmap Unlock (`PayOsCheckoutModal.jsx`, `TuitionPaymentView.jsx`)**: Removed the undefined `setIsPolling(false)` `ReferenceError` inside `monitorPayment` callbacks (using `setIsChecking(false)` cleanly) and updated `loadTuitionAndHistory` to immediately elevate `isPaid` and dispatch `veval:tuition-paid` once `refreshPendingPayments` confirms a previously pending PayOS transaction.
+- **Verification**: Updated [`tests/prescriptionEligibility.test.js`](../tests/prescriptionEligibility.test.js) and expanded [`tests/practiceService.flow6.test.js`](../tests/practiceService.flow6.test.js); `node --test tests/*.test.js` passed **175/175** tests (`0` failures, `0` skipped); `npx oxlint` reported **0 errors**; `npx vite build` succeeded in **1.85s**.
+
+---
+
+## [05/12/2026] - Mistake Notebook SM-2 Review Variant Grading Fix, Crisp Low-Radius UI & Question Reporting (`MistakeNotebookSM2View.jsx`)
+
+- **Variant Grading & Queue Length Fix**: Passed `reviewQuestionId` (`activeReviewQ.reviewQuestionId || activeReviewQ.originalQuestionId`) to `practiceService.submitDailyMistakeReview` so isomorphic review variants are graded against their own answer key and explanation instead of falling back to the original question, and fixed stepper completion checks to use `activeReviewList.length`.
+- **UI Redesign & Reporting**: Redesigned the per-skill review grid and SM-2 review modal with tighter radii (`rounded-lg`/`rounded-xl`), subject accent bars, progress bar, variant/streak badges, reading passage hydration via `ExamRichContent`, non-disruptive `FlagQuestionModal` (`reportOnly`) question reporting, SM-2 next-review summary, and 1-click AI Tutor handoff.
+- **Verification**: `npm run build` succeeded in **5.03s** with **0 errors**.
+
+---
+
+## [05/12/2026] - End-to-End 3-Tier AI Tutor Answer Error Report Workflow (`AISocraticTutorModal.jsx`, `AiTutorModerationView.jsx`, `Sidebar.jsx`, `aiTutorScoping.js`, `practiceService.js`)
+
+- **Real Interaction ID Reporting & Failure Transparency (`practiceService.js`, `AISocraticTutorModal.jsx`)**:
+  - Removed the hardcoded fallback UUID (`98e1f0fd-aed6-45f6-beac-be24686b573c`) from `reportAiTutorInteraction` and removed misleading `catch` fake-success fallbacks from `overrideTutorExemplar`, `addTutorNovelTrap`, and `resolveTutorReport`; added `teacherHandleAiTutorReport` and `managerReviewAiTutorReport`.
+  - Updated `AISocraticTutorModal.jsx` to block reporting greeting/fallback messages without a database-persisted `interactionId`, surface explicit `reportError` feedback, and mark successfully reported turns (`isReported: true`).
+- **Role-Scoped 3-Tier Moderation Workbench (`Sidebar.jsx`, `aiTutorScoping.js`, `AiTutorModerationView.jsx`, `aiTutorScoping.test.js`)**:
+  - Added `Kiểm duyệt Gia sư AI` (`ai_moderation`) to Manager's sidebar navigation and extended `filterTutorInteractionsByRole` in `aiTutorScoping.js` with `isManager` + `managerCampusId` filtering alongside strict teacher class scoping.
+  - Eliminated `localStorage` `TUTOR_PROPOSALS_STORAGE_KEY` from `AiTutorModerationView.jsx`, replacing it with live PostgreSQL workflow states (`PENDING_TEACHER_REVIEW`, `PENDING_MANAGER_REVIEW`, `APPROVED_BY_MANAGER`, `REJECTED_RETURN_TO_TEACHER`), a 3-tab teacher handling & submission workbench, and `isApprover` (`APPROVED` / `REJECTED`) controls with `managerReviewNotes`.
+- **Verification**: Updated [`tests/aiTutorScoping.test.js`](../tests/aiTutorScoping.test.js); `node --test tests/*.test.js` passed **176/176** tests (`0` failures, `0` skipped); `npx oxlint` on the 5 edited files reported **0 errors** (`25` pre-existing warnings); `npx vite build` succeeded in **2.01s**.
+
+
+## [06/12/2026] Frontend merge reconciliation
+
+Merge 7e77bdf into TNhan/branch. Preserve local Admin provisioning and Parent/Student linking changes together with incoming diagnostic, tuition, worksheet, schedule, remedial and AI tutor workflow changes. Four documentation conflicts resolved by retaining both sides; previous UPDATE records archived in daily.md. Merged-tree production build passed (2.27s); 185/185 tests passed. Runtime integration unverified.

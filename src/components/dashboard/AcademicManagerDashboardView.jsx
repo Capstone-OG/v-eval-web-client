@@ -31,6 +31,8 @@ import { userService } from '../../services/userService';
 import { practiceService } from '../../services/practiceService';
 import { toast } from '../../context/ToastContext';
 import EarlyWarningsMentorPanel from './EarlyWarningsMentorPanel';
+import PromotionRecommendationsPanel from '../classes/PromotionRecommendationsPanel';
+import { computeCourseTuitionTotal } from '../../utils/tuitionFlow2';
 
 const DOMAIN_ORDER = [
   { code: 'DOM_LANG', short: 'Ngôn ngữ', name: 'Sử dụng Ngôn ngữ', icon: BookOpen },
@@ -177,7 +179,11 @@ export default function AcademicManagerDashboardView({
     name: '',
     planType: 'STANDARD',
     durationWeeks: 12,
-    tuitionFee: 4500000,
+    totalSessions: 40,
+    pricePerSession: 10000,
+    tuitionFee: 400000,
+    maxEnrollmentProgressPct: 30,
+    progressOverridePct: '',
     maxClassSize: 20
   });
   const [courseBusy, setCourseBusy] = useState(false);
@@ -869,8 +875,12 @@ export default function AcademicManagerDashboardView({
       code: `CRS_VACT_${String(nextOrder).padStart(2, '0')}`,
       name: `Khóa Luyện Thi ĐGNL Chuẩn Hóa 4 Miền (Đợt ${nextOrder})`,
       planType: 'STANDARD',
-      durationWeeks: 12,
-      tuitionFee: 4500000,
+      durationWeeks: 14,
+      totalSessions: 40,
+      pricePerSession: 10000,
+      tuitionFee: 400000,
+      maxEnrollmentProgressPct: 30,
+      progressOverridePct: '',
       maxClassSize: 20
     });
     setShowCourseModal(true);
@@ -882,8 +892,12 @@ export default function AcademicManagerDashboardView({
       code: `CRS_VACT_${String(nextOrder).padStart(2, '0')}`,
       name: `Khóa Luyện Thi ĐGNL Chuẩn Hóa 4 Miền (Đợt ${nextOrder})`,
       planType: 'STANDARD',
-      durationWeeks: 12,
-      tuitionFee: 4500000,
+      durationWeeks: 14,
+      totalSessions: 40,
+      pricePerSession: 10000,
+      tuitionFee: 400000,
+      maxEnrollmentProgressPct: 30,
+      progressOverridePct: '',
       maxClassSize: 20
     });
   };
@@ -943,8 +957,12 @@ export default function AcademicManagerDashboardView({
       code: '',
       name: '',
       planType: 'STANDARD',
-      durationWeeks: 12,
-      tuitionFee: 4500000,
+      durationWeeks: 14,
+      totalSessions: 40,
+      pricePerSession: 10000,
+      tuitionFee: 400000,
+      maxEnrollmentProgressPct: 30,
+      progressOverridePct: '',
       maxClassSize: 20
     });
     setShowCourseModal(true);
@@ -952,12 +970,18 @@ export default function AcademicManagerDashboardView({
 
   const handleOpenEditCourse = (crs) => {
     setEditingCourseId(crs.courseId);
+    const totalSessions = Number(crs.totalSessions || 40);
+    const pricePerSession = Number(crs.pricePerSession || (totalSessions > 0 ? Math.round(Number(crs.tuitionFee || 0) / totalSessions) : 10000));
     setCourseForm({
       code: crs.code || '',
       name: crs.name || '',
       planType: crs.planType || 'STANDARD',
       durationWeeks: crs.durationWeeks || 12,
-      tuitionFee: Number(crs.tuitionFee || 0),
+      totalSessions,
+      pricePerSession,
+      tuitionFee: Number(crs.tuitionFee || computeCourseTuitionTotal(totalSessions, pricePerSession)),
+      maxEnrollmentProgressPct: Number(crs.maxEnrollmentProgressPct || 30),
+      progressOverridePct: crs.progressOverridePct !== null && crs.progressOverridePct !== undefined ? String(crs.progressOverridePct) : '',
       maxClassSize: crs.maxClassSize || 20
     });
     setShowCourseModal(true);
@@ -984,13 +1008,23 @@ export default function AcademicManagerDashboardView({
     }
     setCourseBusy(true);
     try {
+      const totalSessions = Math.max(1, Number(courseForm.totalSessions || 40));
+      const pricePerSession = Math.max(0, Number(courseForm.pricePerSession || 10000));
+      const parsedOverride = String(courseForm.progressOverridePct ?? '').trim();
+      const hasOverride = parsedOverride !== '';
+
       if (editingCourseId) {
         await practiceService.updateCourse(editingCourseId, {
           code: courseForm.code.trim().toUpperCase(),
           name: courseForm.name.trim(),
           planType: courseForm.planType,
           durationWeeks: Number(courseForm.durationWeeks || 12),
-          tuitionFee: Number(courseForm.tuitionFee || 0),
+          totalSessions,
+          pricePerSession,
+          tuitionFee: Number(courseForm.tuitionFee || computeCourseTuitionTotal(totalSessions, pricePerSession)),
+          maxEnrollmentProgressPct: Number(courseForm.maxEnrollmentProgressPct || 30),
+          progressOverridePct: hasOverride ? Number(parsedOverride) : null,
+          clearProgressOverride: !hasOverride,
           maxClassSize: Math.min(20, Math.max(5, Number(courseForm.maxClassSize || 20)))
         });
         toast.success(`Đã cập nhật khóa học "${courseForm.name}" thành công.`);
@@ -1001,7 +1035,11 @@ export default function AcademicManagerDashboardView({
           name: courseForm.name.trim(),
           planType: courseForm.planType,
           durationWeeks: Number(courseForm.durationWeeks || 12),
-          tuitionFee: Number(courseForm.tuitionFee || 0),
+          totalSessions,
+          pricePerSession,
+          tuitionFee: Number(courseForm.tuitionFee || computeCourseTuitionTotal(totalSessions, pricePerSession)),
+          maxEnrollmentProgressPct: Number(courseForm.maxEnrollmentProgressPct || 30),
+          progressOverridePct: hasOverride ? Number(parsedOverride) : null,
           maxClassSize: Math.min(20, Math.max(5, Number(courseForm.maxClassSize || 20)))
         });
         toast.success(`Đã tạo khóa học "${courseForm.name}" thành công.`);
@@ -1012,8 +1050,12 @@ export default function AcademicManagerDashboardView({
         code: '',
         name: '',
         planType: 'STANDARD',
-        durationWeeks: 12,
-        tuitionFee: 4500000,
+        durationWeeks: 14,
+        totalSessions: 40,
+        pricePerSession: 10000,
+        tuitionFee: 400000,
+        maxEnrollmentProgressPct: 30,
+        progressOverridePct: '',
         maxClassSize: 20
       });
       await loadCampusOperationalData();
@@ -1922,8 +1964,19 @@ export default function AcademicManagerDashboardView({
                         <div className="font-extrabold text-slate-900">
                           {crs.name} <span className="text-indigo-600">({crs.code})</span>
                         </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
-                          Thời lượng: {crs.durationWeeks} tuần • Sĩ số tối đa: {crs.maxClassSize || 20} HS/lớp
+                        <div className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
+                          <span>
+                            {crs.totalSessions || 40} buổi × {Number(crs.pricePerSession || 10000).toLocaleString('vi-VN')}đ • {crs.durationWeeks} tuần • Tối đa {crs.maxClassSize || 20} HS/lớp
+                          </span>
+                          {crs.progressOverridePct !== null && crs.progressOverridePct !== undefined && (
+                            <span className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${
+                              Number(crs.progressOverridePct) > Number(crs.maxEnrollmentProgressPct || 30)
+                                ? 'bg-rose-100 text-rose-700'
+                                : 'bg-emerald-100 text-emerald-700'
+                            }`}>
+                              Tiến độ: {crs.progressOverridePct}%
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="flex items-center gap-2.5 shrink-0">
@@ -1959,7 +2012,14 @@ export default function AcademicManagerDashboardView({
             </div>
           </div>
 
-          {/* 2.2 Class Allocation & Teacher Roster */}
+          {/* 2.2 Promotion Recommendations (>80% Mastery) */}
+          <PromotionRecommendationsPanel
+            campusId={selectedCampus}
+            availableClasses={mergedClasses}
+            onPromoted={loadCampusOperationalData}
+          />
+
+          {/* 2.3 Class Allocation & Teacher Roster */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left 7 Cols: Classes List with Color-Coded Capacity & Assign Teacher / Schedule */}
             <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
@@ -2734,6 +2794,44 @@ export default function AcademicManagerDashboardView({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
+                  <label className="block font-bold text-slate-700 mb-1">Số buổi chuẩn</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="200"
+                    value={courseForm.totalSessions}
+                    onChange={(e) => {
+                      const nextSessions = e.target.value;
+                      setCourseForm((prev) => ({
+                        ...prev,
+                        totalSessions: nextSessions,
+                        tuitionFee: computeCourseTuitionTotal(nextSessions, prev.pricePerSession)
+                      }));
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Đơn giá / buổi (VND)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1000"
+                    value={courseForm.pricePerSession}
+                    onChange={(e) => {
+                      const nextUnit = e.target.value;
+                      setCourseForm((prev) => ({
+                        ...prev,
+                        pricePerSession: nextUnit,
+                        tuitionFee: computeCourseTuitionTotal(prev.totalSessions, nextUnit)
+                      }));
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
                   <label className="block font-bold text-slate-700 mb-1">Số tuần học</label>
                   <input
                     type="number"
@@ -2745,12 +2843,37 @@ export default function AcademicManagerDashboardView({
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Học phí trọn đợt (VND)</label>
+                  <label className="block font-bold text-slate-700 mb-1">Tổng học phí khóa (VND)</label>
                   <input
                     type="number"
                     min="0"
                     value={courseForm.tuitionFee}
                     onChange={(e) => setCourseForm({ ...courseForm, tuitionFee: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold text-emerald-700"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Ngưỡng đóng cổng (%)</label>
+                  <input
+                    type="number"
+                    min="5"
+                    max="100"
+                    value={courseForm.maxEnrollmentProgressPct}
+                    onChange={(e) => setCourseForm({ ...courseForm, maxEnrollmentProgressPct: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">% Tiến độ khóa (tùy chọn)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    placeholder="Tự động từ buổi học"
+                    value={courseForm.progressOverridePct}
+                    onChange={(e) => setCourseForm({ ...courseForm, progressOverridePct: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200"
                   />
                 </div>

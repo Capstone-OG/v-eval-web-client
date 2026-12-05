@@ -5,18 +5,17 @@ import { canShowPrescription, hasValidForecastScores } from '../src/utils/prescr
 const roadmap = { roadmapId: 'roadmap', studentId: 'student', totalMilestones: 3, completedMilestones: 3 };
 const forecast = { studentId: 'student', _source: 'backend', _hasValidScores: true, forecast: { predictedScore: 850 }, balanceSheet: { targetScore: 900 } };
 
-test('shows only after completing the roadmap and below the target', () => {
+test('shows when backend forecast is valid and predicted score is below target even mid-roadmap', () => {
   assert.equal(canShowPrescription(roadmap, forecast, 'student'), true);
-  assert.equal(canShowPrescription({ ...roadmap, completedMilestones: 2, progressPercentage: 100 }, forecast, 'student'), false);
-  for (const predictedScore of [900, 950]) {
+  assert.equal(canShowPrescription({ ...roadmap, completedMilestones: 1 }, forecast, 'student'), true);
+  assert.equal(canShowPrescription(null, forecast, 'student'), true);
+  for (const predictedScore of [0, 900, 950]) {
     assert.equal(canShowPrescription(roadmap, { ...forecast, forecast: { predictedScore } }, 'student'), false);
   }
 });
 
 test('missing, invalid, fallback and different-student data cannot unlock prescriptions', () => {
-  for (const value of [null, {}, { ...roadmap, totalMilestones: 0, completedMilestones: 0 }, { ...roadmap, completedMilestones: 4 }, { ...roadmap, studentId: 'other' }]) {
-    assert.equal(canShowPrescription(value, forecast, 'student'), false);
-  }
+  assert.equal(canShowPrescription({ ...roadmap, studentId: 'other' }, forecast, 'student'), false);
   for (const value of [null, {}, { ...forecast, _source: 'empty_backend' }, { ...forecast, _hasValidScores: false }, { ...forecast, studentId: 'other' }]) {
     assert.equal(canShowPrescription(roadmap, value, 'student'), false);
   }

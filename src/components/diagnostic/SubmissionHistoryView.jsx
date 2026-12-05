@@ -34,8 +34,15 @@ import {
   Tooltip
 } from 'recharts';
 import { practiceService } from '../../services/practiceService';
+import { mockExamService } from '../../services/mockExamService';
 import { tokenStorage } from '../../services/apiClient';
 import MathText from '../common/MathText';
+import {
+  extractAnswerTimeSeconds,
+  isRapidClickAnswer,
+  mapMockDetailAnswersToReview,
+  summarizeRapidClicks
+} from '../../utils/mockExam';
 
 const optionalNumber = (value) => value == null || value === '' ? undefined : Number(value);
 
@@ -43,6 +50,7 @@ const cleanExamTitle = (title, examType) => {
   if (title && !title.includes('(DIAGNOSTIC)') && !title.includes('(ZPD_QUIZ)') && !title.includes('(TOPIC_QUIZ)')) {
     return title;
   }
+  if (examType === 'MOCK_EXAM') return 'Đề thi thử V-ACT (120 câu)';
   if (examType === 'ZPD_QUIZ') return 'Phiếu Luyện Tập Thích Ứng Cá Nhân Hóa';
   if (examType === 'TOPIC_QUIZ') return 'Bài Kiểm Tra Chuyên Đề';
   return 'Bài Khảo Sát Năng Lực ĐGNL (30 câu)';
@@ -112,6 +120,10 @@ const EXAM_TYPE_LABELS = {
   DIAGNOSTIC: {
     label: 'Khảo sát ĐGNL (30 câu)',
     badge: 'bg-blue-500/15 text-cyan-300 border-blue-500/30'
+  },
+  MOCK_EXAM: {
+    label: 'Thi thử V-ACT (120 câu)',
+    badge: 'bg-indigo-500/15 text-indigo-200 border-indigo-400/30'
   },
   ZPD_QUIZ: {
     label: 'Luyện tập Thích ứng',
@@ -288,6 +300,21 @@ export default function SubmissionHistoryView({
     // If remote submission has no local reviewedQuestions yet, try fetching detail by ID
     if ((!sub.reviewedQuestions || sub.reviewedQuestions.length === 0) && sub.id) {
       try {
+        if (String(sub.examType || '').toUpperCase() === 'MOCK_EXAM') {
+          const mockDetail = await mockExamService.getResult(sub.id);
+          if (mockDetail && Array.isArray(mockDetail.answers) && mockDetail.answers.length > 0) {
+            const mappedMock = mapMockDetailAnswersToReview(mockDetail, sub.reviewedQuestions || []).map((q) => ({
+              ...q,
+              skill_name: q.skillName || '',
+              timeSpent: q.timeSpentSeconds
+            }));
+            setSelectedSubmission({
+              ...sub,
+              reviewedQuestions: mappedMock
+            });
+            return;
+          }
+        }
         const detailRes = await practiceService.getDiagnosticSubmissionById(sub.id);
         const dto = detailRes?.data || detailRes?.value || detailRes;
         if (dto && Array.isArray(dto.questions) && dto.questions.length > 0) {
@@ -489,10 +516,16 @@ export default function SubmissionHistoryView({
   }, [historyList]);
 
   // Filtered questions inside selected submission
+  const rapidSummary = useMemo(
+    () => summarizeRapidClicks(selectedSubmission?.reviewedQuestions || []),
+    [selectedSubmission]
+  );
+
   const filteredReviewQuestions = useMemo(() => {
     if (!selectedSubmission?.reviewedQuestions) return [];
     if (reviewFilter === 'CORRECT') return selectedSubmission.reviewedQuestions.filter((q) => q.isCorrect);
     if (reviewFilter === 'WRONG') return selectedSubmission.reviewedQuestions.filter((q) => !q.isCorrect);
+    if (reviewFilter === 'RAPID') return selectedSubmission.reviewedQuestions.filter((q) => isRapidClickAnswer(q));
     if (reviewFilter === 'FLAGGED') return selectedSubmission.reviewedQuestions.filter((q) => q.isFlagged);
     return selectedSubmission.reviewedQuestions;
   }, [selectedSubmission, reviewFilter]);
@@ -694,7 +727,12 @@ export default function SubmissionHistoryView({
                 <span>Bảng Đáp Án Chi Tiết & Hỏi Gia Sư AI Socratic</span>
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Xem lại phương án bạn đã chọn, đối chiếu lời giải gốc và hỏi AI Socratic từng bước tư duy
+                Xem lại phương án đã chọn và lời giải chi tiết
+                {rapidSummary.rapidCount > 0 && (
+                  <span className="ml-2 font-semibold text-amber-700">
+                    · Làm nhanh &lt; 5s: {rapidSummary.rapidCount}/{rapidSummary.answeredCount} câu ({rapidSummary.rapidPct}%)
+                  </span>
+                )}
               </p>
             </div>
 
@@ -732,6 +770,19 @@ export default function SubmissionHistoryView({
               >
                 Sai ({totalQuestions - totalCorrect})
               </button>
+              {rapidSummary.rapidCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setReviewFilter('RAPID')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    reviewFilter === 'RAPID'
+                      ? 'bg-amber-600 text-white shadow-sm'
+                      : 'text-amber-700 hover:text-amber-900'
+                  }`}
+                >
+                  Nhanh &lt; 5s ({rapidSummary.rapidCount})
+                </button>
+              )}
             </div>
           </div>
 
@@ -772,12 +823,27 @@ export default function SubmissionHistoryView({
                     </div>
 
                     <div className="flex items-center gap-2">
-                      {q.timeSpent && (
-                        <span className="px-2.5 py-1 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-blue-600" />
-                          <span>{q.timeSpent}s</span>
-                        </span>
-                      )}
+                      {(() => {
+                        const sec = extractAnswerTimeSeconds(q);
+                        const rapid = isRapidClickAnswer(q);
+                        if (sec === null) return null;
+                        const desc = rapid
+                          ? `Trả lời nhanh (${sec}s < 5s) — có dấu hiệu chọn vội hoặc đoán đáp án`
+                          : `Thời gian làm câu này: ${sec}s`;
+                        return (
+                          <span
+                            title={desc}
+                            className={`group relative inline-flex items-center justify-center cursor-help ${
+                              rapid ? 'text-amber-500' : 'text-slate-400'
+                            }`}
+                          >
+                            <Clock className="w-4 h-4" />
+                            <span className="pointer-events-none absolute bottom-full right-0 mb-1.5 hidden w-max max-w-60 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-white shadow-md group-hover:block z-20">
+                              {desc}
+                            </span>
+                          </span>
+                        );
+                      })()}
                       <span
                         className={`px-3 py-1 rounded-xl text-xs font-black ${
                           q.isCorrect

@@ -30,28 +30,41 @@ import { practiceService } from '../../services/practiceService';
 import { scopeInteractions } from '../../utils/aiTutorScoping';
 import { toast } from '../../context/ToastContext';
 
-const TUTOR_PROPOSALS_STORAGE_KEY = 'veval_tutor_proposals';
+const buildProposalFromServer = (item) => {
+  const workflowStatus = item.workflow_status || item.workflowStatus || null;
+  const rawProp = item.teacher_proposal || item.teacherProposal || null;
+  const actionType = String(
+    item.teacher_action_type || item.teacherActionType || rawProp?.action_type || ''
+  ).toUpperCase();
 
-const getStoredProposals = () => {
-  try {
-    const raw = localStorage.getItem(TUTOR_PROPOSALS_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
+  if (!workflowStatus && !rawProp && !actionType) {
+    return null;
   }
-};
 
-const saveStoredProposals = (data) => {
-  try {
-    localStorage.setItem(TUTOR_PROPOSALS_STORAGE_KEY, JSON.stringify(data));
-  } catch (err) {
-    console.warn('[AiTutorModerationView] Failed to save proposals:', err);
-  }
+  return {
+    type: actionType === 'EXEMPLAR' ? 'exemplar' : actionType === 'TRAP' ? 'trap' : actionType === 'VERIFIED_ACCURATE' ? 'verified' : 'fix',
+    actionType: actionType || 'PEDAGOGICAL_FIX',
+    interactionId: item.id || item.interaction_id || item.interactionId,
+    teacherName: item.teacher_name || item.teacherName || rawProp?.teacher_name || 'Giảng viên phụ trách',
+    teacherId: item.teacher_id || item.teacherId || rawProp?.teacher_id || null,
+    teacherNotes: item.teacher_notes || item.teacherNotes || rawProp?.teacher_notes || '',
+    goldenSolution: rawProp?.golden_solution || '',
+    socraticSteps: Array.isArray(rawProp?.socratic_steps) ? rawProp.socratic_steps.join('\n') : (rawProp?.socratic_steps || ''),
+    trapCode: rawProp?.trap_code || '',
+    trapName: rawProp?.trap_name || '',
+    trapOption: rawProp?.trap_option || item.student_selected_option || 'B',
+    trapExplanation: rawProp?.trap_explanation || '',
+    trapSocraticHint: rawProp?.trap_socratic_hint || '',
+    proposedAt: item.teacher_handled_at || item.teacherHandledAt || item.created_at || new Date().toISOString(),
+    status: workflowStatus || 'PENDING_MANAGER_REVIEW'
+  };
 };
 
 export default function AiTutorModerationView({ currentUser, onBackToDashboard, role = 'director' }) {
   const isTeacher = role === 'teacher';
-  const isDirector = !isTeacher;
+  const isManager = role === 'manager';
+  const isDirector = !isTeacher && !isManager;
+  const isApprover = isManager || isDirector;
 
   // Clean class name helper to prevent duplicate prefixes (e.g. "Lớp Lớp...")
   const formatClassName = (name) => {
@@ -64,9 +77,11 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState(null);
   const [pendingQuestionFlags, setPendingQuestionFlags] = useState(() => getPendingFlagCount());
-  // Teachers are strictly dedicated to AI Tutor conversation review; Directors can access question flag review
-  const [workspaceSection, setWorkspaceSection] = useState(() => (isTeacher ? 'ai_tutor' : (getPendingFlagCount() > 0 ? 'flagged_questions' : 'ai_tutor')));
-  const [filterMode, setFilterMode] = useState('pending'); // 'pending' | 'proposals' | 'all' | 'resolved' | 'reported'
+  // Teachers and Campus Managers open directly on AI Tutor workflow; Directors can toggle Flagged Questions
+  const [workspaceSection, setWorkspaceSection] = useState(() =>
+    (isDirector && getPendingFlagCount() > 0 ? 'flagged_questions' : 'ai_tutor')
+  );
+  const [filterMode, setFilterMode] = useState(() => (isManager ? 'proposals' : 'pending')); // 'pending' | 'proposals' | 'all' | 'resolved' | 'reported'
   const [searchQuery, setSearchQuery] = useState('');
 
   // Listen for question flag count changes
@@ -84,12 +99,12 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
   const [classStudentsMap, setClassStudentsMap] = useState({}); // { [classId]: Set<studentId> }
   const [selectedClassFilter, setSelectedClassFilter] = useState(() => (isTeacher ? '' : 'all'));
 
-  // Persistent proposals from Teachers (Hybrid localStorage + runtime state)
-  const [proposals, setProposals] = useState(getStoredProposals);
-
-  // Mentor Action Form States
-  const [actionTab, setActionTab] = useState('override'); // 'override' | 'add_trap' | 'verify'
+  // Form: Teacher handling report / Manager approval notes
+  const [actionTab, setActionTab] = useState(() => (isTeacher ? 'teacher_handle' : 'override')); // 'teacher_handle' | 'override' | 'add_trap' | 'verify'
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [teacherHandleMode, setTeacherHandleMode] = useState('PEDAGOGICAL_FIX'); // 'PEDAGOGICAL_FIX' | 'VERIFIED_ACCURATE'
+  const [teacherHandleNotes, setTeacherHandleNotes] = useState('');
+  const [managerReviewNotes, setManagerReviewNotes] = useState('');
 
   // Form: Override / Propose Golden Exemplar
   const [goldenSolution, setGoldenSolution] = useState('');
@@ -105,19 +120,19 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
   // Form: Verify & Dismiss (Director only)
   const [verifyNotes, setVerifyNotes] = useState('');
 
-  // Load interactions from real API
+  // Load interactions from real PostgreSQL-backed API
   const loadInteractions = useCallback(async () => {
     setLoading(true);
     try {
       const data = await practiceService.getAiTutorInteractions({ reportedOnly: false });
       const rawList = Array.isArray(data) ? data : data?.items || [];
-      const storedProposals = getStoredProposals();
 
       const list = rawList.map((item) => {
         const sid = item.student_id ? String(item.student_id).slice(0, 6).toUpperCase() : 'HS';
         const qid = item.question_id ? String(item.question_id).slice(0, 8).toUpperCase() : '';
         const itemId = item.id || item.interaction_id || item.interactionId;
-        const currentProposal = storedProposals[itemId] || null;
+        const workflowStatus = item.workflow_status || item.workflowStatus || (item.mentor_resolution ? 'APPROVED_BY_MANAGER' : item.student_reported ? 'PENDING_TEACHER_REVIEW' : null);
+        const proposalObj = buildProposalFromServer(item);
 
         return {
           id: itemId,
@@ -125,6 +140,7 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
           student_name: item.student_name || item.studentName || (item.student_id ? `Học sinh ${sid}` : 'Học sinh'),
           class_name: item.class_name || item.className || 'Lớp phụ trách',
           class_id: item.class_id || item.classId || null,
+          campus_id: item.campus_id || item.campusId || null,
           question_id: item.question_id,
           question_latex:
             item.question_latex ||
@@ -134,7 +150,7 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
           options: item.options || null,
           student_selected_option: item.student_selected_option || item.studentSelectedOption || 'Chưa chọn',
           correct_option: item.correct_option || item.correctOption || 'Chưa xác định',
-          pattern_code: item.pattern_code || item.patternCode || null,
+          pattern_code: item.pattern_code || item.patternCode || 'AI_TUTOR',
           pattern_name: item.pattern_name || item.patternName || 'Chuyên đề ôn tập',
           matched_trap_id: item.matched_trap_id || item.matchedTrapId || null,
           trap_code: item.trap_code || item.trapCode || null,
@@ -144,13 +160,27 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
           student_reported: Boolean(item.student_reported ?? item.studentReported),
           report_reason:
             item.report_reason ||
+            item.reportReason ||
             item.reason ||
             (item.student_reported ? 'Học sinh báo cáo câu trả lời của trợ lý AI cần thẩm duyệt sư phạm' : ''),
+          reported_at: item.reported_at || item.reportedAt || null,
           validation_status: item.validation_status || item.validationStatus || 'PASSED',
           mentor_resolution: item.mentor_resolution || item.mentorResolution || null,
-          mentor_notes: item.mentor_notes || '',
+          workflow_status: workflowStatus,
+          teacher_id: item.teacher_id || item.teacherId || null,
+          teacher_name: item.teacher_name || item.teacherName || null,
+          teacher_action_type: item.teacher_action_type || item.teacherActionType || null,
+          teacher_notes: item.teacher_notes || item.teacherNotes || '',
+          teacher_handled_at: item.teacher_handled_at || item.teacherHandledAt || null,
+          manager_id: item.manager_id || item.managerId || null,
+          manager_name: item.manager_name || item.managerName || null,
+          manager_decision: item.manager_decision || item.managerDecision || null,
+          manager_notes: item.manager_notes || item.managerNotes || '',
+          manager_reviewed_at: item.manager_reviewed_at || item.managerReviewedAt || null,
+          mentor_notes: item.manager_notes || item.mentor_notes || '',
           created_at: item.created_at || item.createdAt || new Date().toISOString(),
-          proposal: currentProposal
+          proposal: workflowStatus === 'PENDING_MANAGER_REVIEW' ? proposalObj : null,
+          proposalHistory: proposalObj
         };
       });
 
@@ -283,31 +313,35 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
     return Array.from(classSet);
   }, [isTeacher, interactions]);
 
-  // Scoped interactions based on Role, Selected Class, and Student Roster
+  // Scoped interactions based on Role, Selected Class, Campus and Student Roster
   const scopedInteractions = useMemo(() => {
     return scopeInteractions({
       interactions,
       isTeacher,
+      isManager,
+      managerCampusId: currentUser?.campusId || '',
       selectedClassId: selectedClassFilter,
-      selectedClassName: selectedClassObj?.name || '',
+      selectedClassName: selectedClassObj?.name || (selectedClassFilter && selectedClassFilter !== 'all' ? selectedClassFilter : ''),
       classStudentIds: activeRosterSet,
       teacherClasses
     });
-  }, [interactions, isTeacher, selectedClassFilter, selectedClassObj, activeRosterSet, teacherClasses]);
+  }, [interactions, isTeacher, isManager, currentUser?.campusId, selectedClassFilter, selectedClassObj, activeRosterSet, teacherClasses]);
 
   // Filtered interaction list based on Role, Class, Status Tab, Search
   const filteredList = useMemo(() => {
     return scopedInteractions.filter((item) => {
-      const itemProposal = proposals[item.id] || item.proposal;
+      const isPendingManager = item.workflow_status === 'PENDING_MANAGER_REVIEW' || Boolean(item.proposal);
+      const isResolved = item.workflow_status === 'APPROVED_BY_MANAGER' || Boolean(item.mentor_resolution);
+      const isTeacherPending = item.student_reported && !isResolved && !isPendingManager;
 
       // 1. Tab filter (Teachers never fall into 'all'; fallback to 'pending')
       const effectiveMode = isTeacher && filterMode === 'all' ? 'pending' : filterMode;
       if (effectiveMode === 'pending') {
-        if (item.mentor_resolution || !item.student_reported) return false;
+        if (!isTeacherPending) return false;
       } else if (effectiveMode === 'proposals') {
-        if (!itemProposal) return false;
+        if (!isPendingManager) return false;
       } else if (effectiveMode === 'resolved') {
-        if (!item.mentor_resolution) return false;
+        if (!isResolved) return false;
       } else if (effectiveMode === 'reported') {
         if (!item.student_reported) return false;
       }
@@ -323,14 +357,18 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
       }
       return true;
     });
-  }, [scopedInteractions, proposals, filterMode, searchQuery]);
+  }, [scopedInteractions, filterMode, searchQuery, isTeacher]);
 
   // Status counts & dynamic telemetry strictly derived from scopedInteractions
   const counts = useMemo(() => {
-    const pending = scopedInteractions.filter((i) => i.student_reported && !i.mentor_resolution).length;
-    const resolved = scopedInteractions.filter((i) => Boolean(i.mentor_resolution)).length;
+    const resolved = scopedInteractions.filter((i) => i.workflow_status === 'APPROVED_BY_MANAGER' || Boolean(i.mentor_resolution)).length;
+    const proposalsCount = scopedInteractions.filter((i) => i.workflow_status === 'PENDING_MANAGER_REVIEW' || Boolean(i.proposal)).length;
+    const pending = scopedInteractions.filter((i) => {
+      const isRes = i.workflow_status === 'APPROVED_BY_MANAGER' || Boolean(i.mentor_resolution);
+      const isMgr = i.workflow_status === 'PENDING_MANAGER_REVIEW' || Boolean(i.proposal);
+      return i.student_reported && !isRes && !isMgr;
+    }).length;
     const reported = scopedInteractions.filter((i) => Boolean(i.student_reported)).length;
-    const proposalsCount = scopedInteractions.filter((i) => Boolean(proposals[i.id] || i.proposal)).length;
 
     return {
       total: scopedInteractions.length,
@@ -339,37 +377,35 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
       reported,
       proposalsCount
     };
-  }, [scopedInteractions, proposals]);
+  }, [scopedInteractions]);
 
-  // Selected item reference enriched with latest proposal
+  // Selected item reference
   const selectedItem = useMemo(() => {
-    const found = filteredList.find((item) => item.id === selectedId) || filteredList[0] || null;
-    if (!found) return null;
-    return {
-      ...found,
-      proposal: proposals[found.id] || found.proposal || null
-    };
-  }, [filteredList, selectedId, proposals]);
+    return filteredList.find((item) => item.id === selectedId) || filteredList[0] || null;
+  }, [filteredList, selectedId]);
 
   // Synchronize selectedId with filteredList
   useEffect(() => {
     if (filteredList.length > 0) {
       const exists = filteredList.some((item) => item.id === selectedId);
       if (!exists) {
-        const firstPending = filteredList.find((i) => (i.student_reported && !i.mentor_resolution) || Boolean(proposals[i.id] || i.proposal));
+        const firstPending = filteredList.find((i) =>
+          (isManager ? i.workflow_status === 'PENDING_MANAGER_REVIEW' : i.student_reported && !i.mentor_resolution)
+        );
         setSelectedId(firstPending ? firstPending.id : filteredList[0].id);
       }
     } else {
       setSelectedId(null);
     }
-  }, [filteredList, selectedId, proposals]);
+  }, [filteredList, selectedId, isManager]);
 
   // Pre-fill action forms when selected item changes
   useEffect(() => {
     if (selectedItem) {
-      if (selectedItem.proposal && selectedItem.proposal.type === 'exemplar') {
-        setGoldenSolution(selectedItem.proposal.goldenSolution || '');
-        setSocraticSteps(selectedItem.proposal.socraticSteps || '');
+      const prop = selectedItem.proposal || selectedItem.proposalHistory;
+      if (prop && prop.type === 'exemplar') {
+        setGoldenSolution(prop.goldenSolution || '');
+        setSocraticSteps(prop.socraticSteps || '');
       } else {
         setGoldenSolution(
           selectedItem.core_theory_latex ||
@@ -378,12 +414,12 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
         setSocraticSteps('');
       }
 
-      if (selectedItem.proposal && selectedItem.proposal.type === 'trap') {
-        setTrapCode(selectedItem.proposal.trapCode || '');
-        setTrapName(selectedItem.proposal.trapName || '');
-        setTrapOption(selectedItem.proposal.trapOption || 'B');
-        setTrapExplanation(selectedItem.proposal.trapExplanation || '');
-        setTrapSocraticHint(selectedItem.proposal.trapSocraticHint || '');
+      if (prop && prop.type === 'trap') {
+        setTrapCode(prop.trapCode || '');
+        setTrapName(prop.trapName || '');
+        setTrapOption(prop.trapOption || 'B');
+        setTrapExplanation(prop.trapExplanation || '');
+        setTrapSocraticHint(prop.trapSocraticHint || '');
       } else {
         setTrapCode(selectedItem.trap_code ? `${selectedItem.trap_code}_REVISED` : (selectedItem.pattern_code ? `TRAP_${selectedItem.pattern_code}` : ''));
         setTrapName(selectedItem.trap_name || '');
@@ -391,6 +427,11 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
         setTrapExplanation(selectedItem.misconception_explanation || '');
         setTrapSocraticHint('');
       }
+      setTeacherHandleMode(
+        prop?.actionType === 'VERIFIED_ACCURATE' ? 'VERIFIED_ACCURATE' : 'PEDAGOGICAL_FIX'
+      );
+      setTeacherHandleNotes(selectedItem.teacher_notes || prop?.teacherNotes || '');
+      setManagerReviewNotes(selectedItem.manager_notes || '');
       setVerifyNotes('');
     }
   }, [selectedItem]);
@@ -409,171 +450,136 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
     return scopedInteractions.filter((i) => i.mentor_resolution === 'NEW_TRAP_ADDED' || Boolean(i.matched_trap_id)).length;
   }, [scopedInteractions]);
 
-  // --- TEACHER ACTIONS: Gửi Đề Xuất (Chờ Director duyệt) ---
-  const handleTeacherProposeExemplar = (e) => {
-    e.preventDefault();
-    if (!selectedItem || !goldenSolution.trim()) return;
-
-    const newProposal = {
-      type: 'exemplar',
-      interactionId: selectedItem.id,
-      teacherName: currentUser?.fullName || currentUser?.name || 'Giảng viên phụ trách',
-      teacherId: currentUser?.id || 'teacher_current',
-      goldenSolution: goldenSolution.trim(),
-      socraticSteps: socraticSteps.trim(),
-      proposedAt: new Date().toISOString(),
-      status: 'PENDING_DIRECTOR_REVIEW'
-    };
-
-    const nextProposals = { ...proposals, [selectedItem.id]: newProposal };
-    setProposals(nextProposals);
-    saveStoredProposals(nextProposals);
-
-    setInteractions((prev) =>
-      prev.map((item) => (item.id === selectedItem.id ? { ...item, proposal: newProposal } : item))
-    );
-
-    toast.success('Đã gửi đề xuất Lời Giải Mẫu Chuẩn lên Giám đốc Học thuật phê duyệt!');
-  };
-
-  const handleTeacherProposeTrap = (e) => {
-    e.preventDefault();
-    if (!selectedItem || !trapCode.trim() || !trapName.trim()) return;
-
-    const newProposal = {
-      type: 'trap',
-      interactionId: selectedItem.id,
-      teacherName: currentUser?.fullName || currentUser?.name || 'Giảng viên phụ trách',
-      teacherId: currentUser?.id || 'teacher_current',
-      trapCode: trapCode.trim(),
-      trapName: trapName.trim(),
-      trapOption,
-      trapExplanation: trapExplanation.trim(),
-      trapSocraticHint: trapSocraticHint.trim(),
-      proposedAt: new Date().toISOString(),
-      status: 'PENDING_DIRECTOR_REVIEW'
-    };
-
-    const nextProposals = { ...proposals, [selectedItem.id]: newProposal };
-    setProposals(nextProposals);
-    saveStoredProposals(nextProposals);
-
-    setInteractions((prev) =>
-      prev.map((item) => (item.id === selectedItem.id ? { ...item, proposal: newProposal } : item))
-    );
-
-    toast.success(`Đã gửi đề xuất Bẫy tư duy (${trapCode.trim()}) lên Giám đốc Học thuật phê duyệt!`);
-  };
-
-  const handleCancelProposal = (interactionId) => {
-    const nextProposals = { ...proposals };
-    delete nextProposals[interactionId];
-    setProposals(nextProposals);
-    saveStoredProposals(nextProposals);
-
-    setInteractions((prev) =>
-      prev.map((item) => (item.id === interactionId ? { ...item, proposal: null } : item))
-    );
-
-    toast.info('Đã hủy đề xuất sư phạm.');
-  };
-
-  // --- DIRECTOR ACTIONS: Phê Duyệt Đề Xuất của Giảng viên & Can Thiệp Trực Tiếp ---
-  const handleApproveProposal = async () => {
-    if (!selectedItem || !selectedItem.proposal) return;
-    const prop = selectedItem.proposal;
-
+  // --- TEACHER ACTIONS: Xử lý báo cáo & gửi sang Manager duyệt (PostgreSQL thật) ---
+  const submitTeacherHandling = async ({
+    actionType,
+    teacherNotes = '',
+    goldenSolutionVal = null,
+    socraticStepsArr = [],
+    trapCodeVal = null,
+    trapNameVal = null,
+    trapOptionVal = null,
+    trapExplanationVal = null,
+    trapSocraticHintVal = null,
+    successMessage
+  }) => {
+    if (!selectedItem) return;
     try {
       setIsSubmitting(true);
-      if (prop.type === 'exemplar') {
-        const stepsList = (prop.socraticSteps || '').split('\n').filter((s) => s.trim().length > 0);
-        await practiceService.overrideTutorExemplar({
-          interactionId: selectedItem.id,
-          archetypePatternId: selectedItem.matched_trap_id || selectedItem.id,
-          questionLatex: selectedItem.question_latex,
-          goldenSolution: prop.goldenSolution,
-          correctOption: selectedItem.correct_option,
-          explanationSteps: stepsList
-        });
-
-        setInteractions((prev) =>
-          prev.map((item) =>
-            item.id === selectedItem.id
-              ? {
-                  ...item,
-                  proposal: null,
-                  mentor_resolution: 'OVERRIDDEN_EXEMPLAR_SAVED',
-                  mentor_notes: `Đã phê duyệt đề xuất từ GV ${prop.teacherName} và lưu vào Knowledge Graph.`
-                }
-              : item
-          )
-        );
-      } else if (prop.type === 'trap') {
-        await practiceService.addTutorNovelTrap({
-          interactionId: selectedItem.id,
-          archetypePatternId: selectedItem.matched_trap_id || selectedItem.id,
-          trapCode: prop.trapCode,
-          trapName: prop.trapName,
-          wrongOption: prop.trapOption,
-          misconceptionExplanation: prop.trapExplanation,
-          socraticHint: prop.trapSocraticHint
-        });
-
-        setInteractions((prev) =>
-          prev.map((item) =>
-            item.id === selectedItem.id
-              ? {
-                  ...item,
-                  proposal: null,
-                  mentor_resolution: 'NEW_TRAP_ADDED',
-                  trap_code: prop.trapCode,
-                  trapName: prop.trapName,
-                  misconception_explanation: prop.trapExplanation,
-                  mentor_notes: `Đã phê duyệt bẫy tư duy từ GV ${prop.teacherName} và lưu vào Knowledge Graph.`
-                }
-              : item
-          )
-        );
-      }
-
-      // Xóa proposal sau khi đã duyệt thành công
-      const nextProposals = { ...proposals };
-      delete nextProposals[selectedItem.id];
-      setProposals(nextProposals);
-      saveStoredProposals(nextProposals);
-
-      toast.success('Đã phê duyệt & ghi đè đề xuất của Giảng viên vào kho RAG toàn trường!');
+      await practiceService.teacherHandleAiTutorReport({
+        interactionId: selectedItem.id,
+        actionType,
+        teacherNotes: teacherNotes.trim(),
+        teacherId: currentUser?.userId || currentUser?.id || currentUser?.teacherId || null,
+        teacherName: currentUser?.fullName || currentUser?.name || 'Giảng viên phụ trách',
+        goldenSolution: goldenSolutionVal,
+        socraticSteps: socraticStepsArr,
+        correctOption: selectedItem.correct_option,
+        trapCode: trapCodeVal,
+        trapName: trapNameVal,
+        trapOption: trapOptionVal,
+        trapExplanation: trapExplanationVal,
+        trapSocraticHint: trapSocraticHintVal,
+        submitToManager: true
+      });
+      await loadInteractions();
+      toast.success(successMessage);
     } catch (err) {
-      toast.error('Lỗi khi phê duyệt đề xuất: ' + (err.message || 'Lỗi hệ thống'));
+      toast.error('Không thể gửi báo cáo xử lý lên máy chủ: ' + (err?.message || 'Lỗi hệ thống'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleRejectProposal = () => {
-    if (!selectedItem || !selectedItem.proposal) return;
-    const prop = selectedItem.proposal;
-
-    const nextProposals = { ...proposals };
-    delete nextProposals[selectedItem.id];
-    setProposals(nextProposals);
-    saveStoredProposals(nextProposals);
-
-    setInteractions((prev) =>
-      prev.map((item) => (item.id === selectedItem.id ? { ...item, proposal: null } : item))
-    );
-
-    toast.info(`Đã từ chối đề xuất của Giảng viên (${prop.teacherName}).`);
+  const handleTeacherDirectHandle = async (e) => {
+    e.preventDefault();
+    if (!selectedItem || !teacherHandleNotes.trim()) return;
+    await submitTeacherHandling({
+      actionType: teacherHandleMode,
+      teacherNotes: teacherHandleNotes,
+      successMessage: 'Đã xử lý báo cáo của học sinh và gửi sang Quản lý (Manager) duyệt!'
+    });
   };
 
-  // Director Direct Action 1: Submit Override Golden Exemplar
+  const handleTeacherProposeExemplar = async (e) => {
+    e.preventDefault();
+    if (!selectedItem || !goldenSolution.trim()) return;
+    const stepsList = (socraticSteps || '').split('\n').map((s) => s.trim()).filter(Boolean);
+    await submitTeacherHandling({
+      actionType: 'EXEMPLAR',
+      teacherNotes: teacherHandleNotes.trim() || 'Giảng viên đề xuất lời giải mẫu chuẩn sau phản ánh của học sinh.',
+      goldenSolution: goldenSolution.trim(),
+      socraticStepsArr: stepsList,
+      successMessage: 'Đã gửi đề xuất Lời giải mẫu chuẩn sang Quản lý (Manager) phê duyệt!'
+    });
+  };
+
+  const handleTeacherProposeTrap = async (e) => {
+    e.preventDefault();
+    if (!selectedItem || !trapCode.trim() || !trapName.trim()) return;
+    await submitTeacherHandling({
+      actionType: 'TRAP',
+      teacherNotes: teacherHandleNotes.trim() || `Giảng viên đề xuất bẫy tư duy mới (${trapCode.trim()}).`,
+      trapCode: trapCode.trim(),
+      trapName: trapName.trim(),
+      trapOption,
+      trapExplanation: trapExplanation.trim(),
+      trapSocraticHint: trapSocraticHint.trim(),
+      successMessage: `Đã gửi đề xuất Bẫy tư duy (${trapCode.trim()}) sang Quản lý (Manager) phê duyệt!`
+    });
+  };
+
+  // --- MANAGER / DIRECTOR ACTIONS: Phê duyệt hoặc Trả lại báo cáo Giáo viên đã xử lý ---
+  const handleApproveProposal = async () => {
+    if (!selectedItem) return;
+    try {
+      setIsSubmitting(true);
+      await practiceService.managerReviewAiTutorReport({
+        interactionId: selectedItem.id,
+        decision: 'APPROVED',
+        managerNotes: managerReviewNotes.trim() || 'Quản lý đã kiểm tra và phê duyệt phương án xử lý của Giáo viên.',
+        managerId: currentUser?.userId || currentUser?.id || null,
+        managerName: currentUser?.fullName || currentUser?.name || (isManager ? 'Quản lý học vụ' : 'Giám đốc học thuật')
+      });
+      setManagerReviewNotes('');
+      await loadInteractions();
+      toast.success('Đã phê duyệt báo cáo xử lý của Giáo viên và lưu kết quả lên hệ thống!');
+    } catch (err) {
+      toast.error('Lỗi khi phê duyệt báo cáo: ' + (err?.message || 'Lỗi hệ thống'));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleRejectProposal = async () => {
+    if (!selectedItem) return;
+    try {
+      setIsSubmitting(true);
+      await practiceService.managerReviewAiTutorReport({
+        interactionId: selectedItem.id,
+        decision: 'REJECTED',
+        managerNotes: managerReviewNotes.trim() || 'Cần Giáo viên rà soát và bổ sung thêm giải thích sư phạm chi tiết.',
+        managerId: currentUser?.userId || currentUser?.id || null,
+        managerName: currentUser?.fullName || currentUser?.name || (isManager ? 'Quản lý học vụ' : 'Giám đốc học thuật')
+      });
+      setManagerReviewNotes('');
+      await loadInteractions();
+      toast.info('Đã trả lại báo cáo để Giáo viên phụ trách chỉnh sửa.');
+    } catch (err) {
+      toast.error('Lỗi khi từ chối báo cáo: ' + (err?.message || 'Lỗi hệ thống'));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Director / Manager Direct Action 1: Submit Override Golden Exemplar
   const handleOverrideExemplar = async (e) => {
     e.preventDefault();
     if (!selectedItem || !goldenSolution.trim()) return;
 
     try {
       setIsSubmitting(true);
-      const stepsList = socraticSteps.split('\n').filter(s => s.trim().length > 0);
+      const stepsList = socraticSteps.split('\n').filter((s) => s.trim().length > 0);
       await practiceService.overrideTutorExemplar({
         interactionId: selectedItem.id,
         archetypePatternId: selectedItem.matched_trap_id || selectedItem.id,
@@ -583,34 +589,16 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
         explanationSteps: stepsList
       });
 
-      // Update state in-place & clear proposal if any
-      const nextProposals = { ...proposals };
-      delete nextProposals[selectedItem.id];
-      setProposals(nextProposals);
-      saveStoredProposals(nextProposals);
-
-      setInteractions(prev =>
-        prev.map(item =>
-          item.id === selectedItem.id
-            ? {
-                ...item,
-                proposal: null,
-                mentor_resolution: 'OVERRIDDEN_EXEMPLAR_SAVED',
-                mentor_notes: 'Đã lưu lời giải mẫu chuẩn vào Knowledge Graph.'
-              }
-            : item
-        )
-      );
-
+      await loadInteractions();
       toast.success('Đã lưu Lời Giải Mẫu Chuẩn vào Knowledge Graph thành công!');
     } catch (err) {
-      toast.error('Lỗi khi lưu lời giải mẫu: ' + (err.message || 'Lỗi hệ thống'));
+      toast.error('Lỗi khi lưu lời giải mẫu: ' + (err?.message || 'Lỗi hệ thống'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Director Direct Action 2: Submit Add Novel Cognitive Trap
+  // Director / Manager Direct Action 2: Submit Add Novel Cognitive Trap
   const handleAddTrap = async (e) => {
     e.preventDefault();
     if (!selectedItem || !trapCode.trim() || !trapName.trim()) return;
@@ -627,37 +615,16 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
         socraticHint: trapSocraticHint.trim()
       });
 
-      // Update state in-place & clear proposal if any
-      const nextProposals = { ...proposals };
-      delete nextProposals[selectedItem.id];
-      setProposals(nextProposals);
-      saveStoredProposals(nextProposals);
-
-      setInteractions(prev =>
-        prev.map(item =>
-          item.id === selectedItem.id
-            ? {
-                ...item,
-                proposal: null,
-                mentor_resolution: 'NEW_TRAP_ADDED',
-                trap_code: trapCode.trim(),
-                trap_name: trapName.trim(),
-                misconception_explanation: trapExplanation.trim(),
-                mentor_notes: `Đã bổ sung bẫy tư duy mới: ${trapCode.trim()}`
-              }
-            : item
-        )
-      );
-
+      await loadInteractions();
       toast.success(`Đã bổ sung Bẫy tư duy mới (${trapCode.trim()}) vào Knowledge Graph thành công!`);
     } catch (err) {
-      toast.error('Lỗi khi thêm bẫy tư duy: ' + (err.message || 'Lỗi hệ thống'));
+      toast.error('Lỗi khi thêm bẫy tư duy: ' + (err?.message || 'Lỗi hệ thống'));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Director Direct Action 3: Verify / Mark as Accurate
+  // Director / Manager Direct Action 3: Verify / Mark as Accurate
   const handleVerifyAccurate = async (e) => {
     e.preventDefault();
     if (!selectedItem) return;
@@ -667,30 +634,15 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
       await practiceService.resolveTutorReport({
         interactionId: selectedItem.id,
         resolution: 'VERIFIED_ACCURATE',
-        notes: verifyNotes.trim() || 'Học sinh hiểu nhầm. Câu trả lời của Gia sư AI hoàn toàn đúng chuẩn sư phạm gợi mở.'
+        notes: verifyNotes.trim() || 'Học sinh hiểu nhầm. Câu trả lời của Gia sư AI hoàn toàn đúng chuẩn sư phạm gợi mở.',
+        reviewerId: currentUser?.userId || currentUser?.id || null,
+        reviewerName: currentUser?.fullName || currentUser?.name || (isManager ? 'Quản lý học vụ' : 'Giám đốc học thuật')
       });
 
-      const nextProposals = { ...proposals };
-      delete nextProposals[selectedItem.id];
-      setProposals(nextProposals);
-      saveStoredProposals(nextProposals);
-
-      setInteractions(prev =>
-        prev.map(item =>
-          item.id === selectedItem.id
-            ? {
-                ...item,
-                proposal: null,
-                mentor_resolution: 'VERIFIED_ACCURATE',
-                mentor_notes: verifyNotes.trim() || 'Thẩm định: Câu trả lời của AI chính xác, đúng chuẩn Socratic.'
-              }
-            : item
-        )
-      );
-
+      await loadInteractions();
       toast.success('Đã xác nhận phản hồi của AI đạt chuẩn & đóng báo cáo!');
     } catch (err) {
-      toast.error('Lỗi khi xác nhận phản hồi: ' + (err.message || 'Lỗi hệ thống'));
+      toast.error('Lỗi khi xác nhận phản hồi: ' + (err?.message || 'Lỗi hệ thống'));
     } finally {
       setIsSubmitting(false);
     }
@@ -876,9 +828,11 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
               </div>
 
               <div className="p-2.5 rounded-2xl bg-slate-900/40 border border-white/10 flex items-center justify-between text-xs font-bold text-slate-200">
-                <span>{isTeacher ? 'Thẩm định & Phê duyệt:' : 'Cơ chế thẩm duyệt:'}</span>
+                <span>
+                  {isTeacher ? 'Thẩm định & Phê duyệt:' : isManager ? 'Quy trình cơ sở:' : 'Cơ chế thẩm duyệt:'}
+                </span>
                 <span className="text-cyan-300 font-extrabold">
-                  {isTeacher ? 'Ban Chuyên Môn' : 'Human-in-the-Loop'}
+                  {isTeacher ? 'Quản lý (Manager) duyệt' : isManager ? 'Giáo viên xử lý → Manager duyệt' : 'Human-in-the-Loop'}
                 </span>
               </div>
             </div>
@@ -1231,7 +1185,7 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <span>{isTeacher ? 'Đề xuất của bạn' : 'Đề xuất GV'}</span>
+                <span>{isTeacher ? 'Đã gửi Manager duyệt' : 'Chờ Manager duyệt'}</span>
                 {counts.proposalsCount > 0 && (
                   <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${filterMode === 'proposals' ? 'bg-white text-amber-700' : 'bg-amber-100 text-amber-700'}`}>
                     {counts.proposalsCount}
@@ -1239,7 +1193,7 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                 )}
               </button>
 
-              {isDirector && (
+              {isApprover && (
                 <button
                   type="button"
                   onClick={() => setFilterMode('reported')}
@@ -1326,13 +1280,15 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
               ) : (
                 filteredList.map((item) => {
                   const isSelected = item.id === selectedId;
-                  const itemProposal = proposals[item.id] || item.proposal;
-                  const isPending = item.student_reported && !item.mentor_resolution;
-                  const isResolved = Boolean(item.mentor_resolution);
+                  const itemProposal = item.proposal;
+                  const isReturnedToTeacher = item.workflow_status === 'REJECTED_RETURN_TO_TEACHER';
+                  const isResolved = item.workflow_status === 'APPROVED_BY_MANAGER' || Boolean(item.mentor_resolution);
+                  const isPending = item.student_reported && !isResolved && !itemProposal;
 
                   // Border accent color
                   let borderAccent = 'border-l-4 border-l-slate-300';
                   if (itemProposal) borderAccent = 'border-l-4 border-l-amber-500';
+                  else if (isReturnedToTeacher) borderAccent = 'border-l-4 border-l-orange-500';
                   else if (isPending) borderAccent = 'border-l-4 border-l-rose-500';
                   else if (isResolved) borderAccent = 'border-l-4 border-l-emerald-500';
 
@@ -1371,7 +1327,12 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                           {itemProposal ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-300">
                               <Award className="w-2.5 h-2.5 text-amber-600" />
-                              <span>{isTeacher ? 'Đề xuất của bạn' : 'Đề xuất GV'}</span>
+                              <span>{isTeacher ? 'Đã gửi Manager' : 'Chờ Manager duyệt'}</span>
+                            </span>
+                          ) : isReturnedToTeacher ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-orange-100 text-orange-800 border border-orange-300">
+                              <AlertTriangle className="w-2.5 h-2.5" />
+                              <span>Manager trả lại</span>
                             </span>
                           ) : isPending ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-700 border border-rose-200 animate-pulse">
@@ -1381,7 +1342,7 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                           ) : isResolved ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                               <Check className="w-2.5 h-2.5" />
-                              <span>Đã xử lý</span>
+                              <span>Đã duyệt</span>
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
@@ -1408,7 +1369,11 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                         )}
                         {itemProposal && (
                           <span className="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-bold border border-amber-300">
-                            {itemProposal.type === 'exemplar' ? '💡 Đề xuất lời giải' : '⚡ Đề xuất bẫy tư duy'}
+                            {itemProposal.type === 'exemplar'
+                              ? '💡 Lời giải chuẩn'
+                              : itemProposal.type === 'trap'
+                              ? '⚡ Bẫy tư duy'
+                              : '🛡️ Xử lý từ GV'}
                           </span>
                         )}
                       </div>
@@ -1494,7 +1459,20 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                   </div>
                 )}
 
-                {/* Section: Proposal Callout (Director Approval / Teacher Pending Notice) */}
+                {/* Section: Manager Rejection Note returned to Teacher */}
+                {selectedItem.workflow_status === 'REJECTED_RETURN_TO_TEACHER' && (
+                  <div className="p-4 bg-orange-50/90 border-2 border-orange-300 rounded-2xl space-y-1.5 animate-fade">
+                    <div className="flex items-center gap-2 text-orange-900 font-extrabold text-xs">
+                      <AlertTriangle className="w-4 h-4 text-orange-600" />
+                      <span>Quản lý ({selectedItem.manager_name || 'Manager'}) đã trả lại báo cáo để Giáo viên bổ sung:</span>
+                    </div>
+                    <p className="text-xs text-orange-950 font-semibold leading-relaxed pl-6">
+                      "{selectedItem.manager_notes || 'Vui lòng bổ sung chi tiết xử lý sư phạm trước khi gửi duyệt lại.'}"
+                    </p>
+                  </div>
+                )}
+
+                {/* Section: Proposal & Teacher Handling Callout (Manager / Director Approval vs Teacher Pending Notice) */}
                 {selectedItem.proposal && (
                   <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-50/90 to-orange-50/80 border-2 border-amber-300 shadow-sm space-y-3.5 animate-fade">
                     <div className="flex items-center justify-between flex-wrap gap-2 pb-2.5 border-b border-amber-200">
@@ -1502,7 +1480,7 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                         <Award className="w-5 h-5 text-amber-600 shrink-0" />
                         <div>
                           <h4 className="text-xs font-black text-amber-950 uppercase tracking-wide">
-                            {isDirector ? 'Đề Xuất Cải Tiến Sư Phạm Từ Giảng Viên' : 'Đề Xuất Của Bạn Đang Chờ Duyệt'}
+                            {isApprover ? 'Báo Cáo Xử Lý & Đề Xuất Từ Giảng Viên' : 'Báo Cáo Xử Lý Đã Gửi Manager Duyệt'}
                           </h4>
                           <span className="text-[11px] text-amber-800 font-medium">
                             Giảng viên: <strong>{selectedItem.proposal.teacherName}</strong> • Gửi lúc{' '}
@@ -1512,22 +1490,32 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                       </div>
 
                       <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-200 text-amber-900 border border-amber-300">
-                        {isDirector ? '⏳ Chờ Giám đốc phê duyệt' : '⏳ Chờ Ban Chuyên môn duyệt'}
+                        {isApprover ? '⏳ Chờ Manager phê duyệt' : '⏳ Chờ Quản lý duyệt'}
                       </span>
                     </div>
 
                     <div className="space-y-2 text-xs text-amber-950">
                       <div className="font-extrabold text-amber-900 flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-amber-500" />
-                        <span>Loại đề xuất: </span>
+                        <span>Hướng xử lý: </span>
                         <strong className="text-amber-950 underline">
                           {selectedItem.proposal.type === 'exemplar'
                             ? 'Lời Giải Mẫu Chuẩn & Tư Duy Socratic'
-                            : `Bẫy Tư Duy Mới (${selectedItem.proposal.trapCode})`}
+                            : selectedItem.proposal.type === 'trap'
+                            ? `Bẫy Tư Duy Mới (${selectedItem.proposal.trapCode})`
+                            : selectedItem.proposal.type === 'verified'
+                            ? 'Xác Nhận AI Đạt Chuẩn & Đóng Báo Cáo'
+                            : 'Báo Cáo Xử Lý & Khắc Phục Lỗi AI'}
                         </strong>
                       </div>
 
-                      {selectedItem.proposal.type === 'exemplar' ? (
+                      {selectedItem.proposal.teacherNotes && (
+                        <div className="p-2.5 bg-white/90 rounded-xl border border-amber-200 text-xs text-slate-800">
+                          <strong>Nhận xét & xử lý của Giáo viên:</strong> {selectedItem.proposal.teacherNotes}
+                        </div>
+                      )}
+
+                      {selectedItem.proposal.type === 'exemplar' && (
                         <div className="space-y-1.5 pl-3 border-l-2 border-amber-300">
                           <div>
                             <span className="font-bold text-slate-700">Lời giải đề xuất:</span>
@@ -1544,7 +1532,9 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                             </div>
                           )}
                         </div>
-                      ) : (
+                      )}
+
+                      {selectedItem.proposal.type === 'trap' && (
                         <div className="space-y-1.5 pl-3 border-l-2 border-amber-300 text-xs">
                           <div><strong>Tên bẫy:</strong> {selectedItem.proposal.trapName} (Phương án {selectedItem.proposal.trapOption})</div>
                           <div><strong>Giải thích sai lầm:</strong> {selectedItem.proposal.trapExplanation}</div>
@@ -1555,46 +1545,62 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                       )}
                     </div>
 
-                    {/* Action buttons on Proposal */}
-                    <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-amber-200">
-                      {isDirector ? (
-                        <div className="flex items-center gap-2.5">
-                          <button
-                            type="button"
-                            disabled={isSubmitting}
-                            onClick={handleApproveProposal}
-                            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-sm hover:scale-102 transition-all disabled:opacity-50"
-                          >
-                            <CheckCircle2 className="w-4 h-4" />
-                            <span>Phê Duyệt & Ghi Đè Vào Kho RAG Toàn Trường</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isSubmitting}
-                            onClick={handleRejectProposal}
-                            className="px-3.5 py-2 rounded-xl bg-white hover:bg-rose-50 border border-rose-300 text-rose-700 text-xs font-bold flex items-center gap-1 cursor-pointer transition-all"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                            <span>Từ Chối Đề Xuất</span>
-                          </button>
-                        </div>
+                    {/* Action buttons on Teacher Report / Proposal */}
+                    <div className="space-y-2.5 pt-2 border-t border-amber-200">
+                      {isApprover ? (
+                        <>
+                          <input
+                            type="text"
+                            value={managerReviewNotes}
+                            onChange={(e) => setManagerReviewNotes(e.target.value)}
+                            placeholder="Ghi chú thẩm duyệt của Quản lý (không bắt buộc nếu đồng ý, nên ghi rõ nếu trả lại)..."
+                            className="w-full p-2.5 bg-white border border-amber-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400/30"
+                          />
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <button
+                              type="button"
+                              disabled={isSubmitting}
+                              onClick={handleApproveProposal}
+                              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-sm transition-all disabled:opacity-50"
+                            >
+                              <CheckCircle2 className="w-4 h-4" />
+                              <span>{isSubmitting ? 'Đang duyệt...' : 'Phê Duyệt Báo Cáo Của GV & Lưu Hệ Thống'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isSubmitting}
+                              onClick={handleRejectProposal}
+                              className="px-3.5 py-2 rounded-xl bg-white hover:bg-rose-50 border border-rose-300 text-rose-700 text-xs font-bold flex items-center gap-1 cursor-pointer transition-all disabled:opacity-50"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              <span>Trả Lại Giáo Viên Sửa</span>
+                            </button>
+                          </div>
+                        </>
                       ) : (
                         <div className="flex items-center justify-between w-full">
                           <span className="text-[11px] text-amber-800 italic">
-                            {isTeacher
-                              ? 'Đề xuất của bạn đã được chuyển tới hàng đợi thẩm định của Ban Chuyên môn / Giám đốc Học thuật.'
-                              : 'Đề xuất của bạn đã được chuyển tới hàng đợi thẩm định của Giám đốc Học thuật.'}
+                            Báo cáo xử lý của bạn đã được lưu trên máy chủ và đang chờ Quản lý (Manager) phê duyệt.
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCancelProposal(selectedItem.id)}
-                            className="px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-amber-300 text-rose-700 text-xs font-bold cursor-pointer"
-                          >
-                            Hủy đề xuất
-                          </button>
                         </div>
                       )}
                     </div>
+                  </div>
+                )}
+
+                {/* Section: Manager Approved Notice */}
+                {selectedItem.workflow_status === 'APPROVED_BY_MANAGER' && (
+                  <div className="p-4 bg-emerald-50/90 border border-emerald-200 rounded-2xl text-xs text-emerald-900 space-y-1">
+                    <div className="font-extrabold flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      <span>Quản lý ({selectedItem.manager_name || 'Manager'}) đã phê duyệt & đóng báo cáo</span>
+                    </div>
+                    {selectedItem.teacher_notes && (
+                      <p className="text-slate-700 pl-6"><strong>Xử lý của GV ({selectedItem.teacher_name || 'GV'}):</strong> {selectedItem.teacher_notes}</p>
+                    )}
+                    {selectedItem.manager_notes && (
+                      <p className="text-emerald-800 pl-6"><strong>Ghi chú Manager:</strong> {selectedItem.manager_notes}</p>
+                    )}
                   </div>
                 )}
 
@@ -1732,17 +1738,32 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                     <Sparkles className="w-5 h-5 text-indigo-600" />
                     <h3 className="text-sm sm:text-base font-black text-slate-900">
                       {isTeacher
-                        ? 'Bàn Làm Việc Đóng Góp Sư Phạm (Chờ Ban Chuyên Môn duyệt)'
+                        ? 'Bàn Làm Việc Giáo Viên: Xử Lý & Gửi Quản Lý (Manager) Duyệt'
                         : 'Bàn Làm Việc Thẩm Định & Can Thiệp Sư Phạm (Human-in-the-Loop)'}
                     </h3>
                   </div>
                   <span className="text-[11px] font-black text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-200">
-                    {isTeacher ? 'Đóng góp chuyên môn' : 'GraphRAG Knowledge Update'}
+                    {isTeacher ? 'Xử lý → Gửi Manager duyệt' : 'GraphRAG Knowledge Update'}
                   </span>
                 </div>
 
                 {/* Sub Action Tabs */}
                 <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 rounded-2xl text-xs font-extrabold">
+                  {isTeacher && (
+                    <button
+                      type="button"
+                      onClick={() => setActionTab('teacher_handle')}
+                      className={`flex-1 py-2.5 px-3 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 ${
+                        actionTab === 'teacher_handle'
+                          ? 'bg-white text-indigo-950 shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                      <span>1. Xử Lý & Gửi Manager Duyệt</span>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => setActionTab('override')}
@@ -1753,7 +1774,7 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                     }`}
                   >
                     <Award className="w-4 h-4 text-amber-500" />
-                    <span>{isTeacher ? '1. Đề Xuất Lời Giải Chuẩn' : '1. Ghi đè Lời Giải Mẫu Chuẩn'}</span>
+                    <span>{isTeacher ? '2. Đề Xuất Lời Giải Chuẩn' : '1. Ghi đè Lời Giải Mẫu Chuẩn'}</span>
                   </button>
 
                   <button
@@ -1766,7 +1787,7 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                     }`}
                   >
                     <Zap className="w-4 h-4 text-indigo-600" />
-                    <span>{isTeacher ? '2. Đề Xuất Bẫy Tư Duy' : '2. Bổ sung Bẫy Tư Duy Mới'}</span>
+                    <span>{isTeacher ? '3. Đề Xuất Bẫy Tư Duy' : '2. Bổ sung Bẫy Tư Duy Mới'}</span>
                   </button>
 
                   {!isTeacher && (
@@ -1784,6 +1805,53 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                     </button>
                   )}
                 </div>
+
+                {/* TAB 0 (Teacher): Direct Handling + Send Report to Manager */}
+                {isTeacher && actionTab === 'teacher_handle' && (
+                  <form onSubmit={handleTeacherDirectHandle} className="space-y-4 animate-fade">
+                    <div className="p-3.5 bg-emerald-50/80 border border-emerald-200 rounded-2xl text-xs text-emerald-900 leading-relaxed flex items-start gap-2.5">
+                      <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <div>
+                        <strong>Mục tiêu:</strong> Giáo viên trực tiếp kiểm tra phản ánh của học sinh lớp mình, ghi rõ kết quả xử lý (đã chỉnh sửa hướng dẫn cho học sinh / xác nhận AI đúng hay sai) rồi gửi sang hàng đợi duyệt của <strong>Quản lý (Manager)</strong>.
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black text-slate-800">Kết luận xử lý của Giáo viên:</label>
+                      <select
+                        value={teacherHandleMode}
+                        onChange={(e) => setTeacherHandleMode(e.target.value)}
+                        className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      >
+                        <option value="PEDAGOGICAL_FIX">AI gợi ý chưa chuẩn / Đã giải thích lại cho học sinh (Cần Manager duyệt)</option>
+                        <option value="VERIFIED_ACCURATE">Câu trả lời của AI đạt chuẩn Socratic, học sinh hiểu nhầm (Gửi Manager xác nhận)</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-black text-slate-800">Nội dung xử lý chi tiết gửi Quản lý duyệt:</label>
+                      <textarea
+                        rows={4}
+                        value={teacherHandleNotes}
+                        onChange={(e) => setTeacherHandleNotes(e.target.value)}
+                        placeholder="Ví dụ: Em học sinh hiểu nhầm công thức điều kiện nghiệm. Thầy đã giải thích lại trên lớp và xác nhận gợi ý AI bước 2 cần diễn đạt rõ hơn..."
+                        className="w-full p-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        required
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-end gap-3 pt-2">
+                      <button
+                        type="submit"
+                        disabled={isSubmitting || !teacherHandleNotes.trim()}
+                        className="flex items-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black rounded-2xl shadow-lg shadow-emerald-600/20 transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        <ShieldCheck className="w-4 h-4" />
+                        <span>{isSubmitting ? 'Đang gửi...' : 'Hoàn Tất Xử Lý & Gửi Sang Manager Duyệt'}</span>
+                      </button>
+                    </div>
+                  </form>
+                )}
 
                 {/* TAB 1: Override / Propose Golden Exemplar */}
                 {actionTab === 'override' && (
@@ -1841,7 +1909,7 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                           {isSubmitting
                             ? 'Đang xử lý...'
                             : isTeacher
-                            ? 'Gửi Đề Xuất Lời Giải Cho Ban Chuyên Môn'
+                            ? 'Gửi Đề Xuất Lời Giải Sang Manager Duyệt'
                             : 'Ghi Đè Lời Giải Mẫu Chuẩn Vào Graph'}
                         </span>
                       </button>
@@ -1938,7 +2006,7 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                           {isSubmitting
                             ? 'Đang xử lý...'
                             : isTeacher
-                            ? 'Gửi Đề Xuất Bẫy Cho Ban Chuyên Môn'
+                            ? 'Gửi Đề Xuất Bẫy Sang Manager Duyệt'
                             : 'Bổ Sung Bẫy Tư Duy Mới Vào Graph'}
                         </span>
                       </button>

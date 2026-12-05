@@ -28,7 +28,7 @@ function SessionTile({ session, onSelect, slotNumber }) {
 
 export default function WeeklyScheduleCalendar({ timetable, terms, courses, sessions, isLoading, error,
   selectedTermId, onTermChange, selectedCourseCode, onCourseChange, statusFilter, onStatusChange,
-  onRefresh, selectedSession, onSelectSession, onPractice, onAiTutor }) {
+  onRefresh, selectedSession, onSelectSession, onPractice, onAiTutor, onOpenWorksheet }) {
   const [weekAnchor, setWeekAnchor] = useState(() => serializeCalendarDate(new Date()));
   const today = serializeCalendarDate(new Date());
   const dates = weekDays(weekAnchor);
@@ -98,7 +98,7 @@ export default function WeeklyScheduleCalendar({ timetable, terms, courses, sess
           </>}
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/70 px-5 py-3 text-[11px] font-medium text-slate-600"><div className="flex flex-wrap gap-4"><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-blue-500" />Sắp học</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-emerald-500" />Có mặt</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-amber-500" />Đi muộn</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-rose-500" />Vắng mặt</span></div><span>Chọn một buổi để xem chi tiết</span></footer>
       </section>
-      <ScheduleSessionDialog session={selectedSession} slotNumber={selectedRow?.number} onClose={() => onSelectSession(null)} onPractice={onPractice} onAiTutor={onAiTutor} />
+      <ScheduleSessionDialog session={selectedSession} slotNumber={selectedRow?.number} onClose={() => onSelectSession(null)} onPractice={onPractice} onAiTutor={onAiTutor} onOpenWorksheet={onOpenWorksheet} />
     </div>
   );
 }

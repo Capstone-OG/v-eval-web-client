@@ -13,6 +13,7 @@ import { practiceService } from '../../services/practiceService';
 import { toast } from '../../context/ToastContext';
 import ProctoringSnapshotsGallery from '../common/ProctoringSnapshotsGallery';
 import { isProctoringFlagged } from '../../utils/proctoringEvidence';
+import { summarizeRapidClicks } from '../../utils/mockExam';
 
 export default function TeacherProctoringReviewModal({
   isOpen,
@@ -93,6 +94,7 @@ export default function TeacherProctoringReviewModal({
   const snapshots = detail?.visualAuditTrail || detail?.snapshots || [];
   const tabDepartures = detail?.tabDepartureCount ?? 0;
   const isFlagged = isProctoringFlagged(detail);
+  const rapidSummary = summarizeRapidClicks(detail?.answers || []);
   const resolvedStudentName = detail?.studentName || fallbackStudentName || detail?.studentId || 'Thí sinh';
   const resolvedExamTitle = detail?.examTitle || fallbackExamTitle || 'Đề thi thử chuẩn hóa';
 
@@ -193,6 +195,12 @@ export default function TeacherProctoringReviewModal({
                   </div>
                 </div>
               </div>
+
+              {rapidSummary.rapidCount > 0 && (
+                <div className="text-xs font-medium text-amber-800 bg-amber-50/70 border border-amber-200/80 rounded-xl px-3.5 py-2">
+                  Làm nhanh &lt; 5s: {rapidSummary.rapidCount}/{rapidSummary.answeredCount} câu ({rapidSummary.rapidPct}%)
+                </div>
+              )}
 
               {/* Visual Audit Trail Gallery & Evidence Export */}
               <ProctoringSnapshotsGallery

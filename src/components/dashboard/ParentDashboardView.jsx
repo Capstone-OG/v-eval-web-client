@@ -96,6 +96,7 @@ export default function ParentDashboardView({
   const [childTuitionStatus, setChildTuitionStatus] = useState(null);
   const [childForecast, setChildForecast] = useState(null);
   const [childDashboard, setChildDashboard] = useState(null);
+  const [childRoadmap, setChildRoadmap] = useState(null);
   const [childAlerts, setChildAlerts] = useState([]);
   const [recentExams, setRecentExams] = useState([]);
   const [daysMode, setDaysMode] = useState(7); // 7 | 30
@@ -179,6 +180,7 @@ export default function ParentDashboardView({
       setChildTuitionStatus(null);
       setChildForecast(null);
       setChildDashboard(null);
+      setChildRoadmap(null);
       setChildAlerts([]);
       setRecentExams([]);
       return;
@@ -209,6 +211,13 @@ export default function ParentDashboardView({
       .getStudentDashboard(currentChildId)
       .then((dash) => {
         if (isMounted) setChildDashboard(dash);
+      })
+      .catch(() => {});
+
+    practiceService
+      .getMyRoadmap(currentChildId)
+      .then((rm) => {
+        if (isMounted) setChildRoadmap(rm);
       })
       .catch(() => {});
 
@@ -488,21 +497,62 @@ export default function ParentDashboardView({
 
   const rawStudyHours = Number(discipline.studyHoursThisWeek || 0);
   const studyHours = daysMode === 30 ? rawStudyHours * 4.2 : rawStudyHours;
-  const recommendedHours = daysMode === 30 ? 48 : Number(discipline.recommendedHours || 12);
+  const recommendedHours = daysMode === 30
+    ? Math.round(Number(discipline.recommendedHours || 10) * 4.2)
+    : Number(discipline.recommendedHours || 10);
 
-  // Dự báo điểm số
-  const projectedScore =
-    childForecast?.projectedScore || Math.round(Number(readiness.normalizedThetaScore || 70) * 10 + 112);
-  const ciLower = childForecast?.confidenceInterval?.lower || Math.max(0, projectedScore - 36);
-  const ciUpper = childForecast?.confidenceInterval?.upper || Math.min(1200, projectedScore + 36);
+  // Dự báo điểm số thật (đọc đúng schema ScorePredictions / StudentDashboard, không fallback số giả)
+  const rawPredicted =
+    childForecast?.forecast?.predictedScore ??
+    childForecast?.projectedScore ??
+    (childDashboard?.currentEstimatedScore > 0 ? childDashboard.currentEstimatedScore : null);
+  const projectedScore = rawPredicted !== null && rawPredicted !== undefined && Number.isFinite(Number(rawPredicted))
+    ? Number(rawPredicted)
+    : null;
+
+  const parseRangeString = (str) => {
+    const m = String(str || '').match(/(\d+)\s*[-–—]\s*(\d+)/);
+    return m ? { min: Number(m[1]), max: Number(m[2]) } : null;
+  };
+  const dashRange = parseRangeString(childDashboard?.confidenceInterval);
+  const ciLower =
+    childForecast?.forecast?.scoreRange?.min ??
+    childForecast?.confidenceInterval?.lower ??
+    dashRange?.min ??
+    null;
+  const ciUpper =
+    childForecast?.forecast?.scoreRange?.max ??
+    childForecast?.confidenceInterval?.upper ??
+    dashRange?.max ??
+    null;
+
   const targetScore =
-    currentChild.targetScore || childForecast?.targetScore || 900;
-  const probability = childForecast?.probabilityToReachTarget || 64.5;
+    childForecast?.balanceSheet?.targetScore ??
+    (childDashboard?.targetScore > 0 ? childDashboard.targetScore : null) ??
+    (currentChild.targetScore > 0 ? currentChild.targetScore : null) ??
+    (childRoadmap?.targetScore > 0 ? childRoadmap.targetScore : null) ??
+    null;
 
-  // Lộ trình kỹ năng
-  const completedSkills = childDashboard?.roadmapProgress?.completedSkills ?? 6;
-  const totalSkills = childDashboard?.roadmapProgress?.totalSkills ?? 24;
-  const skillsProgressPct = Math.min(100, Math.round((completedSkills / totalSkills) * 100));
+  const probability =
+    projectedScore !== null && targetScore > 0
+      ? Math.min(100, Math.round((projectedScore / targetScore) * 1000) / 10)
+      : null;
+
+  // Lộ trình kỹ năng thật từ LearningRoadmap / StudentDashboard (không fallback 6/24 giả)
+  const completedSkills =
+    childRoadmap?.completedMilestones ??
+    childDashboard?.roadmapProgress?.completedMilestones ??
+    childDashboard?.roadmapProgress?.completedSkills ??
+    0;
+  const totalSkills =
+    childRoadmap?.totalMilestones ??
+    childDashboard?.roadmapProgress?.totalMilestones ??
+    childDashboard?.roadmapProgress?.totalSkills ??
+    0;
+  const skillsProgressPct =
+    totalSkills > 0
+      ? Math.min(100, Math.round((completedSkills / totalSkills) * 100))
+      : 0;
 
   // Trạng thái học phí
   const isTuitionPaid = childTuitionStatus?.isPaid === true;
@@ -683,18 +733,22 @@ export default function ParentDashboardView({
           <div>
             <div className="flex items-baseline gap-1.5">
               <span className="text-3xl font-black text-blue-700">
-                {projectedScore}
+                {projectedScore ?? '--'}
               </span>
               <span className="text-xs font-bold text-slate-400">/ 1200 điểm</span>
             </div>
             <p className="text-[11px] text-slate-500 mt-1 font-medium">
-              Khoảng dao động: <strong>{ciLower} - {ciUpper}</strong>
+              {ciLower !== null && ciUpper !== null
+                ? <>Khoảng tin cậy 95%: <strong>{ciLower} - {ciUpper}</strong></>
+                : 'Chưa đủ dữ liệu tính khoảng tin cậy'}
             </p>
           </div>
 
           <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-            <span className="text-slate-500">Mục tiêu {targetScore}đ:</span>
-            <span className="font-extrabold text-blue-600">Đạt {probability.toFixed(1)}%</span>
+            <span className="text-slate-500">Mục tiêu {targetScore ? `${targetScore}đ` : 'chưa đặt'}:</span>
+            <span className="font-extrabold text-blue-600">
+              {probability !== null ? `Đạt ${probability.toFixed(1)}%` : '--'}
+            </span>
           </div>
         </div>
 
@@ -712,7 +766,7 @@ export default function ParentDashboardView({
           <div>
             <div className="flex items-baseline gap-1.5">
               <span className={`text-3xl font-black ${tierInfo.scoreCls}`}>
-                {Number(readiness.readinessIndex || 78).toFixed(1)}
+                {Number(readiness.readinessIndex ?? 0).toFixed(1)}
               </span>
               <span className="text-xs font-bold text-slate-400">/ 100</span>
             </div>
@@ -867,19 +921,21 @@ export default function ParentDashboardView({
                               )}
                             </div>
                             <h3 className="text-xs sm:text-sm font-extrabold mt-1 text-slate-900">
-                              {alert.title}
+                              {alert.title || (isRed ? 'Cảnh báo học tập Mức 3 (Cần họp 3 bên)' : 'Cảnh báo nhắc nhở học tập')}
                             </h3>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0">
-                          {isRed && (
+                          {(isRed || alert.counselingDate) && (
                             <button
                               type="button"
                               onClick={onNavigateWarnings}
-                              className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold shadow-xs"
+                              className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold shadow-xs cursor-pointer"
                             >
-                              Họp 3 Bên
+                              {alert.counselingDate
+                                ? (alert.counselingStatus === 'PARENT_CONFIRMED' ? 'Đã xác nhận họp' : 'Xác Nhận Họp 3 Bên')
+                                : 'Họp 3 Bên'}
                             </button>
                           )}
                           {!alert.isRead && (
@@ -896,6 +952,13 @@ export default function ParentDashboardView({
                       <p className="text-xs text-slate-700 mt-2 pl-6 leading-relaxed">
                         {alert.message || alert.description}
                       </p>
+                      {alert.counselingDate && (
+                        <div className="mt-2 ml-6 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px] text-indigo-950 font-semibold">
+                          Lịch Họp 3 Bên ({alert.counselingFormat === 'ONLINE' ? 'Trực tuyến' : 'Trực tiếp'}):{' '}
+                          <strong>{new Date(alert.counselingDate).toLocaleString('vi-VN')}</strong>
+                          {alert.counselingLocation ? ` · ${alert.counselingLocation}` : ''}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -932,7 +995,7 @@ export default function ParentDashboardView({
               <div className="divide-y divide-slate-100">
                 {recentExams.map((exam) => {
                   const departures = Number(exam.tabDepartureCount || 0);
-                  const isFlagged = departures > 3 || exam.integrityStatus === 'FLAGGED_FOR_REVIEW';
+                  const isFlagged = departures >= 3 || exam.integrityStatus === 'FLAGGED_FOR_REVIEW';
 
                   return (
                     <div key={exam.id || exam.submissionId} className="py-3 flex items-center justify-between gap-3">

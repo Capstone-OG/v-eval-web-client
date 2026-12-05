@@ -1,6 +1,6 @@
 import AdminWorkspace from './components/admin/AdminWorkspace';
 import { toast } from './context/ToastContext';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -70,6 +70,8 @@ import StudentBookmarkDrawer from './components/common/StudentBookmarkDrawer';
 import TuitionPaymentView from './components/payment/TuitionPaymentView';
 import useStudentActivation from './hooks/useStudentActivation';
 import StudentActivationGuide, { ActivationChecklist } from './components/activation/StudentActivationGuide';
+import DiagnosticRequiredGateScreen from './components/activation/DiagnosticRequiredGateScreen';
+import { canStudentOpenPaidModal, getDiagnosticGateState, getStudentTabGate, PAID_STUDENT_TABS } from './utils/studentActivation';
 import {
   AdaptiveQuizModal,
   RadarChartModal,
@@ -79,7 +81,7 @@ import {
 import MockAssessmentPage from './components/diagnostic/MockAssessmentPage';
 import { authService } from './services/authService';
 import { Bot, CheckCircle2 } from 'lucide-react';
-import { ScorePredictionPanel, MistakeNotebookSM2View } from './components/dashboard';
+import { ScorePredictionPanel, MistakeNotebookSM2View, StudentWorksheetsSection } from './components/dashboard';
 import { practiceService } from './services/practiceService';
 import { userService } from './services/userService';
 import { tokenStorage } from './services/apiClient';
@@ -252,6 +254,24 @@ export default function App() {
   const [guideProfile, setGuideProfile] = useState(false);
   const [pendingProfileCheck, setPendingProfileCheck] = useState(null);
   const activationUserId = currentUser?.userId || currentUser?.id || currentUser?.studentId;
+  const promptedProfileUidRef = useRef(new Set());
+  useEffect(() => {
+    if (appView !== 'dashboard' || !activationUserId) {
+      promptedProfileUidRef.current.clear();
+      return;
+    }
+    if (
+      role === 'student' &&
+      activation.step === 'profile' &&
+      !pendingProfileCheck &&
+      activeTab !== 'settings' &&
+      activeTab !== 'diagnostic' &&
+      !promptedProfileUidRef.current.has(activationUserId)
+    ) {
+      promptedProfileUidRef.current.add(activationUserId);
+      setShowActivationGuide(true);
+    }
+  }, [appView, activationUserId, role, activation.step, pendingProfileCheck, activeTab]);
   useEffect(() => {
     if (!pendingProfileCheck) return;
     if (pendingProfileCheck !== activationUserId || role !== 'student') {
@@ -271,11 +291,7 @@ export default function App() {
     }
   }, [pendingProfileCheck, activationUserId, role, activation.step, activation.missing]);
   const openRoadmap = () => {
-    const hasUnlockedRoadmap =
-      activation.step === 'ready' ||
-      Boolean(activation.roadmapActive) ||
-      Number(studentDashboard?.roadmapProgress?.totalMilestones ?? 0) > 0;
-    if (role === 'student' && !hasUnlockedRoadmap) setShowActivationGuide(true);
+    if (role === 'student' && activation.step !== 'ready') setShowActivationGuide(true);
     else setActiveTab('roadmap');
   };
   useEffect(() => {
@@ -491,9 +507,22 @@ export default function App() {
     setActiveTab('mock');
   };
 
+  const openAiTutor = () => {
+    if (!canStudentOpenPaidModal({ role, activationStep: activation.step })) {
+      setShowActivationGuide(true);
+      return;
+    }
+    setAiTutorInitialContext(null);
+    setActiveModal('ai');
+  };
+
   const handleOpenAiTutorWithQuestion = (questionContext) => {
-    // Không mở Gia sư AI trong khi đang ở phòng thi chẩn đoán hoặc phòng thi thử
+    // Không mở Gia sư AI trong khi đang ở phòng thi chẩn đoán, phòng thi thử, hoặc chưa kích hoạt học phí
     if (activeTab === 'diagnostic' || activeTab === 'mock' || activeTab === 'mock-exam') {
+      return;
+    }
+    if (!canStudentOpenPaidModal({ role, activationStep: activation.step })) {
+      setShowActivationGuide(true);
       return;
     }
     if (typeof questionContext === 'string') {
@@ -674,6 +703,22 @@ export default function App() {
 
   const renderRolePortalContent = () => {
     if (role === 'admin' && activeTab !== 'settings') return <AdminWorkspace activeTab={activeTab} currentUser={currentUser} onNavigate={setActiveTab} />;
+    if (role === 'student') {
+      if (activation.step === 'loading' && PAID_STUDENT_TABS.has(activeTab)) {
+        return (
+          <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 text-center text-sm font-medium text-slate-600">
+            Đang kiểm tra trạng thái kích hoạt tài khoản...
+          </div>
+        );
+      }
+      if (getStudentTabGate({ role, activeTab, activationStep: activation.step }) === 'blocked') {
+        return (
+          <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
+            <ActivationChecklist activation={activation} onAction={continueActivation} />
+          </div>
+        );
+      }
+    }
     if (activeTab === 'mock') return <MockAssessmentPage currentUser={currentUser} onClose={() => setActiveTab('dashboard')} />;
     if (activeTab === 'settings') {
       return <AccountSettingsPage currentUser={currentUser} onUpdateUser={setCurrentUser}
@@ -839,6 +884,16 @@ export default function App() {
         />
       );
     }
+    if (activeTab === 'history' && (role === 'manager' || role === 'director')) {
+      return (
+        <TeacherSubmissionHistoryView
+          key={`${currentUser?.userId || currentUser?.id}:${role}:${activeTab}`}
+          currentUser={currentUser}
+          role={isDirector ? 'director' : 'manager'}
+          onNavigate={setActiveTab}
+        />
+      );
+    }
     if (activeTab === 'history') {
       const parentChildren = parentPortalData?.children || [];
       const defaultChild = parentChildren[0] || null;
@@ -933,10 +988,8 @@ export default function App() {
         <StudentScheduleView
           studentId={currentUser?.userId || currentUser?.id || currentUser?.studentId}
           onOpenPracticeModal={handleOpenAdaptiveQuiz}
-          onOpenAiTutor={() => {
-            setAiTutorInitialContext(null);
-            setActiveModal('ai');
-          }}
+          onOpenAiTutor={openAiTutor}
+          onOpenAiTutorWithContext={handleOpenAiTutorWithQuestion}
           onNavigateRoadmap={openRoadmap}
         />
       );
@@ -961,10 +1014,7 @@ export default function App() {
           onNavigateRoadmap={role === 'parent' ? undefined : openRoadmap}
           onNavigateAdaptive={role === 'parent' ? undefined : () => setActiveTab('roadmap')}
           onNavigateSchedule={role === 'parent' ? undefined : () => setActiveTab('schedule')}
-          onNavigateAiTutor={role === 'parent' ? undefined : () => {
-            setAiTutorInitialContext(null);
-            setActiveModal('ai');
-          }}
+          onNavigateAiTutor={role === 'parent' ? undefined : openAiTutor}
         />
       );
     }
@@ -1147,6 +1197,12 @@ export default function App() {
               onOpenZPD={handleOpenAdaptiveQuiz}
               onOpenAnalytics={() => setActiveTab('analytics')}
             />
+            {activation.paid && (
+              <StudentWorksheetsSection
+                studentId={currentUser?.userId || currentUser?.id || currentUser?.studentId}
+                onOpenAiTutorWithContext={handleOpenAiTutorWithQuestion}
+              />
+            )}
             <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]">
               <DiagnosticOnboardingCard
                 activation={activation}
@@ -1165,6 +1221,7 @@ export default function App() {
 
   const portalMetrics = {
     currentUser,
+    activation,
     studentDashboard,
     academicTerms,
     parentPortalData,
@@ -1177,6 +1234,32 @@ export default function App() {
     teachersCount,
     totalUsersCount
   };
+
+  const diagnosticGateState = getDiagnosticGateState({
+    role,
+    appView,
+    activeTab,
+    activationStep: activation.step,
+    activationRoadmapActive: activation.roadmapActive,
+    latestDiagnosticResult,
+    studentDashboard
+  });
+
+  if (diagnosticGateState !== 'allow') {
+    return (
+      <DiagnosticRequiredGateScreen
+        checking={diagnosticGateState === 'checking'}
+        studentName={currentUser?.fullName}
+        studentEmail={currentUser?.email}
+        onStartDiagnostic={() => {
+          setShowActivationGuide(false);
+          setActiveModal(null);
+          setActiveTab('diagnostic');
+        }}
+        onLogout={handleLogout}
+      />
+    );
+  }
 
   return (
       <div className="h-screen w-full bg-[#FDFBF7] text-slate-900 flex flex-col font-sans selection:bg-[#FACC15] selection:text-slate-950 relative overflow-hidden">
@@ -1195,10 +1278,7 @@ export default function App() {
               onOpenLiveClass={() => setActiveTab('live')}
               onOpenAdaptiveQuiz={handleOpenAdaptiveQuiz}
               onOpenMockExam={handleOpenMockExam}
-              onOpenAiTutor={() => {
-                setAiTutorInitialContext(null);
-                setActiveModal('ai');
-              }}
+              onOpenAiTutor={openAiTutor}
               latestDiagnosticResult={latestDiagnosticResult}
               portalMetrics={portalMetrics}
             />
@@ -1206,7 +1286,7 @@ export default function App() {
             {mobileNavigation && <MobileSidebar role={role} activeTab={activeTab}
               onClose={closeNavigation} setActiveTab={(tab) => tab === 'roadmap' ? openRoadmap() : setActiveTab(tab)}
               onOpenAdaptiveQuiz={handleOpenAdaptiveQuiz} onOpenMockExam={handleOpenMockExam}
-              onOpenAiTutor={() => { setAiTutorInitialContext(null); setActiveModal('ai'); }}
+              onOpenAiTutor={openAiTutor}
               latestDiagnosticResult={latestDiagnosticResult} portalMetrics={portalMetrics} />}
 
             {/* Main Role Portal Content Column */}
@@ -1240,7 +1320,7 @@ export default function App() {
             {/* Interactive Modals */}
             <StudentActivationGuide open={showActivationGuide && role === 'student'} onClose={() => setShowActivationGuide(false)} activation={activation} onAction={continueActivation} />
             <AdaptiveQuizModal
-              isOpen={activeModal === 'adaptive'}
+              isOpen={activeModal === 'adaptive' && canStudentOpenPaidModal({ role, activationStep: activation.step })}
               onClose={() => setActiveModal(null)}
               onOpenAiTutorWithContext={handleOpenAiTutorWithQuestion}
             />
@@ -1253,7 +1333,7 @@ export default function App() {
             />
 
             <AISocraticTutorModal
-              isOpen={activeModal === 'ai'}
+              isOpen={activeModal === 'ai' && canStudentOpenPaidModal({ role, activationStep: activation.step })}
               onClose={() => setActiveModal(null)}
               initialContext={aiTutorInitialContext}
             />
@@ -1265,8 +1345,8 @@ export default function App() {
 
             {role === 'student' && (
               <StudentBookmarkDrawer
-                showStudyTools={['roadmap', 'adaptive-practice', 'foundation-knowledge', 'mistake-notebook', 'quiz-practice'].includes(activeTab)}
-                onOpenAiTutor={() => setActiveModal('ai')}
+                showStudyTools={['roadmap', 'adaptive-practice', 'foundation-knowledge', 'mistake-notebook', 'quiz-practice'].includes(activeTab) && canStudentOpenPaidModal({ role, activationStep: activation.step })}
+                onOpenAiTutor={openAiTutor}
                 onDropQuestionToAi={handleOpenAiTutorWithQuestion}
               />
             )}

@@ -135,3 +135,20 @@ test('teacher with no assigned classes gets an empty list', () => {
   assert.equal(result.length, 0);
 });
 
+test('manager role sees reported or escalated interactions scoped by campus while hiding normal chats', () => {
+  const campusInteractions = [
+    { id: 'mgr-1', campus_id: 'campus-td', class_id: 'cls-1', student_reported: true, workflow_status: 'PENDING_MANAGER_REVIEW' },
+    { id: 'mgr-norm', campus_id: 'campus-td', class_id: 'cls-1', student_reported: false },
+    { id: 'mgr-other', campus_id: 'campus-q10', class_id: 'cls-9', student_reported: true, workflow_status: 'PENDING_MANAGER_REVIEW' }
+  ];
+
+  const result = scopeInteractions({
+    interactions: campusInteractions,
+    isManager: true,
+    managerCampusId: 'campus-td',
+    selectedClassId: 'all'
+  });
+
+  assert.deepEqual(result.map((item) => item.id), ['mgr-1']);
+});
+

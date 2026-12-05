@@ -5,12 +5,18 @@ import {
   Chip,
   Paper,
   Stack,
+  Tooltip,
   Typography,
 } from '@mui/material';
-import { Bot, CheckCircle2, HelpCircle, XCircle } from 'lucide-react';
+import { Bot, CheckCircle2, Clock, HelpCircle, XCircle } from 'lucide-react';
 import MathText from './MathText';
 import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
-import { dedupeReviewQuestions } from '../../utils/mockExam';
+import {
+  dedupeReviewQuestions,
+  extractAnswerTimeSeconds,
+  isRapidClickAnswer,
+  summarizeRapidClicks,
+} from '../../utils/mockExam';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 
@@ -51,6 +57,8 @@ export default function AttemptAnswerReviewList({
             : Boolean(chosen && correct && chosen === correct);
         const isUnanswered = !chosen;
         const options = Array.isArray(q.options) ? q.options.map(normalizeOptionItem) : [];
+        const timeSpentSeconds = extractAnswerTimeSeconds(q);
+        const isRapidClick = !isUnanswered && isRapidClickAnswer({ studentChoice: chosen, timeSpentSeconds });
         return {
           key: q.id || q.questionId || idx,
           number: q.question_number || q.questionOrder || q.number || idx + 1,
@@ -63,28 +71,38 @@ export default function AttemptAnswerReviewList({
           correct,
           isCorrect,
           isUnanswered,
+          timeSpentSeconds,
+          isRapidClick,
           explanation: q.explanation || '',
         };
       }),
     [questions]
   );
 
+  const rapidSummary = useMemo(
+    () => summarizeRapidClicks(normalizedQuestions),
+    [normalizedQuestions]
+  );
+
   const counts = useMemo(() => {
     let correct = 0;
     let wrong = 0;
     let unanswered = 0;
+    let rapid = 0;
     normalizedQuestions.forEach((q) => {
       if (q.isUnanswered) unanswered += 1;
       else if (q.isCorrect) correct += 1;
       else wrong += 1;
+      if (q.isRapidClick) rapid += 1;
     });
-    return { all: normalizedQuestions.length, correct, wrong, unanswered };
+    return { all: normalizedQuestions.length, correct, wrong, unanswered, rapid };
   }, [normalizedQuestions]);
 
   const filtered = useMemo(() => {
     if (statusFilter === 'CORRECT') return normalizedQuestions.filter((q) => q.isCorrect);
     if (statusFilter === 'WRONG') return normalizedQuestions.filter((q) => !q.isCorrect && !q.isUnanswered);
     if (statusFilter === 'UNANSWERED') return normalizedQuestions.filter((q) => q.isUnanswered);
+    if (statusFilter === 'RAPID') return normalizedQuestions.filter((q) => q.isRapidClick);
     return normalizedQuestions;
   }, [normalizedQuestions, statusFilter]);
 
@@ -124,22 +142,30 @@ export default function AttemptAnswerReviewList({
   return (
     <Stack spacing={2.25}>
       {/* Filter Bar */}
-      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
-        {[
-          { key: 'ALL', label: `Tất cả (${counts.all})`, color: 'primary' },
-          { key: 'CORRECT', label: `Đúng (${counts.correct})`, color: 'success' },
-          { key: 'WRONG', label: `Sai (${counts.wrong})`, color: 'error' },
-          { key: 'UNANSWERED', label: `Bỏ trống (${counts.unanswered})`, color: 'default' },
-        ].map((f) => (
-          <Chip
-            key={f.key}
-            label={f.label}
-            color={statusFilter === f.key ? f.color : 'default'}
-            variant={statusFilter === f.key ? 'filled' : 'outlined'}
-            onClick={() => handleFilterChange(f.key)}
-            sx={{ cursor: 'pointer', fontWeight: 700 }}
-          />
-        ))}
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center" justifyContent="space-between">
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
+          {[
+            { key: 'ALL', label: `Tất cả (${counts.all})`, color: 'primary' },
+            { key: 'CORRECT', label: `Đúng (${counts.correct})`, color: 'success' },
+            { key: 'WRONG', label: `Sai (${counts.wrong})`, color: 'error' },
+            { key: 'UNANSWERED', label: `Bỏ trống (${counts.unanswered})`, color: 'default' },
+            ...(counts.rapid > 0 ? [{ key: 'RAPID', label: `Nhanh < 5s (${counts.rapid})`, color: 'warning' }] : []),
+          ].map((f) => (
+            <Chip
+              key={f.key}
+              label={f.label}
+              color={statusFilter === f.key ? f.color : 'default'}
+              variant={statusFilter === f.key ? 'filled' : 'outlined'}
+              onClick={() => handleFilterChange(f.key)}
+              sx={{ cursor: 'pointer', fontWeight: 700 }}
+            />
+          ))}
+        </Stack>
+        {rapidSummary.rapidCount > 0 && (
+          <span className="text-xs font-medium text-amber-700">
+            Làm nhanh &lt; 5s: {rapidSummary.rapidCount}/{rapidSummary.answeredCount} câu ({rapidSummary.rapidPct}%)
+          </span>
+        )}
       </Stack>
 
       {/* 7-Question Range Chunk Switcher */}
@@ -220,6 +246,30 @@ export default function AttemptAnswerReviewList({
                       <Chip icon={<HelpCircle size={14} />} size="small" label="Chưa chọn đáp án" variant="outlined" />
                     ) : (
                       <Chip icon={<XCircle size={14} />} size="small" label="Trả lời sai" color="error" variant="outlined" />
+                    )}
+                    {q.timeSpentSeconds !== null && (
+                      <Tooltip
+                        arrow
+                        placement="top"
+                        title={
+                          q.isRapidClick
+                            ? `Trả lời nhanh (${q.timeSpentSeconds}s < 5s) — có dấu hiệu chọn vội hoặc đoán đáp án`
+                            : `Thời gian làm câu này: ${q.timeSpentSeconds}s`
+                        }
+                      >
+                        <span
+                          className={`inline-flex items-center justify-center ml-1 cursor-help ${
+                            q.isRapidClick ? 'text-amber-500' : 'text-slate-400'
+                          }`}
+                          aria-label={
+                            q.isRapidClick
+                              ? `Trả lời nhanh ${q.timeSpentSeconds} giây`
+                              : `Thời gian làm bài ${q.timeSpentSeconds} giây`
+                          }
+                        >
+                          <Clock size={16} />
+                        </span>
+                      </Tooltip>
                     )}
                   </div>
                   {q.skillName && (
