@@ -67,12 +67,12 @@ export default function PayOsCheckoutModal({
       orderCode: paymentData.orderCode,
       getStatus: (orderCode) => paymentService.getPaymentStatus(orderCode),
       onSuccess: (payment) => {
-        setStatus('SUCCESS'); setIsPolling(false);
+        setStatus('SUCCESS'); setIsChecking(false);
         confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
         callbacks.current.onPaymentSuccess?.(payment);
       },
       onFailure: (payment) => {
-        setStatus(payment.status); setIsPolling(false);
+        setStatus(payment.status); setIsChecking(false);
         callbacks.current.onPaymentFailure?.(payment);
       },
       onConnected: () => setConnectionError(false),

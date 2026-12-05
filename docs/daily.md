@@ -57,7 +57,10 @@
 - **Sửa Lệch Schema & Gỡ Dữ Liệu Giả Trên Cổng Phụ Huynh ([`ParentDashboardView.jsx`](../src/components/dashboard/ParentDashboardView.jsx), [`ParentChildResultsView.jsx`](../src/components/dashboard/ParentChildResultsView.jsx))**:
   - Sửa `ParentDashboardView` đọc đúng `forecast.predictedScore`, `forecast.scoreRange.{min,max}`, `balanceSheet.targetScore`, nạp `getMyRoadmap(currentChildId)` để hiển thị `completedMilestones/totalMilestones` thật (xóa hoàn toàn công thức `879`, `± 36`, `900đ`, `64.5%`, `6/24`, `78`) và hiển thị thẻ lịch Họp 3 Bên ngay trên Tổng quan.
   - Sửa `ParentChildResultsView` đọc `studentDash.radarCompetency` và `childRoadmap.stages` thật thay cho mảng cứng `defaultDomains` (`75/82/68/72`) & 3 chặng giả (`8+10+6`).
-- **Kiểm Thử**: Cập nhật [`prescriptionEligibility.test.js`](../tests/prescriptionEligibility.test.js) & bổ sung ca test trong [`practiceService.flow6.test.js`](../tests/practiceService.flow6.test.js); `node --test tests/*.test.js` đạt **173/173 Passed** (`0` lỗi); `npx oxlint` **0 errors**; `npm run build` hoàn tất trong **1.57s**.
+- **Sửa Crash Callback `PayOsCheckoutModal` & Tự Mở Khóa Ngay Khi Refresh Giao Dịch `PENDING` ([`PayOsCheckoutModal.jsx`](../src/components/modals/PayOsCheckoutModal.jsx), [`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx))**:
+  - Loại bỏ lời gọi `setIsPolling(false)` không tồn tại (thay bằng `setIsChecking(false)`) gây `ReferenceError` khi polling PayOS thành công hoặc thất bại.
+  - Đồng bộ lại `latestStatus` và gọi `setIsPaid(true)` / `setTuitionPaid(studentId, true)` ngay trong `TuitionPaymentView.loadTuitionAndHistory` khi `refreshPendingPayments` xác nhận đơn vừa chuyển `SUCCESS`/`PAID`.
+- **Kiểm Thử**: Cập nhật [`prescriptionEligibility.test.js`](../tests/prescriptionEligibility.test.js) & bổ sung ca test trong [`practiceService.flow6.test.js`](../tests/practiceService.flow6.test.js); `node --test tests/*.test.js` đạt **175/175 Passed** (`0` lỗi); `npx oxlint` **0 errors**; `npx vite build` hoàn tất trong **1.85s**.
 
 ## [05/12/2026] - Đồng Bộ Dữ Liệu Thật Màn Kết Quả Chẩn Đoán (Bỏ `5%/98%`, `5 Lĩnh Vực`, `900+` & `**FOUNDATION**`)
 
