@@ -2,7 +2,6 @@ import React, { useEffect, useState, useMemo } from 'react';
 import {
   Activity,
   RefreshCw,
-  Save,
   Search,
   ShieldCheck,
   Building2,
@@ -12,18 +11,17 @@ import {
   BarChart3,
   MapPin,
   Phone,
-  Clock,
   Server,
   Database,
   HardDrive,
   Cpu,
   Layers,
   ArrowRight,
-  UserPlus,
   AlertTriangle,
   Download,
 } from 'lucide-react';
 import AdminDashboard from './AdminDashboard';
+import SettingsConsole from './SettingsConsole';
 import AccountProvisioningView from './AccountProvisioningView';
 import { userService } from '../../services/userService';
 import RoleInformationModal from './RoleInformationModal';
@@ -66,306 +64,6 @@ const SECTIONS = [
     icon: Activity,
   },
 ];
-
-const DRAFT_DEFAULTS = {
-  platformName: 'V-Eval Intelligent Adaptive Learning System',
-  supportEmail: 'support@v-eval.edu.vn',
-  supportPhone: '1900 6868 - 028 3724 4270',
-  timezone: 'Asia/Ho_Chi_Minh',
-  maintenance: false,
-  aiProvider: 'Google Gemini 2.5 Flash',
-  dailyTokens: '250000',
-  messagesPerMinute: '30',
-};
-
-function SettingsConsole({ userId, onRefresh, loading }) {
-  const key = `veval_admin_settings_draft_v1_${userId || 'session'}`;
-  const [draft, setDraft] = useState(() => {
-    try {
-      return { ...DRAFT_DEFAULTS, ...JSON.parse(sessionStorage.getItem(key) || '{}') };
-    } catch {
-      return { ...DRAFT_DEFAULTS };
-    }
-  });
-
-  const update = (field, val) => {
-    setDraft((prev) => ({ ...prev, [field]: val }));
-  };
-
-  const handleSave = (e) => {
-    e.preventDefault();
-    try {
-      sessionStorage.setItem(key, JSON.stringify(draft));
-      toast.success('Đã lưu cấu hình tham số hệ thống vào phiên làm việc thành công!');
-    } catch {
-      toast.error('Không thể lưu cấu hình vào bộ nhớ trình duyệt.');
-    }
-  };
-
-  const handleReset = () => {
-    try {
-      sessionStorage.removeItem(key);
-      setDraft({ ...DRAFT_DEFAULTS });
-      toast.info('Đã khôi phục các tham số về cấu hình mặc định chuẩn.');
-    } catch {
-      toast.error('Lỗi khôi phục cấu hình.');
-    }
-  };
-
-  return (
-    <div className="space-y-6 animate-fade">
-      {/* 1. Synchronized Executive Dark Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 lg:p-8 text-white border border-indigo-900/60 shadow-xl">
-        <div className="pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full bg-blue-500/15 blur-3xl" />
-        <div className="pointer-events-none absolute right-40 -bottom-20 h-64 w-64 rounded-full bg-indigo-500/15 blur-3xl" />
-
-        <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-2 max-w-3xl">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-400/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-300 backdrop-blur-sm">
-                <Settings size={14} className="text-blue-400" />
-                CẤU HÌNH HỆ THỐNG · ENTERPRISE CONFIG
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
-                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                {draft.aiProvider} Active
-              </span>
-            </div>
-
-            <h1 className="text-2xl font-black tracking-tight sm:text-3xl text-white">
-              Thiết lập Tham số & Chính sách Nền tảng
-            </h1>
-            <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
-              Điều chỉnh tham số nền tảng V-Eval, chính sách gia sư AI Socratic Mentor, hạn mức token, rate limit và chế độ bảo trì hệ thống.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={handleSave}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-3 text-xs font-bold text-white shadow-lg shadow-blue-600/30 transition-all hover:from-blue-500 hover:to-indigo-500 active:scale-95 cursor-pointer"
-            >
-              <Save size={16} />
-              Lưu bản nháp cấu hình
-            </button>
-            <button
-              type="button"
-              onClick={handleReset}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-3 text-xs font-semibold text-slate-200 backdrop-blur-sm transition-all hover:bg-slate-700 hover:text-white cursor-pointer"
-            >
-              Khôi phục mặc định
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Top Settings KPI Strip */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-          <span className="text-xs font-bold text-slate-500 block mb-1">Mô hình AI Hiện hành</span>
-          <strong className="text-base font-black text-slate-900 block truncate">{draft.aiProvider}</strong>
-          <span className="text-[11px] text-blue-600 font-semibold block mt-1">Gia sư Socratic 24/7</span>
-        </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-          <span className="text-xs font-bold text-slate-500 block mb-1">Hạn ngạch Token / Học sinh</span>
-          <strong className="text-xl font-black text-slate-900 block font-mono">{Number(draft.dailyTokens).toLocaleString('vi-VN')}</strong>
-          <span className="text-[11px] text-emerald-600 font-semibold block mt-1">Token mỗi ngày</span>
-        </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-          <span className="text-xs font-bold text-slate-500 block mb-1">Tần suất Tin nhắn</span>
-          <strong className="text-xl font-black text-slate-900 block font-mono">{draft.messagesPerMinute} msg/phút</strong>
-          <span className="text-[11px] text-purple-600 font-semibold block mt-1">Chống spam API</span>
-        </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-          <span className="text-xs font-bold text-slate-500 block mb-1">Chế độ Vận hành</span>
-          <strong className="text-base font-black text-slate-900 block">
-            {draft.maintenance ? (
-              <span className="text-rose-600">Đang Bật Bảo trì</span>
-            ) : (
-              <span className="text-emerald-600">Bình thường (Production)</span>
-            )}
-          </strong>
-          <span className="text-[11px] text-slate-400 block mt-1">Cổng người dùng</span>
-        </div>
-      </div>
-
-      {/* 3. Configuration Form Panels */}
-      <form onSubmit={handleSave} className="space-y-6">
-        <div className="grid gap-6 lg:grid-cols-2">
-          {/* Panel 1: Platform Metadata */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
-              <div className="rounded-xl bg-blue-50 p-2 text-blue-600 border border-blue-100">
-                <Building2 size={18} />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-slate-900 text-sm">Thông tin Nền tảng & Hỗ trợ</h3>
-                <p className="text-xs text-slate-500">Thông tin hiển thị trên email và cổng thông tin</p>
-              </div>
-            </div>
-
-            <div className="mt-5 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Tên nền tảng V-Eval
-                </label>
-                <input
-                  type="text"
-                  value={draft.platformName}
-                  onChange={(e) => update('platformName', e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none font-medium"
-                />
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Email hỗ trợ kỹ thuật
-                  </label>
-                  <input
-                    type="email"
-                    value={draft.supportEmail}
-                    onChange={(e) => update('supportEmail', e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Hotline phụ huynh & học vụ
-                  </label>
-                  <input
-                    type="tel"
-                    value={draft.supportPhone}
-                    onChange={(e) => update('supportPhone', e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Múi giờ vận hành máy chủ
-                </label>
-                <select
-                  value={draft.timezone}
-                  onChange={(e) => update('timezone', e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none font-medium"
-                >
-                  <option value="Asia/Ho_Chi_Minh">Việt Nam — Giờ Đông Dương (UTC+7)</option>
-                  <option value="UTC">Giờ Quốc tế Chuẩn (UTC)</option>
-                </select>
-              </div>
-            </div>
-          </section>
-
-          {/* Panel 2: AI Socratic Policies */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
-              <div className="rounded-xl bg-purple-50 p-2 text-purple-600 border border-purple-100">
-                <Sparkles size={18} />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-slate-900 text-sm">Chính sách Gia sư AI Socratic</h3>
-                <p className="text-xs text-slate-500">Định mức token và kiểm soát tần suất truy vấn</p>
-              </div>
-            </div>
-
-            <div className="mt-5 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Nhà cung cấp Mô hình Ngôn ngữ Lớn (LLM)
-                </label>
-                <select
-                  value={draft.aiProvider}
-                  onChange={(e) => update('aiProvider', e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none font-medium"
-                >
-                  <option value="Google Gemini 2.5 Flash">Google Gemini 2.5 Flash (Tối ưu phản hồi & Socratic)</option>
-                  <option value="Google Gemini 3.0 Pro">Google Gemini 3.0 Pro (Học thuật nâng cao)</option>
-                  <option value="OpenAI GPT-4o-mini">OpenAI GPT-4o-mini</option>
-                </select>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Hạn mức Token / Ngày / Học sinh
-                  </label>
-                  <input
-                    type="number"
-                    min="50000"
-                    step="10000"
-                    value={draft.dailyTokens}
-                    onChange={(e) => update('dailyTokens', e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none font-mono"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Tần suất tối đa (Tin nhắn / Phút)
-                  </label>
-                  <input
-                    type="number"
-                    min="5"
-                    max="120"
-                    value={draft.messagesPerMinute}
-                    onChange={(e) => update('messagesPerMinute', e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-900 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 focus:outline-none font-mono"
-                  />
-                </div>
-              </div>
-
-              {/* Maintenance Toggle */}
-              <div className="pt-2">
-                <label className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 cursor-pointer transition-colors hover:bg-slate-100">
-                  <input
-                    type="checkbox"
-                    checked={draft.maintenance}
-                    onChange={(e) => update('maintenance', e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                  />
-                  <div>
-                    <span className="text-xs font-bold text-slate-900 block">
-                      Bật chế độ bảo trì hệ thống tạm thời
-                    </span>
-                    <span className="text-[11px] text-slate-500 block">
-                      Chỉ Quản trị viên được truy cập; các cổng học sinh và phụ huynh sẽ hiện thông báo bảo trì.
-                    </span>
-                  </div>
-                </label>
-              </div>
-            </div>
-          </section>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <div className="flex items-center gap-3">
-            <button
-              type="submit"
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-xs font-bold text-white shadow-md shadow-blue-500/20 transition-all hover:bg-blue-700 active:scale-95 cursor-pointer"
-            >
-              <Save size={16} />
-              Lưu thay đổi tham số
-            </button>
-            <button
-              type="button"
-              onClick={handleReset}
-              className="rounded-xl border border-slate-300 bg-white px-5 py-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
-            >
-              Khôi phục mặc định
-            </button>
-          </div>
-          <p className="text-xs text-slate-400">
-            * Cấu hình được áp dụng ngay cho phiên kiểm thử quản trị hiện hành.
-          </p>
-        </div>
-      </form>
-    </div>
-  );
-}
 
 export default function AdminWorkspace({ activeTab, currentUser, onNavigate }) {
   const [data, setData] = useState({ users: null, campuses: null });
@@ -495,10 +193,6 @@ export default function AdminWorkspace({ activeTab, currentUser, onNavigate }) {
                     <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
                     100% Cơ sở Sẵn sàng Tiếp nhận
                   </span>
-                  <span className="text-xs text-slate-400 flex items-center gap-1">
-                    <Clock size={13} />
-                    Lần đồng bộ: {updatedAt?.toLocaleTimeString('vi-VN') || 'Đang cập nhật'}
-                  </span>
                 </div>
 
                 <h1 className="text-2xl font-black tracking-tight sm:text-3xl text-white">
@@ -519,14 +213,7 @@ export default function AdminWorkspace({ activeTab, currentUser, onNavigate }) {
                   <RefreshCw size={15} className={loading ? 'animate-spin text-blue-400' : ''} />
                   Làm mới
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('provision')}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-3 text-xs font-bold text-white shadow-lg shadow-blue-600/30 transition-all hover:from-blue-500 hover:to-indigo-500 active:scale-95 cursor-pointer"
-                >
-                  <UserPlus size={16} />
-                  + Cấp tài khoản cơ sở
-                </button>
+
               </div>
             </div>
           </section>
@@ -645,12 +332,7 @@ export default function AdminWorkspace({ activeTab, currentUser, onNavigate }) {
 
       {/* 5. System Settings Tab - Synchronized with Page 1 & 2 */}
       {currentSection.id === 'system_settings' && (
-        <SettingsConsole
-          key={currentUser?.userId || currentUser?.id}
-          userId={currentUser?.userId || currentUser?.id}
-          onRefresh={triggerRefresh}
-          loading={loading}
-        />
+        <SettingsConsole />
       )}
 
       {/* 6. Operations & Monitoring Tab - Synchronized with Page 1 & 2 */}
@@ -672,10 +354,6 @@ export default function AdminWorkspace({ activeTab, currentUser, onNavigate }) {
                     <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
                     6/6 Microservices & DB Online
                   </span>
-                  <span className="text-xs text-slate-400 flex items-center gap-1">
-                    <Clock size={13} />
-                    Lần kiểm tra: {updatedAt?.toLocaleTimeString('vi-VN') || 'Đang cập nhật'}
-                  </span>
                 </div>
 
                 <h1 className="text-2xl font-black tracking-tight sm:text-3xl text-white">
@@ -691,10 +369,11 @@ export default function AdminWorkspace({ activeTab, currentUser, onNavigate }) {
                   type="button"
                   disabled={loading}
                   onClick={triggerRefresh}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-3 text-xs font-semibold text-slate-200 backdrop-blur-sm transition-all hover:bg-slate-700 hover:text-white disabled:opacity-50 cursor-pointer"
+                  title="Làm mới"
+                  aria-label="Làm mới"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-700 bg-slate-800/80 text-slate-200 backdrop-blur-sm transition-all hover:bg-slate-700 hover:text-white disabled:opacity-50 cursor-pointer"
                 >
-                  <RefreshCw size={15} className={loading ? 'animate-spin text-blue-400' : ''} />
-                  Kiểm tra sức khỏe ngay
+                  <RefreshCw size={16} aria-hidden="true" className={loading ? 'animate-spin text-blue-400' : ''} />
                 </button>
                 <button
                   type="button"

@@ -4270,3 +4270,24 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
 ## [06/12/2026] Frontend merge reconciliation
 
 Merge 7e77bdf into TNhan/branch. Preserve local Admin provisioning and Parent/Student linking changes together with incoming diagnostic, tuition, worksheet, schedule, remedial and AI tutor workflow changes. Four documentation conflicts resolved by retaining both sides; previous UPDATE records archived in daily.md. Merged-tree production build passed (2.27s); 185/185 tests passed. Runtime integration unverified.
+
+## [06/12/2026] Campus directory scope correction
+
+Inspected Identity CampusesController and GetCampusesHandler: GET /api/v1/campuses lists active campuses; no campus create/update/delete endpoint exists in the checked backend source. Removed the account provisioning shortcut from the campus directory in AdminWorkspace. Account provisioning remains in account management. Production build passed; runtime UI unverified.
+
+
+## [06/12/2026] Remove Admin header timestamps
+
+Removed last-sync and last-check timestamp badges from AdminWorkspace headers, including campus and monitoring pages and the legacy role page where present. Removed the unused Clock import. Refresh behavior remains available. Production build passed; browser interaction unverified.
+
+
+## [06/12/2026] Existing AI connectivity API integration
+
+Extracted SettingsConsole from AdminWorkspace and connected its explicit connectivity action to existing aiService.pingVisionModels, GET /api/ai-engine/textbooks/ping-vision through the configured Gateway route. Show per-model provider, ID, status, HTTP code and latency, with loading, failure and empty states. No automatic model calls on mount. Do not render raw upstream errors, keys or recommendations as active tutor configuration. Removed browser-only settings save/reset and fixed default configuration metrics. Clearly mark platform, tutor model, quota, rate limit and maintenance editing unavailable because no matching settings API exists in inspected sources. No backend modifications.
+
+Validation: both frontend production builds passed; targeted lint has zero errors (existing workspace warnings remain); Web_Client 185/185 tests passed. Local Gateway health responded Healthy and existing OCR endpoint returned four Gemini models with status OK and HTTP 200. Browser click interaction not verified. No new settings persistence or enforcement is claimed.
+
+
+## [06/12/2026] Operations refresh icon
+
+Replace the misleading health-check button caption with an icon-only refresh control in AdminWorkspace operations. Provide title and aria-label 'Làm mới'; retain existing refresh callback, loading animation and disabled state. Production build passed. No backend changes or real health-check capability added.
