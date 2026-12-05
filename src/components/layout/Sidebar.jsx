@@ -359,6 +359,15 @@ export default function Sidebar({
                 onClick: () => setActiveTab('escalations')
               },
               {
+                id: 'ai_moderation',
+                label: 'Kiểm duyệt Gia sư AI',
+                sublabel: 'Duyệt báo cáo AI từ Giáo viên',
+                icon: Bot,
+                active: activeTab === 'ai_moderation',
+                onClick: () => setActiveTab('ai_moderation'),
+                badge: 'Duyệt'
+              },
+              {
                 id: 'outcomes',
                 label: 'Đánh giá Hiệu quả Đào tạo',
                 sublabel: 'Điểm thi ĐGNL thật & Tiến bộ khóa',

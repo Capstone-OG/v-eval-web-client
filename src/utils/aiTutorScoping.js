@@ -7,6 +7,8 @@
 export function scopeInteractions({
   interactions = [],
   isTeacher = false,
+  isManager = false,
+  managerCampusId = '',
   selectedClassId = '',
   selectedClassName = '',
   classStudentIds = null,
@@ -14,11 +16,45 @@ export function scopeInteractions({
 }) {
   if (!Array.isArray(interactions)) return [];
 
+  // Academic Manager: scope to reported/handled items within assigned campus (or matching selected class)
+  if (isManager && !isTeacher) {
+    const targetCampus = String(managerCampusId || '').trim().toLowerCase();
+    return interactions.filter((item) => {
+      const hasWorkflowOrReport = Boolean(
+        item.student_reported ||
+        item.studentReported ||
+        item.workflow_status ||
+        item.workflowStatus ||
+        item.teacher_action_type ||
+        item.teacherActionType ||
+        item.mentor_resolution ||
+        item.mentorResolution
+      );
+      if (!hasWorkflowOrReport) return false;
+
+      if (targetCampus) {
+        const itemCampus = String(item.campus_id || item.campusId || '').trim().toLowerCase();
+        // Include items for this campus, or escalated reports whose campus hasn't been mapped yet
+        if (itemCampus && itemCampus !== targetCampus) return false;
+      }
+
+      if (selectedClassId && selectedClassId !== 'all') {
+        const targetId = String(selectedClassId).toLowerCase();
+        const targetName = String(selectedClassName || selectedClassId || '').toLowerCase();
+        const itemClassId = String(item.class_id || item.classId || '').toLowerCase();
+        const itemClassName = String(item.class_name || item.className || '').toLowerCase();
+        return itemClassId === targetId || (targetName && itemClassName === targetName);
+      }
+
+      return true;
+    });
+  }
+
   // Academic Director: if a specific class is selected, filter by it; otherwise return all
   if (!isTeacher) {
     if (selectedClassId && selectedClassId !== 'all') {
       const targetId = String(selectedClassId).toLowerCase();
-      const targetName = String(selectedClassName || '').toLowerCase();
+      const targetName = String(selectedClassName || selectedClassId || '').toLowerCase();
       return interactions.filter((item) => {
         const itemClassId = String(item.class_id || item.classId || '').toLowerCase();
         const itemClassName = String(item.class_name || item.className || '').toLowerCase();

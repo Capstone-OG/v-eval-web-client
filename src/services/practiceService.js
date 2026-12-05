@@ -2226,7 +2226,10 @@ export const practiceService = {
   },
 
   async reportAiTutorInteraction({ interactionId, reason, studentId }) {
-    const resolvedInteractionId = ensureGuid(interactionId, '98e1f0fd-aed6-45f6-beac-be24686b573c');
+    const resolvedInteractionId = ensureGuid(interactionId, null);
+    if (!resolvedInteractionId) {
+      throw new Error('Phiên trả lời này chưa được đồng bộ lên máy chủ AI. Em hãy gửi lại một câu hỏi để tạo phiên tương tác trước khi báo cáo nhé!');
+    }
     const resolvedStudentId = studentId
       ? ensureGuid(studentId, null)
       : tokenStorage.getUser()?.id
@@ -2250,62 +2253,91 @@ export const practiceService = {
   },
 
   async overrideTutorExemplar({ interactionId, archetypePatternId, questionLatex, goldenSolution, correctOption, explanationSteps }) {
-    try {
-      return (
-        await apiClient.post(`/api/v1/socratic/interactions/${interactionId}/override-exemplar`, {
-          archetype_pattern_id: archetypePatternId,
-          question_latex: questionLatex,
-          golden_solution: goldenSolution,
-          correct_option: correctOption,
-          explanation_steps: explanationSteps || []
-        })
-      ).data;
-    } catch {
-      return {
-        exemplar_id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'ex-local-1',
+    return (
+      await apiClient.post(`/api/v1/socratic/interactions/${interactionId}/override-exemplar`, {
         archetype_pattern_id: archetypePatternId,
-        message: 'Lời giải mẫu chuẩn đã được lưu vào Knowledge Graph thành công.'
-      };
-    }
+        question_latex: questionLatex,
+        golden_solution: goldenSolution,
+        correct_option: correctOption,
+        explanation_steps: explanationSteps || []
+      })
+    ).data;
   },
 
   async addTutorNovelTrap({ interactionId, archetypePatternId, trapCode, trapName, wrongOption, misconceptionExplanation, socraticHint }) {
-    try {
-      return (
-        await apiClient.post(`/api/v1/socratic/interactions/${interactionId}/add-trap`, {
-          archetype_pattern_id: archetypePatternId,
-          trap_code: trapCode,
-          trap_name: trapName,
-          wrong_option: wrongOption,
-          misconception_explanation: misconceptionExplanation,
-          socratic_hint: socraticHint
-        })
-      ).data;
-    } catch {
-      return {
-        trap_id: typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'trap-local-1',
-        trap_code: trapCode,
+    return (
+      await apiClient.post(`/api/v1/socratic/interactions/${interactionId}/add-trap`, {
         archetype_pattern_id: archetypePatternId,
-        message: `Bẫy tư duy mới (${trapCode}) đã được bổ sung vào Knowledge Graph thành công.`
-      };
-    }
+        trap_code: trapCode,
+        trap_name: trapName,
+        wrong_option: wrongOption,
+        misconception_explanation: misconceptionExplanation,
+        socratic_hint: socraticHint
+      })
+    ).data;
   },
 
-  async resolveTutorReport({ interactionId, resolution, notes }) {
-    try {
-      return (
-        await apiClient.post(`/api/practice/ai-tutor/interactions/${interactionId}/resolve`, {
-          resolution,
-          notes
-        })
-      ).data;
-    } catch {
-      return {
-        interaction_id: interactionId,
+  async resolveTutorReport({ interactionId, resolution, notes, reviewerId = null, reviewerName = null }) {
+    return (
+      await apiClient.post(`/api/practice/ai-tutor/interactions/${interactionId}/resolve`, {
         resolution,
-        message: 'Đã hoàn tất thẩm định và cập nhật trạng thái phản hồi.'
-      };
-    }
+        notes,
+        reviewerId,
+        reviewerName
+      })
+    ).data;
+  },
+
+  async teacherHandleAiTutorReport({
+    interactionId,
+    actionType = 'PEDAGOGICAL_FIX',
+    teacherNotes = '',
+    teacherId = null,
+    teacherName = null,
+    goldenSolution = null,
+    socraticSteps = [],
+    correctOption = null,
+    trapCode = null,
+    trapName = null,
+    trapOption = null,
+    trapExplanation = null,
+    trapSocraticHint = null,
+    submitToManager = true
+  }) {
+    return (
+      await apiClient.post(`/api/practice/ai-tutor/interactions/${interactionId}/teacher-handle`, {
+        actionType,
+        teacherNotes,
+        teacherId,
+        teacherName,
+        goldenSolution,
+        socraticSteps,
+        correctOption,
+        trapCode,
+        trapName,
+        trapOption,
+        trapExplanation,
+        trapSocraticHint,
+        submitToManager
+      })
+    ).data;
+  },
+
+  async managerReviewAiTutorReport({
+    interactionId,
+    decision,
+    managerNotes = '',
+    managerId = null,
+    managerName = null
+  }) {
+    return (
+      await apiClient.post(`/api/practice/ai-tutor/interactions/${interactionId}/manager-review`, {
+        decision,
+        managerNotes,
+        managerId,
+        managerName
+      })
+    ).data;
   },
 
   // =========================================================================

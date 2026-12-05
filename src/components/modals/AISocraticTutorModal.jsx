@@ -50,6 +50,7 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
   const [reportReason, setReportReason] = useState('revealed_direct_answer');
   const [reportNote, setReportNote] = useState('');
   const [reportSuccess, setReportSuccess] = useState(false);
+  const [reportError, setReportError] = useState('');
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
 
   const abortControllerRef = useRef(null);
@@ -356,26 +357,42 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
   const handleSubmitReport = async (e) => {
     e.preventDefault();
     if (!reportingInteraction) return;
+    setReportError('');
+
+    if (!reportingInteraction.interactionId) {
+      setReportError('Tin nhắn mở đầu hoặc phản hồi dự phòng chưa có mã phiên trên máy chủ AI. Em hãy gửi câu hỏi cho Gia sư AI rồi báo cáo câu trả lời tương ứng nhé.');
+      return;
+    }
 
     try {
       setIsSubmittingReport(true);
       await practiceService.reportAiTutorInteraction({
-        interactionId: reportingInteraction.interactionId || '98e1f0fd-aed6-45f6-beac-be24686b573c',
-        reason: `${reportReason}: ${reportNote}`.trim()
+        interactionId: reportingInteraction.interactionId,
+        reason: `${reportReason}: ${reportNote}`.trim(),
+        studentId: currentUserId
+      });
+      setSessions((prev) => {
+        const next = prev.map((s) => {
+          if (s.id !== activeSession?.id) return s;
+          return {
+            ...s,
+            messages: (s.messages || []).map((m) =>
+              m.interactionId === reportingInteraction.interactionId ? { ...m, isReported: true } : m
+            )
+          };
+        });
+        aiSessionManager.saveSessions(currentUserId, next);
+        return next;
       });
       setReportSuccess(true);
       setTimeout(() => {
         setReportSuccess(false);
+        setReportError('');
         setReportingInteraction(null);
         setReportNote('');
-      }, 2000);
-    } catch {
-      setReportSuccess(true);
-      setTimeout(() => {
-        setReportSuccess(false);
-        setReportingInteraction(null);
-        setReportNote('');
-      }, 2000);
+      }, 1500);
+    } catch (err) {
+      setReportError(err?.message || 'Không thể gửi báo cáo lên máy chủ. Vui lòng thử lại.');
     } finally {
       setIsSubmittingReport(false);
     }
@@ -713,12 +730,19 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
                               )}
 
                               <button
-                                onClick={() => setReportingInteraction(m)}
-                                className="flex items-center gap-1 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
-                                title="Góp ý nếu câu trả lời của AI chưa chính xác hoặc khó hiểu"
+                                onClick={() => {
+                                  setReportError('');
+                                  setReportSuccess(false);
+                                  setReportingInteraction(m);
+                                }}
+                                disabled={Boolean(m.isReported)}
+                                className={`flex items-center gap-1 transition-colors cursor-pointer ${
+                                  m.isReported ? 'text-rose-600 font-bold' : 'text-slate-400 hover:text-rose-600'
+                                }`}
+                                title={m.isReported ? 'Đã gửi báo cáo cho Giáo viên phụ trách' : 'Góp ý nếu câu trả lời của AI chưa chính xác hoặc khó hiểu'}
                               >
                                 <Flag className="w-3 h-3" />
-                                <span>Góp ý</span>
+                                <span>{m.isReported ? 'Đã báo cáo' : 'Góp ý'}</span>
                               </button>
                             </div>
                           </div>
@@ -838,10 +862,17 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
                 />
               </div>
 
+              {reportError && (
+                <div className="p-2.5 bg-rose-50 text-rose-800 border border-rose-200 rounded-xl text-xs font-semibold flex items-start gap-1.5">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{reportError}</span>
+                </div>
+              )}
+
               {reportSuccess && (
                 <div className="p-2.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1.5">
                   <Check className="w-4 h-4 text-emerald-600" />
-                  <span>Đã gửi báo cáo thành công! Cảm ơn bạn đã đóng góp.</span>
+                  <span>Đã gửi báo cáo thành công! Giáo viên phụ trách sẽ kiểm tra và gửi Quản lý duyệt.</span>
                 </div>
               )}
 

@@ -1,5 +1,17 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [05/12/2026] - Hoàn Thiện Workflow 3 Cấp Báo Cáo Câu Trả Lời Gia Sư AI (`Student -> Teacher -> Manager`)
+
+- **Gỡ UUID Giả & Khóa Báo Cáo Tin Nhắn Hệ Thống ([`practiceService.js`](../src/services/practiceService.js), [`AISocraticTutorModal.jsx`](../src/components/modals/AISocraticTutorModal.jsx))**:
+  - Gỡ fallback UUID cứng `'98e1f0fd-aed6-45f6-beac-be24686b573c'` trong `reportAiTutorInteraction` và gỡ catch-block giả thành công trên `overrideTutorExemplar`, `addTutorNovelTrap`, `resolveTutorReport`; bổ sung `teacherHandleAiTutorReport` & `managerReviewAiTutorReport`.
+  - Chặn báo cáo tin nhắn chào/fallback thiếu `interactionId` từ DB, bổ sung `reportError` và đánh dấu `isReported: true` sau khi lưu DB thành công.
+- **Mở Quyền Kiểm Duyệt Cho Manager & Đồng Bộ Workbench 3 Cấp ([`Sidebar.jsx`](../src/components/layout/Sidebar.jsx), [`aiTutorScoping.js`](../src/utils/aiTutorScoping.js), [`AiTutorModerationView.jsx`](../src/components/dashboard/AiTutorModerationView.jsx), [`aiTutorScoping.test.js`](../tests/aiTutorScoping.test.js))**:
+  - Bổ sung mục `Kiểm duyệt Gia sư AI` vào Sidebar của `MANAGER` và mở rộng `filterTutorInteractionsByRole` hỗ trợ `managerCampusId`.
+  - Gỡ `localStorage` `TUTOR_PROPOSALS_STORAGE_KEY` ở `AiTutorModerationView.jsx`, dùng trực tiếp `workflow_status` từ PostgreSQL (`PENDING_TEACHER_REVIEW`, `PENDING_MANAGER_REVIEW`, `APPROVED_BY_MANAGER`, `REJECTED_RETURN_TO_TEACHER`), trang bị 3 tab xử lý cho Giáo viên gửi Manager và nút Duyệt/Trả lại (`APPROVED`/`REJECTED`) cho Manager/Director.
+- **Kiểm Thử**: `node --test tests/*.test.js` đạt **176/176 pass** (`0` fail, `0` skipped); `npx oxlint` đạt **0 errors**; `npx vite build` hoàn tất trong **2.01s**.
+
+---
+
 ## [05/12/2026] - Sửa Lỗi Chấm Lệch Biến Thể Ôn Tập SM-2, Thiết Kế Lại Khối Ôn Tập Theo Dạng & Popup Ôn Tập Chi Tiết Có Báo Lỗi
 
 - **Sửa Lỗi Chấm Lệch Câu Biến Thể ([`MistakeNotebookSM2View.jsx`](../src/components/dashboard/MistakeNotebookSM2View.jsx))**:
