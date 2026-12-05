@@ -16,3 +16,5 @@
 - Admin: Improve account provisioning modal, role information, rounded selectors and inline/API field validation.
 
 - Parent: Accept full child linking codes and fix linked-child dashboard teacher name reference.
+
+- Student: Retrieve and regenerate parent linking PIN through Identity API; remove local code generation and correct Vietnamese feedback.

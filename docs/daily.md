@@ -3077,3 +3077,10 @@ Validation: production build passed. Web_Client suite: 166 tests passed. Runtime
 Accept full child linking codes and fix linked-child dashboard teacher name reference.
 
 Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.
+
+
+## [06/12/2026] Student checkpoint
+
+Retrieve and regenerate parent linking PIN through Identity API; remove local code generation and correct Vietnamese feedback.
+
+Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.

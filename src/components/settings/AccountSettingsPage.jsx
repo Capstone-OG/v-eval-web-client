@@ -43,6 +43,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { authService, tokenStorage } from '../../services';
+import { userService } from '../../services/userService';
 import { formatApiError } from '../../utils/apiErrorHandler';
 import { mockUser, campusesList } from '../../data/mockData';
 import StudentExamOutcomeCard from './StudentExamOutcomeCard';
@@ -101,6 +102,7 @@ export default function AccountSettingsPage({
   const [parentPhone, setParentPhone] = useState('');
   const [parentEmail, setParentEmail] = useState('');
   const [parentConnectCode, setParentConnectCode] = useState('');
+  const [isLoadingLinkCode, setIsLoadingLinkCode] = useState(false);
   const [isParentLinked, setIsParentLinked] = useState(false);
   const [isCopiedCode, setIsCopiedCode] = useState(false);
   const [isSavingParent, setIsSavingParent] = useState(false);
@@ -309,8 +311,7 @@ export default function AccountSettingsPage({
       setParentName(loadedSettings.parent.parentName);
       setParentPhone(loadedSettings.parent.parentPhone);
       setParentEmail(loadedSettings.parent.parentEmail);
-      setParentConnectCode(parentData?.parentConnectCode || '');
-      setIsParentLinked(parentData?.isParentLinked === true);
+
       // 6. Load saved preferences
       try {
         const savedPrefs = localStorage.getItem('veval_user_preferences');
@@ -344,6 +345,26 @@ export default function AccountSettingsPage({
       isMounted = false;
     };
   }, [currentUser]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setParentConnectCode('');
+    setIsParentLinked(false);
+    if (activeRole !== 'student') return;
+    setIsLoadingLinkCode(true);
+    userService.getStudentParentLinkOverview()
+      .then((overview) => {
+        if (cancelled) return;
+        if (!overview?.activePinCode) throw new Error('Không nhận được mã liên kết từ hệ thống.');
+        setParentConnectCode(overview.activePinCode);
+        setIsParentLinked((overview.linkedParents || []).length > 0);
+      })
+      .catch((err) => {
+        if (!cancelled) toast.error(err.message || 'Không thể tải mã liên kết. Vui lòng thử lại.');
+      })
+      .finally(() => { if (!cancelled) setIsLoadingLinkCode(false); });
+    return () => { cancelled = true; };
+  }, [activeRole, currentUser?.userId, currentUser?.id]);
 
   const showAlert = (type, message) => {
     setAlertInfo({ type, message });
@@ -499,6 +520,7 @@ export default function AccountSettingsPage({
 
   // Handle Copy Student Connection Code
   const handleCopyCode = () => {
+    if (!parentConnectCode || isLoadingLinkCode) return;
     navigator.clipboard.writeText(parentConnectCode);
     setIsCopiedCode(true);
     setTimeout(() => setIsCopiedCode(false), 2500);
@@ -506,14 +528,22 @@ export default function AccountSettingsPage({
   };
 
   // Handle Refresh Connection Code
-  const handleRefreshCode = () => {
-    const randomSuffix = Math.floor(10000 + Math.random() * 90000);
-    const newCode = `VEVAL-STU-${randomSuffix}`;
-    setParentConnectCode(newCode);
-    const user = tokenStorage.getUser();
-    const userId = user?.userId || user?.id || user?.studentId;
-    if (userId) localStorage.setItem('veval_parent_code:' + userId, newCode);
-    showAlert('success', `🔄 Đã tạo mã kết nối mới: ${newCode}`);
+  const handleRefreshCode = async () => {
+    if (isLoadingLinkCode) return;
+    setIsLoadingLinkCode(true);
+    setParentConnectCode('');
+    setIsCopiedCode(false);
+    try {
+      const overview = await userService.getStudentParentLinkOverview({ regeneratePin: true });
+      if (!overview?.activePinCode) throw new Error('Không nhận được mã liên kết từ hệ thống.');
+      setParentConnectCode(overview.activePinCode);
+      setIsParentLinked((overview.linkedParents || []).length > 0);
+      showAlert('success', 'Đã tạo mã liên kết mới. Mã có hiệu lực trong 30 phút.');
+    } catch (err) {
+      showAlert('error', err.message || 'Không thể tạo mã liên kết. Vui lòng thử lại.');
+    } finally {
+      setIsLoadingLinkCode(false);
+    }
   };
 
   // Handle Send Report to Parent Email
@@ -1241,6 +1271,7 @@ export default function AccountSettingsPage({
                 <button
                   type="button"
                   onClick={handleRefreshCode}
+                  disabled={isLoadingLinkCode}
                   title="Tạo mã liên kết mới"
                   className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition-colors cursor-pointer"
                 >
@@ -1261,7 +1292,7 @@ export default function AccountSettingsPage({
                   <button
                     type="button"
                     onClick={handleCopyCode}
-                    disabled={!parentConnectCode}
+                    disabled={!parentConnectCode || isLoadingLinkCode}
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-md active:scale-95 cursor-pointer"
                   >
                     {isCopiedCode ? (
