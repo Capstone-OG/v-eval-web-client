@@ -3877,3 +3877,39 @@ This checkpoint preserves the existing implementation before further remote inte
 
 
 ... [truncated for diff preview]
+
+## [04/12/2026] - Provisioning Modal Viewport Fit & Internal Scroll (`AccountProvisioningView.jsx`)
+
+- Fixed vertical clipping of the `Cấp Tài Khoản Mới` modal on `768px`-tall laptop screens where `items-center` + `my-8` pushed the rounded top and bottom borders outside the viewport: constrained the dialog shell with `max-w-2xl max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden`, pinned header and footer (`shrink-0`), made the form body scroll internally (`flex-1 min-h-0 overflow-y-auto`), and compacted role cards into horizontal `p-2.5` tiles.
+- Added `max-h-[calc(100dvh-2rem)] overflow-y-auto` safeguards to the deactivate and reactivate confirmation modals.
+- Validation: `npx oxlint src/components/admin/AccountProvisioningView.jsx` passed with **0 errors** (3 pre-existing warnings); `node --test tests/*.test.js` passed **163/163** tests; `npm run build` succeeded in **3.13s** (`0` errors).
+## [05/12/2026] - Teacher specialty dropdown alignment
+
+The provisioning dropdown now exposes the ten exact specialty strings returned by the local teacher users API. Labels and option values match, preserving the existing specialty string payload and Identity persistence contract. This change does not introduce a taxonomy endpoint, backend membership validation, or automatic teacher assignment. Verified exact equality with the ten distinct live API values, a successful production build, and all three existing provisioning payload tests. No test accounts were created or database records changed.
+
+
+## [05/12/2026] - Admin Overview & Account Management Visual Alignment (`AdminDashboard.jsx`, `AccountProvisioningView.jsx`)
+
+- Unified the 4 stat/KPI cards across `AccountProvisioningView.jsx` and `AdminDashboard.jsx` using a cohesive 2-zone card architecture (`grid gap-4 sm:grid-cols-2 xl:grid-cols-4`, `rounded-3xl p-4 sm:p-5`, `h-1` top gradient accent, soft ambient corner glow, `72px` background watermark icon, glossy `w-11 h-11 rounded-2xl` halo icon badge, slim glowing ratio progress bar `h-1.5`, and pill-styled footer links), and removed the small inline badges beside the KPI numbers on `AdminDashboard.jsx` while preserving all underlying text, counters, and navigation/filter callbacks.
+- Enhanced the `AdminDashboard.jsx` hero banner with a subtle dot-matrix backdrop, a frosted shield emblem beside `Tổng quan hệ thống`, a glass action dock (`Quản lý tài khoản`, `Xem cơ sở đào tạo`), and a live 1-second real-time clock replacing `Cập nhật lúc` with the refresh action nested directly inside the clock pill; aligned top banner ambient glows on `AccountProvisioningView.jsx`.
+- Validation: `npx oxlint src/components/admin/AdminDashboard.jsx` and `AccountProvisioningView.jsx` passed with **0 errors** (only pre-existing warnings); `node --test tests/*.test.js` passed **163/163** tests; `npm run build` succeeded in **2.53s** (`0` errors).
+
+## [05/12/2026] - Staff provisioning role selection
+
+The creation form now offers only TEACHER, ACADEMIC_MANAGER and ACADEMIC_DIRECTOR. Existing account directory role filters and backend contracts remain available. Production build and three provisioning payload tests passed. FE-24 groups account administration and RBAC; the reviewed requirements do not mandate separate pages. The current role page describes capabilities and data scope rather than editing permissions. Existing-user role editing remains unavailable as recorded in the 04/12/2026 UC57 status. No page consolidation was performed.
+
+## [05/12/2026] - Role information dialog
+
+The standalone role page has been replaced with RoleInformationModal. Account Management exposes a role information button, and dashboard role references open the same dialog without navigation. Sidebar, portal tabs and default role menus no longer expose a standalone roles page. Existing role descriptions, capabilities and scope remain informational; duplicate provisioning actions were removed from the dialog. Native dialog provides focus containment, Escape dismissal and focus restoration; body scrolling is locked while open. Production build and all 163 existing tests passed. Direct browser interaction has not been verified.
+
+## [05/12/2026] - Dashboard account drill-down filters
+
+Dashboard account links now carry initial role/status filters through AdminWorkspace into AccountProvisioningView. Total accounts opens all statuses and roles; active accounts selects ACTIVE; staff selects the union of TEACHER, ACADEMIC_MANAGER, ACADEMIC_DIRECTOR and ADMINISTRATOR. Role rows support pointer, Enter and Space navigation to the corresponding role across all statuses. A visible STAFF tab exposes the active group filter. Campus navigation and role information dialog remain separate. Production build and all six existing accountDirectory tests passed; browser interactions were not directly verified.
+
+## [05/12/2026] - Dashboard account creation entry points removed
+
+Removed the create-account buttons from the dashboard hero and chart footer. The account shortcut is labeled Account Management; creation remains available in AccountProvisioningView. Dashboard KPI drill-down filters remain intact. Production build passed.
+
+## [05/12/2026] - Plain-language overview content
+
+The overview banner now uses concise account and campus language. Removed fixed online/compliance badges and the policy, infrastructure, latency and backup strip. Refresh retains its existing callback as an icon-only control with an accessible name and native tooltip. Chart and role-information labels use plain Vietnamese. Production build passed; direct browser rendering was not verified.

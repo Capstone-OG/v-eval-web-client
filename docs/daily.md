@@ -1,5 +1,32 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [05/12/2026] - Đồng bộ 10 chuyên môn giáo viên
+
+- Dropdown cấp tài khoản giáo viên dùng đúng 10 chuỗi chuyên môn hiện có từ API users; giá trị option và nhãn giống nhau, gửi nguyên tên qua specialty tới API provision và cột Teachers.specialty.
+- Kiểm tra: 10 giá trị khớp chính xác danh sách chuyên môn duy nhất từ API local; build thành công; 3/3 kiểm thử provisioningFields đạt. Chưa tạo tài khoản thử hoặc thay đổi dữ liệu DB.
+
+
+## [05/12/2026] - Đồng Bộ & Tinh Chỉnh Giao Diện Tổng Quan Admin (`AdminDashboard`) và Quản Lý Tài Khoản (`AccountProvisioningView`)
+
+- **Đồng Bộ 4 Thẻ Thống Kê / KPI ([`AccountProvisioningView.jsx`](../src/components/admin/AccountProvisioningView.jsx), [`AdminDashboard.jsx`](../src/components/admin/AdminDashboard.jsx))**:
+  - Đồng bộ thiết kế 4 thẻ ở cả hai màn hình theo bố cục 2 vùng cân đối: bo góc `rounded-3xl p-4 sm:p-5`, dải màu mảnh `h-1` trên cùng, nền gradient dịu kết hợp viền sáng nội bộ `inset_0_1px_0`, quầng sáng mờ `blur-2xl` góc trên phải, icon chìm watermark `72px` góc dưới phải, hộp icon gradient `w-11 h-11 rounded-2xl` kèm halo `ring-4`, thanh tỷ lệ phát sáng (`h-1.5`) và chân thẻ dạng pill gọn gàng.
+  - Gỡ bỏ các nhãn chữ nhỏ cạnh số liệu trên 4 thẻ KPI tại `AdminDashboard.jsx` (`Toàn hệ thống`, `% kích hoạt`, `Giảng viên & QL`, `ĐHQG TP.HCM`) và giữ nguyên toàn bộ nội dung văn bản, số liệu cũng như điều hướng click của từng thẻ.
+- **Hoàn Thiện Banner Tổng Quan & Đồng Hồ Thời Gian Thực ([`AdminDashboard.jsx`](../src/components/admin/AdminDashboard.jsx))**:
+  - Thêm họa tiết chấm lưới mảnh, biểu tượng khiên kính mờ cạnh tiêu đề `Tổng quan hệ thống` và thanh điều hướng kính mờ bên phải (`Quản lý tài khoản`, `Xem cơ sở đào tạo`); đồng bộ ánh sáng nền mờ cho banner của `AccountProvisioningView.jsx`.
+  - Thay nhãn `Cập nhật lúc` bằng đồng hồ thời gian thực cập nhật từng giây (`now`, hiển thị giờ phút giây kèm ngày tháng trên màn hình lớn) và tích hợp nút làm mới dữ liệu gọn ngay trong cùng pill kính mờ ở góc trên phải.
+- **Kiểm Thử**: `npx oxlint src/components/admin/AdminDashboard.jsx` và `AccountProvisioningView.jsx` đạt **0 errors** (chỉ còn warnings sẵn có); `node --test tests/*.test.js` đạt **163/163 Passed**; `npm run build` hoàn tất trong **2.53s** (`0` lỗi).
+
+---
+
+## [04/12/2026] - Sửa Lỗi Tràn Màn Hình Trên Modal Cấp Tài Khoản Mới (`AccountProvisioningView`)
+
+- **Cố Định Khung Viewport & Thanh Cuộn Nội Bộ Cho Modal ([`AccountProvisioningView.jsx`](../src/components/admin/AccountProvisioningView.jsx))**:
+  - Khắc phục lỗi modal **Cấp Tài Khoản Mới** quá cao bị `flex items-center` đẩy lẹm cả mép trên lẫn mép dưới ra ngoài màn hình laptop (`~768px`): chuyển vỏ modal sang `max-w-2xl max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden` với header và footer `shrink-0`, vùng thân form cuộn độc lập (`flex-1 min-h-0 overflow-y-auto`) và tinh gọn padding các ô chọn vai trò (`flex items-center gap-2.5 p-2.5`).
+  - Bổ sung giới hạn chiều cao an toàn `max-h-[calc(100dvh-2rem)] overflow-y-auto` cho 2 modal xác nhận **Ngừng hoạt động** và **Khôi phục**.
+- **Kiểm Thử**: `npx oxlint src/components/admin/AccountProvisioningView.jsx` đạt **0 errors** (3 cảnh báo sẵn có); `node --test tests/*.test.js` đạt **163/163 Passed**; `npm run build` hoàn tất trong **3.13s** (`0` lỗi).
+
+---
+
 ## [04/12/2026] - Thay Dropdown Bộ Lọc Cơ Sở Bo Tròn Mềm Mại (`AccountProvisioningView`)
 
 - **Custom Rounded Listbox Cho Bộ Lọc Cơ Sở ([`AccountProvisioningView.jsx`](../src/components/admin/AccountProvisioningView.jsx))**:
@@ -3027,17 +3054,13 @@
 
 ---
 
-## [01/11/2026] - Khắc Phục Lỗi Runtime ReferenceError (hoveredBbtData Is Not Defined) & Hoàn Thiện Render Bảng Biến Thiên Trực Quan
-
-- \*_Khắc Phục Triệt Để Lỗi Khai Báo `hoveredBbtData` (`HierarchicalMathPalette.jsx`)_:
-  - Bổ sung khai báo `hoveredBbtData` qua React hook `useMemo` gắn với `hoveredItem`, tự động phân tích cú pháp khối Bảng Biến Thiên `[VARIATION_TABLE]` bằng `parseVariationTableString`.
-  - Triệt tiêu hoàn toàn lỗi màn hình trắng `ReferenceError: hoveredBbtData is not defined` khi người dùng rê chuột vào bất kỳ công thức hoặc Bảng biến thiên nào trong thư viện.
-  - Bảo đảm component `<VariationTable data={hoveredBbtData} />` nhận dữ liệu chuẩn xác và render sống động 100% trên thẻ xem trước trực quan.
-
----
-
-## [01/11/2026] - Loại Bỏ Triệt Để Khối Terminal Đen Thô Kệch & Tích Hợp Render Trực Quan Bảng Biến Thiên Vector Trong Thẻ Hover Sư Phạm
-
-- **Loại Bỏ Khối Terminal Đen Thô Kệch & Tích Hợp Render Trực Quan (`HierarchicalMathPalette.jsx` & `VariationTable.jsx`)**:
-  - _Xóa Bỏ 100% Khối Code Terminal Đen Thô_: Triệt tiêu hoàn toàn hộp đen developer debug dump (`[VARIATION_TABLE] title: ... x: ...`) gây phản cảm cho giáo viên và người dùng sư phạm.
 ... [truncated for diff preview]
+- **[05/12/2026] Phạm vi cấp tài khoản**: Form chỉ cho chọn TEACHER, ACADEMIC_MANAGER, ACADEMIC_DIRECTOR theo yêu cầu; bỏ lựa chọn STUDENT, PARENT, ADMINISTRATOR khỏi form, vẫn giữ danh bạ các vai trò. Build đạt; 3/3 kiểm thử provisioningFields đạt. Đối chiếu FE-24/ADM_01, ADM_02, ADM_09: quản lý tài khoản và RBAC cùng nhóm chức năng; chưa thấy yêu cầu bắt buộc tách hai trang. Trang user_roles hiện mô tả quyền, không chỉnh sửa quyền thực tế.
+
+- **[05/12/2026] Thông tin vai trò dạng popup**: Bỏ trang user_roles khỏi sidebar, danh sách tab và menu role. Chuyển mô tả 6 vai trò sang RoleInformationModal, mở từ nút Thông tin vai trò trong Quản lý tài khoản hoặc điểm tra cứu ở Tổng quan; bỏ nút cấp tài khoản trùng lặp trong nội dung mô tả. Popup dùng dialog, hỗ trợ Esc, nút đóng, focus và khóa cuộn nền. Build đạt; 163/163 kiểm thử hiện có đạt; chưa kiểm tra tương tác trực tiếp trên trình duyệt.
+
+- **[05/12/2026] Điều hướng Tổng quan kèm bộ lọc**: Tổng tài khoản mở danh bạ tất cả trạng thái/vai trò; Đang hoạt động mở bộ lọc ACTIVE; Cán bộ & Chuyên môn mở nhóm STAFF gồm giáo viên, quản lý cơ sở, giám đốc, quản trị viên; từng vai trò trong biểu đồ mở đúng tab role với tất cả trạng thái. Cơ sở đào tạo vẫn mở danh mục cơ sở. Build đạt; 6/6 kiểm thử accountDirectory đạt; chưa kiểm tra tương tác trực tiếp trên browser.
+
+- **[05/12/2026] Tổng quan chỉ tra cứu**: Gỡ nút Cấp tài khoản mới ở banner và nút Cấp phát tài khoản mới dưới biểu đồ. Đổi tên lối tắt thành Quản lý tài khoản; thao tác tạo mới tập trung tại trang Quản lý tài khoản. Build thành công.
+
+- **[05/12/2026] Tinh gọn nội dung Tổng quan**: Đổi tiêu đề thành Tổng quan hệ thống, mô tả ngắn gọn về tài khoản và cơ sở; bỏ nhãn Microservices Online, ISO và dải thông tin kỹ thuật chính sách/hạ tầng/độ trễ/sao lưu. Nút làm mới chỉ còn icon với title và aria-label. Chuẩn hóa lời dẫn biểu đồ và thông tin vai trò sang tiếng Việt dễ hiểu. Build đạt; chưa xác minh giao diện trực tiếp trên browser.

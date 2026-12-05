@@ -102,6 +102,7 @@
 | 60 | **Cô Lập Lịch Phụ Đạo Theo Chuyên Đề, Chuẩn Hóa Khung 6 Slot & Đồng Bộ Thời Khóa Biểu Giảng Viên** | `ClassMicroGroupsModal.jsx`, `TeacherScheduleView.jsx`, `remedialSessionStore.js`, `tests/remedialSessionStore.test.js` | 🟢 Hoàn thành | 100% | Khắc phục xung đột hiển thị chéo lịch phụ đạo giữa các chuyên đề bằng không gian slug duy nhất `GRP-${skillSlug}-01`; chuẩn hóa bộ 6 slot học chuẩn trung tâm (`STANDARD_ACADEMIC_SLOTS`); tích hợp đồng bộ tức thời hai chiều sang Thời khóa biểu Giảng viên với thẻ phụ đạo màu tím chuyên biệt ở cả 2 chế độ Weekly Grid và Agenda View; 36/36 tests pass |
 | 55 | **Tối Ưu Hóa Chiều Dài Cuộn Khung Chương Trình & Loại Bỏ Thuật Ngữ Kỹ Thuật Cho Role Teacher** | `CurriculumExplorerView.jsx`, `UnifiedNodeDetailView.jsx`, `ExamBankView.jsx`, `ExamWorkspaceHeader.jsx`, `TextbookStandardView.jsx`, `TextbookIngestView.jsx` | 🟢 Hoàn thành | 100% | Tái cấu trúc giao diện Tra cứu Khung chương trình: tích hợp 4 Tab chọn nhanh Khối lớp (Lớp 10 • 11 • 12) ngay đỉnh danh sách giúp giảm 70% chiều dài cuộn; áp dụng cơ chế cuộn nội bộ độc lập (Split Independent Scroll) kèm sticky view cho cả 2 cột; bổ sung nút Mở/Thu gọn tất cả; tinh giản độ dày thẻ chương; loại bỏ nhãn `(Read-only)`, thay bằng `Khung chương trình chuẩn`; ẩn nút `+ Thêm Chương` với Giảng viên; gỡ bỏ hoàn toàn trọng số % và số trang phân đoạn `Đã nạp SGK`; chuẩn hóa 3 khối kiến thức trong `UnifiedNodeDetailView`, chuyển đổi mã mức độ nhận thức L1-L4 sang tên gọi sư phạm chuẩn mực (`Nhận biết`, `Thông hiểu`, `Vận dụng`, `Vận dụng cao`); đồng bộ xóa bỏ `(Read-only)` trên toàn bộ các view học liệu; `npm run build` & 24/24 unit tests pass 100% |
 | 56 | **Chuẩn Hóa Điều Kiện Hiển Thị Nút Hẹn Tư Vấn 3 Bên Trong Danh Sách Cần Hỗ Trợ** | `EarlyWarningsMentorPanel.jsx` | 🟢 Hoàn thành | 100% | Ràng buộc điều kiện hiển thị nút `Hẹn Tư Vấn 3 Bên` chỉ xuất hiện duy nhất khi học sinh thuộc diện Cảnh báo Đỏ (`alert.alertType === 'RED'`); các diện nhắc nhở vàng hoặc lệch mục tiêu chỉ hiển thị nút `Ghi Nhận Can Thiệp`, ngăn ngừa phát sinh lịch họp 3 bên không cần thiết |
+| 57 | **Đồng Bộ & Hoàn Thiện UI Tổng Quan Admin & Quản Lý Tài Khoản** | `AdminDashboard.jsx`, `AccountProvisioningView.jsx` | 🟢 Hoàn thành | 100% | Đồng bộ 4 thẻ KPI/Stat (`rounded-3xl p-4 sm:p-5`, dải `h-1`, watermark `72px`, halo icon `w-11 h-11`, thanh tỷ lệ `h-1.5`, chân thẻ pill, bỏ nhãn nhỏ cạnh số liệu ở Tổng quan); hoàn thiện banner Tổng quan (dot-grid, emblem kính mờ, action dock, đồng hồ thời gian thực kèm nút làm mới); `oxlint` 0 errors, `163/163` tests pass, build `2.53s` |
 
 
 
@@ -1924,3 +1925,59 @@ Backend giữ nguyên; không bổ sung endpoint hoặc thay đổi contract.
 | Cột `Thao tác` & tràn ngang bảng | Hoàn thành | Tối ưu padding cột và `truncate` email/đơn vị để 6 cột hiển thị trọn vẹn trên desktop `1280px–1366px+`; ghim `sticky right-0` trên tablet và render thẻ dọc `md:hidden` cho mobile |
 | Thanh lọc & pill vai trò | Hoàn thành | Chuyển hàng trên sang `xl:flex-row` chống chật ô tìm kiếm; đổi hàng pill vai trò sang `flex-wrap` để không bị cắt `Học viên ĐGNL`; `oxlint` 0 errors, `163/163` tests pass, Vite build 2.73s |
 | Dropdown bộ lọc Cơ sở bo tròn | Hoàn thành | Thay `<select>` gốc góc vuông bằng custom `listbox` bo `rounded-2xl` (menu nổi + từng mục `rounded-xl`), đóng khi click ngoài/Escape và khôi phục `AccountPagination` ở chân bảng |
+| Modal Cấp Tài Khoản Mới vừa khung viewport | Hoàn thành | Cố định `max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden` với header/footer `shrink-0` và thân form cuộn nội bộ chống lẹm mép trên/dưới; `oxlint` 0 errors, `163/163` tests pass, Vite build 3.13s |
+
+## [04/12/2026] - Vai trò được cấp phát nội bộ
+
+| Hạng mục | Trạng thái | Kết quả |
+| --- | --- | --- |
+| Form cấp tài khoản cán bộ | Hoàn thành | 4 vai trò nội bộ; bỏ Student/Parent, guard khi submit; giữ đăng ký và bộ lọc sẵn có; build/Chrome đạt |
+
+## [04/12/2026] - Phạm vi cấp tài khoản nội bộ hiện tại
+
+| Hạng mục | Trạng thái | Kết quả |
+| --- | --- | --- |
+| Cấp tài khoản từ web | Hoàn thành | Chỉ TEACHER, ACADEMIC_MANAGER, ACADEMIC_DIRECTOR; không cho cấp thêm Admin từ form; build và Chrome đạt |
+
+## [05/12/2026] - Danh mục chuyên môn cấp tài khoản
+
+Dropdown tại AccountProvisioningView dùng 10 tên chuyên môn trùng dữ liệu API users. Luồng lưu: option value → formData.specialty → buildProvisioningPayload → POST /api/v1/users/provision → Teachers.specialty. Danh sách vẫn được khai báo tại frontend; backend chưa có danh mục chuyên môn hoặc ràng buộc theo môn.
+
+| Hạng mục | Vị trí | Trạng thái | Chi tiết |
+| --- | --- | --- | --- |
+| Đồng bộ 10 chuyên môn | src/components/admin/AccountProvisioningView.jsx | Hoàn tất | Khớp 10 giá trị API local; build đạt; 3/3 kiểm thử payload đạt. |
+
+- **[05/12/2026] Phạm vi cấp tài khoản**: Form chỉ cho chọn TEACHER, ACADEMIC_MANAGER, ACADEMIC_DIRECTOR theo yêu cầu; bỏ lựa chọn STUDENT, PARENT, ADMINISTRATOR khỏi form, vẫn giữ danh bạ các vai trò. Build đạt; 3/3 kiểm thử provisioningFields đạt. Đối chiếu FE-24/ADM_01, ADM_02, ADM_09: quản lý tài khoản và RBAC cùng nhóm chức năng; chưa thấy yêu cầu bắt buộc tách hai trang. Trang user_roles hiện mô tả quyền, không chỉnh sửa quyền thực tế.
+
+## [05/12/2026] - Tra cứu vai trò trong popup
+
+Kiến trúc: AdminWorkspace quản lý trạng thái mở RoleInformationModal. AccountProvisioningView mở qua callback; liên kết tra cứu từ AdminDashboard mở cùng popup. Không còn trang vai trò độc lập trong tab, sidebar hoặc menu mặc định. Nội dung mô tả được chuyển từ trang cũ, không cung cấp chỉnh sửa quyền.
+
+| Hạng mục | Vị trí | Trạng thái | Kiểm tra |
+| --- | --- | --- | --- |
+| Thông tin 6 vai trò | RoleInformationModal.jsx | Hoàn tất | Build và 163/163 tests đạt; browser interaction chưa kiểm tra trực tiếp |
+| Gỡ menu trang vai trò | App.jsx, Sidebar.jsx, config/roles.js | Hoàn tất | Điều hướng còn lại ở Tổng quan mở popup |
+
+## [05/12/2026] - Bộ lọc danh bạ từ Tổng quan
+
+AdminDashboard truyền role/status qua callback tới AdminWorkspace; AccountProvisioningView khởi tạo bộ lọc khi mở trang. Tab STAFF lọc hợp nhất theo vai trò, không nhân bản tài khoản đa vai trò. Bộ lọc vai trò, trạng thái, tìm kiếm và cơ sở tiếp tục kết hợp tại frontend.
+
+| Hạng mục | Vị trí | Trạng thái | Kiểm tra |
+| --- | --- | --- | --- |
+| Điều hướng theo KPI và vai trò | AdminDashboard, AdminWorkspace, AccountProvisioningView | Hoàn tất | Build đạt; 6/6 kiểm thử danh bạ đạt; chưa xác minh browser trực tiếp |
+
+## [05/12/2026] - Tổng quan không có nút tạo tài khoản
+
+Kiến trúc: Tổng quan chỉ cung cấp chỉ số và điều hướng tra cứu; tạo tài khoản thực hiện từ AccountProvisioningView.
+
+| Hạng mục | Vị trí | Trạng thái | Kiểm tra |
+| --- | --- | --- | --- |
+| Gỡ hai nút tạo tài khoản ở Tổng quan | AdminDashboard.jsx | Hoàn tất | Production build đạt |
+
+## [05/12/2026] - Nội dung Tổng quan đơn giản
+
+Banner tập trung vào tài khoản và cơ sở đào tạo, không hiển thị các khẳng định trạng thái kỹ thuật cố định. Làm mới giữ callback hiện có và chỉ hiển thị icon có tên truy cập.
+
+| Hạng mục | Vị trí | Trạng thái | Kiểm tra |
+| --- | --- | --- | --- |
+| Tinh gọn banner và lời dẫn | AdminDashboard.jsx | Hoàn tất | Production build đạt; browser chưa xác minh trực tiếp |

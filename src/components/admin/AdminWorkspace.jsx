@@ -1,7 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import {
   Activity,
-  Check,
   RefreshCw,
   Save,
   Search,
@@ -13,7 +12,6 @@ import {
   BarChart3,
   MapPin,
   Phone,
-  Mail,
   Clock,
   Server,
   Database,
@@ -23,23 +21,12 @@ import {
   ArrowRight,
   UserPlus,
   AlertTriangle,
-  FileCheck,
-  GraduationCap,
-  Briefcase,
-  Crown,
-  BookOpen,
-  UserCheck,
-  ShieldAlert,
   Download,
-  Terminal,
-  ExternalLink,
-  Zap,
-  CheckCircle2
 } from 'lucide-react';
 import AdminDashboard from './AdminDashboard';
 import AccountProvisioningView from './AccountProvisioningView';
 import { userService } from '../../services/userService';
-import { ROLE_LABELS, ROLE_MENUS } from '../../config/roles';
+import RoleInformationModal from './RoleInformationModal';
 import { toast } from '../../context/ToastContext';
 
 const SECTIONS = [
@@ -56,13 +43,6 @@ const SECTIONS = [
     shortLabel: 'Tài khoản',
     desc: 'Cấp phát tài khoản mới, kiểm duyệt trạng thái truy cập và phân quyền IAM.',
     icon: Users,
-  },
-  {
-    id: 'user_roles',
-    label: 'Vai trò & Phân quyền',
-    shortLabel: 'Vai trò (RBAC)',
-    desc: 'Tra cứu ranh giới nghiệp vụ, thẩm quyền và ma trận tính năng 6 vai trò trong V-Eval.',
-    icon: ShieldCheck,
   },
   {
     id: 'campuses',
@@ -86,105 +66,6 @@ const SECTIONS = [
     icon: Activity,
   },
 ];
-
-const ROLE_DETAILS = {
-  administrator: {
-    tier: 'Cấp 1 — Quản trị Cấp cao',
-    title: 'Quản trị viên Hệ thống (IAM Admin)',
-    scope: 'Toàn quyền cấu hình, bảo mật IAM, cấp phát tài khoản toàn trường, kiểm soát danh mục cơ sở và hạ tầng vi dịch vụ.',
-    icon: ShieldCheck,
-    color: 'from-slate-800 to-slate-950',
-    badgeClass: 'bg-slate-900 text-white border-slate-800',
-    dataScope: 'Toàn hệ thống (Global Scope - Tất cả cơ sở)',
-    capabilities: [
-      'Cấp phát tài khoản Giảng viên, Quản lý, Giám đốc học thuật và Phụ huynh',
-      'Khóa / Mở khóa tài khoản người dùng theo thời gian thực',
-      'Quản lý mạng lưới cơ sở đào tạo ĐHQG-HCM',
-      'Cấu hình tham số AI Engine, hạn ngạch token và bảo trì hệ thống',
-      'Theo dõi telemetry sức khỏe 5 microservices và lịch sử sao lưu',
-    ],
-  },
-  director: {
-    tier: 'Cấp 2 — Lãnh đạo Chuyên môn',
-    title: 'Giám đốc Học thuật (Academic Director)',
-    scope: 'Toàn quyền học thuật liên cơ sở, phê duyệt ngân hàng câu hỏi Bloom, thẩm định khung năng lực ĐGNL và chất lượng Gia sư AI.',
-    icon: Crown,
-    color: 'from-purple-600 to-indigo-700',
-    badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
-    dataScope: 'Liên cơ sở toàn quốc (All Campuses Academic Data)',
-    capabilities: [
-      'Quản lý Đồ thị Tri thức DAG 4 tầng ĐGNL V-ACT 2026',
-      'Duyệt đề thi chuẩn hóa và câu hỏi phân tích bằng AI Bloom',
-      'Kiểm duyệt hội thoại Gia sư AI Socratic và chất lượng lời giải',
-      'Đối sánh báo cáo chất lượng đào tạo đa cơ sở',
-      'Xem ma trận học tập và phân cụm năng lực toàn trường',
-    ],
-  },
-  manager: {
-    tier: 'Cấp 3 — Quản lý Vận hành',
-    title: 'Quản lý Học vụ Cơ sở (Academic Manager)',
-    scope: 'Điều phối lớp học, phân công giáo viên giảng dạy, giám sát ma trận lớp học và phân cụm học viên AI Clustering tại cơ sở.',
-    icon: Briefcase,
-    color: 'from-amber-500 to-orange-600',
-    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200',
-    dataScope: 'Giới hạn trong Cơ sở được phân công (Campus Scoped)',
-    capabilities: [
-      'Quản lý danh sách lớp học, phòng học và thời khóa biểu tuần',
-      'Phân công giáo viên chủ nhiệm và giáo viên bộ môn',
-      'Giám sát ma trận năng lực học sinh theo 4 miền ĐGNL',
-      'Kích hoạt thuật toán phân cụm AI Clustering hỗ trợ học sinh yếu',
-      'Kiểm duyệt cảnh báo sớm học sinh có nguy cơ hổng kiến thức',
-    ],
-  },
-  teacher: {
-    tier: 'Cấp 4 — Giảng dạy Trực tiếp',
-    title: 'Giảng viên Chuyên môn (Teacher)',
-    scope: 'Giảng dạy chuyên đề, theo dõi tiến độ từng học sinh trong lớp phụ trách, chấm bài tự luận và đồng hành cùng AI Socratic Live.',
-    icon: GraduationCap,
-    color: 'from-blue-600 to-indigo-600',
-    badgeClass: 'bg-blue-50 text-blue-700 border-blue-200',
-    dataScope: 'Giới hạn các Lớp học được phân công giảng dạy',
-    capabilities: [
-      'Xem danh sách và điểm danh học sinh từng buổi',
-      'Soạn bài giảng, giao bài tập thích ứng theo từng chuyên đề',
-      'Theo dõi tiến độ nắm vững kỹ năng 4 miền của học sinh',
-      'Xem lịch sử hội thoại của học sinh với Gia sư AI Socratic',
-      'Hỗ trợ giải đáp thắc mắc chuyên sâu cho học sinh',
-    ],
-  },
-  parent: {
-    tier: 'Cấp 5 — Đồng hành Gia đình',
-    title: 'Phụ huynh Học sinh (Parent)',
-    scope: 'Liên kết hồ sơ học sinh, theo dõi điểm ước lượng ĐGNL thời gian thực, giám sát chuyên cần và thanh toán các gói học phần.',
-    icon: UserCheck,
-    color: 'from-pink-500 to-rose-600',
-    badgeClass: 'bg-pink-50 text-pink-700 border-pink-200',
-    dataScope: 'Chỉ xem dữ liệu của Con em được liên kết bảo mật',
-    capabilities: [
-      'Liên kết tài khoản con qua mã bảo mật học sinh',
-      'Theo dõi điểm ước lượng kỳ thi ĐGNL V-ACT theo thời gian thực',
-      'Nhận báo cáo tiến độ và cảnh báo học tập định kỳ',
-      'Xem lịch học, thời khóa biểu và lịch thi thử của con',
-      'Quản lý gói học phần và lịch sử thanh toán học phí',
-    ],
-  },
-  student: {
-    tier: 'Cấp 6 — Người học Trung tâm',
-    title: 'Học viên Luyện thi (Student)',
-    scope: 'Luyện thi thích ứng ZPD, làm bài thi thử ĐGNL, tương tác với Gia sư AI Socratic cá nhân hóa và theo dõi lộ trình kỹ năng.',
-    icon: BookOpen,
-    color: 'from-emerald-500 to-teal-600',
-    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    dataScope: 'Dữ liệu cá nhân của bản thân học sinh',
-    capabilities: [
-      'Thi chẩn đoán đầu vào ước lượng điểm ban đầu',
-      'Luyện tập thích ứng theo thuật toán CAT & IRT 3PL',
-      'Trò chuyện học tập không giới hạn với Gia sư AI Socratic',
-      'Luyện đề thi thử ĐGNL V-ACT có tính giờ và phân tích lỗi sai',
-      'Xem lộ trình tri thức cá nhân hóa theo từng chủ đề',
-    ],
-  },
-};
 
 const DRAFT_DEFAULTS = {
   platformName: 'V-Eval Intelligent Adaptive Learning System',
@@ -493,7 +374,8 @@ export default function AdminWorkspace({ activeTab, currentUser, onNavigate }) {
   const [reload, setReload] = useState(0);
   const [updatedAt, setUpdatedAt] = useState(null);
   const [campusQuery, setCampusQuery] = useState('');
-  const [selectedRole, setSelectedRole] = useState('administrator');
+  const [showRoleInformation, setShowRoleInformation] = useState(false);
+  const [accountFilters, setAccountFilters] = useState({ role: 'ALL', status: 'ALL' });
   const [isBackingUp, setIsBackingUp] = useState(false);
 
   useEffect(() => {
@@ -556,6 +438,7 @@ export default function AdminWorkspace({ activeTab, currentUser, onNavigate }) {
 
   return (
     <div className="space-y-7 animate-fade">
+      {showRoleInformation && <RoleInformationModal onClose={() => setShowRoleInformation(false)} />}
       {/* Error alert notice */}
       {Object.keys(errors).length > 0 && (
         <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 shadow-sm flex items-center gap-3">
@@ -573,7 +456,11 @@ export default function AdminWorkspace({ activeTab, currentUser, onNavigate }) {
           loading={loading}
           updatedAt={updatedAt}
           currentUser={currentUser}
-          onNavigate={onNavigate}
+          onNavigate={(tab, filters) => {
+            if (tab === 'user_roles') return setShowRoleInformation(true);
+            if (tab === 'provision') setAccountFilters({ role: 'ALL', status: 'ALL', ...filters });
+            onNavigate(tab);
+          }}
           reload={reload}
           onRefresh={triggerRefresh}
         />
@@ -582,233 +469,11 @@ export default function AdminWorkspace({ activeTab, currentUser, onNavigate }) {
       {/* 2. Account Provisioning Tab */}
       {currentSection.id === 'provision' && (
         <AccountProvisioningView
+          initialFilters={accountFilters}
           currentUser={currentUser}
           onBackToDashboard={() => onNavigate('dashboard')}
+          onShowRoleInformation={() => setShowRoleInformation(true)}
         />
-      )}
-
-      {/* 3. User Roles (RBAC Matrix) Tab - Synchronized with Page 1 & 2 */}
-      {currentSection.id === 'user_roles' && (
-        <div className="space-y-7 animate-fade">
-          {/* Executive Dark Hero Banner */}
-          <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 lg:p-8 text-white border border-indigo-900/60 shadow-xl">
-            <div className="pointer-events-none absolute -right-16 -top-16 h-72 w-72 rounded-full bg-blue-500/15 blur-3xl" />
-            <div className="pointer-events-none absolute right-40 -bottom-20 h-64 w-64 rounded-full bg-purple-500/15 blur-3xl" />
-
-            <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-              <div className="space-y-2 max-w-3xl">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-400/30 bg-purple-500/10 px-3 py-1 text-xs font-semibold text-purple-300 backdrop-blur-sm">
-                    <ShieldCheck size={14} className="text-purple-400" />
-                    MA TRẬN VAI TRÒ IAM · RBAC v2.6
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                    6 Vai trò Chuẩn ISO/IEC 27001
-                  </span>
-                  <span className="text-xs text-slate-400 flex items-center gap-1">
-                    <Clock size={13} />
-                    Lần đồng bộ: {updatedAt?.toLocaleTimeString('vi-VN') || 'Đang cập nhật'}
-                  </span>
-                </div>
-
-                <h1 className="text-2xl font-black tracking-tight sm:text-3xl text-white">
-                  Ma trận Phân quyền & Giám sát Vai trò Hệ thống
-                </h1>
-                <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
-                  Quản lý quyền của 6 vai trò trong V-Eval: mỗi vai trò được truy cập dữ liệu và sử dụng các chức năng phù hợp với công việc.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 shrink-0">
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={triggerRefresh}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-3 text-xs font-semibold text-slate-200 backdrop-blur-sm transition-all hover:bg-slate-700 hover:text-white disabled:opacity-50 cursor-pointer"
-                >
-                  <RefreshCw size={15} className={loading ? 'animate-spin text-blue-400' : ''} />
-                  Làm mới
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('provision')}
-                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-3 text-xs font-bold text-white shadow-lg shadow-blue-600/30 transition-all hover:from-blue-500 hover:to-indigo-500 active:scale-95 cursor-pointer"
-                >
-                  <UserPlus size={16} />
-                  + Cấp tài khoản mới
-                </button>
-              </div>
-            </div>
-          </section>
-
-          {/* Top 4 RBAC Tier Stat Cards */}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-              <span className="text-xs font-bold text-slate-500 block mb-1">Cấp 1 & Cấp 2</span>
-              <strong className="text-base font-black text-slate-900 block">Quản trị & Chuyên môn</strong>
-              <span className="text-[11px] text-blue-600 font-semibold block mt-1">SysAdmin & Academic Director</span>
-            </div>
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-              <span className="text-xs font-bold text-slate-500 block mb-1">Cấp 3 & Cấp 4</span>
-              <strong className="text-base font-black text-slate-900 block">Vận hành & Giảng dạy</strong>
-              <span className="text-[11px] text-purple-600 font-semibold block mt-1">Campus Manager & Teacher</span>
-            </div>
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-              <span className="text-xs font-bold text-slate-500 block mb-1">Cấp 5 & Cấp 6</span>
-              <strong className="text-base font-black text-slate-900 block">Người học & Phụ huynh</strong>
-              <span className="text-[11px] text-emerald-600 font-semibold block mt-1">Student & Parent Portal</span>
-            </div>
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-              <span className="text-xs font-bold text-slate-500 block mb-1">Chính sách Bảo mật</span>
-              <strong className="text-base font-black text-slate-900 block">Multi-Tenant Scoped</strong>
-              <span className="text-[11px] text-amber-600 font-semibold block mt-1">Ranh giới cơ sở chặt chẽ</span>
-            </div>
-          </div>
-
-          {/* Role Matrix Content */}
-          <div className="grid gap-6 lg:grid-cols-12">
-            {/* Left: Role List (4 Cols) */}
-            <div className="lg:col-span-4 space-y-2.5">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 px-1 mb-2">
-                Danh sách Vai trò Hệ thống
-              </h3>
-              {Object.keys(ROLE_DETAILS).map((roleKey) => {
-                const roleInfo = ROLE_DETAILS[roleKey];
-                const Icon = roleInfo.icon;
-                const isSelected = selectedRole === roleKey;
-                return (
-                  <button
-                    key={roleKey}
-                    type="button"
-                    onClick={() => setSelectedRole(roleKey)}
-                    className={`w-full flex items-center justify-between rounded-2xl border p-4 text-left transition-all cursor-pointer ${
-                      isSelected
-                        ? 'border-blue-600 bg-white shadow-md ring-2 ring-blue-500/20'
-                        : 'border-slate-200 bg-white hover:border-blue-200 hover:bg-slate-50/80'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className={`h-10 w-10 rounded-xl bg-gradient-to-tr ${roleInfo.color} flex items-center justify-center text-white shrink-0 shadow-sm`}>
-                        <Icon size={18} />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="font-extrabold text-sm text-slate-900 truncate">
-                          {ROLE_LABELS[roleKey] || roleKey}
-                        </div>
-                        <div className="text-[11px] text-slate-500 truncate mt-0.5">
-                          {roleInfo.tier}
-                        </div>
-                      </div>
-                    </div>
-                    <ArrowRight size={16} className={`shrink-0 transition-transform ${isSelected ? 'text-blue-600 translate-x-1' : 'text-slate-300'}`} />
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Right: Role Dossier (8 Cols) */}
-            <div className="lg:col-span-8">
-              {(() => {
-                const currentRoleInfo = ROLE_DETAILS[selectedRole] || ROLE_DETAILS.administrator;
-                const CurrentIcon = currentRoleInfo.icon;
-                return (
-                  <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-6">
-                    {/* Header */}
-                    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-5">
-                      <div className="flex items-center gap-3.5">
-                        <div className={`h-12 w-12 rounded-2xl bg-gradient-to-tr ${currentRoleInfo.color} flex items-center justify-center text-white shadow-md`}>
-                          <CurrentIcon size={24} />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h2 className="text-lg font-black text-slate-900">
-                              {currentRoleInfo.title}
-                            </h2>
-                            <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${currentRoleInfo.badgeClass}`}>
-                              {selectedRole.toUpperCase()}
-                            </span>
-                          </div>
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            {currentRoleInfo.tier}
-                          </p>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => onNavigate('provision')}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-blue-700 active:scale-95 cursor-pointer transition-all"
-                      >
-                        <UserPlus size={15} />
-                        Cấp tài khoản vai trò này
-                      </button>
-                    </div>
-
-                    {/* Mission & Scope */}
-                    <div>
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                        Phạm vi Nghiệp vụ & Trách nhiệm Cốt lõi
-                      </h4>
-                      <p className="text-xs leading-relaxed text-slate-700 bg-slate-50 p-4 rounded-xl border border-slate-100">
-                        {currentRoleInfo.scope}
-                      </p>
-                    </div>
-
-                    {/* Data Boundary Scope */}
-                    <div>
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">
-                        Ranh giới Dữ liệu (Data Boundary Policy)
-                      </h4>
-                      <div className="flex items-center gap-2 text-xs font-bold text-slate-800 bg-blue-50/60 border border-blue-100 p-3 rounded-xl">
-                        <ShieldCheck size={16} className="text-blue-600" />
-                        <span>{currentRoleInfo.dataScope}</span>
-                      </div>
-                    </div>
-
-                    {/* Capabilities Checklist */}
-                    <div>
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-                        Đặc quyền & Tính năng Phụ trách
-                      </h4>
-                      <ul className="space-y-2.5">
-                        {currentRoleInfo.capabilities.map((cap, idx) => (
-                          <li
-                            key={idx}
-                            className="flex items-center gap-3 text-xs text-slate-700 rounded-lg p-2 hover:bg-slate-50 transition-colors"
-                          >
-                            <span className="flex h-5 w-5 rounded-full bg-emerald-100 items-center justify-center text-emerald-700 shrink-0">
-                              <Check size={13} />
-                            </span>
-                            <span className="font-medium">{cap}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    {/* Navigation Menu Links */}
-                    <div className="pt-4 border-t border-slate-100">
-                      <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">
-                        Thực đơn Điều hướng Mặc định khi Đăng nhập
-                      </h4>
-                      <div className="flex flex-wrap gap-2">
-                        {(ROLE_MENUS[selectedRole] || []).map(([tabKey, tabLabel]) => (
-                          <span
-                            key={tabKey}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700"
-                          >
-                            <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />
-                            {tabLabel}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-          </div>
-        </div>
       )}
 
       {/* 4. Campuses Tab - Synchronized with Page 1 & 2 */}

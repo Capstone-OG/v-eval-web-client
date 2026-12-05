@@ -144,7 +144,7 @@ const getUnitDisplay = (user, primaryRole) => {
   };
 };
 
-export default function AccountProvisioningView({ onBackToDashboard, currentUser }) {
+export default function AccountProvisioningView({ onBackToDashboard, currentUser, onShowRoleInformation, initialFilters }) {
   const [allUsers, setAllUsers] = useState([]);
   const [page, setPage] = useState(1);
   const [campusFilter, setCampusFilter] = useState('');
@@ -155,8 +155,8 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
   const [campuses, setCampuses] = useState([]);
 
   // Status & Role Filters
-  const [selectedRole, setSelectedRole] = useState('ALL');
-  const [statusTab, setStatusTab] = useState('ACTIVE'); // 'ACTIVE' | 'INACTIVE' | 'ALL'
+  const [selectedRole, setSelectedRole] = useState(initialFilters?.role || 'ALL');
+  const [statusTab, setStatusTab] = useState(initialFilters?.status || 'ACTIVE'); // 'ACTIVE' | 'INACTIVE' | 'ALL'
   const [searchQuery, setSearchQuery] = useState('');
 
 
@@ -455,7 +455,9 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
     status: statusTab, campusId: campusFilter, search: appliedSearch,
   }), [allUsers, statusTab, campusFilter, appliedSearch]);
   const roleGroups = useMemo(() => groupAccounts(scopedUsers), [scopedUsers]);
-  const matchingUsers = roleGroups[selectedRole] || [];
+  const staffUsers = scopedUsers.filter(user => getAccountRoles(user).some(role =>
+    ['TEACHER', 'ACADEMIC_MANAGER', 'ACADEMIC_DIRECTOR', 'ADMINISTRATOR'].includes(role)));
+  const matchingUsers = selectedRole === 'STAFF' ? staffUsers : (roleGroups[selectedRole] || []);
   const totalCount = matchingUsers.length;
   const pageCount = Math.max(1, Math.ceil(totalCount / 50));
   const visiblePage = Math.min(page, pageCount);
@@ -472,6 +474,11 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
   const endItemIndex = Math.min(visiblePage * 50, totalCount);
   const selectedCampus = campuses.find(c => c.campusId === campusFilter) || null;
   const selectedCampusLabel = selectedCampus ? selectedCampus.name : 'Tất cả cơ sở';
+  const statBarWidth = (count) => (
+    allUsers.length > 0 && count > 0
+      ? `${Math.max(8, Math.min(100, Math.round((count / allUsers.length) * 100)))}%`
+      : '0%'
+  );
 
   useEffect(() => {
     if (page !== visiblePage) setPage(visiblePage);
@@ -481,116 +488,223 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
     <div className="space-y-6 animate-fade-in w-full pb-12">
 
       {/* Top Banner Header */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-6 lg:p-8 text-white border border-indigo-900/60 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded-full text-xs font-bold tracking-wide">
-            <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
-            <span>Phân Hệ Quản Trị Cán Bộ & Cấp Phát Quyền (IAM)</span>
+      <div className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-6 lg:p-8 text-white border border-indigo-900/60 shadow-2xl">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-blue-600/20 blur-3xl" />
+        <div className="pointer-events-none absolute right-56 -bottom-20 h-56 w-56 rounded-full bg-indigo-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute left-1/3 top-1/2 h-40 w-40 rounded-full bg-emerald-500/10 blur-2xl" />
+        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded-full text-xs font-bold tracking-wide backdrop-blur-sm">
+              <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
+              <span>Phân Hệ Quản Trị Cán Bộ & Cấp Phát Quyền (IAM)</span>
+            </div>
+            <h1 className="text-2xl lg:text-3xl font-black tracking-tight text-white flex flex-wrap items-center gap-3">
+              <span>Cấp Phát Tài Khoản Nội Bộ Đa Vai Trò</span>
+              <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-mono font-bold">
+                Quản lý truy cập
+              </span>
+            </h1>
+            <p className="text-slate-300 text-xs lg:text-sm max-w-2xl leading-relaxed">
+              Khởi tạo trực tiếp tài khoản Giảng viên, Quản lý học thuật cơ sở và Giám đốc đào tạo. Tài khoản kích hoạt ngay lập tức mà không cần xác thực OTP email.
+            </p>
           </div>
-          <h1 className="text-2xl lg:text-3xl font-black tracking-tight text-white flex items-center gap-3">
-            <span>Cấp Phát Tài Khoản Nội Bộ Đa Vai Trò</span>
-            <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-mono font-bold">
-              Quản lý truy cập
-            </span>
-          </h1>
-          <p className="text-slate-300 text-xs lg:text-sm max-w-2xl leading-relaxed">
-            Khởi tạo trực tiếp tài khoản Giảng viên, Quản lý học thuật cơ sở, Giám đốc đào tạo và Quản trị viên. Tài khoản kích hoạt ngay lập tức mà không cần xác thực OTP email.
-          </p>
-        </div>
 
-        <div className="flex items-center gap-3 shrink-0">
-          {onBackToDashboard && (
+          <div className="flex items-center gap-3 shrink-0">
+            {onShowRoleInformation && (
+              <button type="button" onClick={onShowRoleInformation} className="px-4 py-2.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-2xl border border-slate-700 cursor-pointer">
+                Thông tin vai trò
+              </button>
+            )}
+            {onBackToDashboard && (
+              <button
+                onClick={onBackToDashboard}
+                className="px-4 py-2.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-2xl border border-slate-700 transition-all cursor-pointer backdrop-blur-sm"
+              >
+                Quay lại Bảng điều khiển
+              </button>
+            )}
             <button
-              onClick={onBackToDashboard}
-              className="px-4 py-2.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-2xl border border-slate-700 transition-all cursor-pointer"
+              onClick={() => {
+                setErrorMsg('');
+                setShowModal(true);
+                setFormData(prev => ({ ...prev, password: '' }));
+              }}
+              className="px-5 py-2.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-blue-600/30 hover:shadow-blue-600/50 flex items-center gap-2 transition-all transform hover:-translate-y-0.5 cursor-pointer"
             >
-              Quay lại Bảng điều khiển
+              <UserPlus className="w-4 h-4" />
+              <span>+ Cấp Tài Khoản Mới</span>
             </button>
-          )}
-          <button
-            onClick={() => {
-              setErrorMsg('');
-              setShowModal(true);
-              setFormData(prev => ({ ...prev, password: '' }));
-            }}
-            className="px-5 py-2.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-blue-600/30 hover:shadow-blue-600/50 flex items-center gap-2 transition-all transform hover:-translate-y-0.5 cursor-pointer"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>+ Cấp Tài Khoản Mới</span>
-          </button>
+          </div>
         </div>
       </div>
 
       {/* Real-time Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div
+          role="button"
+          tabIndex={0}
           onClick={() => { setStatusTab('ACTIVE'); setPage(1); }}
-          className={`rounded-2xl p-5 border flex items-center gap-4 cursor-pointer transition-all duration-200 ${statusTab === 'ACTIVE'
-            ? 'border-emerald-300/90 bg-gradient-to-br from-emerald-50/55 via-white to-white shadow-[0_8px_24px_-8px_rgba(16,185,129,0.22)] ring-1 ring-emerald-500/20'
-            : 'bg-white border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] hover:border-emerald-300/80 hover:shadow-[0_8px_24px_-6px_rgba(15,23,42,0.08)] hover:-translate-y-0.5'
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setStatusTab('ACTIVE');
+              setPage(1);
+            }
+          }}
+          className={`group relative cursor-pointer overflow-hidden rounded-3xl border p-4 sm:p-5 transition-all duration-300 hover:-translate-y-1 ${statusTab === 'ACTIVE'
+            ? 'border-emerald-300/90 bg-gradient-to-br from-emerald-50/75 via-white to-teal-50/45 shadow-[0_14px_32px_-10px_rgba(16,185,129,0.34),inset_0_1px_0_rgba(255,255,255,0.95)]'
+            : 'border-slate-200/80 bg-gradient-to-br from-white via-white to-emerald-50/30 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-emerald-300/80 hover:shadow-[0_14px_30px_-10px_rgba(16,185,129,0.24)]'
             }`}
           title="Bấm để lọc danh sách tài khoản đang hoạt động"
         >
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-50/80 border border-emerald-200/70 text-emerald-600 flex items-center justify-center shrink-0 shadow-2xs">
-            <CheckCircle2 className="w-6 h-6" />
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-400 via-teal-500 to-emerald-500" />
+          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-emerald-400/20 blur-2xl transition-all duration-300 group-hover:bg-emerald-400/30" />
+          <CheckCircle2
+            size={72}
+            className="pointer-events-none absolute -right-2 -bottom-3 text-emerald-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-emerald-500/[0.08]"
+          />
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-emerald-700 transition-colors">
+                Đang hoạt động
+              </div>
+              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
+                {activeCount}
+              </div>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-500 text-white flex items-center justify-center shrink-0 shadow-lg shadow-emerald-500/30 ring-4 ring-emerald-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
+              <CheckCircle2 size={20} />
+            </div>
           </div>
-          <div>
-            <div className="text-xs font-bold text-slate-500">Đang hoạt động</div>
-            <div className="text-2xl font-extrabold text-slate-900 mt-0.5 tracking-tight tabular-nums">{activeCount}</div>
-            <div className="text-[11px] text-emerald-600 font-semibold flex items-center gap-1.5 mt-0.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-500 shadow-[0_0_8px_rgba(16,185,129,0.45)] transition-all duration-500"
+              style={{ width: statBarWidth(activeCount) }}
+            />
+          </div>
+          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50/90 border border-emerald-200/70 px-2.5 py-0.5 font-bold text-emerald-700 shadow-2xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               <span>Sẵn sàng truy cập</span>
-            </div>
+            </span>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] hover:shadow-[0_8px_24px_-6px_rgba(15,23,42,0.08)] hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-50 to-blue-50/80 border border-indigo-200/70 text-indigo-600 flex items-center justify-center shrink-0 shadow-2xs">
-            <GraduationCap className="w-6 h-6" />
+        <div className="group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-indigo-50/35 p-4 sm:p-5 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] transition-all duration-300 hover:-translate-y-1 hover:border-indigo-300/80 hover:shadow-[0_14px_30px_-10px_rgba(79,70,229,0.24)]">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-500" />
+          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-indigo-400/20 blur-2xl transition-all duration-300 group-hover:bg-indigo-400/30" />
+          <GraduationCap
+            size={72}
+            className="pointer-events-none absolute -right-2 -bottom-3 text-indigo-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-indigo-500/[0.08]"
+          />
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-indigo-700 transition-colors">
+                Giảng viên Cơ sở
+              </div>
+              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
+                {teacherCount}
+              </div>
+            </div>
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-indigo-500/30 ring-4 ring-indigo-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
+              <GraduationCap size={20} />
+            </div>
           </div>
-          <div>
-            <div className="text-xs font-bold text-slate-500">Giảng viên Cơ sở</div>
-            <div className="text-2xl font-extrabold text-slate-900 mt-0.5 tracking-tight tabular-nums">{teacherCount}</div>
-            <div className="text-[11px] text-indigo-600 font-semibold mt-0.5">
+          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.45)] transition-all duration-500"
+              style={{ width: statBarWidth(teacherCount) }}
+            />
+          </div>
+          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center rounded-full bg-indigo-50/90 border border-indigo-200/70 px-2.5 py-0.5 font-semibold text-indigo-700 shadow-2xs">
               Phụ trách các lớp luyện thi
-            </div>
+            </span>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] hover:shadow-[0_8px_24px_-6px_rgba(15,23,42,0.08)] hover:-translate-y-0.5 transition-all duration-200 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50/80 border border-amber-200/70 text-amber-600 flex items-center justify-center shrink-0 shadow-2xs">
-            <Briefcase className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-bold text-slate-500">Quản lý / Giám đốc</div>
-            <div className="text-2xl font-extrabold text-slate-900 mt-0.5 tracking-tight tabular-nums">{managerCount}</div>
-            <div className="text-[11px] text-amber-600 font-semibold mt-0.5">
-              Học thuật & điều phối
+        <div className="group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-amber-50/40 p-4 sm:p-5 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] transition-all duration-300 hover:-translate-y-1 hover:border-amber-300/80 hover:shadow-[0_14px_30px_-10px_rgba(245,158,11,0.26)]">
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500" />
+          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-amber-400/20 blur-2xl transition-all duration-300 group-hover:bg-amber-400/30" />
+          <Briefcase
+            size={72}
+            className="pointer-events-none absolute -right-2 -bottom-3 text-amber-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-amber-500/[0.08]"
+          />
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-amber-700 transition-colors">
+                Quản lý / Giám đốc
+              </div>
+              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
+                {managerCount}
+              </div>
             </div>
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-amber-500/30 ring-4 ring-amber-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
+              <Briefcase size={20} />
+            </div>
+          </div>
+          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 shadow-[0_0_8px_rgba(245,158,11,0.45)] transition-all duration-500"
+              style={{ width: statBarWidth(managerCount) }}
+            />
+          </div>
+          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center rounded-full bg-amber-50/90 border border-amber-200/70 px-2.5 py-0.5 font-semibold text-amber-700 shadow-2xs">
+              Học thuật & điều phối
+            </span>
           </div>
         </div>
 
         <div
+          role="button"
+          tabIndex={0}
           onClick={() => { setStatusTab('INACTIVE'); setPage(1); }}
-          className={`group rounded-2xl p-5 border flex items-center gap-4 cursor-pointer transition-all duration-200 ${statusTab === 'INACTIVE'
-            ? 'border-rose-300/90 bg-gradient-to-br from-rose-50/55 via-white to-white shadow-[0_8px_24px_-8px_rgba(244,63,94,0.22)] ring-1 ring-rose-500/20'
-            : 'bg-white border-slate-200/80 shadow-[0_2px_12px_-4px_rgba(15,23,42,0.05)] hover:border-rose-300/80 hover:shadow-[0_8px_24px_-6px_rgba(244,63,94,0.12)] hover:-translate-y-0.5'
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setStatusTab('INACTIVE');
+              setPage(1);
+            }
+          }}
+          className={`group relative cursor-pointer overflow-hidden rounded-3xl border p-4 sm:p-5 transition-all duration-300 hover:-translate-y-1 ${statusTab === 'INACTIVE'
+            ? 'border-rose-300/90 bg-gradient-to-br from-rose-50/75 via-white to-red-50/45 shadow-[0_14px_32px_-10px_rgba(244,63,94,0.34),inset_0_1px_0_rgba(255,255,255,0.95)]'
+            : 'border-slate-200/80 bg-gradient-to-br from-white via-white to-rose-50/30 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-rose-300/80 hover:shadow-[0_14px_30px_-10px_rgba(244,63,94,0.24)]'
             }`}
           title="Bấm để xem danh sách tài khoản đã ngừng hoạt động (đã ẩn)"
         >
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-50 to-pink-50/80 border border-rose-200/70 text-rose-600 flex items-center justify-center shrink-0 shadow-2xs">
-            <Archive className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-xs font-bold text-slate-500">Đã ngừng hoạt động</div>
-            <div className="text-2xl font-extrabold text-rose-700 mt-0.5 tracking-tight tabular-nums">{inactiveCount}</div>
-            <div className="text-[11px] text-rose-600 font-semibold mt-0.5 flex items-center gap-1">
-              <span>Bị ẩn</span>
-              <span className="text-rose-400">·</span>
-              <span className="inline-flex items-center gap-0.5 group-hover:translate-x-0.5 transition-transform">
-                Xem danh sách <ArrowRight className="w-3 h-3" />
-              </span>
+          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-400 via-red-500 to-rose-500" />
+          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-rose-400/20 blur-2xl transition-all duration-300 group-hover:bg-rose-400/30" />
+          <Archive
+            size={72}
+            className="pointer-events-none absolute -right-2 -bottom-3 text-rose-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-rose-500/[0.08]"
+          />
+          <div className="relative flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-rose-700 transition-colors">
+                Đã ngừng hoạt động
+              </div>
+              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-rose-700 font-mono tabular-nums">
+                {inactiveCount}
+              </div>
             </div>
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-rose-500 to-red-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-rose-500/30 ring-4 ring-rose-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
+              <Archive size={20} />
+            </div>
+          </div>
+          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-rose-400 to-red-500 shadow-[0_0_8px_rgba(244,63,94,0.45)] transition-all duration-500"
+              style={{ width: statBarWidth(inactiveCount) }}
+            />
+          </div>
+          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center rounded-full bg-slate-100/90 border border-slate-200/70 px-2 py-0.5 font-medium text-slate-500">
+              Bị ẩn
+            </span>
+            <span className="font-bold text-rose-600 flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+              Xem danh sách <ArrowRight size={12} />
+            </span>
           </div>
         </div>
       </div>
@@ -690,11 +804,10 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                 aria-haspopup="listbox"
                 aria-expanded={campusMenuOpen}
                 onClick={() => setCampusMenuOpen(prev => !prev)}
-                className={`w-full min-w-0 flex items-center justify-between gap-2 cursor-pointer rounded-2xl border py-2 pl-3 pr-2.5 text-xs font-semibold shadow-2xs transition-all ${
-                  campusMenuOpen || campusFilter
-                    ? 'border-blue-400 bg-white text-slate-900 ring-3 ring-blue-500/15'
-                    : 'border-slate-200/90 bg-slate-50/80 hover:bg-white text-slate-700 hover:border-slate-300'
-                }`}
+                className={`w-full min-w-0 flex items-center justify-between gap-2 cursor-pointer rounded-2xl border py-2 pl-3 pr-2.5 text-xs font-semibold shadow-2xs transition-all ${campusMenuOpen || campusFilter
+                  ? 'border-blue-400 bg-white text-slate-900 ring-3 ring-blue-500/15'
+                  : 'border-slate-200/90 bg-slate-50/80 hover:bg-white text-slate-700 hover:border-slate-300'
+                  }`}
               >
                 <span className="flex items-center gap-2 min-w-0">
                   <Building2 className={`h-3.5 w-3.5 shrink-0 ${campusFilter ? 'text-blue-600' : 'text-slate-400'}`} />
@@ -718,11 +831,10 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                       setPage(1);
                       setCampusMenuOpen(false);
                     }}
-                    className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${
-                      campusFilter === ''
-                        ? 'bg-blue-50 text-blue-700'
-                        : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
-                    }`}
+                    className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${campusFilter === ''
+                      ? 'bg-blue-50 text-blue-700'
+                      : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                      }`}
                   >
                     <span className="truncate">Tất cả cơ sở</span>
                     {campusFilter === '' && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600" />}
@@ -740,11 +852,10 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                           setPage(1);
                           setCampusMenuOpen(false);
                         }}
-                        className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-blue-50 text-blue-700'
-                            : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
-                        }`}
+                        className={`w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors cursor-pointer ${isSelected
+                          ? 'bg-blue-50 text-blue-700'
+                          : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                          }`}
                       >
                         <span className="truncate">{c.name}</span>
                         {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-blue-600" />}
@@ -817,6 +928,10 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
               }`}>
               {scopedUsers.length}
             </span>
+          </button>
+          <button type="button" onClick={() => { setSelectedRole('STAFF'); setPage(1); }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 border cursor-pointer ${selectedRole === 'STAFF' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-600 border-slate-200'}`}>
+            Cán bộ & Chuyên môn ({staffUsers.length})
           </button>
           {Object.entries(ROLE_CONFIG).map(([roleKey, conf]) => {
             const Icon = conf.icon;
@@ -1225,11 +1340,11 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
 
       {/* Provision New Account Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-fade-in overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 lg:p-8 shadow-2xl border border-slate-100 space-y-6 my-8">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/60 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] flex flex-col shadow-2xl border border-slate-100 overflow-hidden">
 
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div className="shrink-0 flex items-center justify-between border-b border-slate-100 px-6 pt-5 pb-3.5">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
                   <UserPlus className="w-5 h-5" />
@@ -1248,242 +1363,249 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                 aria-label="Đóng form cấp tài khoản"
                 disabled={isSubmitting}
                 onClick={() => { if (!isSubmitting) setShowModal(false); }}
-                className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl"
+                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {errorMsg && (
-              <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-700 font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmitProvision} className="space-y-4">
-
-              {/* Role Selector Grid */}
-              <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-2">
-                  1. Chọn vai trò chức danh <span className="text-rose-500">*</span>
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {Object.entries(ROLE_CONFIG).map(([roleKey, conf]) => {
-                    const isSelected = formData.roleName === roleKey;
-                    const Icon = conf.icon;
-                    return (
-                      <button
-                        type="button"
-                        key={roleKey}
-                        onClick={() => {
-                          setFormData(prev => ({
-                            ...prev, roleName: roleKey,
-                            campusId: PROVISIONING_FIELDS[roleKey].campus ? prev.campusId : '',
-                            specialty: ''
-                          }));
-                          setErrorMsg('');
-                        }}
-                        className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${isSelected
-                          ? 'bg-blue-50/80 border-blue-500 ring-2 ring-blue-500/20 shadow-xs'
-                          : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
-                          }`}
-                      >
-                        <Icon className={`w-4 h-4 mb-1.5 ${isSelected ? 'text-blue-600' : 'text-slate-500'}`} />
-                        <div className="text-[11px] font-extrabold text-slate-900 leading-tight">
-                          {conf.label}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {PROVISIONING_FIELDS[formData.roleName].note && <p className="rounded-xl bg-blue-50 p-3 text-sm text-blue-800">{PROVISIONING_FIELDS[formData.roleName].note}</p>}
-              {/* Campus Selector */}
-              {PROVISIONING_FIELDS[formData.roleName].campus && <div>
-                <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                  {PROVISIONING_FIELDS[formData.roleName].campusLabel} <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  value={formData.campusId}
-                  required
-                  onChange={(e) => setFormData(prev => ({ ...prev, campusId: e.target.value }))}
-                  className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  <option value="">Chọn cơ sở</option>
-                  {campuses.map(c => (
-                    <option key={c.campusId} value={c.campusId}>
-                      {c.name} ({c.code})
-                    </option>
-                  ))}
-                </select>
-              </div>}
-
-              {/* Full Name & Email */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                    {PROVISIONING_FIELDS[formData.roleName].nameLabel} <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.fullName}
-                    onChange={(e) => setFormData(prev => ({ ...prev, fullName: e.target.value }))}
-                    placeholder="Ví dụ: Nguyễn Văn An"
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                    Email đăng nhập <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="email"
-                      value={formData.email}
-                      onChange={(e) => {
-                        setFormData(prev => ({ ...prev, email: e.target.value }));
-                        if (emailValidationStatus !== 'idle') setEmailValidationStatus('idle');
-                        setEmailValidationMsg('');
-                        setEmailSuggestedFix(null);
-                        setErrorMsg('');
-                      }}
-                      onBlur={() => handleEmailBlur(formData.email)}
-                      placeholder="hoten@example.com"
-                      className={`w-full pl-3 pr-8 py-2 text-xs bg-slate-50 border rounded-xl font-semibold text-slate-800 focus:outline-none transition-all ${emailValidationStatus === 'invalid'
-                        ? 'border-rose-400 bg-rose-50/50 text-rose-900 focus:ring-2 focus:ring-rose-400/30'
-                        : emailValidationStatus === 'valid'
-                          ? 'border-emerald-500 bg-emerald-50/40 text-slate-900 focus:ring-2 focus:ring-emerald-500/20'
-                          : 'border-slate-200 focus:ring-2 focus:ring-blue-500'
-                        }`}
-                      required
-                    />
-                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
-                      {emailValidationStatus === 'checking' && (
-                        <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin" />
-                      )}
-                      {emailValidationStatus === 'valid' && (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      )}
-                      {emailValidationStatus === 'invalid' && (
-                        <AlertCircle className="w-4 h-4 text-rose-600" />
-                      )}
-                    </div>
+            <form onSubmit={handleSubmitProvision} className="flex flex-col flex-1 min-h-0">
+              <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-3.5">
+                {errorMsg && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-700 font-semibold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{errorMsg}</span>
                   </div>
+                )}
 
-                  {/* Realtime Email Validation Feedback */}
-                  {emailValidationStatus === 'checking' && (
-                    <p className="text-[10.5px] font-bold text-blue-600 mt-1 flex items-center gap-1 animate-fade">
-                      <Loader2 className="w-3 h-3 animate-spin shrink-0" />
-                      <span>Đang kiểm tra tính hợp lệ & máy chủ thư (DNS MX)...</span>
-                    </p>
-                  )}
-                  {emailValidationStatus === 'valid' && (
-                    <p className="text-[10.5px] font-bold text-emerald-600 mt-1 flex items-center gap-1 animate-fade">
-                      <CheckCircle2 className="w-3 h-3 shrink-0" />
-                      <span>{emailValidationMsg || 'Email hợp lệ (Máy chủ thư MX hoạt động)'}</span>
-                    </p>
-                  )}
-                  {emailValidationStatus === 'invalid' && (
-                    <div className="mt-1 space-y-1 animate-fade">
-                      <p className="text-[10.5px] font-bold text-rose-600 flex items-start gap-1 leading-tight">
-                        <AlertCircle className="w-3 h-3 shrink-0 mt-0.5" />
-                        <span>{emailValidationMsg}</span>
-                      </p>
-                      {emailSuggestedFix && (
+                {/* Role Selector Grid */}
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-2">
+                    1. Chọn vai trò chức danh <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {['TEACHER', 'ACADEMIC_MANAGER', 'ACADEMIC_DIRECTOR'].map((roleKey) => {
+                      const conf = ROLE_CONFIG[roleKey];
+                      const isSelected = formData.roleName === roleKey;
+                      const Icon = conf.icon;
+                      return (
                         <button
                           type="button"
+                          key={roleKey}
                           onClick={() => {
-                            setFormData(prev => ({ ...prev, email: emailSuggestedFix }));
-                            handleEmailBlur(emailSuggestedFix);
+                            setFormData(prev => ({
+                              ...prev, roleName: roleKey,
+                              campusId: PROVISIONING_FIELDS[roleKey].campus ? prev.campusId : '',
+                              specialty: ''
+                            }));
+                            setErrorMsg('');
                           }}
-                          className="text-[10.5px] font-extrabold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1"
+                          className={`p-2.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center gap-2.5 ${isSelected
+                            ? 'bg-blue-50/80 border-blue-500 ring-2 ring-blue-500/20 shadow-xs'
+                            : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                            }`}
                         >
-                          <span>Sửa thành: <strong>{emailSuggestedFix}</strong></span>
+                          <Icon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-blue-600' : 'text-slate-500'}`} />
+                          <div className="text-[11px] font-extrabold text-slate-900 leading-tight">
+                            {conf.label}
+                          </div>
                         </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Phone & Specialty */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                    Số điện thoại liên lạc <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={formData.phone}
-                    onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
-                    placeholder="0912345678"
-                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
+                      );
+                    })}
+                  </div>
                 </div>
 
-                {PROVISIONING_FIELDS[formData.roleName].specialty && <div>
+                {PROVISIONING_FIELDS[formData.roleName].note && <p className="rounded-xl bg-blue-50 p-2.5 text-xs text-blue-800">{PROVISIONING_FIELDS[formData.roleName].note}</p>}
+                {/* Campus Selector */}
+                {PROVISIONING_FIELDS[formData.roleName].campus && <div>
                   <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                    Bộ môn / Chuyên môn <span className="text-rose-500">*</span>
+                    {PROVISIONING_FIELDS[formData.roleName].campusLabel} <span className="text-rose-500">*</span>
                   </label>
                   <select
-                    value={formData.specialty}
+                    value={formData.campusId}
                     required
-                    onChange={(e) => setFormData(prev => ({ ...prev, specialty: e.target.value }))}
+                    onChange={(e) => setFormData(prev => ({ ...prev, campusId: e.target.value }))}
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="">Chọn bộ môn / chuyên môn</option>
-                    <option value="Toán & Tư duy Logic">Toán & Tư duy Logic</option>
-                    <option value="Ngôn ngữ Tiếng Việt & Đọc hiểu">Ngôn ngữ Tiếng Việt & Đọc hiểu</option>
-                    <option value="Tiếng Anh Học thuật">Tiếng Anh Học thuật</option>
-                    <option value="Khoa học Tự nhiên & Số liệu">Khoa học Tự nhiên & Số liệu</option>
-                    <option value="Khoa học Xã hội">Khoa học Xã hội</option>
+                    <option value="">Chọn cơ sở</option>
+                    {campuses.map(c => (
+                      <option key={c.campusId} value={c.campusId}>
+                        {c.name} ({c.code})
+                      </option>
+                    ))}
                   </select>
                 </div>}
-              </div>
 
-              {/* Password Initial Setup */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-extrabold text-slate-700">
-                    Mật khẩu khởi tạo <span className="text-rose-500">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleGeneratePassword}
-                    className="text-[11px] font-bold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <Sparkles className="w-3 h-3" />
-                    <span>Sinh mật khẩu mạnh</span>
-                  </button>
-                </div>
-                <div className="relative">
-                  <Key className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={formData.password}
-                    autoComplete="new-password"
-                    minLength={8}
-                    placeholder="Nhập mật khẩu khởi tạo"
-                    onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
-                    className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  />
-                </div>
-                <p className="mt-2 text-xs text-slate-500">Ít nhất 8 ký tự, có chữ hoa, chữ thường và chữ số. Không có khoảng trắng ở đầu/cuối.</p>
-              </div>
+                {/* Full Name & Email */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                      {PROVISIONING_FIELDS[formData.roleName].nameLabel} <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.fullName}
+                      onChange={(e) => setFormData(prev => ({ ...prev, fullName: e.target.value }))}
+                      placeholder="Ví dụ: Nguyễn Văn An"
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      required
+                    />
+                  </div>
 
-              {/* Notice */}
-              <div className="p-3.5 bg-blue-50 border border-blue-100 rounded-2xl text-[11px] text-blue-800 font-medium leading-relaxed">
-                <strong>Kích hoạt trực tiếp:</strong> Tài khoản được cấp theo vai trò đã chọn và có thể đăng nhập ngay sau khi tạo thành công.
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                      Email đăng nhập <span className="text-rose-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type="email"
+                        value={formData.email}
+                        onChange={(e) => {
+                          setFormData(prev => ({ ...prev, email: e.target.value }));
+                          if (emailValidationStatus !== 'idle') setEmailValidationStatus('idle');
+                          setEmailValidationMsg('');
+                          setEmailSuggestedFix(null);
+                          setErrorMsg('');
+                        }}
+                        onBlur={() => handleEmailBlur(formData.email)}
+                        placeholder="hoten@example.com"
+                        className={`w-full pl-3 pr-8 py-2 text-xs bg-slate-50 border rounded-xl font-semibold text-slate-800 focus:outline-none transition-all ${emailValidationStatus === 'invalid'
+                          ? 'border-rose-400 bg-rose-50/50 text-rose-900 focus:ring-2 focus:ring-rose-400/30'
+                          : emailValidationStatus === 'valid'
+                            ? 'border-emerald-500 bg-emerald-50/40 text-slate-900 focus:ring-2 focus:ring-emerald-500/20'
+                            : 'border-slate-200 focus:ring-2 focus:ring-blue-500'
+                          }`}
+                        required
+                      />
+                      <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
+                        {emailValidationStatus === 'checking' && (
+                          <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin" />
+                        )}
+                        {emailValidationStatus === 'valid' && (
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        )}
+                        {emailValidationStatus === 'invalid' && (
+                          <AlertCircle className="w-4 h-4 text-rose-600" />
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Realtime Email Validation Feedback */}
+                    {emailValidationStatus === 'checking' && (
+                      <p className="text-[10.5px] font-bold text-blue-600 mt-1 flex items-center gap-1 animate-fade">
+                        <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                        <span>Đang kiểm tra tính hợp lệ & máy chủ thư (DNS MX)...</span>
+                      </p>
+                    )}
+                    {emailValidationStatus === 'valid' && (
+                      <p className="text-[10.5px] font-bold text-emerald-600 mt-1 flex items-center gap-1 animate-fade">
+                        <CheckCircle2 className="w-3 h-3 shrink-0" />
+                        <span>{emailValidationMsg || 'Email hợp lệ (Máy chủ thư MX hoạt động)'}</span>
+                      </p>
+                    )}
+                    {emailValidationStatus === 'invalid' && (
+                      <div className="mt-1 space-y-1 animate-fade">
+                        <p className="text-[10.5px] font-bold text-rose-600 flex items-start gap-1 leading-tight">
+                          <AlertCircle className="w-3 h-3 shrink-0 mt-0.5" />
+                          <span>{emailValidationMsg}</span>
+                        </p>
+                        {emailSuggestedFix && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormData(prev => ({ ...prev, email: emailSuggestedFix }));
+                              handleEmailBlur(emailSuggestedFix);
+                            }}
+                            className="text-[10.5px] font-extrabold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1"
+                          >
+                            <span>Sửa thành: <strong>{emailSuggestedFix}</strong></span>
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Phone & Specialty */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                      Số điện thoại liên lạc <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={formData.phone}
+                      onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
+                      placeholder="0912345678"
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+
+                  {PROVISIONING_FIELDS[formData.roleName].specialty && <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                      Bộ môn / Chuyên môn <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={formData.specialty}
+                      required
+                      onChange={(e) => setFormData(prev => ({ ...prev, specialty: e.target.value }))}
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">Chọn bộ môn / chuyên môn</option>
+                      <option value="Toán học">Toán học</option>
+                      <option value="Tư duy Logic & Phân tích số liệu">Tư duy Logic & Phân tích số liệu</option>
+                      <option value="Ngôn ngữ - Tiếng Việt">Ngôn ngữ - Tiếng Việt</option>
+                      <option value="Ngôn ngữ - Tiếng Anh">Ngôn ngữ - Tiếng Anh</option>
+                      <option value="Vật lý">Vật lý</option>
+                      <option value="Hóa học">Hóa học</option>
+                      <option value="Sinh học">Sinh học</option>
+                      <option value="Lịch sử">Lịch sử</option>
+                      <option value="Địa lý">Địa lý</option>
+                      <option value="Giáo dục Kinh tế & Pháp luật">Giáo dục Kinh tế & Pháp luật</option>
+                    </select>
+                  </div>}
+                </div>
+
+                {/* Password Initial Setup */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-extrabold text-slate-700">
+                      Mật khẩu khởi tạo <span className="text-rose-500">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleGeneratePassword}
+                      className="text-[11px] font-bold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      <span>Sinh mật khẩu mạnh</span>
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Key className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={formData.password}
+                      autoComplete="new-password"
+                      minLength={8}
+                      placeholder="Nhập mật khẩu khởi tạo"
+                      onChange={(e) => setFormData(prev => ({ ...prev, password: e.target.value }))}
+                      className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      required
+                    />
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-slate-500">Ít nhất 8 ký tự, có chữ hoa, chữ thường và chữ số. Không có khoảng trắng ở đầu/cuối.</p>
+                </div>
+
+                {/* Notice */}
+                <div className="px-3.5 py-2.5 bg-blue-50 border border-blue-100 rounded-2xl text-[11px] text-blue-800 font-medium leading-relaxed">
+                  <strong>Kích hoạt trực tiếp:</strong> Tài khoản được cấp theo vai trò đã chọn và có thể đăng nhập ngay sau khi tạo thành công.
+                </div>
               </div>
 
               {/* Action Buttons */}
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+              <div className="shrink-0 flex items-center justify-end gap-3 px-6 py-3.5 border-t border-slate-100 bg-slate-50/70">
                 <button
                   type="button"
                   disabled={isSubmitting}
@@ -1510,7 +1632,6 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
                   )}
                 </button>
               </div>
-
             </form>
           </div>
         </div>
@@ -1519,7 +1640,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       {/* Modal xác nhận Ngừng hoạt động (Soft Delete / Inactive) */}
       {deactivateModalUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto shadow-inner">
               <UserX className="w-6 h-6 stroke-[2.5]" />
             </div>
@@ -1587,7 +1708,7 @@ export default function AccountProvisioningView({ onBackToDashboard, currentUser
       {/* Modal xác nhận Khôi phục hoạt động */}
       {reactivateModalUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-inner">
               <RotateCcw className="w-6 h-6 stroke-[2.5]" />
             </div>
