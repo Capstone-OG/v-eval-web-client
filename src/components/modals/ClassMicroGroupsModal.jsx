@@ -32,6 +32,7 @@ import {
 } from '../../utils/remedialSessionStore';
 import { toast } from '../../context/ToastContext';
 import { WORKSHEET_LEVEL_OPTIONS, resolveWorksheetLevelOption } from '../../utils/assignedWorksheet';
+import MathText from '../common/MathText';
 
 export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
   const [groups, setGroups] = useState([]);
@@ -381,15 +382,46 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
     return baseName;
   };
 
-  // Lấy độ làm chủ thực tế của học sinh từ CSDL
-  const getDisplayMastery = (member) => {
+  // Lấy độ làm chủ của học sinh: ưu tiên điểm trên chuyên đề trọng tâm của bàn (khớp trực tiếp Heatmap), fallback về TB chung
+  const getOverallMastery = (member) => {
     if (typeof member.mastery === 'number') return member.mastery;
+    if (typeof member.Mastery === 'number') return member.Mastery;
     const sId = member.studentId || member.StudentId || member.id;
     if (sId) {
       const lookup = studentInfoMap.get(String(sId).toLowerCase());
       if (typeof lookup?.mastery === 'number') return lookup.mastery;
     }
     return null;
+  };
+
+  const getDisplayMastery = (member, group = null) => {
+    const sId = member.studentId || member.StudentId || member.id;
+    const targetSkillIds = new Set();
+    if (classData?.focusSkillId) {
+      targetSkillIds.add(String(classData.focusSkillId).toLowerCase());
+    } else if (Array.isArray(group?.commonWeakSkillIds)) {
+      group.commonWeakSkillIds.forEach((id) => {
+        if (id) targetSkillIds.add(String(id).toLowerCase());
+      });
+    }
+
+    if (targetSkillIds.size > 0 && sId && Array.isArray(heatmapRows) && heatmapRows.length > 0) {
+      const row = heatmapRows.find((r) => String(r.studentId || r.StudentId || r.id || '').toLowerCase() === String(sId).toLowerCase());
+      const cells = row?.skillCells || row?.SkillCells || [];
+      const matchedPlts = cells
+        .filter((c) => targetSkillIds.has(String(c.skillId || c.SkillId || '').toLowerCase()) && typeof (c.plt ?? c.Plt) === 'number')
+        .map((c) => Number(c.plt ?? c.Plt));
+      if (matchedPlts.length > 0) {
+        return matchedPlts.reduce((acc, v) => acc + v, 0) / matchedPlts.length;
+      }
+    }
+
+    if (targetSkillIds.size > 0) {
+      if (typeof member.focusMastery === 'number') return member.focusMastery;
+      if (typeof member.FocusMastery === 'number') return member.FocusMastery;
+    }
+
+    return getOverallMastery(member);
   };
 
   // Ánh xạ danh sách điểm yếu sang tên chuyên đề tiếng Việt chuẩn, tuyệt đối không lộ raw UUID
@@ -946,7 +978,7 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
                   <div className="p-4 bg-slate-50/80 border-b border-slate-100 space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="font-extrabold text-sm text-slate-900 group-hover:text-indigo-600 transition-colors">
-                        {grp.groupName}
+                        <MathText text={grp.groupName} />
                       </div>
                       <span className="px-2 py-0.5 bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-black rounded-lg shrink-0">
                         {grp.memberCount || members.length} bạn
@@ -955,7 +987,9 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
 
                     <div className="flex items-center gap-1.5 text-xs text-indigo-700 font-semibold">
                       <BookOpen className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                      <span className="truncate">{grp.focusArea || classData.focusSkill || 'Củng cố kiến thức trọng tâm'}</span>
+                      <span className="truncate">
+                        <MathText text={grp.focusArea || classData.focusSkill || 'Củng cố kiến thức trọng tâm'} />
+                      </span>
                     </div>
 
                     {/* Common Deficiencies Tags (Tối đa 2 thẻ chuyên đề, kèm badge rút gọn chống tràn UI) */}
@@ -975,7 +1009,7 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
                               className="px-2 py-0.5 bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold rounded-md max-w-full truncate"
                               title={skill}
                             >
-                              ⚠️ {skill}
+                              ⚠️ <MathText text={skill} />
                             </span>
                           ))}
                           {hiddenCount > 0 && (
@@ -999,9 +1033,19 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
                     </div>
 
                     <div className="space-y-1.5">
-                      {members.map((m, mIdx) => {
+                      {[...members]
+                        .sort((a, b) => {
+                          const ma = getDisplayMastery(a, grp);
+                          const mb = getDisplayMastery(b, grp);
+                          const va = typeof ma === 'number' ? ma : Number.POSITIVE_INFINITY;
+                          const vb = typeof mb === 'number' ? mb : Number.POSITIVE_INFINITY;
+                          if (Math.abs(va - vb) > 1e-6) return va - vb;
+                          return getDisplayStudentName(a).localeCompare(getDisplayStudentName(b), 'vi');
+                        })
+                        .map((m, mIdx) => {
                         const displayName = getDisplayStudentName(m);
-                        const mastery = getDisplayMastery(m);
+                        const mastery = getDisplayMastery(m, grp);
+                        const overallMastery = getOverallMastery(m);
                         const sId = m.studentId || m.id;
 
                         return (
@@ -1020,9 +1064,19 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
 
                             <div className="flex items-center gap-1.5 shrink-0 ml-2">
                               {mastery != null ? (
-                                <span className={`text-[11px] font-black ${mastery >= 0.7 ? 'text-emerald-600' : 'text-amber-600'}`}>
-                                  {Math.round(mastery <= 1 ? mastery * 100 : mastery)}%
-                                </span>
+                                (() => {
+                                  const pct = Math.round(mastery <= 1 ? mastery * 100 : mastery);
+                                  const overallPct = overallMastery != null ? Math.round(overallMastery <= 1 ? overallMastery * 100 : overallMastery) : null;
+                                  const tone = pct >= 75 ? 'text-emerald-600' : pct >= 50 ? 'text-amber-600' : 'text-rose-600';
+                                  const scoreTitle = overallPct != null && overallPct !== pct
+                                    ? `Điểm chuyên đề trọng tâm: ${pct}% • TB các chuyên đề của lớp: ${overallPct}%`
+                                    : `Mức độ hiểu bài: ${pct}%`;
+                                  return (
+                                    <span className={`text-[11px] font-black ${tone}`} title={scoreTitle}>
+                                      {pct}%
+                                    </span>
+                                  );
+                                })()
                               ) : (
                                 <span className="text-[10px] text-slate-400">Đang luyện</span>
                               )}
@@ -1095,7 +1149,8 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
                       <div className="text-[11px] text-slate-500 flex items-start gap-1.5 leading-relaxed">
                         <FileText className="w-3.5 h-3.5 text-indigo-500 shrink-0 mt-0.5" />
                         <span className="line-clamp-1 truncate">
-                          <strong>Đề xuất:</strong> {grp.recommendedWorksheetTitle || 'Phiếu bài tập củng cố'}
+                          <strong>Đề xuất:</strong>{' '}
+                          <MathText text={grp.recommendedWorksheetTitle || 'Phiếu bài tập củng cố'} />
                         </span>
                       </div>
 
@@ -1202,7 +1257,7 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
                   Chuyên đề trọng tâm bồi dưỡng:
                 </label>
                 <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-900">
-                  {schedulingGroup.focusArea || classData.focusSkill || 'Củng cố kiến thức trọng tâm'}
+                  <MathText text={schedulingGroup.focusArea || classData.focusSkill || 'Củng cố kiến thức trọng tâm'} />
                 </div>
               </div>
 

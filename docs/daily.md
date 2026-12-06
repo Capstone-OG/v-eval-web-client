@@ -1,5 +1,17 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [06/12/2026] - Render Công Thức KaTeX, Đồng Bộ Ngưỡng Màu Nhóm Vi Mô (`ClassMicroGroupsModal`) & KPI Heatmap (`TeacherDashboardView`)
+
+- **Render Công Thức & Màu Sắc Đồng Nhất Heatmap ([`ClassMicroGroupsModal.jsx`](../src/components/modals/ClassMicroGroupsModal.jsx))**:
+  - Bọc `<MathText />` cho tiêu đề nhóm (`groupName`), chuyên đề trọng tâm (`focusArea`), tag chuyên đề yếu, tiêu đề trong modal lên lịch phụ đạo và dòng đề xuất phiếu bài tập (`recommendedWorksheetTitle`) để hiển thị chuẩn KaTeX thay cho chuỗi LaTeX thô (`` `$\Delta U = A + Q$` ``).
+  - Cập nhật `getDisplayMastery(member, group)` ưu tiên điểm trên đúng chuyên đề trọng tâm của bàn (tra trực tiếp `heatmapRows` theo `CommonWeakSkillIds` hoặc `FocusMastery`, fallback về `Mastery` chung cho bàn nâng cao), kèm tooltip đối chiếu cả 2 chỉ số và sắp xếp thành viên từng bàn yếu -> khá.
+  - Chuẩn hóa màu điểm từng thành viên khớp đúng 3 ngưỡng Heatmap (`< 50%` đỏ, `50–74%` vàng/cam, `>= 75%` xanh lục).
+- **Đồng Bộ KPI & Toán Học Trên Bảng Điều Khiển Giáo Viên ([`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx))**:
+  - Cập nhật `highRiskCount` (ô **Cần hỗ trợ**) đếm cả học sinh `HIGH_RISK` và `MEDIUM_RISK` (đang bị đỏ `< 50%` cần theo dõi) và cập nhật `bimodalCount` (ô **Cần củng cố**) tính cả chuyên đề `CRITICAL_RED` bên cạnh `isBimodal`, đồng bộ với banner cảnh báo (`< 50%`); bọc `<MathText />` cho cả tiêu đề cột chuyên đề trên bảng Heatmap và tên chuyên đề trong modal danh sách cảnh báo.
+- **Kiểm Thử**: `node --test tests/*.test.js` đạt **185/185 pass** (`0` fail, `0` skipped); `npx oxlint src/components/dashboard/TeacherDashboardView.jsx src/components/modals/ClassMicroGroupsModal.jsx` **0 errors**; `npx vite build` hoàn tất trong **2.15s**.
+
+---
+
 ## [06/12/2026] - Tái Thiết Kế Học Phí Thanh Toán: Bỏ Miễn Giảm 85% & Video Record, Trừ Thẳng Buổi Đã Qua
 
 - **Đơn Giản Hóa Bảng Giá & Modal PayOS ([`tuitionFlow2.js`](../src/utils/tuitionFlow2.js), [`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx), [`PayOsCheckoutModal.jsx`](../src/components/modals/PayOsCheckoutModal.jsx))**:

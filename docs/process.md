@@ -2123,3 +2123,4 @@ AccountSettingsPage prioritizes isLoadingLinkCode over empty-code fallback in bo
 | Item | Status |
 | --- | --- |
 | Student linking code loading feedback | Complete; production build passed |
+| 06/12/2026 | Render Công Thức KaTeX, Điểm Chuyên Đề Trọng Tâm Modal Chia Nhóm Vi Mô (`ClassMicroGroupsModal.jsx`) & Đồng Bộ KPI Heatmap (`TeacherDashboardView.jsx`) | Hoàn thành (100%) | Tích hợp `<MathText />` cho tiêu đề cột Heatmap, nhóm, `focusArea`, tag yếu, `recommendedWorksheetTitle` & alert modal; hiển thị đúng `%` chuyên đề trọng tâm của bàn (kèm tooltip TB chung) & sắp thành viên yếu -> khá; đồng bộ KPI `Cần hỗ trợ` / `Cần củng cố`; `185/185` tests pass, `oxlint` `0` errors, `vite build` `2.15s` |

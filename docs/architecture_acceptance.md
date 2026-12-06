@@ -4306,3 +4306,14 @@ Replace the misleading health-check button caption with an icon-only refresh con
 ## [06/12/2026] Student linking code loading feedback
 
 AccountSettingsPage prioritizes isLoadingLinkCode over empty-code fallback in both the linking card and summary. Show Đang tải mã… while retrieving/regenerating the PIN; reserve empty-state text for idle requests without a code. Both frontend production builds passed; Web_Client regression suite 185/185 passed. Browser interaction unverified.
+
+---
+
+## [06/12/2026] - Micro-Group Card KaTeX Rendering, Heatmap Threshold & Teacher KPI Alignment (`ClassMicroGroupsModal.jsx`, `TeacherDashboardView.jsx`)
+
+- **KaTeX & Rubric Alignment (`ClassMicroGroupsModal.jsx`)**:
+  - Wrapped `groupName`, `focusArea`, weak-skill tags, `recommendedWorksheetTitle`, and scheduling modal focus headers with `MathText` so embedded formulas (e.g. `` `$\Delta U = A + Q$` ``) render cleanly instead of raw LaTeX delimiters.
+  - Updated `getDisplayMastery(member, group)` to display the student's actual score on each table's target weak skill(s) (matching Heatmap `CommonWeakSkillIds` cells or `FocusMastery`) with an overall-average tooltip comparison, sorted table members ascending from weakest to strongest, and aligned mastery badge colors directly with the Class Heatmap legend (`>= 75%` emerald, `50–74%` amber, `< 50%` rose).
+- **Dashboard KPI & Alert Synchronization (`TeacherDashboardView.jsx`)**:
+  - Updated `highRiskCount` (**Cần hỗ trợ**) to include `MEDIUM_RISK` alongside `HIGH_RISK` and `bimodalCount` (**Cần củng cố**) to include `CRITICAL_RED` alongside `isBimodal`, aligning top KPI cards with the pedagogical alert banner (`< 50%`) and table status tags, and rendered both Heatmap column headers and alert skill titles with `MathText`.
+- **Verification**: `node --test tests/*.test.js` passed **185/185** tests (`0` failures, `0` skipped); `npx oxlint src/components/dashboard/TeacherDashboardView.jsx src/components/modals/ClassMicroGroupsModal.jsx` reported **0 errors**; `npx vite build` succeeded in **2.15s**.
