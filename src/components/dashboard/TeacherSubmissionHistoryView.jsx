@@ -186,11 +186,11 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate, 
     setInspectingDetail(null);
 
     try {
-      // 1. Diagnostic submissions (30 câu)
+      // 1. Diagnostic submissions (30 câu - loại trừ MOCK_EXAM để không đếm trùng sang tab 3)
       const diagPromise = apiClient.get(`/api/practice/diagnostic-submissions/student/${encodeURIComponent(selectedStudentId)}`)
         .then((res) => {
           const list = Array.isArray(res.data) ? res.data : Array.isArray(res.data?.value) ? res.data.value : [];
-          return list;
+          return list.filter((item) => String(item?.examType || '').toUpperCase() !== 'MOCK_EXAM');
         })
         .catch(() => []);
 
