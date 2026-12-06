@@ -4400,3 +4400,14 @@ AssignedWorksheetModal registers a document keydown listener only while open wit
 `WeeklyScheduleCalendar` keeps its compact single-row summary strip while adding status icons, late/absent indicator dots, and an inline present-session count with a slim completion progress bar on wide viewports. Filter selects are width-capped (`max-w-[210px]`) with custom chevrons, active-filter highlighting, and a contextual reset button. The `LỊCH HỌC CỦA BẠN` header retains its compact height and adds a current-week badge, session/hour icons, and a segmented week-navigation control.
 
 Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalendar.jsx`, `node --test tests/weeklySchedule.test.js tests/studentOfflineSchedule.test.js` passed 11/11 tests, and `vite build` succeeded in 2.34s. Visual browser verification pending. Scope is `V-Eval-Web_Client` only.
+
+
+## [06/12/2026] Role-Gated Early Warnings, Teacher Worksheet Preview & Knapsack Practice History
+
+- **Early Warnings & Parent/Student Overview (`EarlyWarningsMentorPanel.jsx`, `ParentDashboardView.jsx`, `StudentWorksheetsSection.jsx`)**:
+  - Clarified `Tự học 7 ngày:` vs `Điểm danh lớp:` badges and restricted Teacher Tier-3 (`RED`) actions to escalation only (`isManagerMode || alert.alertType !== 'RED'`). Removed the Teacher roadmap guidance card from `ParentDashboardView` and filtered completed worksheets out of the compact Student Overview section.
+- **Teacher Micro-Group Worksheet Preview (`AssignedWorksheetModal.jsx`, `ClassMicroGroupsModal.jsx`)**:
+  - Added a `readOnly` mode to `AssignedWorksheetModal` displaying correct options and explanations, wired to a new `Xem đề` action in `ClassMicroGroupsModal`.
+- **Knapsack Timer, Explanation Persistence & History Sync (`PrescriptionPracticeModal.jsx`, `StudentHistoryPage.jsx`, `MockExamHistoryTab.jsx`)**:
+  - Captured `elapsedNow` before `recordElapsedForActive()` in `PrescriptionPracticeModal` to avoid `< 5s` false flags on the final question; persisted `KNAPSACK_PRACTICE` attempts with `QuestionResults` (`correct`, `isCorrect`, `explanation`) and added on-demand hydration via `contentService.getQuestionById` for legacy entries in `StudentHistoryPage`; redesigned the `Kết quả phiếu bài tập` header with a prominent `Quay lại danh sách` control; filtered stale `localStorage` mock exam records against backend `getStudentDiagnosticHistory` results in `MockExamHistoryTab`.
+- **Validation**: `npm run build` (`vite build`) completed in `3.65s` with `0` errors. Scope is `V-Eval-Web_Client`.

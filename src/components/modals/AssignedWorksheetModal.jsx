@@ -30,7 +30,8 @@ export default function AssignedWorksheetModal({
   studentId,
   onClose,
   onCompleted,
-  onOpenAiTutorWithContext
+  onOpenAiTutorWithContext,
+  readOnly = false
 }) {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -311,12 +312,13 @@ export default function AssignedWorksheetModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                   {currentQuestion.options.map((opt) => {
                     const isSelected = answers[currentQuestion.questionId] === opt.key;
-                    const isCorrectAnswer = submittedResult && opt.key === currentQuestion.correctOption;
-                    const isWrongSelected = submittedResult && isSelected && !isCorrectAnswer;
+                    const showResult = Boolean(submittedResult) || readOnly;
+                    const isCorrectAnswer = showResult && opt.key === currentQuestion.correctOption;
+                    const isWrongSelected = Boolean(submittedResult) && isSelected && !isCorrectAnswer;
 
                     let styleClass =
                       'bg-slate-50/70 border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 text-slate-800';
-                    if (submittedResult) {
+                    if (showResult) {
                       if (isCorrectAnswer) {
                         styleClass = 'bg-emerald-50 border-emerald-400 text-emerald-950 font-semibold';
                       } else if (isWrongSelected) {
@@ -332,12 +334,12 @@ export default function AssignedWorksheetModal({
                       <button
                         key={opt.key}
                         type="button"
-                        disabled={Boolean(submittedResult)}
+                        disabled={showResult}
                         onClick={() => handleSelectOption(currentQuestion.questionId, opt.key)}
                         className={`flex items-center gap-2.5 p-3 rounded-xl border text-left text-xs sm:text-sm transition cursor-pointer disabled:cursor-default ${styleClass}`}
                       >
                         <span className={`w-6 h-6 rounded-lg border font-bold text-xs flex items-center justify-center shrink-0 ${
-                          isSelected && !submittedResult
+                          isSelected && !showResult
                             ? 'bg-blue-600 border-blue-600 text-white'
                             : 'bg-white border-slate-300 text-slate-700'
                         }`}>
@@ -346,10 +348,10 @@ export default function AssignedWorksheetModal({
                         <span className="flex-1 leading-relaxed">
                           <MathText text={opt.text} />
                         </span>
-                        {submittedResult && isCorrectAnswer && (
+                        {showResult && isCorrectAnswer && (
                           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                         )}
-                        {submittedResult && isWrongSelected && (
+                        {showResult && isWrongSelected && (
                           <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
                         )}
                       </button>
@@ -357,17 +359,21 @@ export default function AssignedWorksheetModal({
                   })}
                 </div>
 
-                {submittedResult && (
+                {(submittedResult || readOnly) && (
                   <div className={`p-3.5 rounded-xl border text-xs space-y-1.5 ${
-                    currentGraded?.isCorrect
+                    readOnly
                       ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950'
-                      : 'bg-amber-50/60 border-amber-200 text-slate-800'
+                      : currentGraded?.isCorrect
+                        ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950'
+                        : 'bg-amber-50/60 border-amber-200 text-slate-800'
                   }`}>
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-extrabold">
-                        {currentGraded?.isCorrect
-                          ? 'Chính xác!'
-                          : `Đáp án đúng: ${currentQuestion.correctOption}`}
+                        {readOnly
+                          ? `Đáp án đúng: ${currentQuestion.correctOption}`
+                          : currentGraded?.isCorrect
+                            ? 'Chính xác!'
+                            : `Đáp án đúng: ${currentQuestion.correctOption}`}
                       </span>
                       {onOpenAiTutorWithContext && !currentGraded?.isCorrect && (
                         <button
@@ -431,7 +437,7 @@ export default function AssignedWorksheetModal({
             >
               Đóng
             </button>
-            {questions.length > 0 && !submittedResult && (
+            {questions.length > 0 && !submittedResult && !readOnly && (
               <button
                 type="button"
                 onClick={handleSubmitWorksheet}

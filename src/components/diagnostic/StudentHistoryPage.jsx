@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BookOpen, ClipboardCheck, FileCheck2, ArrowLeft } from 'lucide-react';
 import DiagnosticAssessmentPage from './DiagnosticAssessmentPage';
 import MockExamHistoryTab from './MockExamHistoryTab';
 import AttemptAnswerReviewList from '../common/AttemptAnswerReviewList';
 import { practiceService } from '../../services/practiceService';
+import { contentService } from '../../services/contentService';
 
 const categories = [
   { id: 'diagnostic', label: 'Đầu vào', icon: ClipboardCheck },
@@ -25,7 +26,50 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
   const owner = currentUser?.userId || currentUser?.id || currentUser?.studentId;
   const allLocal = practiceService.getSubmissionHistory();
   const localPractice = allLocal.filter((item) =>
-    (!item.studentId || item.studentId === owner) && ['ZPD_QUIZ', 'TOPIC_QUIZ'].includes(item.examType));
+    (!item.studentId || item.studentId === owner) && ['ZPD_QUIZ', 'TOPIC_QUIZ', 'KNAPSACK_PRACTICE'].includes(item.examType));
+
+  useEffect(() => {
+    if (!selected || !Array.isArray(selected.reviewedQuestions) || selected.reviewedQuestions.length === 0) return;
+    const needsHydration = selected.reviewedQuestions.some(
+      (q) => q?.questionId && (!q.correct && !q.correctOption || !q.explanation)
+    );
+    if (!needsHydration) return;
+
+    let cancelled = false;
+    (async () => {
+      const updated = await Promise.all(
+        selected.reviewedQuestions.map(async (q) => {
+          if (!q?.questionId || (q.correct && q.explanation)) return q;
+          try {
+            const detail = await contentService.getQuestionById(q.questionId);
+            const opts = Array.isArray(detail?.options) ? detail.options : [];
+            const rightOpt = opts.find((o) => o?.isCorrect || o?.IsCorrect);
+            const correct =
+              q.correct ||
+              q.correctOption ||
+              String(detail?.correctOption || rightOpt?.optionId || rightOpt?.id || '').trim().toUpperCase();
+            const chosen = String(q.chosen || q.selectedOption || q.studentChoice || '').trim().toUpperCase();
+            return {
+              ...q,
+              correct,
+              correctOption: correct,
+              isCorrect: correct ? chosen === correct : Boolean(q.isCorrect),
+              explanation: q.explanation || detail?.explanation || detail?.solution || ''
+            };
+          } catch {
+            return q;
+          }
+        })
+      );
+      if (!cancelled) {
+        setSelected((prev) => (prev && prev.id === selected.id ? { ...prev, reviewedQuestions: updated } : prev));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selected]);
 
   const categoryMeta = {
     diagnostic: {
@@ -126,11 +170,39 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
     <div key={`${owner}-${category}`} id="history-category-content" role={detailOpen ? 'region' : 'tabpanel'}
       aria-labelledby={detailOpen ? undefined : `history-tab-${category}`} aria-label={detailOpen ? 'Chi tiết kết quả bài làm' : undefined}>
       {category === 'diagnostic' && <DiagnosticAssessmentPage currentUser={currentUser} historyOnly isEmbedded onHistoryDetailChange={setDiagnosticDetailOpen} />}
-      {category === 'practice' && <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
-        <div><h2 className="font-black text-slate-900 tracking-tight">Kết quả phiếu bài tập</h2><p className="mt-1 text-sm text-slate-500">Các phiếu dưới đây được lưu trên trình duyệt này, chưa phải lịch sử đồng bộ giữa các thiết bị.</p></div>
+      {category === 'practice' && <div className="space-y-5 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-lg font-black text-slate-900 tracking-tight">Kết quả phiếu bài tập</h2>
+              <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                Lưu trên trình duyệt này
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">
+              Xem lại danh sách phiếu bài tập, đáp án đúng và lời giải chi tiết cho từng câu hỏi.
+            </p>
+          </div>
+          {selected && (
+            <button
+              type="button"
+              onClick={() => setSelected(null)}
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 text-xs font-extrabold shadow-sm shadow-indigo-600/20 transition-all cursor-pointer"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Quay lại danh sách</span>
+            </button>
+          )}
+        </div>
         {selected ? <>
-          <button type="button" onClick={() => setSelected(null)} className="flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"><ArrowLeft className="h-4 w-4" />Quay lại danh sách</button>
-          <h3 className="font-bold text-slate-900">{selected.title || 'Phiếu bài tập'}</h3>
+          <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm sm:text-base font-extrabold text-slate-900">{selected.title || 'Phiếu bài tập'}</h3>
+            {selected.completedAt && (
+              <span className="text-xs font-semibold text-slate-500">
+                Hoàn thành: {new Date(selected.completedAt).toLocaleString('vi-VN')}
+              </span>
+            )}
+          </div>
           <AttemptAnswerReviewList
             questions={selected.reviewedQuestions || []}
             chunkSize={7}
@@ -141,7 +213,7 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
           {localPractice.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
             <div><p className="font-semibold text-slate-800">{item.title || 'Phiếu bài tập'}</p>
               <p className="mt-1 text-xs text-slate-500">{item.completedAt ? new Date(item.completedAt).toLocaleString('vi-VN') : 'Chưa có ngày hoàn thành'} · Lưu trên trình duyệt</p></div>
-            <button type="button" onClick={() => setSelected(item)} className="rounded-xl bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors">Xem kết quả</button>
+            <button type="button" onClick={() => setSelected(item)} className="rounded-xl bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer">Xem kết quả</button>
           </li>)}
         </ul> : <p className="rounded-2xl bg-emerald-50/50 border border-emerald-100 p-5 text-sm text-slate-500">Chưa có phiếu bài tập được lưu trên trình duyệt này.</p>}
       </div>}

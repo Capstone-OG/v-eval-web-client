@@ -2248,3 +2248,13 @@ Refined the compact summary strip, filter bar, and calendar header in [`WeeklySc
 | Item | Status | Validation |
 | --- | --- | --- |
 | Compact summary strip, custom-chevron filters & segmented week switcher | Implemented | `oxlint` (0 errors, 0 warnings), 11/11 schedule tests, and `vite build` passed; browser visual verification pending. |
+
+
+### Role-Gated Warning Actions, Worksheet Preview & Knapsack Practice History - 06/12/2026
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Rename attendance/self-study badges & hide Tier-3 resolve button for Teachers (`EarlyWarningsMentorPanel.jsx`) | Implemented | `vite build` passed (`0` errors). |
+| Remove Teacher roadmap guidance card from Parent Dashboard (`ParentDashboardView.jsx`) & hide completed worksheets on Student Overview (`StudentWorksheetsSection.jsx`) | Implemented | `vite build` passed (`0` errors). |
+| Add `Xem đề` (`readOnly`) worksheet preview for Teachers (`AssignedWorksheetModal.jsx`, `ClassMicroGroupsModal.jsx`) | Implemented | `vite build` passed (`0` errors). |
+| Fix Knapsack last-question timer, persist `KNAPSACK_PRACTICE` with explanations, redesign Worksheet History header & prune stale mock cache (`PrescriptionPracticeModal.jsx`, `StudentHistoryPage.jsx`, `MockExamHistoryTab.jsx`) | Implemented | `vite build` passed (`3.65s`). |

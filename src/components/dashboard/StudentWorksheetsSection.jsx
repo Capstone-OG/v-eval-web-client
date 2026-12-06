@@ -50,7 +50,11 @@ export default function StudentWorksheetsSection({
     };
   }, [studentId]);
 
-  if (!standalone && worksheets.length === 0) return null;
+  const visibleWorksheets = !standalone
+    ? worksheets.filter((ws) => !completedMap[String(ws.assignedWorksheetId || '').toLowerCase()])
+    : worksheets;
+
+  if (!standalone && visibleWorksheets.length === 0) return null;
 
   return (
     <>
@@ -62,7 +66,7 @@ export default function StudentWorksheetsSection({
             </div>
             <div>
               <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-                Phiếu Bài Tập Nhóm Từ Giảng Viên ({worksheets.length})
+                Phiếu Bài Tập Nhóm Từ Giảng Viên ({visibleWorksheets.length})
               </h3>
               <p className="text-xs text-slate-500">
                 Đồng bộ trực tiếp theo nhóm học tập K-Means của bạn trên lớp
@@ -96,7 +100,7 @@ export default function StudentWorksheetsSection({
             <p className="mt-1 text-xs text-slate-500">Phiếu sẽ xuất hiện tại đây khi giảng viên giao bài cho nhóm của bạn.</p>
           </div>
         ) : (<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {worksheets.map((ws) => {
+          {visibleWorksheets.map((ws) => {
             const done = completedMap[String(ws.assignedWorksheetId || '').toLowerCase()];
             const weakTags = (ws.commonWeakSkillNames && ws.commonWeakSkillNames.length > 0)
               ? ws.commonWeakSkillNames
