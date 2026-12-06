@@ -1,18 +1,14 @@
-# [06/12/2026]
+# CẬP NHẬT TIẾN ĐỘ (UPDATE) - V-EVAL WEB CLIENT
 
-- Merge incoming commit `7e77bdf` into `TNhan/branch`; reconcile four documentation conflicts while preserving both progress histories in docs/daily.md, docs/process.md and docs/architecture_acceptance.md.
-- Admin: retain account provisioning UI, role information and inline/API field validation.
-- Parent and Student: retain full linking-code input, linked-child dashboard fix and server-issued linking PINs.
-- Integrate incoming diagnostic/tuition activation gates, assigned worksheets, scheduling, mistake notebook, remedial practice and three-tier AI tutor report workflow.
-- Validation: merged-tree production build passed (2.27s); 185/185 tests passed. Runtime integration remains unverified.
+## [06/12/2026] - Tái Thiết Kế Học Phí Thanh Toán (Bỏ 85% & Video Record) & Đồng Bộ Admin / Parent-Student
 
-
-- Admin: gỡ nút Cấp tài khoản cơ sở khỏi danh mục cơ sở. Identity hiện chỉ có GET /api/v1/campuses, chưa có API tạo/sửa/xóa cơ sở. Production build đạt.
-
-- Admin: bỏ nhãn Lần đồng bộ và Lần kiểm tra ở header các trang; giữ chức năng làm mới. Production build đạt.
-
-- Admin Cấu hình hệ thống: nối aiService.pingVisionModels vào API OCR có sẵn, hiển thị trạng thái/HTTP/độ trễ từng model và trạng thái tải/lỗi; bỏ lưu sessionStorage và số liệu cấu hình mặc định gây hiểu nhầm. Chưa có API lưu cấu hình/quota/rate limit/bảo trì. Không sửa BE. Hai build và lint không lỗi; 185/185 tests Web_Client đạt. Gọi API local thực tế: 4/4 models HTTP 200.
-
-- Admin Giám sát: đổi nút Kiểm tra sức khỏe ngay thành icon làm mới, title/aria-label Làm mới; giữ trạng thái xoay và khóa nút khi tải. Production build đạt.
-
-- Student: hiển thị Đang tải mã… khi tải/tạo lại mã liên kết ở cả thẻ và phần tóm tắt. Production build đạt.
+- **Tái Thiết Kế Giao Diện & Công Thức Học Phí ([`tuitionFlow2.js`](./src/utils/tuitionFlow2.js), [`TuitionPaymentView.jsx`](./src/components/payment/TuitionPaymentView.jsx), [`PayOsCheckoutModal.jsx`](./src/components/modals/PayOsCheckoutModal.jsx))**:
+  - Đơn giản hóa `mergeCourseWithQuote` và `computeCoursePriceBreakdown`: bỏ hoàn toàn miễn giảm `>= 85%`, nút xem kỹ năng miễn và phí `video record` `20%`.
+  - Hiển thị rõ 4 thông số trên cả 3 card (kể cả khóa đã đóng `> 30%`): `Đơn giá buổi học`, `Học phí gốc (N buổi)`, `Buổi đã qua` *(khi `PassedSessions > 0`)* và `Số buổi cần đóng` / `Số buổi còn lại`, kèm giá căn giữa (`items-center`) và badge `Trừ X buổi đã qua (−Y ₫)`; khóa mới (`0%`) hiển thị nguyên giá, thẻ đã đóng giữ nguyên khóa nút `Đã ngừng nhận đăng ký`.
+  - Căn đều chiều cao & các mốc hàng ngang cho cả 3 card khóa học (bỏ `justify-between` gây lệch, giữ tiêu đề 1 dòng `whitespace-nowrap`, bỏ `• Tối đa X HS/lớp`, làm nổi bật `Thời gian: ...` kèm icon lịch), và bỏ hẳn nút `Chuyển sang ...` trên thẻ bị đóng.
+  - Rút gọn `formatPayableSessionsSummary` cho `PayOsCheckoutModal.jsx` thành `X / N buổi (đã trừ Y buổi qua)` hoặc `N buổi`.
+- **Admin, Parent & Student (Đồng bộ `origin/develop` `259ba32`)**:
+  - Admin: bỏ nút cấp tài khoản ở danh mục cơ sở, gỡ nhãn thời gian đồng bộ ở header, nối `aiService.pingVisionModels` vào Cấu hình hệ thống (`SettingsConsole`), chuyển nút làm mới giám sát sang icon.
+  - Parent & Student: giữ mã liên kết gia đình từ server, sửa lỗi dashboard phụ huynh, hiển thị `Đang tải mã…` khi tải/tạo lại mã liên kết (`AccountSettingsPage`).
+- **Kiểm Thử ([`tuitionFlow2.test.js`](./tests/tuitionFlow2.test.js))**:
+  - `node --test tests/*.test.js` & `npx vite build` kiểm chứng toàn bộ sau hợp nhất `origin/develop` (`259ba32`).
