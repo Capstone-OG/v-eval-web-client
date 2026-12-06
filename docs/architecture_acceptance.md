@@ -4266,6 +4266,16 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
   - Eliminated `localStorage` `TUTOR_PROPOSALS_STORAGE_KEY` from `AiTutorModerationView.jsx`, replacing it with live PostgreSQL workflow states (`PENDING_TEACHER_REVIEW`, `PENDING_MANAGER_REVIEW`, `APPROVED_BY_MANAGER`, `REJECTED_RETURN_TO_TEACHER`), a 3-tab teacher handling & submission workbench, and `isApprover` (`APPROVED` / `REJECTED`) controls with `managerReviewNotes`.
 - **Verification**: Updated [`tests/aiTutorScoping.test.js`](../tests/aiTutorScoping.test.js); `node --test tests/*.test.js` passed **176/176** tests (`0` failures, `0` skipped); `npx oxlint` on the 5 edited files reported **0 errors** (`25` pre-existing warnings); `npx vite build` succeeded in **2.01s**.
 
+---
+
+## [06/12/2026] - Simplified Tuition Pricing UI: Elapsed-Session Deduction Only (`tuitionFlow2.js`, `TuitionPaymentView.jsx`)
+
+- **Tuition Breakdown & Checkout Summary Simplification (`tuitionFlow2.js`, `TuitionPaymentView.jsx`, `PayOsCheckoutModal.jsx`)**:
+  - Updated `mergeCourseWithQuote`, `computeCoursePriceBreakdown`, and `formatPayableSessionsSummary` to zero out `exemptSessions` and `makeupSessions`/`makeupUnitPrice` and compute pricing strictly from `totalSessions`, `passedSessions`, `remainingSessions`, and `unitPrice`.
+  - Updated course cards in `TuitionPaymentView.jsx` to remove `Miễn chữa đề (≥ 85%)`, exempt skills disclosure, `Video record đã qua (20%)`, and the `Chuyển sang ...` shortcut button on closed courses; aligned single-line titles (`whitespace-nowrap`), header (`min-h-[3.25rem]`), progress, price row (`min-h-[4.5rem]`), and breakdown/closed boxes (`flex-1`) uniformly across all 3 cards while surfacing closed-course timeframes (`StartDate → EndDate` or elapsed/total weeks).
+- **Verification**: Updated [`tests/tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js); `node --test tests/*.test.js` passed **176/176** tests (`0` failures, `0` skipped); `npx oxlint` on the 3 edited tuition files reported **0 errors**; `npx vite build` succeeded in **1.68s**.
+
+---
 
 ## [06/12/2026] Frontend merge reconciliation
 
@@ -4324,3 +4334,10 @@ The read checkbox still stores frontend state only. Checkbox-based reporting thr
 Removed the read-material checkbox and local checkedMaterialIds state. Both normal and quick Learn-to-Apply buttons submit watchedSeconds=80 and totalSeconds=100 through the existing track-video API. The existing response handler waits for server-confirmed Learn completion/Apply, selects Apply and loads its adaptive question; API rejection does not navigate. The original backend 80% policy and request schema remain unchanged, and no backend code or runtime was modified in this task. The previous checkbox-based proposal is superseded.
 
 Validation: both frontend production builds passed. Four isolated handler checks per frontend cover completion, an already-Apply stage, a non-unlocking response and API failure; request assertions verify 80/100 and no StartPractice flag. Full authenticated browser verification remains pending.
+
+
+## [06/12/2026] Pulled frontend merge acceptance
+
+Reconciled the current-day UPDATE.md conflict between the local PLAR fixes and incoming commit 81ee1af. Incoming TuitionPaymentView, tuitionFlow2 utility and corresponding tests were automatically merged and retained. The local PLAR panel and practice API client have no diff from e5bef7e, preserving the 80/100 acknowledgment through the original backend API and remedial question recovery.
+
+Validation: production build passed with existing dependency warnings, and the full Node regression suite passed all 185 tests. Source, tests and documentation were scanned for unresolved conflict markers. Runtime browser/payment integration remains unverified. Work was confined to V-Eval-Web_Client; backend and lowercase repository were untouched, and nothing was pushed.

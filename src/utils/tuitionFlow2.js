@@ -1,5 +1,5 @@
 /**
- * Pure helpers cho Luồng 2: Mục tiêu điểm V-ACT, Báo giá học phí cá nhân hóa theo đồ thị kỹ năng,
+ * Pure helpers cho Luồng 2: Mục tiêu điểm V-ACT, Báo giá học phí theo số buổi còn lại (trừ thẳng buổi đã qua),
  * Ngưỡng đóng cổng 30% tiến độ, Dự kiến phân nhóm K-Means & Duyệt nâng nhóm Nâng cao > 80%.
  */
 
@@ -62,7 +62,7 @@ export function mergeCourseWithQuote(pkg, quote) {
       makeupSessions: 0,
       payableSessions: fallbackSessions,
       unitPrice: fallbackUnit,
-      makeupUnitPrice: Math.round(fallbackUnit * 0.2),
+      makeupUnitPrice: 0,
       originalAmount: Number(pkg.price || fallbackSessions * fallbackUnit),
       discountAmount: 0,
       finalAmount: Number(pkg.price || fallbackSessions * fallbackUnit),
@@ -70,86 +70,98 @@ export function mergeCourseWithQuote(pkg, quote) {
       assessedSkillCount: 0,
       exemptSkills: [],
       makeupSkills: [],
-      placementPreview: null
+      placementPreview: null,
+      startDate: null,
+      endDate: null
     };
   }
+
+  const totalSessions = Number(quote.totalSessions ?? fallbackSessions);
+  const unitPrice = Number(quote.unitPrice ?? fallbackUnit);
+  const passedSessions = Math.max(0, Math.min(totalSessions, Number(quote.passedSessions ?? 0)));
+  const remainingSessions = Math.max(0, Number(quote.remainingSessions ?? (totalSessions - passedSessions)));
+  const isClosed = Boolean(quote.isEnrollmentClosed);
+  const originalAmount = Number(quote.originalAmount ?? (totalSessions * unitPrice));
+  const computedRemainingAmount = remainingSessions * unitPrice;
+  const rawFinalAmount = quote.finalAmount != null ? Number(quote.finalAmount) : computedRemainingAmount;
+  const finalAmount =
+    isClosed && rawFinalAmount === 0 && remainingSessions > 0 && unitPrice > 0
+      ? computedRemainingAmount
+      : rawFinalAmount;
+  const discountAmount = Number(quote.discountAmount ?? 0) > 0
+    ? Number(quote.discountAmount)
+    : Math.max(0, originalAmount - finalAmount);
 
   return {
     ...pkg,
     hasQuote: true,
-    isEnrollmentClosed: Boolean(quote.isEnrollmentClosed),
+    isEnrollmentClosed: isClosed,
     blockReason: quote.blockReason || null,
     suggestedCourse: quote.suggestedCourse || null,
     courseProgressPct: Number(quote.courseProgressPct ?? 0),
     maxEnrollmentProgressPct: Number(quote.maxEnrollmentProgressPct ?? 30),
-    totalSessions: Number(quote.totalSessions ?? fallbackSessions),
-    passedSessions: Number(quote.passedSessions ?? 0),
-    remainingSessions: Number(quote.remainingSessions ?? fallbackSessions),
-    exemptSessions: Number(quote.exemptSessions ?? 0),
-    makeupSessions: Number(quote.makeupSessions ?? 0),
-    payableSessions: Number(quote.payableSessions ?? fallbackSessions),
-    unitPrice: Number(quote.unitPrice ?? fallbackUnit),
-    makeupUnitPrice: Number(quote.makeupUnitPrice ?? Math.round(Number(quote.unitPrice ?? fallbackUnit) * 0.2)),
-    originalAmount: Number(quote.originalAmount ?? (fallbackSessions * fallbackUnit)),
-    discountAmount: Number(quote.discountAmount ?? 0),
-    finalAmount: Number(quote.finalAmount ?? pkg.price ?? 0),
-    price: quote.isEnrollmentClosed ? Number(quote.originalAmount ?? pkg.price ?? 0) : Number(quote.finalAmount ?? pkg.price ?? 0),
+    totalSessions,
+    passedSessions,
+    remainingSessions,
+    exemptSessions: 0,
+    makeupSessions: 0,
+    payableSessions: remainingSessions,
+    unitPrice,
+    makeupUnitPrice: 0,
+    originalAmount,
+    discountAmount,
+    finalAmount,
+    price: Number(finalAmount ?? pkg.price ?? 0),
     hasDiagnosticBaseline: Boolean(quote.hasDiagnosticBaseline),
     assessedSkillCount: Number(quote.assessedSkillCount ?? 0),
-    exemptSkills: Array.isArray(quote.exemptSkills) ? quote.exemptSkills : [],
-    makeupSkills: Array.isArray(quote.makeupSkills) ? quote.makeupSkills : [],
-    placementPreview: quote.placementPreview || null
+    exemptSkills: [],
+    makeupSkills: [],
+    placementPreview: quote.placementPreview || null,
+    startDate: quote.startDate || null,
+    endDate: quote.endDate || null
   };
 }
 
 export function computeCoursePriceBreakdown(pkg) {
   const unitPrice = Math.max(0, Number(pkg?.unitPrice || 0));
-  const makeupUnitPrice = Math.max(
-    0,
-    Number(pkg?.makeupUnitPrice ?? Math.round(unitPrice * 0.2))
-  );
   const totalSessions = Math.max(0, Number(pkg?.totalSessions || 0));
-  const remainingSessions = Math.max(0, Number(pkg?.remainingSessions ?? totalSessions));
-  const exemptSessions = Math.max(0, Math.min(remainingSessions, Number(pkg?.exemptSessions || 0)));
-  const directSessions = Math.max(0, remainingSessions - exemptSessions);
-  const makeupSessions = Math.max(0, Number(pkg?.makeupSessions || 0));
+  const remainingSessions = Math.max(0, Math.min(totalSessions || Number.MAX_SAFE_INTEGER, Number(pkg?.remainingSessions ?? totalSessions)));
+  const passedSessions = Math.max(
+    0,
+    Math.min(
+      totalSessions,
+      pkg?.passedSessions != null ? Number(pkg.passedSessions) : Math.max(0, totalSessions - remainingSessions)
+    )
+  );
+  const payableSessions = remainingSessions;
 
-  const remainingAmount = remainingSessions * unitPrice;
-  const exemptAmount = exemptSessions * unitPrice;
-  const directAmount = directSessions * unitPrice;
-  const makeupAmount = makeupSessions * makeupUnitPrice;
+  const originalAmount = totalSessions * unitPrice;
+  const passedDiscountAmount = passedSessions * unitPrice;
+  const payableAmount = payableSessions * unitPrice;
 
-  const summaryLabel = pkg?.isEnrollmentClosed
-    ? `/ ${totalSessions} buổi`
-    : makeupSessions > 0
-      ? `/ ${directSessions} buổi trực tiếp + ${makeupSessions} video`
-      : `/ ${directSessions} buổi trực tiếp`;
+  const summaryLabel = `/ ${payableSessions} buổi`;
 
   return {
     unitPrice,
-    makeupUnitPrice,
     totalSessions,
+    passedSessions,
     remainingSessions,
-    exemptSessions,
-    directSessions,
-    makeupSessions,
-    remainingAmount,
-    exemptAmount,
-    directAmount,
-    makeupAmount,
+    payableSessions,
+    originalAmount,
+    passedDiscountAmount,
+    payableAmount,
     summaryLabel
   };
 }
 
 export function formatPayableSessionsSummary(data) {
-  const payable = Math.max(0, Number(data?.payableSessions || 0));
-  const makeup = Math.max(0, Number(data?.makeupSessions || 0));
-  const exempt = Math.max(0, Number(data?.exemptSessions || 0));
-  const direct = Math.max(0, payable - makeup);
-  const parts = [`${direct} buổi trực tiếp`];
-  if (makeup > 0) parts.push(`+${makeup} video`);
-  if (exempt > 0) parts.push(`Miễn ${exempt}`);
-  return parts.join(' • ');
+  const payable = Math.max(0, Number(data?.payableSessions ?? data?.remainingSessions ?? 0));
+  const passed = Math.max(0, Number(data?.passedSessions || 0));
+  const total = Math.max(0, Number(data?.totalSessions || 0));
+  if (passed > 0 && total > 0) {
+    return `${payable} / ${total} buổi (đã trừ ${passed} buổi qua)`;
+  }
+  return `${payable} buổi`;
 }
 
 export function normalizePromotionList(raw) {

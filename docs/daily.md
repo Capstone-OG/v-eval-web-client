@@ -1,5 +1,15 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [06/12/2026] - Tái Thiết Kế Học Phí Thanh Toán: Bỏ Miễn Giảm 85% & Video Record, Trừ Thẳng Buổi Đã Qua
+
+- **Đơn Giản Hóa Bảng Giá & Modal PayOS ([`tuitionFlow2.js`](../src/utils/tuitionFlow2.js), [`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx), [`PayOsCheckoutModal.jsx`](../src/components/modals/PayOsCheckoutModal.jsx))**:
+  - Gỡ bỏ `exemptSessions`, `exemptSkills`, `Miễn chữa đề (≥ 85%)` và `Video record đã qua (20%)`; chỉ tính `originalAmount`, `passedDiscountAmount = passedSessions * unitPrice`, và `payableAmount = payableSessions * unitPrice`.
+  - Khóa mới (`0%`) giữ nguyên giá; khóa đang học (`<= 30%`) và khóa đã đóng (`> 30%`) hiển thị badge `Trừ X buổi đã qua (−Y ₫)` và dòng `Buổi đã qua`; căn đều chiều cao 3 card khóa học (`min-h` tiêu đề/giá + khung breakdown `flex-1`), bỏ `• Tối đa X HS/lớp`, làm nổi bật `Thời gian: ...` và bỏ nút `Chuyển sang ...`; `formatPayableSessionsSummary` trong modal PayOS bỏ `+video` và `Miễn`.
+- **Kiểm Thử ([`tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js))**:
+  - `node --test tests/*.test.js` đạt **176/176 pass** (`0` fail, `0` skipped); `npx oxlint` **0 errors**; `npx vite build` hoàn tất trong **1.68s**.
+
+---
+
 ## [05/12/2026] - Bo Tròn Dropdown & Hoàn Thiện Giao Diện Modal Cấp Tài Khoản Mới (`AccountProvisioningView`)
 
 - **Custom Rounded Dropdowns Trong Modal ([`AccountProvisioningView.jsx`](../src/components/admin/AccountProvisioningView.jsx))**:
@@ -3291,3 +3301,8 @@ Reverted the previous task's six backend source edits and removed its new StartP
 ## [06/12/2026] Single-click PLAR practice entry using existing API
 
 Removed the read-material checkbox and its local state in both frontend copies. Both theory-to-practice buttons now call the existing track-video endpoint with watchedSeconds=80 and totalSeconds=100, wait for server acknowledgment and open Apply using the existing handler. No StartPractice contract or backend changes. Both production builds and 8 isolated request/navigation checks passed; authenticated browser validation remains pending.
+
+
+## [06/12/2026] Merge pulled tuition redesign with local PLAR fixes
+
+Merged 81ee1af into TNhan/branch in V-Eval-Web_Client only. The sole conflict was UPDATE.md; combined current-day tuition/Admin/parent updates with the local PLAR acknowledgment and remedial fixes. Automatically merged payment UI, tuition calculations and their tests were retained. PLAR source and API client are unchanged from local HEAD e5bef7e. Production build and all 185 tests passed. Authenticated browser/payment checks remain unverified. No backend or lowercase-repository changes; no push.

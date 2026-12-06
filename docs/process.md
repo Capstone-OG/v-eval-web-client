@@ -2070,7 +2070,7 @@ Validation: production build passed. Web_Client suite: 166 tests passed. Runtime
 | 05/12/2026 | Core Flow 6 Thực Tế, Đồng Bộ Role Phụ Huynh & Sửa Crash Polling Thanh Toán PayOS (`ScorePredictionPanel.jsx`, `PrescriptionPracticeModal.jsx`, `EarlyWarningsMentorPanel.jsx`, `ParentEarlyWarningsAndTeacherView.jsx`, `ParentDashboardView.jsx`, `ParentChildResultsView.jsx`, `PayOsCheckoutModal.jsx`, `TuitionPaymentView.jsx`) | Hoàn thành (100%) | Mở khóa Toa Knapsack (`prescriptionEligibility.js`), thêm `Quỹ giờ ôn`, nhãn `95% SEM`, sửa crash `prescriptionItem`; nối `/escalate` & `/confirm-counseling`, hiển thị `Học 7 ngày` / `Chuyên cần` / `Cờ thi thử`; sửa `ParentDashboardView` & `ParentChildResultsView` hết fallback `879`/`900`/`64.5%`/`6/24`/Radar giả; sửa `ReferenceError: setIsPolling is not defined` ở `PayOsCheckoutModal` và cập nhật tức thì trạng thái mở khóa lộ trình khi `refreshPendingPayments` đối soát thành công; `175/175` tests pass, `oxlint` `0` errors, build `1.85s` |
 | 05/12/2026 | Sửa Lỗi Chấm Lệch Biến Thể Ôn Tập SM-2, Thiết Kế Lại Khối Ôn Tập Theo Dạng & Popup Ôn Tập Có Báo Lỗi (`MistakeNotebookSM2View.jsx`) | Hoàn thành (100%) | Truyền `reviewQuestionId` khi nộp bài ôn tập SM-2, sửa `activeReviewList.length`, giảm border-radius (`rounded-lg`/`rounded-xl`), tích hợp `ExamRichContent`, `FlagQuestionModal` (`reportOnly`) và `Hỏi Gia sư AI`; `npm run build` sạch (`5.03s`, `0` lỗi) |
 | 05/12/2026 | Workflow 3 Cấp Báo Cáo Câu Trả Lời Gia Sư AI (`AISocraticTutorModal.jsx`, `AiTutorModerationView.jsx`, `Sidebar.jsx`, `aiTutorScoping.js`, `practiceService.js`) | Hoàn thành (100%) | Gỡ UUID giả và `localStorage` proposal hack; chặn báo cáo fallback thiếu `interactionId`; nối `/teacher-handle` & `/manager-review`; mở `ai_moderation` cho Manager kèm `managerCampusId`; `176/176` tests pass, `oxlint` `0` errors, `vite build` `2.01s` |
-
+| 06/12/2026 | Tái Thiết Kế Học Phí Thanh Toán: Bỏ Miễn Giảm 85% & Video Record, Trừ Thẳng Buổi Đã Qua & Căn Đều 3 Thẻ Khóa Học (`tuitionFlow2.js`, `TuitionPaymentView.jsx`, `tuitionFlow2.test.js`) | Hoàn thành (100%) | Bỏ dòng `Miễn chữa đề (≥ 85%)`, `Video record đã qua (20%)`, nút kỹ năng miễn và nút `Chuyển sang ...`; căn đều 3 card khóa học & hiển thị thêm thời gian trên khóa bị đóng; khóa mới `0%` nguyên giá, khóa đang học trừ thẳng `passedSessions * unitPrice`; `176/176` tests pass, `oxlint` `0` errors, `vite build` `1.68s` |
 
 ## [06/12/2026] Frontend merge reconciliation
 
@@ -2159,3 +2159,13 @@ Supersedes the proposed checkbox flow: there is no read checkbox. Clicking the p
 | Item | Status | Validation |
 | --- | --- | --- |
 | One-click practice with original 80% API | Implemented in both frontends | Both builds and 8 isolated request/navigation checks passed. Backend source compared to its original index versions; no edits. Live authenticated flow pending. |
+
+
+### Pull merge checkpoint - 06/12/2026
+
+The merged frontend retains the incoming tuition design/calculation changes alongside local student PLAR fixes. UPDATE.md is reconciled into one current-day entry.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Merge 81ee1af into TNhan/branch | Validated | Only UPDATE.md required manual reconciliation; PLAR source unchanged from e5bef7e |
+| Production build and regression suite | Passed | Build succeeded and 185/185 tests passed; browser/payment validation pending |
