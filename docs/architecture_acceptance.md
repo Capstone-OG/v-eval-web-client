@@ -4435,6 +4435,11 @@ Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalen
 - Merged develop a216548; resolved documentation-only conflicts by retaining both branches progress. Preserved linked parent names and shared child selection while accepting incoming worksheet/history/warning changes and removal of parent teacher guidance panel.
 - Validation: production build passed; 228/228 tests passed. Authenticated browser checks pending. No backend changes or push.
 
+## [06/12/2026] Read-only linked parent contact details
+
+- Account settings displays actual linked parent names, phone numbers and email addresses from parent-link-overview. Named account buttons switch the displayed contact. Unknown relationship metadata is not inferred.
+- Removed editable parent fields, relationship assignment, Save/Cancel actions and the parent contact save handler. This screen no longer calls the unsupported students/me/parent read/write endpoints or uses cached manual contacts as linked account data.
+- Validation: production build passed; 230/230 tests passed, including linked contact mapping and account switching. Focused lint has six existing warnings, zero errors. Authenticated browser verification pending. No backend changes; not committed or pushed.
 ---
 
 ## [06/12/2026] - Micro-Group Card KaTeX Rendering, Collapsible Breakdown, DB Persistence & Teacher KPI Alignment (`ClassMicroGroupsModal.jsx`, `TeacherDashboardView.jsx`)
@@ -4446,3 +4451,8 @@ Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalen
   - Updated `focusColumns` to prioritize `CRITICAL_RED` columns and preserve backend sample-coverage ordering ahead of sparse `WARNING_AMBER` columns, updated `highRiskCount` (**Cần hỗ trợ**) to include `MEDIUM_RISK` and `bimodalCount` (**Cần củng cố**) to include `CRITICAL_RED`, and rendered both Heatmap column headers and alert skill titles with `MathText`.
   - Compacted modal chrome (`max-w-6xl`, adaptive `1/2/3`-column grid, deduplicated verbose card headers), synchronized each student's breakdown cells and `TB XX%` calculation with the expandable `+N chuyên đề khác ▾` toggle (`includeAllWeak`), turned multi-skill student `TB XX%` badges into collapsible `TB XX% ▾`/`▲` buttons (`expandedStudentBreakdownKeys`, collapsed by default so rows stay 1 line), widened the move-group control (`w-11`) so `⇄` renders without clipping, and gave math formula chips `leading-normal` clearance.
 - **Post-Merge Verification**: Merged cleanly with `origin/develop` (`8e30513`); post-merge `node --test tests/*.test.js` passed **187/187** (`0` failed, `0` skipped), targeted `npx oxlint src/components/modals/ClassMicroGroupsModal.jsx` reported **0 errors** (7 pre-existing warnings), and `npx vite build` succeeded in **1.85s**.
+
+## [06/12/2026] Merge develop 4fd39f8 into TNhan/branch
+
+- Resolved documentation-only conflicts by preserving both branches updates. Retained read-only linked parent details and shared child selection; accepted incoming micro-group persistence, schedule and teacher dashboard updates.
+- Validation: production build and 231/231 tests passed; no conflict markers remain. Browser verification pending. No backend changes or push.
