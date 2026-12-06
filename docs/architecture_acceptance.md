@@ -4456,3 +4456,11 @@ Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalen
 
 - Resolved documentation-only conflicts by preserving both branches updates. Retained read-only linked parent details and shared child selection; accepted incoming micro-group persistence, schedule and teacher dashboard updates.
 - Validation: production build and 231/231 tests passed; no conflict markers remain. Browser verification pending. No backend changes or push.
+
+---
+
+## [06/12/2026] - Diagnostic vs. Mock Exam Tab Separation (`TeacherSubmissionHistoryView.jsx`)
+
+- **Submission Tab Isolation (`TeacherSubmissionHistoryView.jsx`)**:
+  - Filtered `MOCK_EXAM` records out of `diagPromise` (`/api/practice/diagnostic-submissions/student/{studentId}`) so Tab `1. Thi Đầu Vào (30 câu)` displays only `DIAGNOSTIC` submissions without double-counting 120-question V-ACT mock exams that belong in Tab `3. Thi Thử V-ACT (120 câu)`.
+- **Verification**: `npm run build` (`vite build`) succeeded in **3.73s** (`0` errors).
