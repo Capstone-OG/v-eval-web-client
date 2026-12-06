@@ -4341,3 +4341,17 @@ Validation: both frontend production builds passed. Four isolated handler checks
 Reconciled the current-day UPDATE.md conflict between the local PLAR fixes and incoming commit 81ee1af. Incoming TuitionPaymentView, tuitionFlow2 utility and corresponding tests were automatically merged and retained. The local PLAR panel and practice API client have no diff from e5bef7e, preserving the 80/100 acknowledgment through the original backend API and remedial question recovery.
 
 Validation: production build passed with existing dependency warnings, and the full Node regression suite passed all 185 tests. Source, tests and documentation were scanned for unresolved conflict markers. Runtime browser/payment integration remains unverified. Work was confined to V-Eval-Web_Client; backend and lowercase repository were untouched, and nothing was pushed.
+
+
+## [06/12/2026] Submission history overview ordering
+
+In the selected-history-exam overview, the radar/AI/domain accuracy grid now precedes DiagnosticSkillOverviewCard, followed by WeakSkills and the per-subject breakdown map. Existing JSX blocks were moved without changing data calculations or requests. The immediate exam-result branch retains its existing layout.
+
+Validation: production build succeeded with existing dependency warnings; section order and whitespace checks passed. Work was confined to V-Eval-Web_Client. The deployed domain has not been updated or visually verified in this task.
+
+
+## [06/12/2026] Measured skill disclosure
+
+DiagnosticSkillOverviewCard renders six measured skills initially, preserving the full count in its heading. A button appears only when more than six cards exist and toggles between the remaining-item count and a collapse action. React state is scoped to the supplied skillPriors array so a changed dataset starts collapsed; a unique grid ID connects aria-controls and aria-expanded. The shared component applies to diagnostic results and history; metrics and inferred-skill behavior are unchanged.
+
+Validation: production build succeeded with existing dependency warnings. Browser interaction remains unverified. Only V-Eval-Web_Client was modified.

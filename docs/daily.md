@@ -3306,3 +3306,13 @@ Removed the read-material checkbox and its local state in both frontend copies. 
 ## [06/12/2026] Merge pulled tuition redesign with local PLAR fixes
 
 Merged 81ee1af into TNhan/branch in V-Eval-Web_Client only. The sole conflict was UPDATE.md; combined current-day tuition/Admin/parent updates with the local PLAR acknowledgment and remedial fixes. Automatically merged payment UI, tuition calculations and their tests were retained. PLAR source and API client are unchanged from local HEAD e5bef7e. Production build and all 185 tests passed. Authenticated browser/payment checks remain unverified. No backend or lowercase-repository changes; no push.
+
+
+## [06/12/2026] Submission history overview section order
+
+Moved the history overview radar/AI commentary/domain accuracy group and detailed skill assessment above WeakSkills and subject breakdown. Final order: charts and commentary, detailed skill assessment, weak skills, subject map. Existing data and section behavior are retained; only the history branch of DiagnosticAssessmentPage changed. Production build and diff checks passed. Live deployed browser validation remains pending.
+
+
+## [06/12/2026] Expand/collapse detailed skill cards
+
+DiagnosticSkillOverviewCard now initially shows six measured skill cards. For longer lists, an accessible button shows the remaining count, expands the full list and switches to a collapse label. Lists of six or fewer have no toggle. Expansion resets when a different skillPriors array is supplied. Existing skill metrics and the separate inferred-skills accordion are retained. Production build passed; browser interaction remains unverified.

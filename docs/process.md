@@ -2169,3 +2169,21 @@ The merged frontend retains the incoming tuition design/calculation changes alon
 | --- | --- | --- |
 | Merge 81ee1af into TNhan/branch | Validated | Only UPDATE.md required manual reconciliation; PLAR source unchanged from e5bef7e |
 | Production build and regression suite | Passed | Build succeeded and 185/185 tests passed; browser/payment validation pending |
+
+
+### Submission history layout - 06/12/2026
+
+The history overview prioritizes the overall charts and detailed skill assessment, then shows weak skills and the per-subject map below.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Reorder history overview sections | Implemented | Production build passed; section order and diff checks verified. Deployment/browser confirmation pending. |
+
+
+### Detailed skill list disclosure - 06/12/2026
+
+The shared diagnostic/history skill card uses a six-item collapsed view. The disclosure button expands the full measured list or collapses it; aria-expanded and aria-controls describe its state.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Show more / show less measured skills | Implemented | Production build passed; browser interaction pending. No backend or API changes. |

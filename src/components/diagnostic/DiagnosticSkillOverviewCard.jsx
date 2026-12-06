@@ -1,16 +1,17 @@
-import React, { useMemo } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import {
   Accordion,
   AccordionDetails,
   AccordionSummary,
   Box,
+  Button,
   Chip,
   LinearProgress,
   Paper,
   Stack,
   Typography,
 } from '@mui/material';
-import { CheckCircle2, ChevronDown, Compass, Target } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ChevronUp, Compass, Target } from 'lucide-react';
 import { resolveSkillDisplayMetrics } from '../../utils/diagnosticDisplay';
 
 const GUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -198,6 +199,9 @@ function SkillCard({ sp }) {
  * - Hides any corrupted/raw-GUID inferred items and moves valid inferred items into a collapsible Accordion
  */
 export default function DiagnosticSkillOverviewCard({ skillPriors = [] }) {
+  const measuredSkillsId = useId();
+  const [expandedFor, setExpandedFor] = useState(null);
+  const expanded = expandedFor === skillPriors;
   const { measuredSkills, inferredSkills } = useMemo(() => {
     const measured = [];
     const inferred = [];
@@ -217,6 +221,7 @@ export default function DiagnosticSkillOverviewCard({ skillPriors = [] }) {
   }, [skillPriors]);
 
   if (measuredSkills.length === 0 && inferredSkills.length === 0) return null;
+  const visibleSkills = expanded ? measuredSkills : measuredSkills.slice(0, 6);
 
   return (
     <Paper
@@ -278,6 +283,7 @@ export default function DiagnosticSkillOverviewCard({ skillPriors = [] }) {
       </Box>
 
       <Box
+        id={measuredSkillsId}
         sx={{
           display: 'grid',
           gridTemplateColumns: {
@@ -288,10 +294,27 @@ export default function DiagnosticSkillOverviewCard({ skillPriors = [] }) {
           gap: 1.75,
         }}
       >
-        {measuredSkills.map((sp, idx) => (
+        {visibleSkills.map((sp, idx) => (
           <SkillCard key={sp.skill_id || sp.skillId || idx} sp={sp} />
         ))}
       </Box>
+
+      {measuredSkills.length > 6 && (
+        <Box sx={{ display: 'flex', justifyContent: 'center', mt: 2 }}>
+          <Button
+            type="button"
+            variant="outlined"
+            size="small"
+            aria-expanded={expanded}
+            aria-controls={measuredSkillsId}
+            onClick={() => setExpandedFor(expanded ? null : skillPriors)}
+            endIcon={expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            sx={{ borderRadius: 2.5, textTransform: 'none', fontWeight: 700 }}
+          >
+            {expanded ? 'Ẩn bớt' : `Xem thêm (${measuredSkills.length - 6} dạng bài)`}
+          </Button>
+        </Box>
+      )}
 
       {inferredSkills.length > 0 && (
         <Accordion

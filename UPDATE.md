@@ -6,3 +6,7 @@
 - Preserved existing Admin changes, server-issued family-link codes, linking-code loading feedback and parent dashboard fixes.
 - Validation: production build and 185/185 tests passed; no conflict markers remain. Authenticated browser/payment checks pending.
 - Scope: V-Eval-Web_Client only; no backend or lowercase-repository changes. No push.
+
+- Submission history layout: moved radar/AI/domain accuracy and detailed skill assessment above weak skills and the subject map. Production build and section-order checks passed; deployment/browser confirmation pending.
+
+- Detailed skill assessment: initially show six measured skills; add accessible show-more/show-less control for longer lists. Production build passed; browser interaction pending.
