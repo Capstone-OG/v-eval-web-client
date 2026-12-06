@@ -3316,3 +3316,8 @@ Moved the history overview radar/AI commentary/domain accuracy group and detaile
 ## [06/12/2026] Expand/collapse detailed skill cards
 
 DiagnosticSkillOverviewCard now initially shows six measured skill cards. For longer lists, an accessible button shows the remaining count, expands the full list and switches to a collapse label. Lists of six or fewer have no toggle. Expansion resets when a different skillPriors array is supplied. Existing skill metrics and the separate inferred-skills accordion are retained. Production build passed; browser interaction remains unverified.
+
+
+## [06/12/2026] Remove official exam results from student profile
+
+Removed the StudentExamOutcomeCard import and student-only mount from AccountSettingsPage. The profile tab no longer displays the official exam score/progress panel shown in the request. The existing dedicated outcomes page retains its component. Production build passed; no API/backend or data changes. Browser verification pending.

@@ -4355,3 +4355,10 @@ Validation: production build succeeded with existing dependency warnings; sectio
 DiagnosticSkillOverviewCard renders six measured skills initially, preserving the full count in its heading. A button appears only when more than six cards exist and toggles between the remaining-item count and a collapse action. React state is scoped to the supplied skillPriors array so a changed dataset starts collapsed; a unique grid ID connects aria-controls and aria-expanded. The shared component applies to diagnostic results and history; metrics and inferred-skill behavior are unchanged.
 
 Validation: production build succeeded with existing dependency warnings. Browser interaction remains unverified. Only V-Eval-Web_Client was modified.
+
+
+## [06/12/2026] Student profile outcome panel removal
+
+AccountSettingsPage no longer imports or renders StudentExamOutcomeCard below the profile form. Its dedicated outcomes route in App retains the reusable component, so this is a profile layout change without data deletion or backend/API changes.
+
+Validation: production build succeeded with existing dependency warnings; diff checks passed. Browser validation pending. Scope is V-Eval-Web_Client only.

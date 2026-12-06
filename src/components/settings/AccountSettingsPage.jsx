@@ -46,7 +46,6 @@ import { authService, tokenStorage } from '../../services';
 import { userService } from '../../services/userService';
 import { formatApiError } from '../../utils/apiErrorHandler';
 import { mockUser, campusesList } from '../../data/mockData';
-import StudentExamOutcomeCard from './StudentExamOutcomeCard';
 
 // Avatar preset options
 const AVATAR_PRESETS = [
@@ -957,7 +956,7 @@ export default function AccountSettingsPage({
             </div>
           </div>
 
-          {/* Profile Edit Form & Student Post-Exam Outcome Tracking */}
+          {/* Profile Edit Form */}
           <div className="lg:col-span-8 space-y-6">
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-xs">
             <div className="mb-6 pb-4 border-b border-slate-100 flex items-center justify-between">
@@ -1243,9 +1242,6 @@ export default function AccountSettingsPage({
             </form>
           </div>
 
-          {activeRole === 'student' && (
-            <StudentExamOutcomeCard currentTargetScore={targetScore} />
-          )}
           </div>
 
         </div>

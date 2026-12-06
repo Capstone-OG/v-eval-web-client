@@ -2187,3 +2187,12 @@ The shared diagnostic/history skill card uses a six-item collapsed view. The dis
 | Item | Status | Validation |
 | --- | --- | --- |
 | Show more / show less measured skills | Implemented | Production build passed; browser interaction pending. No backend or API changes. |
+
+
+### Student profile content - 06/12/2026
+
+AccountSettingsPage focuses on profile editing; official exam outcome reporting is available through its dedicated outcomes page.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Remove official score/progress block from profile | Implemented | Removed the component mount/import; production build passed. Browser verification pending. |
