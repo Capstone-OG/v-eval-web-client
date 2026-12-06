@@ -2239,3 +2239,12 @@ The worksheet modal height is viewport-based instead of content-based. Long ques
 | Item | Status | Validation |
 | --- | --- | --- |
 | Escape closes the worksheet modal | Implemented | Listener exists only while open and cleans up on close; production build passed. |
+
+
+### Student weekly schedule compact header & toolbar polish - 06/12/2026
+
+Refined the compact summary strip, filter bar, and calendar header in [`WeeklyScheduleCalendar.jsx`](../src/components/dashboard/WeeklyScheduleCalendar.jsx) without expanding vertical footprint.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Compact summary strip, custom-chevron filters & segmented week switcher | Implemented | `oxlint` (0 errors, 0 warnings), 11/11 schedule tests, and `vite build` passed; browser visual verification pending. |

@@ -24,3 +24,5 @@
 - Worksheet modal height refined to 80dvh, capped at 560px, to reduce empty space while keeping a stable scrollable frame.
 
 - Worksheet modal: Escape now invokes the existing close action while open; listener cleans up on close. Production build passed; browser keyboard verification pending.
+
+- Student schedule UI: refined the compact single-row summary strip (status icons, late/absent dots, right-aligned present count and slim progress bar), filter bar (width-capped selects with custom chevrons, active tint, reset button), and compact `LỊCH HỌC CỦA BẠN` header (current-week badge, session/hour icons, segmented week switcher). `oxlint` (0 errors), 11/11 schedule tests, and production build passed; browser visual verification pending.

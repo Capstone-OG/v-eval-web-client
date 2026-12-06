@@ -1,5 +1,16 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [06/12/2026] - Tinh Chỉnh Giao Diện Gọn Đẹp Cho Phần Thống Kê, Bộ Lọc & Tiêu Đề Thời Khóa Biểu (`WeeklyScheduleCalendar`)
+
+- **Tinh Chỉnh Giao Diện Đầu Trang Thời Khóa Biểu ([`WeeklyScheduleCalendar.jsx`](../src/components/dashboard/WeeklyScheduleCalendar.jsx))**:
+  - Giữ nguyên bố cục nhỏ gọn 1 hàng cho dải thống kê trên cùng: bổ sung icon (`UserCheck`, `BookOpenCheck`, `GraduationCap`), chấm màu trạng thái `Đi muộn` / `Vắng`, và thêm cụm `Có mặt X buổi` kèm thanh tiến độ mảnh (`w-16 h-1.5`) ở bên phải để cân đối khoảng trống.
+  - Chuẩn hóa 3 dropdown lọc (`Học kỳ`, `Khóa học`, `Trạng thái`) giữ kích thước gọn (`max-w-[210px]`), thay mũi tên mặc định bằng `ChevronDown`, tô xanh nhẹ khi có bộ lọc đang chọn và hiển thị nút `Xóa lọc` khi cần.
+  - Tinh chỉnh header `LỊCH HỌC CỦA BẠN`: giữ chiều cao gọn, thêm nhãn `Tuần hiện tại` khi đang xem tuần chứa hôm nay, icon nhỏ cho số buổi / giờ học và cụm `<` · `Tuần này` · `>` dạng segmented control.
+- **Kiểm Thử**:
+  - `npx oxlint src/components/dashboard/WeeklyScheduleCalendar.jsx` đạt **0 warnings, 0 errors**; `node --test tests/weeklySchedule.test.js tests/studentOfflineSchedule.test.js` đạt **11/11 pass**; `npm run build` hoàn tất trong **2.34s** (`0` lỗi).
+
+---
+
 ## [06/12/2026] - Tái Thiết Kế Học Phí Thanh Toán: Bỏ Miễn Giảm 85% & Video Record, Trừ Thẳng Buổi Đã Qua
 
 - **Đơn Giản Hóa Bảng Giá & Modal PayOS ([`tuitionFlow2.js`](../src/utils/tuitionFlow2.js), [`TuitionPaymentView.jsx`](../src/components/payment/TuitionPaymentView.jsx), [`PayOsCheckoutModal.jsx`](../src/components/modals/PayOsCheckoutModal.jsx))**:
