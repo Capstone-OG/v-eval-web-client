@@ -104,6 +104,7 @@ const ROLE_PORTAL_DEFINITIONS = {
       { id: 'history', label: 'Lịch sử làm bài', icon: History },
       { id: 'roadmap', label: 'Cây tri thức & Lộ trình', icon: Network },
       { id: 'schedule', label: 'Thời khóa biểu & Điểm danh', icon: Calendar },
+      { id: 'worksheets', label: 'Phiếu bài tập', icon: FileSpreadsheet },
       { id: 'analytics', label: 'Báo cáo & Dự báo', icon: BarChart3 },
       { id: 'outcomes', label: 'Kết quả thi thật ĐGNL', icon: TrendingUp },
       { id: 'tuition', label: 'Học phí & Gói học', icon: CreditCard }
@@ -684,6 +685,7 @@ export default function App() {
     'adaptive-practice': 'Luyện tập (P-L-A-R)',
     'foundation-knowledge': 'Kiến thức nền',
     'mistake-notebook': 'Sổ tay lỗi sai (SM-2)',
+    worksheets: 'Phiếu bài tập',
     'quiz-practice': 'Luyện tập Quiz',
     live: 'Lớp học trực tuyến',
     settings: 'Cài đặt tài khoản',
@@ -812,6 +814,17 @@ export default function App() {
     if (activeTab === 'foundation-knowledge') {
       return (
         <StudentFoundationKnowledgeView
+          onOpenAiTutorWithContext={handleOpenAiTutorWithQuestion}
+        />
+      );
+    }
+
+    if (role === 'student' && activeTab === 'worksheets') {
+      return (
+        <StudentWorksheetsSection
+          key={currentUser?.userId || currentUser?.id || currentUser?.studentId}
+          studentId={currentUser?.userId || currentUser?.id || currentUser?.studentId}
+          standalone
           onOpenAiTutorWithContext={handleOpenAiTutorWithQuestion}
         />
       );

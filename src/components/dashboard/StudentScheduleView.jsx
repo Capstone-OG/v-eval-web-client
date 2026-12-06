@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { practiceService } from '../../services/practiceService';
 import { paymentService } from '../../services/paymentService';
 import WeeklyScheduleCalendar from './WeeklyScheduleCalendar';
-import StudentWorksheetsSection from './StudentWorksheetsSection';
 import AssignedWorksheetModal from '../modals/AssignedWorksheetModal';
 import { getOfflineSessionPlan } from '../../utils/offlineSessionStore';
 import { getAllRemedialSessions } from '../../utils/remedialSessionStore';
@@ -164,11 +163,6 @@ export default function StudentScheduleView({
 
   return (
     <div className="space-y-4">
-      <StudentWorksheetsSection
-        studentId={studentId}
-        compact
-        onOpenAiTutorWithContext={onOpenAiTutorWithContext}
-      />
       <WeeklyScheduleCalendar
         timetable={timetable} terms={terms} courses={courses} sessions={filteredSessions}
         isLoading={isLoading} error={error}

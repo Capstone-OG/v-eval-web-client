@@ -2169,3 +2169,82 @@ The merged frontend retains the incoming tuition design/calculation changes alon
 | --- | --- | --- |
 | Merge 81ee1af into TNhan/branch | Validated | Only UPDATE.md required manual reconciliation; PLAR source unchanged from e5bef7e |
 | Production build and regression suite | Passed | Build succeeded and 185/185 tests passed; browser/payment validation pending |
+
+
+### Submission history layout - 06/12/2026
+
+The history overview prioritizes the overall charts and detailed skill assessment, then shows weak skills and the per-subject map below.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Reorder history overview sections | Implemented | Production build passed; section order and diff checks verified. Deployment/browser confirmation pending. |
+
+
+### Detailed skill list disclosure - 06/12/2026
+
+The shared diagnostic/history skill card uses a six-item collapsed view. The disclosure button expands the full measured list or collapses it; aria-expanded and aria-controls describe its state.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Show more / show less measured skills | Implemented | Production build passed; browser interaction pending. No backend or API changes. |
+
+
+### Student profile content - 06/12/2026
+
+AccountSettingsPage focuses on profile editing; official exam outcome reporting is available through its dedicated outcomes page.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Remove official score/progress block from profile | Implemented | Removed the component mount/import; production build passed. Browser verification pending. |
+
+
+### Student worksheets navigation - 06/12/2026
+
+Worksheets have a dedicated tab under the student roadmap menu. The tab reuses the existing worksheet section/modal and its real API; it does not require backend changes. The timetable no longer embeds the group worksheet listing. The dedicated tab uses the same activation access as the timetable.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Roadmap menu and worksheets tab | Implemented | Sidebar expansion, page title and student-only content dispatch wired |
+| Worksheet listing, open/retake and completion | Reused | Existing micro-worksheets API and modal retained; standalone loading/empty/error/retry/refresh states added |
+| Build and tests | Passed | Production build and 186/186 tests; authenticated browser acceptance pending |
+
+
+### Worksheet history naming - 06/12/2026
+
+StudentHistoryPage consistently presents its former practice category as worksheet history.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Worksheet history labels | Implemented | Tab/header/list/detail/empty copy updated; production build passed. |
+
+
+### Worksheet score badge - 06/12/2026
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Correct-answer badge wording | Complete | Changed only the label; retained correctCount/totalQuestions. |
+
+
+### Worksheet modal viewport - 06/12/2026
+
+The worksheet modal height is viewport-based instead of content-based. Long questions and explanations scroll inside the body while header/navigation/footer remain outside that scroll region.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Prevent modal jumping across question lengths | Implemented | Responsive fixed height, bounded flexible body and non-shrinking controls; production build passed. Browser visual checks pending. |
+
+
+### Worksheet keyboard dismissal - 06/12/2026
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Escape closes the worksheet modal | Implemented | Listener exists only while open and cleans up on close; production build passed. |
+
+
+### Student weekly schedule compact header & toolbar polish - 06/12/2026
+
+Refined the compact summary strip, filter bar, and calendar header in [`WeeklyScheduleCalendar.jsx`](../src/components/dashboard/WeeklyScheduleCalendar.jsx) without expanding vertical footprint.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Compact summary strip, custom-chevron filters & segmented week switcher | Implemented | `oxlint` (0 errors, 0 warnings), 11/11 schedule tests, and `vite build` passed; browser visual verification pending. |

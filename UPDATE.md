@@ -6,3 +6,23 @@
 - Preserved existing Admin changes, server-issued family-link codes, linking-code loading feedback and parent dashboard fixes.
 - Validation: production build and 185/185 tests passed; no conflict markers remain. Authenticated browser/payment checks pending.
 - Scope: V-Eval-Web_Client only; no backend or lowercase-repository changes. No push.
+
+- Submission history layout: moved radar/AI/domain accuracy and detailed skill assessment above weak skills and the subject map. Production build and section-order checks passed; deployment/browser confirmation pending.
+
+- Detailed skill assessment: initially show six measured skills; add accessible show-more/show-less control for longer lists. Production build passed; browser interaction pending.
+
+- Student profile: removed the official exam score/progress panel from AccountSettingsPage. Production build passed; no backend or data changes. Browser verification pending.
+
+- Student worksheets: added a dedicated tab under the roadmap menu and removed the group worksheet listing from the timetable. Reused real worksheet API/modal with loading/empty/error/retry/refresh states. Production build and 186/186 tests passed; authenticated browser verification pending.
+
+- History: renamed the practice category and related labels to worksheet history. Production build passed; no backend or data changes.
+
+- Worksheet badge: changed completed wording to correct-answer wording while retaining correctCount/totalQuestions. Copy-only change verified.
+
+- Worksheet modal: fixed responsive outer height, non-shrinking header/navigation/footer and internally scrolling question/review content. Reset scroll when changing questions. Production build passed; browser visual verification pending.
+
+- Worksheet modal height refined to 80dvh, capped at 560px, to reduce empty space while keeping a stable scrollable frame.
+
+- Worksheet modal: Escape now invokes the existing close action while open; listener cleans up on close. Production build passed; browser keyboard verification pending.
+
+- Student schedule UI: refined the compact single-row summary strip (status icons, late/absent dots, right-aligned present count and slim progress bar), filter bar (width-capped selects with custom chevrons, active tint, reset button), and compact `LỊCH HỌC CỦA BẠN` header (current-week badge, session/hour icons, segmented week switcher). `oxlint` (0 errors), 11/11 schedule tests, and production build passed; browser visual verification pending.

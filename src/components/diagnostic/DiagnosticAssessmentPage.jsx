@@ -1655,45 +1655,6 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 <DiagnosticReportTabs value={reportTab} onChange={setReportTab} />
 <DiagnosticReportPanel id="overview" active={reportTab}>
 
-              <WeakSkills result={currentDisplayResult} />
-
-              {Array.isArray(currentDisplayResult?.subjectBreakdowns) && currentDisplayResult.subjectBreakdowns.length > 0 && (
-                <div className="p-6 bg-white border border-slate-200/90 rounded-3xl shadow-sm space-y-4 text-slate-900">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                    <div className="flex items-center gap-2">
-                      <BookOpen className="w-4 h-4 text-indigo-600" />
-                      <h3 className="text-sm font-black text-slate-900">Bản Đồ Năng Lực Chi Tiết Theo Môn Học (Chuẩn GDPT 2018)</h3>
-                    </div>
-                    <span className="text-xs font-semibold text-slate-500">
-                      {currentDisplayResult.subjectBreakdowns.length} môn được đánh giá trực tiếp
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {currentDisplayResult.subjectBreakdowns.map((subj) => {
-                      const pct = Math.round(subj.accuracyPercentage ?? 0);
-                      const tone = pct < 50 ? 'border-rose-200 bg-rose-50/70 text-rose-700' : pct < 75 ? 'border-amber-200 bg-amber-50/70 text-amber-800' : 'border-emerald-200 bg-emerald-50/70 text-emerald-700';
-                      const bar = pct < 50 ? 'bg-rose-500' : pct < 75 ? 'bg-amber-500' : 'bg-emerald-500';
-                      return (
-                        <div key={subj.subjectName} className={`rounded-2xl border p-3.5 space-y-2 ${tone}`}>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-extrabold text-xs text-slate-900 truncate">{subj.subjectName}</span>
-                            <span className="text-xs font-black">{pct}%</span>
-                          </div>
-                          <div className="h-1.5 w-full rounded-full bg-white/80 overflow-hidden">
-                            <div className={`h-full rounded-full ${bar}`} style={{ width: `${Math.max(4, pct)}%` }} />
-                          </div>
-                          <div className="flex items-center justify-between text-[11px] text-slate-600">
-                            <span>Đúng {subj.correctCount}/{subj.totalQuestions} câu</span>
-                            <span className="font-bold">{subj.isWeak ? 'Ưu tiên PLAR' : 'Đạt chuẩn'}</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-
 {/* 2 COLUMN GRAPHS: RADAR CHART & ACCURACY BAR CHART                 */}
               {/* ================================================================= */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -1796,6 +1757,44 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
               {/* ĐÁNH GIÁ CHI TIẾT CÁC DẠNG BÀI (MUI - ĐỒNG BỘ LỊCH SỬ & KẾT QUẢ)  */}
               {/* ================================================================= */}
               <DiagnosticSkillOverviewCard skillPriors={currentDisplayResult.skill_priors} />
+
+              <WeakSkills result={currentDisplayResult} />
+
+              {Array.isArray(currentDisplayResult?.subjectBreakdowns) && currentDisplayResult.subjectBreakdowns.length > 0 && (
+                <div className="p-6 bg-white border border-slate-200/90 rounded-3xl shadow-sm space-y-4 text-slate-900">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div className="flex items-center gap-2">
+                      <BookOpen className="w-4 h-4 text-indigo-600" />
+                      <h3 className="text-sm font-black text-slate-900">Bản Đồ Năng Lực Chi Tiết Theo Môn Học (Chuẩn GDPT 2018)</h3>
+                    </div>
+                    <span className="text-xs font-semibold text-slate-500">
+                      {currentDisplayResult.subjectBreakdowns.length} môn được đánh giá trực tiếp
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {currentDisplayResult.subjectBreakdowns.map((subj) => {
+                      const pct = Math.round(subj.accuracyPercentage ?? 0);
+                      const tone = pct < 50 ? 'border-rose-200 bg-rose-50/70 text-rose-700' : pct < 75 ? 'border-amber-200 bg-amber-50/70 text-amber-800' : 'border-emerald-200 bg-emerald-50/70 text-emerald-700';
+                      const bar = pct < 50 ? 'bg-rose-500' : pct < 75 ? 'bg-amber-500' : 'bg-emerald-500';
+                      return (
+                        <div key={subj.subjectName} className={`rounded-2xl border p-3.5 space-y-2 ${tone}`}>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-extrabold text-xs text-slate-900 truncate">{subj.subjectName}</span>
+                            <span className="text-xs font-black">{pct}%</span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-white/80 overflow-hidden">
+                            <div className={`h-full rounded-full ${bar}`} style={{ width: `${Math.max(4, pct)}%` }} />
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] text-slate-600">
+                            <span>Đúng {subj.correctCount}/{subj.totalQuestions} câu</span>
+                            <span className="font-bold">{subj.isWeak ? 'Ưu tiên PLAR' : 'Đạt chuẩn'}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
 </DiagnosticReportPanel>
 <DiagnosticReportPanel id="answers" active={reportTab}>
