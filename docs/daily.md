@@ -1,5 +1,21 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [06/12/2026] - Render Công Thức KaTeX, Đồng Bộ Ngưỡng Màu Nhóm Vi Mô (`ClassMicroGroupsModal`) & KPI Heatmap (`TeacherDashboardView`)
+
+- **Render Công Thức & Màu Sắc Đồng Nhất Heatmap ([`ClassMicroGroupsModal.jsx`](../src/components/modals/ClassMicroGroupsModal.jsx))**:
+  - Bọc `<MathText />` cho tiêu đề nhóm (`groupName`), chuyên đề trọng tâm (`focusArea`), tag chuyên đề yếu, tiêu đề trong modal lên lịch phụ đạo và dòng đề xuất phiếu bài tập (`recommendedWorksheetTitle`) để hiển thị chuẩn KaTeX thay cho chuỗi LaTeX thô (`` `$\Delta U = A + Q$` ``).
+  - Cập nhật `getDisplayMastery(member, group)` ưu tiên điểm trên đúng chuyên đề trọng tâm của bàn (tra trực tiếp `heatmapRows` theo `CommonWeakSkillIds` hoặc `FocusMastery`, fallback về `Mastery` chung cho bàn nâng cao), kèm tooltip đối chiếu cả 2 chỉ số và sắp xếp thành viên từng bàn yếu -> khá.
+  - Bổ sung cảnh báo `hasInvalidGroupSize` trong modal khi dữ liệu nhóm cũ lưu sẵn trong DB vi phạm chuẩn `3 – 5` bạn/bàn (ví dụ bàn `2 bạn`) để giáo viên bấm **`Tự Động Xếp Nhóm Theo Chuyên Đề`** cập nhật lại mà không làm mất lịch/phiếu bài tập cũ.
+  - Chuẩn hóa màu điểm từng thành viên khớp đúng 3 ngưỡng Heatmap (`< 50%` đỏ, `50–74%` vàng/cam, `>= 75%` xanh lục).
+- **Đồng Bộ KPI, Top 8 Trọng Tâm Yếu & Toán Học Trên Bảng Điều Khiển Giáo Viên ([`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx))**:
+  - Cập nhật `focusColumns` giữ nguyên thứ tự ưu tiên từ Backend (`CRITICAL_RED` và cột đủ độ phủ đứng trước các cột lẻ mới 1–2 em `0%`), `highRiskCount` đếm cả `HIGH_RISK` + `MEDIUM_RISK`, `bimodalCount` tính cả `CRITICAL_RED` + `isBimodal`; bọc `<MathText />` cho cả tiêu đề cột Heatmap và tên chuyên đề trong modal cảnh báo.
+- **Lưu Thật Đổi Bàn, Lịch Phụ Đạo & Đồng Bộ TKB (`ClassMicroGroupsModal.jsx`, `practiceService.js`, `TeacherScheduleView.jsx`, `StudentScheduleView.jsx`)**:
+  - `handleMoveStudent` gọi `practiceService.moveMicroGroupMember` lưu xuống DB (kèm rollback khi lỗi), `handleSaveSchedule` lưu xuống DB qua `practiceService.scheduleMicroGroupRemedial` và nạp `group.remedialSchedule` khi mở modal; `TeacherScheduleView` và `StudentScheduleView` nạp lịch phụ đạo từ Backend (`getTeacherRemedialSessions` / `getStudentRemedialSessions`) hợp nhất với `remedialSessionStore`.
+  - `ensurePersistedGroup` tự lưu nhóm bồi dưỡng tạm (`GRP-...`) thành UUID thật trước khi giao phiếu/lên lịch; `getDisplayMastery` đồng bộ tính theo top 2 chuyên đề hiển thị của bàn (chấm dứt số lạ từ các cột ẩn).
+  - Đồng bộ trạng thái mở rộng **`+N chuyên đề khác ▾`**: mặc định thu gọn hiện 2 chuyên đề đầu + `TB` của 2 chuyên đề đó; khi bấm mở rộng sẽ xổ đủ toàn bộ chuyên đề yếu (kèm điểm thành phần dạng `grid-cols-2` khi bấm mở `TB XX% ▾` của từng học sinh) và `TB` tự cập nhật theo đúng số chuyên đề đang mở; nút **`TB XX% ▾` / `▲`** trên từng học sinh mặc định thu gọn (1 dòng/HS) và bấm để bung/đóng chi tiết điểm thành phần; nới nút đổi bàn sang `w-11` hiển thị trọn `⇄` và chỉnh `leading-normal` tránh cắt nét công thức `$\Delta U$`.
+
+---
+
 ## [06/12/2026] - Chuẩn Hóa Giao Diện Cảnh Báo Sớm, Xem Đề Nhóm Vi Mô, Lịch Sử Phiếu & Luyện Tập Knapsack
 
 - **Cảnh Báo Sớm & Phân Quyền Xử Lý ([`EarlyWarningsMentorPanel.jsx`](../src/components/dashboard/EarlyWarningsMentorPanel.jsx))**:

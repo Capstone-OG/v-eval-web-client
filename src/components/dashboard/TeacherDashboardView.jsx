@@ -43,6 +43,7 @@ import TeacherProctoringReviewModal from '../modals/TeacherProctoringReviewModal
 import TeacherStudentDrillDownModal from '../modals/TeacherStudentDrillDownModal';
 import { toast } from '../../context/ToastContext';
 import { isProctoringFlagged } from '../../utils/proctoringEvidence';
+import MathText from '../common/MathText';
 
 const DOMAIN_OPTIONS = [
   { code: 'ALL', label: 'Tất cả 4 miền năng lực' },
@@ -390,16 +391,18 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
     });
   }, [heatmap?.rows, riskFilter, searchQuery]);
 
-  // 1. Top chuyên đề lớp yếu nhất cần can thiệp gấp (Focus: classAveragePlt < 0.5 hoặc Top 8 thấp nhất)
+  // 1. Top chuyên đề lớp yếu nhất cần can thiệp gấp (ưu tiên thứ tự đã kiểm định độ phủ từ Backend: CRITICAL_RED -> đủ mẫu -> WARNING_AMBER)
   const focusColumns = useMemo(() => {
     if (!columns || columns.length === 0) return [];
-    const struggling = columns.filter(
-      (c) => c.alertStatus === 'CRITICAL_RED' || c.alertStatus === 'WARNING_AMBER' || Number(c.classAveragePlt || 0) < 0.5
+    const critical = columns.filter((c) => c.alertStatus === 'CRITICAL_RED');
+    const warning = columns.filter(
+      (c) => c.alertStatus !== 'CRITICAL_RED' && (c.alertStatus === 'WARNING_AMBER' || Number(c.classAveragePlt || 0) < 0.5)
     );
-    if (struggling.length > 0) {
-      return [...struggling].sort((a, b) => Number(a.classAveragePlt || 0) - Number(b.classAveragePlt || 0)).slice(0, 8);
+    const prioritized = [...critical, ...warning];
+    if (prioritized.length > 0) {
+      return prioritized.slice(0, 8);
     }
-    return [...columns].sort((a, b) => Number(a.classAveragePlt || 0) - Number(b.classAveragePlt || 0)).slice(0, 6);
+    return columns.slice(0, 6);
   }, [columns]);
 
   // 2. Gom nhóm các cột theo 4 Miền năng lực
@@ -463,8 +466,12 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
     });
   }, [filteredRows, columns]);
 
-  const highRiskCount = (heatmap?.rows || []).filter((r) => r.riskStatus === 'HIGH_RISK').length;
-  const bimodalCount = columns.filter((c) => c.isBimodal).length;
+  const highRiskCount = (heatmap?.rows || []).filter(
+    (r) => r.riskStatus === 'HIGH_RISK' || r.riskStatus === 'MEDIUM_RISK'
+  ).length;
+  const bimodalCount = columns.filter(
+    (c) => c.isBimodal || c.alertStatus === 'CRITICAL_RED'
+  ).length;
 
   return (
     <div className="space-y-6 animate-fade">
@@ -635,7 +642,7 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
                   Phát hiện {heatmap.pedagogicalAlerts.length} chuyên đề cần bồi dưỡng
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-rose-200 text-rose-900 text-[10px] font-black">
-                  {heatmap.pedagogicalAlerts.filter(a => a.alertLevel === 'CRITICAL_RED').length} khẩn cấp (&lt; 40%)
+                  {heatmap.pedagogicalAlerts.filter(a => a.alertLevel === 'CRITICAL_RED').length} khẩn cấp (&lt; 50%)
                 </span>
                 <span className="text-[11px] text-rose-700 hidden lg:inline">
                   — Hệ thống đã tự động lọc các chuyên đề này vào chế độ trọng tâm bên dưới.
@@ -1101,7 +1108,7 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
                           <th key={col.skillId} className="p-3 text-center min-w-[165px] align-top">
                             <div className="space-y-1.5">
                               <div className="font-extrabold text-slate-900 leading-snug line-clamp-2" title={col.skillName}>
-                                {col.skillName}
+                                <MathText text={col.skillName} />
                               </div>
                               <div className="flex flex-wrap items-center justify-center gap-1">
                                 <span className={`px-2 py-0.5 rounded-md border text-[10px] font-black ${colPill}`}>
@@ -1535,7 +1542,9 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
                           >
                             {isCritical ? 'Cần bồi dưỡng gấp' : 'Cần lưu ý ôn tập'}
                           </span>
-                          <strong className="text-sm font-extrabold text-slate-900">{alert.skillName}</strong>
+                          <strong className="text-sm font-extrabold text-slate-900">
+                            <MathText text={alert.skillName} />
+                          </strong>
                         </div>
                         <div className="text-[11px] font-bold text-slate-600 flex items-center gap-2">
                           <span>

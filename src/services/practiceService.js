@@ -2044,7 +2044,10 @@ export const practiceService = {
 
   async assignGroupWorksheet(classId, groupId, worksheetId, worksheetTitle, options = {}) {
     const resolvedClassId = ensureGuid(classId, FLOW5_DEFAULTS.CLASS_ID);
-    const resolvedGroupId = ensureGuid(groupId, '22222222-3333-4444-5555-666666666666');
+    const resolvedGroupId = ensureGuid(groupId, null);
+    if (!resolvedGroupId) {
+      throw new Error('Nhóm học tập chưa được lưu trên hệ thống. Vui lòng bấm "Tự Động Xếp Nhóm" trước khi giao phiếu.');
+    }
     const resolvedWorksheetId = worksheetId ? ensureGuid(worksheetId, null) : null;
     return (
       await apiClient.post(`/api/practice/classes/${resolvedClassId}/micro-groups/${resolvedGroupId}/assign-worksheet`, {
@@ -2055,6 +2058,58 @@ export const practiceService = {
         maxBloomLevel: Number(options?.maxBloomLevel || 3)
       })
     ).data;
+  },
+
+  async moveMicroGroupMember(classId, studentId, targetGroupId) {
+    const resolvedClassId = ensureGuid(classId, null);
+    const resolvedStudentId = ensureGuid(studentId, null);
+    const resolvedTargetGroupId = ensureGuid(targetGroupId, null);
+    if (!resolvedClassId || !resolvedStudentId || !resolvedTargetGroupId) {
+      throw new Error('Thông tin lớp, học sinh hoặc bàn đích chưa hợp lệ để lưu.');
+    }
+    return (
+      await apiClient.post(`/api/practice/classes/${resolvedClassId}/micro-groups/move-member`, {
+        studentId: resolvedStudentId,
+        targetGroupId: resolvedTargetGroupId
+      })
+    ).data;
+  },
+
+  async scheduleMicroGroupRemedial(classId, groupId, schedulePayload) {
+    const resolvedClassId = ensureGuid(classId, null);
+    const resolvedGroupId = ensureGuid(groupId, null);
+    if (!resolvedClassId || !resolvedGroupId) {
+      throw new Error('Nhóm học tập chưa có mã hợp lệ trên hệ thống để lưu lịch.');
+    }
+    return (
+      await apiClient.post(`/api/practice/classes/${resolvedClassId}/micro-groups/${resolvedGroupId}/schedule`, {
+        sessionDate: schedulePayload.sessionDate,
+        slotNo: Number(schedulePayload.slotNo || 3),
+        timeSlot: schedulePayload.timeSlot,
+        startTime: schedulePayload.startTime,
+        endTime: schedulePayload.endTime,
+        format: schedulePayload.format || 'OFFLINE',
+        room: schedulePayload.room,
+        notes: schedulePayload.notes
+      })
+    ).data;
+  },
+
+  async getTeacherRemedialSessions(teacherId = null, classId = null) {
+    const params = {};
+    const resolvedTeacher = teacherId ? ensureGuid(teacherId, null) : null;
+    const resolvedClass = classId && classId !== 'ALL' ? ensureGuid(classId, null) : null;
+    if (resolvedTeacher) params.teacherId = resolvedTeacher;
+    if (resolvedClass) params.classId = resolvedClass;
+    const res = (await apiClient.get('/api/practice/classes/teacher/remedial-sessions', { params })).data;
+    return Array.isArray(res) ? res : (Array.isArray(res?.value) ? res.value : []);
+  },
+
+  async getStudentRemedialSessions(studentId) {
+    const resolvedStudentId = studentId ? ensureGuid(studentId, null) : null;
+    if (!resolvedStudentId) return [];
+    const res = (await apiClient.get(`/api/practice/classes/student/${resolvedStudentId}/remedial-sessions`)).data;
+    return Array.isArray(res) ? res : (Array.isArray(res?.value) ? res.value : []);
   },
 
   async getStudentMicroWorksheets(studentId) {

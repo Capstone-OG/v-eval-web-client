@@ -2282,3 +2282,9 @@ Refined the compact summary strip, filter bar, and calendar header in [`WeeklySc
 
 - Merged develop a216548; resolved documentation-only conflicts by retaining both branches progress. Preserved linked parent names and shared child selection while accepting incoming worksheet/history/warning changes and removal of parent teacher guidance panel.
 - Validation: production build passed; 228/228 tests passed. Authenticated browser checks pending. No backend changes or push.
+
+### Render KaTeX, Mẫu 1 Nhóm Vi Mô Thu Gọn & Persistence Đổi Bàn / Lịch Phụ Đạo - 06/12/2026
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| KaTeX (`MathText`), Mẫu 1 (`max-w-6xl`, `+N chuyên đề khác ▾`, nút `TB XX% ▾`/`▲` mặc định thu gọn 1 dòng), persistence đổi bàn & lịch phụ đạo (`ClassMicroGroupsModal.jsx`, `TeacherScheduleView.jsx`, `StudentScheduleView.jsx`), Top 8 Heatmap (`TeacherDashboardView.jsx`) | Implemented (merged `origin/develop`) | `node --test tests/*.test.js` **187/187 pass** (`0` fail, `0` skipped); `oxlint` **0 errors** (7 pre-existing warnings); `vite build` **1.85s**. |
