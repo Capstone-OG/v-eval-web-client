@@ -595,7 +595,7 @@ export default function EarlyWarningsMentorPanel({
                       )}
                       {alert.weeklyStudyHours !== null && alert.weeklyStudyHours !== undefined && (
                         <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">
-                          Học 7 ngày: <strong className="text-indigo-700">{alert.weeklyStudyHours}</strong>
+                          Tự học 7 ngày: <strong className="text-indigo-700">{alert.weeklyStudyHours}</strong>
                           {alert.committedStudyHours ? `/${alert.committedStudyHours}h` : 'h'}
                           {alert.studyCommitmentPct !== null && alert.studyCommitmentPct !== undefined && (
                             <span className="ml-1 text-slate-500">({alert.studyCommitmentPct}%)</span>
@@ -604,7 +604,7 @@ export default function EarlyWarningsMentorPanel({
                       )}
                       {alert.attendanceRate !== null && alert.attendanceRate !== undefined && (
                         <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">
-                          Chuyên cần: <strong className={alert.attendanceRate < 50 ? 'text-rose-600' : 'text-emerald-700'}>{alert.attendanceRate}%</strong>
+                          Điểm danh lớp: <strong className={alert.attendanceRate < 50 ? 'text-rose-600' : 'text-emerald-700'}>{alert.attendanceRate}%</strong>
                         </span>
                       )}
                       {Number(alert.flaggedSubmissionsCount || 0) > 0 && (
@@ -679,20 +679,20 @@ export default function EarlyWarningsMentorPanel({
                             )
                           )}
 
-                          <button
-                            type="button"
-                            onClick={() => openResolveModal(alert)}
-                            className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
-                          >
-                            <FileCheck2 className="w-3.5 h-3.5" />
-                            <span>
-                              {isManagerMode
-                                ? 'Ghi Nhận Biên Bản Họp'
-                                : alert.alertType === 'RED'
-                                  ? 'Ghi Nhận Can Thiệp'
+                          {(isManagerMode || alert.alertType !== 'RED') && (
+                            <button
+                              type="button"
+                              onClick={() => openResolveModal(alert)}
+                              className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                            >
+                              <FileCheck2 className="w-3.5 h-3.5" />
+                              <span>
+                                {isManagerMode
+                                  ? 'Ghi Nhận Biên Bản Họp'
                                   : 'Ghi Nhận Can Thiệp Sư Phạm'}
-                            </span>
-                          </button>
+                              </span>
+                            </button>
+                          )}
                         </>
                       )}
                     </div>
