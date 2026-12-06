@@ -152,6 +152,7 @@ test('getStudentTabGate blocks tuition during profile step and locks paid tabs u
     'adaptive-practice',
     'foundation-knowledge',
     'mistake-notebook',
+    'worksheets',
     'quiz-practice',
     'mock-exam',
     'mock',
@@ -181,4 +182,16 @@ test('getStudentTabGate blocks tuition during profile step and locks paid tabs u
   assert.equal(isStudentTabLocked({ role: 'student', tabId: 'mistake-notebook', activationStep: 'payment' }), true);
   assert.equal(isStudentTabLocked({ role: 'student', tabId: 'mistake-notebook', activationStep: 'ready' }), false);
   assert.equal(getStudentTabGate({ role: 'teacher', activeTab: 'foundation-knowledge', activationStep: 'profile' }), 'allow');
+});
+
+test('dedicated worksheets follow the same activation access as the timetable', () => {
+  for (const activationStep of ['diagnostic', 'profile', 'payment', 'loading', 'error', 'ready']) {
+    const ready = activationStep === 'ready';
+    assert.equal(getStudentTabGate({ role: 'student', activeTab: 'worksheets', activationStep }), ready ? 'allow' : 'blocked');
+    assert.equal(isStudentTabLocked({ role: 'student', tabId: 'worksheets', activationStep }), !ready);
+    assert.equal(
+      getStudentTabGate({ role: 'student', activeTab: 'worksheets', activationStep }),
+      getStudentTabGate({ role: 'student', activeTab: 'schedule', activationStep })
+    );
+  }
 });

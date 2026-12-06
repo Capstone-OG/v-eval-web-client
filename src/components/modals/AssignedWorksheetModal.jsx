@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
   CheckCircle2,
@@ -30,7 +30,8 @@ export default function AssignedWorksheetModal({
   studentId,
   onClose,
   onCompleted,
-  onOpenAiTutorWithContext
+  onOpenAiTutorWithContext,
+  readOnly = false
 }) {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -38,8 +39,21 @@ export default function AssignedWorksheetModal({
   const [answers, setAnswers] = useState({});
   const [activeIndex, setActiveIndex] = useState(0);
   const [submittedResult, setSubmittedResult] = useState(null);
+  const questionScrollRef = useRef(null);
 
   const worksheetId = worksheet?.assignedWorksheetId || null;
+
+  useEffect(() => {
+    if (!isOpen || !worksheet) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose?.();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, worksheet, onClose]);
 
   useEffect(() => {
     if (!isOpen || !worksheetId) return;
@@ -81,6 +95,10 @@ export default function AssignedWorksheetModal({
   const safeIndex = Math.min(activeIndex, Math.max(0, questions.length - 1));
   const currentQuestion = questions[safeIndex] || null;
   const currentGraded = submittedResult?.gradedItems?.[safeIndex] || null;
+
+  useEffect(() => {
+    if (isOpen && questionScrollRef.current) questionScrollRef.current.scrollTop = 0;
+  }, [isOpen, worksheetId, safeIndex, submittedResult]);
 
   if (!isOpen || !worksheet) return null;
 
@@ -143,10 +161,10 @@ export default function AssignedWorksheetModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/55 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/55 backdrop-blur-xs overflow-hidden">
+      <div className="relative w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col h-[80dvh] max-h-[560px] min-h-0">
         {/* Clean White Header */}
-        <div className="px-5 py-4 bg-white border-b border-slate-100 flex items-start justify-between gap-4">
+        <div className="shrink-0 px-5 py-4 bg-white border-b border-slate-100 flex items-start justify-between gap-4">
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-500">
               <span
@@ -182,8 +200,8 @@ export default function AssignedWorksheetModal({
 
         {/* Question Stepper Strip */}
         {!loading && !loadError && questions.length > 0 && (
-          <div className="px-5 py-2.5 bg-slate-50/80 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+          <div className="shrink-0 px-5 py-2.5 bg-slate-50/80 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto">
               {questions.map((q, idx) => {
                 const isActive = idx === safeIndex;
                 const hasAnswer = Boolean(answers[q.questionId]);
@@ -209,7 +227,7 @@ export default function AssignedWorksheetModal({
                     key={q.questionId || idx}
                     type="button"
                     onClick={() => setActiveIndex(idx)}
-                    className={`w-8 h-8 rounded-lg border text-xs font-extrabold transition cursor-pointer ${pillTone}`}
+                    className={`shrink-0 w-8 h-8 rounded-lg border text-xs font-extrabold transition cursor-pointer ${pillTone}`}
                   >
                     {idx + 1}
                   </button>
@@ -229,7 +247,7 @@ export default function AssignedWorksheetModal({
         )}
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-white">
+        <div ref={questionScrollRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 space-y-4 bg-white">
           {loading ? (
             <div className="py-14 flex flex-col items-center justify-center gap-2.5 text-sm text-slate-500">
               <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
@@ -294,12 +312,13 @@ export default function AssignedWorksheetModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                   {currentQuestion.options.map((opt) => {
                     const isSelected = answers[currentQuestion.questionId] === opt.key;
-                    const isCorrectAnswer = submittedResult && opt.key === currentQuestion.correctOption;
-                    const isWrongSelected = submittedResult && isSelected && !isCorrectAnswer;
+                    const showResult = Boolean(submittedResult) || readOnly;
+                    const isCorrectAnswer = showResult && opt.key === currentQuestion.correctOption;
+                    const isWrongSelected = Boolean(submittedResult) && isSelected && !isCorrectAnswer;
 
                     let styleClass =
                       'bg-slate-50/70 border-slate-200 hover:border-blue-400 hover:bg-blue-50/40 text-slate-800';
-                    if (submittedResult) {
+                    if (showResult) {
                       if (isCorrectAnswer) {
                         styleClass = 'bg-emerald-50 border-emerald-400 text-emerald-950 font-semibold';
                       } else if (isWrongSelected) {
@@ -315,12 +334,12 @@ export default function AssignedWorksheetModal({
                       <button
                         key={opt.key}
                         type="button"
-                        disabled={Boolean(submittedResult)}
+                        disabled={showResult}
                         onClick={() => handleSelectOption(currentQuestion.questionId, opt.key)}
                         className={`flex items-center gap-2.5 p-3 rounded-xl border text-left text-xs sm:text-sm transition cursor-pointer disabled:cursor-default ${styleClass}`}
                       >
                         <span className={`w-6 h-6 rounded-lg border font-bold text-xs flex items-center justify-center shrink-0 ${
-                          isSelected && !submittedResult
+                          isSelected && !showResult
                             ? 'bg-blue-600 border-blue-600 text-white'
                             : 'bg-white border-slate-300 text-slate-700'
                         }`}>
@@ -329,10 +348,10 @@ export default function AssignedWorksheetModal({
                         <span className="flex-1 leading-relaxed">
                           <MathText text={opt.text} />
                         </span>
-                        {submittedResult && isCorrectAnswer && (
+                        {showResult && isCorrectAnswer && (
                           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                         )}
-                        {submittedResult && isWrongSelected && (
+                        {showResult && isWrongSelected && (
                           <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
                         )}
                       </button>
@@ -340,17 +359,21 @@ export default function AssignedWorksheetModal({
                   })}
                 </div>
 
-                {submittedResult && (
+                {(submittedResult || readOnly) && (
                   <div className={`p-3.5 rounded-xl border text-xs space-y-1.5 ${
-                    currentGraded?.isCorrect
+                    readOnly
                       ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950'
-                      : 'bg-amber-50/60 border-amber-200 text-slate-800'
+                      : currentGraded?.isCorrect
+                        ? 'bg-emerald-50/60 border-emerald-200 text-emerald-950'
+                        : 'bg-amber-50/60 border-amber-200 text-slate-800'
                   }`}>
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-extrabold">
-                        {currentGraded?.isCorrect
-                          ? 'Chính xác!'
-                          : `Đáp án đúng: ${currentQuestion.correctOption}`}
+                        {readOnly
+                          ? `Đáp án đúng: ${currentQuestion.correctOption}`
+                          : currentGraded?.isCorrect
+                            ? 'Chính xác!'
+                            : `Đáp án đúng: ${currentQuestion.correctOption}`}
                       </span>
                       {onOpenAiTutorWithContext && !currentGraded?.isCorrect && (
                         <button
@@ -380,7 +403,7 @@ export default function AssignedWorksheetModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="shrink-0 px-5 py-3.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
             {questions.length > 1 && (
               <>
@@ -414,7 +437,7 @@ export default function AssignedWorksheetModal({
             >
               Đóng
             </button>
-            {questions.length > 0 && !submittedResult && (
+            {questions.length > 0 && !submittedResult && !readOnly && (
               <button
                 type="button"
                 onClick={handleSubmitWorksheet}

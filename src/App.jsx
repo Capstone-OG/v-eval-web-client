@@ -104,6 +104,7 @@ const ROLE_PORTAL_DEFINITIONS = {
       { id: 'history', label: 'Lịch sử làm bài', icon: History },
       { id: 'roadmap', label: 'Cây tri thức & Lộ trình', icon: Network },
       { id: 'schedule', label: 'Thời khóa biểu & Điểm danh', icon: Calendar },
+      { id: 'worksheets', label: 'Phiếu bài tập', icon: FileSpreadsheet },
       { id: 'analytics', label: 'Báo cáo & Dự báo', icon: BarChart3 },
       { id: 'outcomes', label: 'Kết quả thi thật ĐGNL', icon: TrendingUp },
       { id: 'tuition', label: 'Học phí & Gói học', icon: CreditCard }
@@ -684,6 +685,7 @@ export default function App() {
     'adaptive-practice': 'Luyện tập (P-L-A-R)',
     'foundation-knowledge': 'Kiến thức nền',
     'mistake-notebook': 'Sổ tay lỗi sai (SM-2)',
+    worksheets: 'Phiếu bài tập',
     'quiz-practice': 'Luyện tập Quiz',
     live: 'Lớp học trực tuyến',
     settings: 'Cài đặt tài khoản',
@@ -736,6 +738,7 @@ export default function App() {
     if (role === 'parent' && activeTab === 'results') {
       return (
         <ParentChildResultsView
+          key={`parent-results-${activeChildId}`}
           currentUser={currentUser}
           activeChild={activeChild}
           activeChildId={activeChildId}
@@ -748,6 +751,7 @@ export default function App() {
     if (role === 'parent' && activeTab === 'warnings') {
       return (
         <ParentEarlyWarningsAndTeacherView
+          key={`parent-warnings-${activeChildId}`}
           currentUser={currentUser}
           activeChild={activeChild}
           activeChildId={activeChildId}
@@ -812,6 +816,17 @@ export default function App() {
     if (activeTab === 'foundation-knowledge') {
       return (
         <StudentFoundationKnowledgeView
+          onOpenAiTutorWithContext={handleOpenAiTutorWithQuestion}
+        />
+      );
+    }
+
+    if (role === 'student' && activeTab === 'worksheets') {
+      return (
+        <StudentWorksheetsSection
+          key={currentUser?.userId || currentUser?.id || currentUser?.studentId}
+          studentId={currentUser?.userId || currentUser?.id || currentUser?.studentId}
+          standalone
           onOpenAiTutorWithContext={handleOpenAiTutorWithQuestion}
         />
       );
@@ -895,15 +910,14 @@ export default function App() {
       );
     }
     if (activeTab === 'history') {
-      const parentChildren = parentPortalData?.children || [];
-      const defaultChild = parentChildren[0] || null;
       return (
         <SubmissionHistoryView
-          key={`history_${role}_${defaultChild?.studentId || 'default'}`}
+          key={`history_${role}_${activeChildId || 'default'}`}
           isParent={role === 'parent'}
-          studentId={role === 'parent' ? (defaultChild?.studentId || null) : (currentUser?.id || currentUser?.userId)}
-          studentName={role === 'parent' ? (defaultChild?.studentName || null) : (currentUser?.fullName || null)}
+          studentId={role === 'parent' ? activeChildId : (currentUser?.id || currentUser?.userId)}
+          studentName={role === 'parent' ? activeChild?.studentName : (currentUser?.fullName || null)}
           childrenList={role === 'parent' ? parentChildren : []}
+          onSelectChildId={role === 'parent' ? setParentActiveChildId : undefined}
           onStartNewDiagnostic={() => setActiveTab('diagnostic')}
           onOpenAiTutorWithContext={handleOpenAiTutorWithQuestion}
         />
@@ -998,6 +1012,7 @@ export default function App() {
     if (activeTab === 'tuition') {
       return (
         <TuitionPaymentView
+          key={role === 'parent' ? `parent-tuition-${activeChildId}` : 'student-tuition'}
           currentUser={currentUser}
           isParent={role === 'parent'}
           activeChild={activeChild}
@@ -1133,11 +1148,13 @@ export default function App() {
       case 'parent':
         return (
           <ParentDashboardView
+            key={`parent-dashboard-${activeChildId}`}
             currentUser={currentUser}
             activeChild={activeChild}
             activeChildId={activeChildId}
             childrenList={parentChildren}
             onSelectChildId={setParentActiveChildId}
+            onPortalLoaded={setParentPortalData}
             onNavigateTuition={() => setActiveTab('tuition')}
             onNavigateWarnings={() => setActiveTab('warnings')}
             onNavigateResults={() => setActiveTab('results')}

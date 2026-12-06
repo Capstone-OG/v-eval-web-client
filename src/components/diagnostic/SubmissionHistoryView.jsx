@@ -139,6 +139,7 @@ export default function SubmissionHistoryView({
   studentId = null,
   studentName = null,
   childrenList = [],
+  onSelectChildId,
   isParent = false,
   onStartNewDiagnostic,
   onOpenAiTutorWithContext,
@@ -1021,6 +1022,7 @@ export default function SubmissionHistoryView({
                     type="button"
                     onClick={() => {
                       setActiveChildId(cId);
+                      onSelectChildId?.(cId);
                       setSelectedSubmission(null);
                     }}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${

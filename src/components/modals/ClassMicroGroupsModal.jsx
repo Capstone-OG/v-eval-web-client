@@ -33,6 +33,7 @@ import {
 import { toast } from '../../context/ToastContext';
 import { WORKSHEET_LEVEL_OPTIONS, resolveWorksheetLevelOption } from '../../utils/assignedWorksheet';
 import MathText from '../common/MathText';
+import AssignedWorksheetModal from './AssignedWorksheetModal';
 
 export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
   const [groups, setGroups] = useState([]);
@@ -41,6 +42,7 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
   const [successNotice, setSuccessNotice] = useState('');
   const [assigningGroupId, setAssigningGroupId] = useState(null);
   const [worksheetLevelsByGroup, setWorksheetLevelsByGroup] = useState({});
+  const [previewWorksheet, setPreviewWorksheet] = useState(null);
 
   // Từ điển ánh xạ dữ liệu thật từ Backend (Không hardcode)
   const [skillNameMap, setSkillNameMap] = useState(new Map());
@@ -1456,18 +1458,32 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
                     </div>
 
                     {isWorksheetAssigned ? (
-                      <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs font-bold text-emerald-800">
-                        <div className="flex items-center gap-1.5 truncate">
+                      <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between gap-2 text-xs font-bold text-emerald-800">
+                        <div className="flex items-center gap-1.5 truncate min-w-0">
                           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                           <span className="truncate" title={grp.assignedWorksheetTitle}>{grp.assignedWorksheetTitle}</span>
                         </div>
-                        <button 
-                          onClick={() => handleAssignWorksheet(grp)}
-                          disabled={assigningGroupId === grp.groupId}
-                          className="text-[11px] text-emerald-700 hover:underline shrink-0 ml-2 cursor-pointer disabled:opacity-50"
-                        >
-                          {assigningGroupId === grp.groupId ? 'Đang tạo...' : 'Đổi đề'}
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewWorksheet({
+                              assignedWorksheetId: grp.assignedWorksheetId,
+                              assignedWorksheetTitle: grp.assignedWorksheetTitle,
+                              groupName: grp.groupName,
+                              className: classData?.name
+                            })}
+                            className="text-[11px] text-indigo-700 hover:underline cursor-pointer"
+                          >
+                            Xem đề
+                          </button>
+                          <button 
+                            onClick={() => handleAssignWorksheet(grp)}
+                            disabled={assigningGroupId === grp.groupId}
+                            className="text-[11px] text-emerald-700 hover:underline cursor-pointer disabled:opacity-50"
+                          >
+                            {assigningGroupId === grp.groupId ? 'Đang tạo...' : 'Đổi đề'}
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <button
@@ -1657,6 +1673,15 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
             </div>
           </div>
         </div>
+      )}
+
+      {previewWorksheet && (
+        <AssignedWorksheetModal
+          isOpen={Boolean(previewWorksheet)}
+          worksheet={previewWorksheet}
+          readOnly
+          onClose={() => setPreviewWorksheet(null)}
+        />
       )}
     </div>
   );

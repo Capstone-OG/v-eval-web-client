@@ -2123,4 +2123,168 @@ AccountSettingsPage prioritizes isLoadingLinkCode over empty-code fallback in bo
 | Item | Status |
 | --- | --- |
 | Student linking code loading feedback | Complete; production build passed |
-| 06/12/2026 | Render Công Thức KaTeX, Trực Quan Hóa Điểm Từng Chuyên Đề Trọng Tâm Gọn Chiều Cao & Đồng Bộ Mở Rộng (Mẫu 1), Lưu Thật Đổi Bàn / Lịch Phụ Đạo (`ClassMicroGroupsModal.jsx`, `TeacherScheduleView.jsx`, `StudentScheduleView.jsx`) & Ưu Tiên Top 8 Heatmap (`TeacherDashboardView.jsx`) | Hoàn thành (100%) | Tích hợp `<MathText />`, thu gọn đầu thẻ + `max-w-6xl` + lưới `grid-cols-2`, đồng bộ `TB XX%` & danh sách chuyên đề con dưới mỗi HS với trạng thái mở rộng `+N chuyên đề khác ▾`, nút `TB XX% ▾`/`▲` trên từng HS mặc định thu gọn 1 dòng và bấm để xem điểm thành phần, nới nút đổi bàn `w-11` & `leading-normal` cho KaTeX, badge `TB` nhóm trên thẻ `⚠️`, lưu DB chuyển bàn & lịch phụ đạo 2 chiều GV/HS, tự lưu nhóm `GRP-...` trước khi giao phiếu; `186/186` tests pass, `oxlint` `0` errors (7 pre-existing warnings), `vite build` `1.73s` |
+
+
+### PLAR theory completion navigation - 06/12/2026
+
+The Learn tracking API remains the authority for unlocking Apply. A successful completion response explicitly selects the APPLY tab instead of relying only on an effect tied to currentStep changes.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Theory completion button opens Apply | Implemented | Both frontend production builds and 8 isolated handler behavior checks passed. Not-unlocked/API-error responses retain Learn. Real-student browser verification pending. |
+
+
+### BR-03 entry and recovery - 06/12/2026
+
+Server-confirmed remediation loads its questions in the answer-submit path. The visible remedial panel includes loading/empty/error recovery and question navigation; returning to Apply still follows the existing server-confirmed remedial result.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Avoid blocked empty remedial panel | Implemented | Both frontend builds, 16 isolated handler checks and 5 existing remedial tests passed. Browser reproduction with real API remains pending. |
+
+
+### PLAR acknowledgment scope correction - 06/12/2026
+
+Backend behavior remains the existing 80% rule. The read checkbox currently changes frontend state only. A proposed frontend-only flow would report sufficient progress through the existing API when checked, then expose a separate navigation button after acknowledgment. That proposed checkbox flow has not been implemented.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Revert backend percentage-policy changes | Complete | Six source files match their pre-change index bytes; removed new test source; original backend build passed and local Swagger contract verified. Both frontend builds passed. |
+
+
+### PLAR practice button acknowledgment - 06/12/2026
+
+Supersedes the proposed checkbox flow: there is no read checkbox. Clicking the practice button acknowledges 80/100 through the unchanged API before entering Apply. API failures stay on Learn; busy state prevents repeated clicks while the request is running.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| One-click practice with original 80% API | Implemented in both frontends | Both builds and 8 isolated request/navigation checks passed. Backend source compared to its original index versions; no edits. Live authenticated flow pending. |
+
+
+### Pull merge checkpoint - 06/12/2026
+
+The merged frontend retains the incoming tuition design/calculation changes alongside local student PLAR fixes. UPDATE.md is reconciled into one current-day entry.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Merge 81ee1af into TNhan/branch | Validated | Only UPDATE.md required manual reconciliation; PLAR source unchanged from e5bef7e |
+| Production build and regression suite | Passed | Build succeeded and 185/185 tests passed; browser/payment validation pending |
+
+
+### Submission history layout - 06/12/2026
+
+The history overview prioritizes the overall charts and detailed skill assessment, then shows weak skills and the per-subject map below.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Reorder history overview sections | Implemented | Production build passed; section order and diff checks verified. Deployment/browser confirmation pending. |
+
+
+### Detailed skill list disclosure - 06/12/2026
+
+The shared diagnostic/history skill card uses a six-item collapsed view. The disclosure button expands the full measured list or collapses it; aria-expanded and aria-controls describe its state.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Show more / show less measured skills | Implemented | Production build passed; browser interaction pending. No backend or API changes. |
+
+
+### Student profile content - 06/12/2026
+
+AccountSettingsPage focuses on profile editing; official exam outcome reporting is available through its dedicated outcomes page.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Remove official score/progress block from profile | Implemented | Removed the component mount/import; production build passed. Browser verification pending. |
+
+
+### Student worksheets navigation - 06/12/2026
+
+Worksheets have a dedicated tab under the student roadmap menu. The tab reuses the existing worksheet section/modal and its real API; it does not require backend changes. The timetable no longer embeds the group worksheet listing. The dedicated tab uses the same activation access as the timetable.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Roadmap menu and worksheets tab | Implemented | Sidebar expansion, page title and student-only content dispatch wired |
+| Worksheet listing, open/retake and completion | Reused | Existing micro-worksheets API and modal retained; standalone loading/empty/error/retry/refresh states added |
+| Build and tests | Passed | Production build and 186/186 tests; authenticated browser acceptance pending |
+
+
+### Worksheet history naming - 06/12/2026
+
+StudentHistoryPage consistently presents its former practice category as worksheet history.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Worksheet history labels | Implemented | Tab/header/list/detail/empty copy updated; production build passed. |
+
+
+### Worksheet score badge - 06/12/2026
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Correct-answer badge wording | Complete | Changed only the label; retained correctCount/totalQuestions. |
+
+
+### Worksheet modal viewport - 06/12/2026
+
+The worksheet modal height is viewport-based instead of content-based. Long questions and explanations scroll inside the body while header/navigation/footer remain outside that scroll region.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Prevent modal jumping across question lengths | Implemented | Responsive fixed height, bounded flexible body and non-shrinking controls; production build passed. Browser visual checks pending. |
+
+
+### Worksheet keyboard dismissal - 06/12/2026
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Escape closes the worksheet modal | Implemented | Listener exists only while open and cleans up on close; production build passed. |
+
+
+### Student weekly schedule compact header & toolbar polish - 06/12/2026
+
+Refined the compact summary strip, filter bar, and calendar header in [`WeeklyScheduleCalendar.jsx`](../src/components/dashboard/WeeklyScheduleCalendar.jsx) without expanding vertical footprint.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Compact summary strip, custom-chevron filters & segmented week switcher | Implemented | `oxlint` (0 errors, 0 warnings), 11/11 schedule tests, and `vite build` passed; browser visual verification pending. |
+
+## [06/12/2026] Linked parent display
+
+- Account settings now displays linked parent names from GET /api/v1/users/me/parent-link-overview (linkedParents), including multiple linked parents. Existing manually entered contact fields remain separate. No inferred family relationship is displayed for linked accounts.
+- Validation: production build passed; focused lint has existing warnings only. Full repository lint reports existing errors. Authenticated browser verification pending. No backend changes.
+
+## [06/12/2026] Parent dashboard layout
+
+- Moved add-child action and linking form above the selected child header so child identity and learning data remain consecutive. Added a separate labeled child selector for families with multiple linked children and accessible linking-panel toggle. Existing API calls and selection callback are reused.
+- Validation: production build passed; focused lint reports existing warnings. Browser visual verification pending. No backend changes.
+
+## [06/12/2026] Shared parent child selection
+
+- Replaced the dashboard dropdown with explicit named child buttons and selected-state feedback. Synced newly loaded linked children to App. Submission history now opens the globally selected child and propagates its child changes back to App.
+- Keyed parent dashboard, results, warnings and tuition views by selected student ID to reset previous child data and modal state on switches; dashboard clears detail state and ignores late responses after effect cleanup. Existing student-scoped APIs and per-student caches are reused.
+- Validation: production build passed; focused lint has warnings only. Authenticated two-child browser/network verification remains pending. No backend changes.
+
+- Full web regression suite: 228/228 tests passed.
+
+- [06/12/2026] Parent dashboard: always show named child selection buttons, including one-child families; selected child stays highlighted. Production build passed.
+
+### Role-Gated Warning Actions, Worksheet Preview & Knapsack Practice History - 06/12/2026
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Rename attendance/self-study badges & hide Tier-3 resolve button for Teachers (`EarlyWarningsMentorPanel.jsx`) | Implemented | `vite build` passed (`0` errors). |
+| Remove Teacher roadmap guidance card from Parent Dashboard (`ParentDashboardView.jsx`) & hide completed worksheets on Student Overview (`StudentWorksheetsSection.jsx`) | Implemented | `vite build` passed (`0` errors). |
+| Add `Xem đề` (`readOnly`) worksheet preview for Teachers (`AssignedWorksheetModal.jsx`, `ClassMicroGroupsModal.jsx`) | Implemented | `vite build` passed (`0` errors). |
+| Fix Knapsack last-question timer, persist `KNAPSACK_PRACTICE` with explanations, redesign Worksheet History header & prune stale mock cache (`PrescriptionPracticeModal.jsx`, `StudentHistoryPage.jsx`, `MockExamHistoryTab.jsx`) | Implemented | `vite build` passed (`3.65s`). |
+
+## [06/12/2026] Merge develop into TNhan/branch
+
+- Merged develop a216548; resolved documentation-only conflicts by retaining both branches progress. Preserved linked parent names and shared child selection while accepting incoming worksheet/history/warning changes and removal of parent teacher guidance panel.
+- Validation: production build passed; 228/228 tests passed. Authenticated browser checks pending. No backend changes or push.
+
+### Render KaTeX, Mẫu 1 Nhóm Vi Mô Thu Gọn & Persistence Đổi Bàn / Lịch Phụ Đạo - 06/12/2026
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| KaTeX (`MathText`), Mẫu 1 (`max-w-6xl`, `+N chuyên đề khác ▾`, nút `TB XX% ▾`/`▲` mặc định thu gọn 1 dòng), persistence đổi bàn & lịch phụ đạo (`ClassMicroGroupsModal.jsx`, `TeacherScheduleView.jsx`, `StudentScheduleView.jsx`), Top 8 Heatmap (`TeacherDashboardView.jsx`) | Implemented (merged `origin/develop`) | `node --test tests/*.test.js` **187/187 pass** (`0` fail, `0` skipped); `oxlint` **0 errors** (7 pre-existing warnings); `vite build` **1.85s**. |

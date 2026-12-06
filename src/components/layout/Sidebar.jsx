@@ -533,7 +533,7 @@ export default function Sidebar({
       if (activeTab === 'diagnostic' || activeTab === 'mock-exam' || activeTab === 'quiz-practice') {
         setExpandedGroups(prev => ({ ...prev, exams: true }));
       }
-      if (activeTab === 'roadmap' || activeTab === 'adaptive-practice' || activeTab === 'foundation-knowledge' || activeTab === 'mistake-notebook') {
+      if (activeTab === 'roadmap' || activeTab === 'adaptive-practice' || activeTab === 'foundation-knowledge' || activeTab === 'mistake-notebook' || activeTab === 'worksheets') {
         setExpandedGroups(prev => ({ ...prev, 'roadmap-group': true }));
       }
       if (activeTab === 'textbook-standard' || activeTab === 'textbook-ingest' || activeTab === 'textbook-studio') {
@@ -578,6 +578,13 @@ export default function Sidebar({
               active: activeTab === 'adaptive-practice',
               locked: withLock('adaptive-practice'),
               onClick: () => setActiveTab('adaptive-practice')
+            },
+            {
+              id: 'worksheets',
+              label: 'Phiếu bài tập',
+              active: activeTab === 'worksheets',
+              locked: withLock('worksheets'),
+              onClick: () => setActiveTab('worksheets')
             },
             {
               id: 'foundation-knowledge',
