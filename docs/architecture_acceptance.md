@@ -4400,3 +4400,8 @@ AssignedWorksheetModal registers a document keydown listener only while open wit
 `WeeklyScheduleCalendar` keeps its compact single-row summary strip while adding status icons, late/absent indicator dots, and an inline present-session count with a slim completion progress bar on wide viewports. Filter selects are width-capped (`max-w-[210px]`) with custom chevrons, active-filter highlighting, and a contextual reset button. The `LỊCH HỌC CỦA BẠN` header retains its compact height and adds a current-week badge, session/hour icons, and a segmented week-navigation control.
 
 Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalendar.jsx`, `node --test tests/weeklySchedule.test.js tests/studentOfflineSchedule.test.js` passed 11/11 tests, and `vite build` succeeded in 2.34s. Visual browser verification pending. Scope is `V-Eval-Web_Client` only.
+
+## [06/12/2026] Linked parent display
+
+- Account settings now displays linked parent names from GET /api/v1/users/me/parent-link-overview (linkedParents), including multiple linked parents. Existing manually entered contact fields remain separate. No inferred family relationship is displayed for linked accounts.
+- Validation: production build passed; focused lint has existing warnings only. Full repository lint reports existing errors. Authenticated browser verification pending. No backend changes.

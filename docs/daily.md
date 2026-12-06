@@ -2983,3 +2983,7 @@
   - Đấu nối tab `Báo cáo & Dự báo (Flow 5 & 6)` trên Sidebar vào giao diện `LearningAnalyticsView.jsx` kết nối `practiceService.getStudentDashboard`.
   - Hỗ trợ trạng thái **Ghost Onboarding UI** (`needsOnboarding = true`) điều hướng làm bài khảo sát 30 câu đầu vào.
 ... [truncated for diff preview]
+## [06/12/2026] Linked parent display
+
+- Account settings now displays linked parent names from GET /api/v1/users/me/parent-link-overview (linkedParents), including multiple linked parents. Existing manually entered contact fields remain separate. No inferred family relationship is displayed for linked accounts.
+- Validation: production build passed; focused lint has existing warnings only. Full repository lint reports existing errors. Authenticated browser verification pending. No backend changes.
