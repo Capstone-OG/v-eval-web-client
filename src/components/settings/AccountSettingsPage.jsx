@@ -103,6 +103,11 @@ export default function AccountSettingsPage({
   const [parentConnectCode, setParentConnectCode] = useState('');
   const [isLoadingLinkCode, setIsLoadingLinkCode] = useState(false);
   const [isParentLinked, setIsParentLinked] = useState(false);
+  const [linkedParents, setLinkedParents] = useState([]);
+  const linkedParentNames = linkedParents.map((parent) => parent.fullName?.trim()).filter(Boolean).join(', ');
+  const representativeLabel = linkedParentNames || (parentName
+    ? `${parentName}${parentRelation === 'father' ? ' (Cha)' : parentRelation === 'mother' ? ' (Mẹ)' : parentRelation === 'guardian' ? ' (Giám hộ)' : ''}`
+    : 'Chưa cập nhật');
   const [isCopiedCode, setIsCopiedCode] = useState(false);
   const [isSavingParent, setIsSavingParent] = useState(false);
   const [isSendingReport, setIsSendingReport] = useState(false);
@@ -349,6 +354,7 @@ export default function AccountSettingsPage({
     let cancelled = false;
     setParentConnectCode('');
     setIsParentLinked(false);
+    setLinkedParents([]);
     if (activeRole !== 'student') return;
     setIsLoadingLinkCode(true);
     userService.getStudentParentLinkOverview()
@@ -357,6 +363,7 @@ export default function AccountSettingsPage({
         if (!overview?.activePinCode) throw new Error('Không nhận được mã liên kết từ hệ thống.');
         setParentConnectCode(overview.activePinCode);
         setIsParentLinked((overview.linkedParents || []).length > 0);
+        setLinkedParents(overview.linkedParents || []);
       })
       .catch((err) => {
         if (!cancelled) toast.error(err.message || 'Không thể tải mã liên kết. Vui lòng thử lại.');
@@ -537,6 +544,7 @@ export default function AccountSettingsPage({
       if (!overview?.activePinCode) throw new Error('Không nhận được mã liên kết từ hệ thống.');
       setParentConnectCode(overview.activePinCode);
       setIsParentLinked((overview.linkedParents || []).length > 0);
+      setLinkedParents(overview.linkedParents || []);
       showAlert('success', 'Đã tạo mã liên kết mới. Mã có hiệu lực trong 30 phút.');
     } catch (err) {
       showAlert('error', err.message || 'Không thể tạo mã liên kết. Vui lòng thử lại.');
@@ -718,7 +726,7 @@ export default function AccountSettingsPage({
                 </span>
               </div>
               <div className="text-xs text-slate-400 font-mono mt-0.5">
-                {email} • Phụ huynh: <strong className="text-cyan-300">{parentName ? `${parentName} (${parentRelation === 'father' ? 'Cha' : parentRelation === 'mother' ? 'Mẹ' : 'Giám hộ'})` : 'Chưa cập nhật'}</strong>
+                {email} • Phụ huynh: <strong className="text-cyan-300">{representativeLabel}</strong>
               </div>
             </div>
           </div>
@@ -929,7 +937,7 @@ export default function AccountSettingsPage({
                 <div className="flex items-center justify-between py-1.5 border-b border-slate-50">
                   <span className="text-slate-500">Phụ huynh đại diện:</span>
                   <span className="font-bold text-emerald-700 text-right truncate max-w-[170px]">
-                    {parentName ? `${parentName} (${parentRelation === 'father' ? 'Cha' : parentRelation === 'mother' ? 'Mẹ' : 'Giám hộ'})` : 'Chưa cập nhật'}
+                    {representativeLabel}
                   </span>
                 </div>
               )}
@@ -1316,7 +1324,7 @@ export default function AccountSettingsPage({
                 {isParentLinked ? (
                   <span className="inline-flex items-center gap-1.5 font-bold text-emerald-400">
                     <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    Đã liên kết ({parentRelation === 'father' ? 'Cha' : parentRelation === 'mother' ? 'Mẹ' : 'Giám hộ'})
+                    Đã liên kết
                   </span>
                 ) : (
                   <span className="font-bold text-amber-400 flex items-center gap-1">
@@ -1529,7 +1537,7 @@ export default function AccountSettingsPage({
               </div>
               <div>
                 <span className="text-slate-500 block">Phụ huynh đại diện:</span>
-                <strong className="text-emerald-700 font-extrabold text-sm">{parentName || 'Chưa cập nhật'}</strong>
+                <strong className="text-emerald-700 font-extrabold text-sm">{representativeLabel}</strong>
                 <span className="text-slate-500 block text-[11px]">
                   {parentPhone || 'Chưa cập nhật số điện thoại'}
                 </span>
