@@ -4272,3 +4272,12 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
   - Added `Kiểm duyệt Gia sư AI` (`ai_moderation`) to Manager's sidebar navigation and extended `filterTutorInteractionsByRole` in `aiTutorScoping.js` with `isManager` + `managerCampusId` filtering alongside strict teacher class scoping.
   - Eliminated `localStorage` `TUTOR_PROPOSALS_STORAGE_KEY` from `AiTutorModerationView.jsx`, replacing it with live PostgreSQL workflow states (`PENDING_TEACHER_REVIEW`, `PENDING_MANAGER_REVIEW`, `APPROVED_BY_MANAGER`, `REJECTED_RETURN_TO_TEACHER`), a 3-tab teacher handling & submission workbench, and `isApprover` (`APPROVED` / `REJECTED`) controls with `managerReviewNotes`.
 - **Verification**: Updated [`tests/aiTutorScoping.test.js`](../tests/aiTutorScoping.test.js); `node --test tests/*.test.js` passed **176/176** tests (`0` failures, `0` skipped); `npx oxlint` on the 5 edited files reported **0 errors** (`25` pre-existing warnings); `npx vite build` succeeded in **2.01s**.
+
+---
+
+## [06/12/2026] - Simplified Tuition Pricing UI: Elapsed-Session Deduction Only (`tuitionFlow2.js`, `TuitionPaymentView.jsx`)
+
+- **Tuition Breakdown & Checkout Summary Simplification (`tuitionFlow2.js`, `TuitionPaymentView.jsx`, `PayOsCheckoutModal.jsx`)**:
+  - Updated `mergeCourseWithQuote`, `computeCoursePriceBreakdown`, and `formatPayableSessionsSummary` to zero out `exemptSessions` and `makeupSessions`/`makeupUnitPrice` and compute pricing strictly from `totalSessions`, `passedSessions`, `remainingSessions`, and `unitPrice`.
+  - Updated course cards in `TuitionPaymentView.jsx` to remove `Miễn chữa đề (≥ 85%)`, exempt skills disclosure, `Video record đã qua (20%)`, and the `Chuyển sang ...` shortcut button on closed courses; aligned single-line titles (`whitespace-nowrap`), header (`min-h-[3.25rem]`), progress, price row (`min-h-[4.5rem]`), and breakdown/closed boxes (`flex-1`) uniformly across all 3 cards while surfacing closed-course timeframes (`StartDate → EndDate` or elapsed/total weeks).
+- **Verification**: Updated [`tests/tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js); `node --test tests/*.test.js` passed **176/176** tests (`0` failures, `0` skipped); `npx oxlint` on the 3 edited tuition files reported **0 errors**; `npx vite build` succeeded in **1.79s**.

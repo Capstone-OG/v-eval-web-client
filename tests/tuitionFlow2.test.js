@@ -24,7 +24,7 @@ test('computeCourseTuitionTotal computes totalSessions * pricePerSession accurat
   assert.equal(computeCourseTuitionTotal(32, 10000), 320000);
 });
 
-test('mergeCourseWithQuote handles Khanh Vy 8 exempt sessions and July 80% blocked course', () => {
+test('mergeCourseWithQuote charges full price for fresh courses and discounts only elapsed sessions', () => {
   const pkg2 = mergeCourseWithQuote(
     { id: 'c2', courseId: 'c2', name: 'Khoa 2', price: 400000, totalSessions: 40, pricePerSession: 10000 },
     {
@@ -33,23 +33,24 @@ test('mergeCourseWithQuote handles Khanh Vy 8 exempt sessions and July 80% block
       courseProgressPct: 0,
       maxEnrollmentProgressPct: 30,
       totalSessions: 40,
+      passedSessions: 0,
       remainingSessions: 40,
-      exemptSessions: 8,
+      exemptSessions: 0,
       makeupSessions: 0,
-      payableSessions: 32,
+      payableSessions: 40,
       unitPrice: 10000,
       originalAmount: 400000,
-      discountAmount: 80000,
-      finalAmount: 320000,
-      exemptSkills: [{ skillId: 's1', skillName: 'Ham so', masteryScore: 0.92 }]
+      discountAmount: 0,
+      finalAmount: 400000
     }
   );
   assert.equal(pkg2.isEnrollmentClosed, false);
-  assert.equal(pkg2.finalAmount, 320000);
-  assert.equal(pkg2.payableSessions, 32);
-  assert.equal(pkg2.exemptSessions, 8);
-  assert.equal(pkg2.makeupUnitPrice, 2000);
-  assert.equal(pkg2.exemptSkills.length, 1);
+  assert.equal(pkg2.finalAmount, 400000);
+  assert.equal(pkg2.discountAmount, 0);
+  assert.equal(pkg2.payableSessions, 40);
+  assert.equal(pkg2.exemptSessions, 0);
+  assert.equal(pkg2.makeupUnitPrice, 0);
+  assert.deepEqual(pkg2.exemptSkills, []);
 
   const pkgMid = mergeCourseWithQuote(
     { id: 'c-mid', courseId: 'c-mid', name: 'Dot 1', price: 400000, totalSessions: 40, pricePerSession: 10000 },
@@ -61,75 +62,79 @@ test('mergeCourseWithQuote handles Khanh Vy 8 exempt sessions and July 80% block
       totalSessions: 40,
       passedSessions: 12,
       remainingSessions: 28,
-      exemptSessions: 1,
-      makeupSessions: 11,
-      payableSessions: 38,
+      exemptSessions: 0,
+      makeupSessions: 0,
+      payableSessions: 28,
       unitPrice: 10000,
-      makeupUnitPrice: 2000,
+      makeupUnitPrice: 0,
       originalAmount: 400000,
-      discountAmount: 108000,
-      finalAmount: 292000
+      discountAmount: 120000,
+      finalAmount: 280000
     }
   );
-  assert.equal(pkgMid.makeupUnitPrice, 2000);
-  assert.equal(pkgMid.finalAmount, 292000);
-  assert.equal(pkgMid.discountAmount, 108000);
+  assert.equal(pkgMid.makeupUnitPrice, 0);
+  assert.equal(pkgMid.finalAmount, 280000);
+  assert.equal(pkgMid.discountAmount, 120000);
+  assert.equal(pkgMid.payableSessions, 28);
 
   const pkg1 = mergeCourseWithQuote(
-    { id: 'c1', courseId: 'c1', name: 'Khoa 1 T7', price: 400000 },
+    { id: 'c1', courseId: 'c1', name: 'Khoa 1 T7', price: 400000, totalSessions: 40, pricePerSession: 10000 },
     {
       courseId: 'c1',
       isEnrollmentClosed: true,
       blockReason: 'Da chay 80%, vuot nguong 30%',
       courseProgressPct: 80,
       maxEnrollmentProgressPct: 30,
+      totalSessions: 40,
+      passedSessions: 32,
+      remainingSessions: 8,
+      unitPrice: 10000,
       suggestedCourse: { courseId: 'c2', name: 'Khoa 2' },
       originalAmount: 400000,
-      finalAmount: 0
+      discountAmount: 320000,
+      finalAmount: 80000
     }
   );
   assert.equal(pkg1.isEnrollmentClosed, true);
   assert.equal(pkg1.suggestedCourse.courseId, 'c2');
-  assert.equal(pkg1.price, 400000);
+  assert.equal(pkg1.discountAmount, 320000);
+  assert.equal(pkg1.finalAmount, 80000);
+  assert.equal(pkg1.price, 80000);
 });
 
-test('computeCoursePriceBreakdown reconciles direct sessions and recorded videos cleanly', () => {
+test('computeCoursePriceBreakdown deducts elapsed sessions without 85% or video fees', () => {
   const dot1 = computeCoursePriceBreakdown({
     isEnrollmentClosed: false,
     totalSessions: 40,
+    passedSessions: 12,
     remainingSessions: 28,
-    exemptSessions: 3,
-    makeupSessions: 11,
-    unitPrice: 10000,
-    makeupUnitPrice: 2000
+    unitPrice: 10000
   });
-  assert.equal(dot1.remainingAmount, 280000);
-  assert.equal(dot1.exemptAmount, 30000);
-  assert.equal(dot1.directSessions, 25);
-  assert.equal(dot1.directAmount, 250000);
-  assert.equal(dot1.makeupAmount, 22000);
-  assert.equal(dot1.directAmount + dot1.makeupAmount, 272000);
-  assert.equal(dot1.summaryLabel, '/ 25 buổi trực tiếp + 11 video');
+  assert.equal(dot1.originalAmount, 400000);
+  assert.equal(dot1.passedDiscountAmount, 120000);
+  assert.equal(dot1.payableSessions, 28);
+  assert.equal(dot1.payableAmount, 280000);
+  assert.equal(dot1.summaryLabel, '/ 28 buổi');
 
   const dot2 = computeCoursePriceBreakdown({
     isEnrollmentClosed: false,
     totalSessions: 40,
+    passedSessions: 0,
     remainingSessions: 40,
-    exemptSessions: 5,
-    makeupSessions: 0,
     unitPrice: 10000
   });
-  assert.equal(dot2.directSessions, 35);
-  assert.equal(dot2.directAmount, 350000);
-  assert.equal(dot2.summaryLabel, '/ 35 buổi trực tiếp');
+  assert.equal(dot2.passedDiscountAmount, 0);
+  assert.equal(dot2.payableSessions, 40);
+  assert.equal(dot2.payableAmount, 400000);
+  assert.equal(dot2.summaryLabel, '/ 40 buổi');
 
   assert.equal(
-    formatPayableSessionsSummary({ payableSessions: 36, makeupSessions: 11, exemptSessions: 3 }),
-    '25 buổi trực tiếp • +11 video • Miễn 3'
+    formatPayableSessionsSummary({ payableSessions: 28, passedSessions: 12, totalSessions: 40 }),
+    '28 / 40 buổi (đã trừ 12 buổi qua)'
   );
   assert.equal(
-    formatPayableSessionsSummary({ payableSessions: 35, makeupSessions: 0, exemptSessions: 5 }),
-    '35 buổi trực tiếp • Miễn 5'
+    formatPayableSessionsSummary({ payableSessions: 40, passedSessions: 0, totalSessions: 40 }),
+    '40 buổi'
   );
 });
 
