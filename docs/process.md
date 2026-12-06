@@ -2249,6 +2249,25 @@ Refined the compact summary strip, filter bar, and calendar header in [`WeeklySc
 | --- | --- | --- |
 | Compact summary strip, custom-chevron filters & segmented week switcher | Implemented | `oxlint` (0 errors, 0 warnings), 11/11 schedule tests, and `vite build` passed; browser visual verification pending. |
 
+## [06/12/2026] Linked parent display
+
+- Account settings now displays linked parent names from GET /api/v1/users/me/parent-link-overview (linkedParents), including multiple linked parents. Existing manually entered contact fields remain separate. No inferred family relationship is displayed for linked accounts.
+- Validation: production build passed; focused lint has existing warnings only. Full repository lint reports existing errors. Authenticated browser verification pending. No backend changes.
+
+## [06/12/2026] Parent dashboard layout
+
+- Moved add-child action and linking form above the selected child header so child identity and learning data remain consecutive. Added a separate labeled child selector for families with multiple linked children and accessible linking-panel toggle. Existing API calls and selection callback are reused.
+- Validation: production build passed; focused lint reports existing warnings. Browser visual verification pending. No backend changes.
+
+## [06/12/2026] Shared parent child selection
+
+- Replaced the dashboard dropdown with explicit named child buttons and selected-state feedback. Synced newly loaded linked children to App. Submission history now opens the globally selected child and propagates its child changes back to App.
+- Keyed parent dashboard, results, warnings and tuition views by selected student ID to reset previous child data and modal state on switches; dashboard clears detail state and ignores late responses after effect cleanup. Existing student-scoped APIs and per-student caches are reused.
+- Validation: production build passed; focused lint has warnings only. Authenticated two-child browser/network verification remains pending. No backend changes.
+
+- Full web regression suite: 228/228 tests passed.
+
+- [06/12/2026] Parent dashboard: always show named child selection buttons, including one-child families; selected child stays highlighted. Production build passed.
 
 ### Role-Gated Warning Actions, Worksheet Preview & Knapsack Practice History - 06/12/2026
 
@@ -2258,3 +2277,8 @@ Refined the compact summary strip, filter bar, and calendar header in [`WeeklySc
 | Remove Teacher roadmap guidance card from Parent Dashboard (`ParentDashboardView.jsx`) & hide completed worksheets on Student Overview (`StudentWorksheetsSection.jsx`) | Implemented | `vite build` passed (`0` errors). |
 | Add `Xem đề` (`readOnly`) worksheet preview for Teachers (`AssignedWorksheetModal.jsx`, `ClassMicroGroupsModal.jsx`) | Implemented | `vite build` passed (`0` errors). |
 | Fix Knapsack last-question timer, persist `KNAPSACK_PRACTICE` with explanations, redesign Worksheet History header & prune stale mock cache (`PrescriptionPracticeModal.jsx`, `StudentHistoryPage.jsx`, `MockExamHistoryTab.jsx`) | Implemented | `vite build` passed (`3.65s`). |
+
+## [06/12/2026] Merge develop into TNhan/branch
+
+- Merged develop a216548; resolved documentation-only conflicts by retaining both branches progress. Preserved linked parent names and shared child selection while accepting incoming worksheet/history/warning changes and removal of parent teacher guidance panel.
+- Validation: production build passed; 228/228 tests passed. Authenticated browser checks pending. No backend changes or push.

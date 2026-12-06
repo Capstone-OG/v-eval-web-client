@@ -4401,6 +4401,25 @@ AssignedWorksheetModal registers a document keydown listener only while open wit
 
 Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalendar.jsx`, `node --test tests/weeklySchedule.test.js tests/studentOfflineSchedule.test.js` passed 11/11 tests, and `vite build` succeeded in 2.34s. Visual browser verification pending. Scope is `V-Eval-Web_Client` only.
 
+## [06/12/2026] Linked parent display
+
+- Account settings now displays linked parent names from GET /api/v1/users/me/parent-link-overview (linkedParents), including multiple linked parents. Existing manually entered contact fields remain separate. No inferred family relationship is displayed for linked accounts.
+- Validation: production build passed; focused lint has existing warnings only. Full repository lint reports existing errors. Authenticated browser verification pending. No backend changes.
+
+## [06/12/2026] Parent dashboard layout
+
+- Moved add-child action and linking form above the selected child header so child identity and learning data remain consecutive. Added a separate labeled child selector for families with multiple linked children and accessible linking-panel toggle. Existing API calls and selection callback are reused.
+- Validation: production build passed; focused lint reports existing warnings. Browser visual verification pending. No backend changes.
+
+## [06/12/2026] Shared parent child selection
+
+- Replaced the dashboard dropdown with explicit named child buttons and selected-state feedback. Synced newly loaded linked children to App. Submission history now opens the globally selected child and propagates its child changes back to App.
+- Keyed parent dashboard, results, warnings and tuition views by selected student ID to reset previous child data and modal state on switches; dashboard clears detail state and ignores late responses after effect cleanup. Existing student-scoped APIs and per-student caches are reused.
+- Validation: production build passed; focused lint has warnings only. Authenticated two-child browser/network verification remains pending. No backend changes.
+
+- Full web regression suite: 228/228 tests passed.
+
+- [06/12/2026] Parent dashboard: always show named child selection buttons, including one-child families; selected child stays highlighted. Production build passed.
 
 ## [06/12/2026] Role-Gated Early Warnings, Teacher Worksheet Preview & Knapsack Practice History
 
@@ -4411,3 +4430,8 @@ Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalen
 - **Knapsack Timer, Explanation Persistence & History Sync (`PrescriptionPracticeModal.jsx`, `StudentHistoryPage.jsx`, `MockExamHistoryTab.jsx`)**:
   - Captured `elapsedNow` before `recordElapsedForActive()` in `PrescriptionPracticeModal` to avoid `< 5s` false flags on the final question; persisted `KNAPSACK_PRACTICE` attempts with `QuestionResults` (`correct`, `isCorrect`, `explanation`) and added on-demand hydration via `contentService.getQuestionById` for legacy entries in `StudentHistoryPage`; redesigned the `Kết quả phiếu bài tập` header with a prominent `Quay lại danh sách` control; filtered stale `localStorage` mock exam records against backend `getStudentDiagnosticHistory` results in `MockExamHistoryTab`.
 - **Validation**: `npm run build` (`vite build`) completed in `3.65s` with `0` errors. Scope is `V-Eval-Web_Client`.
+
+## [06/12/2026] Merge develop into TNhan/branch
+
+- Merged develop a216548; resolved documentation-only conflicts by retaining both branches progress. Preserved linked parent names and shared child selection while accepting incoming worksheet/history/warning changes and removal of parent teacher guidance panel.
+- Validation: production build passed; 228/228 tests passed. Authenticated browser checks pending. No backend changes or push.
