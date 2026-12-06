@@ -2123,3 +2123,49 @@ AccountSettingsPage prioritizes isLoadingLinkCode over empty-code fallback in bo
 | Item | Status |
 | --- | --- |
 | Student linking code loading feedback | Complete; production build passed |
+
+
+### PLAR theory completion navigation - 06/12/2026
+
+The Learn tracking API remains the authority for unlocking Apply. A successful completion response explicitly selects the APPLY tab instead of relying only on an effect tied to currentStep changes.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Theory completion button opens Apply | Implemented | Both frontend production builds and 8 isolated handler behavior checks passed. Not-unlocked/API-error responses retain Learn. Real-student browser verification pending. |
+
+
+### BR-03 entry and recovery - 06/12/2026
+
+Server-confirmed remediation loads its questions in the answer-submit path. The visible remedial panel includes loading/empty/error recovery and question navigation; returning to Apply still follows the existing server-confirmed remedial result.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Avoid blocked empty remedial panel | Implemented | Both frontend builds, 16 isolated handler checks and 5 existing remedial tests passed. Browser reproduction with real API remains pending. |
+
+
+### PLAR acknowledgment scope correction - 06/12/2026
+
+Backend behavior remains the existing 80% rule. The read checkbox currently changes frontend state only. A proposed frontend-only flow would report sufficient progress through the existing API when checked, then expose a separate navigation button after acknowledgment. That proposed checkbox flow has not been implemented.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Revert backend percentage-policy changes | Complete | Six source files match their pre-change index bytes; removed new test source; original backend build passed and local Swagger contract verified. Both frontend builds passed. |
+
+
+### PLAR practice button acknowledgment - 06/12/2026
+
+Supersedes the proposed checkbox flow: there is no read checkbox. Clicking the practice button acknowledges 80/100 through the unchanged API before entering Apply. API failures stay on Learn; busy state prevents repeated clicks while the request is running.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| One-click practice with original 80% API | Implemented in both frontends | Both builds and 8 isolated request/navigation checks passed. Backend source compared to its original index versions; no edits. Live authenticated flow pending. |
+
+
+### Pull merge checkpoint - 06/12/2026
+
+The merged frontend retains the incoming tuition design/calculation changes alongside local student PLAR fixes. UPDATE.md is reconciled into one current-day entry.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Merge 81ee1af into TNhan/branch | Validated | Only UPDATE.md required manual reconciliation; PLAR source unchanged from e5bef7e |
+| Production build and regression suite | Passed | Build succeeded and 185/185 tests passed; browser/payment validation pending |
