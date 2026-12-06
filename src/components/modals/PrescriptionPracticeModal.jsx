@@ -105,14 +105,13 @@ export default function PrescriptionPracticeModal({
 
   const handleSubmitSession = async () => {
     if (questions.length === 0 || submitting) return;
+    const elapsedNow = activeQuestion
+      ? Math.max(1, Math.round((Date.now() - questionStartRef.current) / 1000))
+      : 10;
     recordElapsedForActive();
     setSubmitting(true);
 
     try {
-      const elapsedNow = activeQuestion
-        ? Math.max(1, Math.round((Date.now() - questionStartRef.current) / 1000))
-        : 10;
-
       const formattedAnswers = questions.map((q) => ({
         questionId: q.questionId,
         selectedOption: answersMap[q.questionId] || 'A',
@@ -130,6 +129,56 @@ export default function PrescriptionPracticeModal({
       );
 
       setResult(res);
+
+      // Lưu vào Lịch sử làm bài (tab Phiếu bài tập) để học sinh xem lại câu đúng/sai, đáp án & lời giải
+      try {
+        const resultByQId = new Map(
+          (res?.questionResults || res?.question_results || []).map((qr) => [
+            String(qr.questionId || qr.question_id || '').toLowerCase(),
+            qr
+          ])
+        );
+        const keyMap = res?.questionKeyMap || {};
+        const reviewedQuestions = questions.map((q, idx) => {
+          const selected = answersMap[q.questionId] || 'A';
+          const qRes = resultByQId.get(String(q.questionId || '').toLowerCase());
+          const correct = qRes?.correctOption || qRes?.correct_option || keyMap[q.questionId] || null;
+          const isCorrect = qRes
+            ? Boolean(qRes.isCorrect ?? qRes.is_correct)
+            : (correct ? String(selected).toUpperCase() === String(correct).toUpperCase() : false);
+          const explanation = qRes?.explanation || q.explanation || '';
+          return {
+            questionId: q.questionId,
+            questionOrder: idx + 1,
+            content: q.content,
+            options: (q.options || []).map((o) => ({
+              optionId: o.optionId,
+              content: o.content
+            })),
+            chosen: selected,
+            selectedOption: selected,
+            correct,
+            correctOption: correct,
+            isCorrect,
+            explanation,
+            timeSpentSeconds:
+              (timeMap[q.questionId] || 0) + (q.questionId === activeQuestion?.questionId ? elapsedNow : 15)
+          };
+        });
+        practiceService.saveSubmissionToHistory({
+          id: `knapsack_${patternId}_${Date.now()}`,
+          studentId,
+          examId: session?.sessionId || patternId,
+          title: `Toa bù điểm Knapsack: ${patternName} (${res?.correctCount ?? 0}/${res?.totalQuestions ?? questions.length} câu)`,
+          examType: 'KNAPSACK_PRACTICE',
+          completedAt: new Date().toISOString(),
+          totalCorrect: res?.correctCount ?? 0,
+          totalQuestions: res?.totalQuestions ?? questions.length,
+          reviewedQuestions
+        });
+      } catch {
+        // Non-blocking local history save
+      }
 
       if (res?.isMastered) {
         try {

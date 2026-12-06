@@ -1,5 +1,19 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [06/12/2026] - Chuẩn Hóa Giao Diện Cảnh Báo Sớm, Xem Đề Nhóm Vi Mô, Lịch Sử Phiếu & Luyện Tập Knapsack
+
+- **Cảnh Báo Sớm & Phân Quyền Xử Lý ([`EarlyWarningsMentorPanel.jsx`](../src/components/dashboard/EarlyWarningsMentorPanel.jsx))**:
+  - Đổi nhãn badge thành `Tự học 7 ngày:` và `Điểm danh lớp:` để tách bạch giờ tự học online với chuyên cần offline; ẩn nút `Ghi Nhận Can Thiệp` ở Cấp 3 (`RED`) đối với Giảng viên để chỉ chuyển lên Quản lý cơ sở.
+- **Phụ Huynh & Tổng Quan Học Sinh ([`ParentDashboardView.jsx`](../src/components/dashboard/ParentDashboardView.jsx), [`StudentWorksheetsSection.jsx`](../src/components/dashboard/StudentWorksheetsSection.jsx))**:
+  - Gỡ bỏ khối *Định hướng Lộ trình từ Giáo viên phụ trách* khỏi màn hình Phụ huynh; ẩn các phiếu bài tập đã hoàn thành trên màn hình Tổng quan học sinh (`!standalone`).
+- **Giáo Viên Xem Đề Nhóm Vi Mô ([`AssignedWorksheetModal.jsx`](../src/components/modals/AssignedWorksheetModal.jsx), [`ClassMicroGroupsModal.jsx`](../src/components/modals/ClassMicroGroupsModal.jsx))**:
+  - Bổ sung chế độ `readOnly` cho `AssignedWorksheetModal` và nút **`Xem đề`** cạnh `Đổi đề` trong `ClassMicroGroupsModal` để Giảng viên xem lại đầy đủ câu hỏi, đáp án đúng và lời giải đã giao.
+- **Lịch Sử Bài Làm & Toa Bù Điểm Knapsack ([`PrescriptionPracticeModal.jsx`](../src/components/modals/PrescriptionPracticeModal.jsx), [`StudentHistoryPage.jsx`](../src/components/diagnostic/StudentHistoryPage.jsx), [`MockExamHistoryTab.jsx`](../src/components/diagnostic/MockExamHistoryTab.jsx))**:
+  - Sửa lỗi reset timer câu cuối trong `PrescriptionPracticeModal` (tính `elapsedNow` trước `recordElapsedForActive()`); lưu kết quả `KNAPSACK_PRACTICE` kèm đáp án đúng và lời giải vào `Phiếu bài tập`, tự động nạp lại `correct` / `explanation` cho lịch sử cũ qua `contentService.getQuestionById`, thiết kế lại header `Kết quả phiếu bài tập` với nút **`Quay lại danh sách`** nổi bật; đồng bộ lọc bỏ bản ghi `localStorage` đã bị xóa khỏi backend ở `MockExamHistoryTab`.
+- **Kiểm Thử**: `npm run build` (`vite build`) hoàn tất thành công (`3.65s`).
+
+---
+
 ## [06/12/2026] - Tinh Chỉnh Giao Diện Gọn Đẹp Cho Phần Thống Kê, Bộ Lọc & Tiêu Đề Thời Khóa Biểu (`WeeklyScheduleCalendar`)
 
 - **Tinh Chỉnh Giao Diện Đầu Trang Thời Khóa Biểu ([`WeeklyScheduleCalendar.jsx`](../src/components/dashboard/WeeklyScheduleCalendar.jsx))**:
