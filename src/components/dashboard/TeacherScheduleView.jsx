@@ -175,10 +175,41 @@ export default function TeacherScheduleView({ currentUser }) {
   const loadSchedule = useCallback(async () => {
     setLoading(true);
     try {
-      // Nạp các buổi phụ đạo vi mô từ remedialSessionStore
-      const remedialList = selectedClassId && selectedClassId !== 'ALL'
+      // Nạp các buổi phụ đạo vi mô từ Backend DB (ưu tiên) kết hợp remedialSessionStore cục bộ
+      const localRemedial = selectedClassId && selectedClassId !== 'ALL'
         ? getRemedialSessions(selectedClassId)
         : getAllRemedialSessions();
+      const dbRemedialRaw = await practiceService
+        .getTeacherRemedialSessions(teacherId, selectedClassId)
+        .catch(() => []);
+      const dbRemedial = (Array.isArray(dbRemedialRaw) ? dbRemedialRaw : []).map((rs) => ({
+        id: `RS-${rs.groupId}`,
+        groupId: rs.groupId,
+        groupName: rs.groupName,
+        classId: rs.classId,
+        className: rs.className,
+        focusSkill: rs.focusArea,
+        topic: rs.focusArea,
+        sessionDate: rs.sessionDate,
+        slotNo: rs.slotNo,
+        timeSlot: rs.timeSlot,
+        startTime: rs.startTime,
+        endTime: rs.endTime,
+        format: rs.format,
+        room: rs.room,
+        notes: rs.notes,
+        studentCount: rs.studentCount,
+        members: rs.members || []
+      }));
+
+      const remedialMap = new Map();
+      (localRemedial || []).forEach((rs) => {
+        if (rs?.groupId) remedialMap.set(String(rs.groupId).toLowerCase(), rs);
+      });
+      dbRemedial.forEach((rs) => {
+        if (rs?.groupId) remedialMap.set(String(rs.groupId).toLowerCase(), rs);
+      });
+      const remedialList = Array.from(remedialMap.values());
 
       const mappedRemedial = remedialList.map((rs) => {
         const rawSkill = rs.focusSkill || rs.topic?.replace(/^Phụ đạo:\s*/i, '') || rs.skillName || 'Bồi dưỡng chuyên đề';

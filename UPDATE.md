@@ -1,6 +1,6 @@
 # CẬP NHẬT TIẾN ĐỘ - V-EVAL WEB CLIENT
 
-## [06/12/2026] - Chuẩn Hóa Cảnh Báo Sớm, Xem Đề Nhóm Vi Mô, Lịch Sử Phiếu & Luyện Tập Knapsack
+## [06/12/2026] - Tái Thiết Kế Học Phí, Render KaTeX / Mẫu 1 Nhóm Vi Mô, Persistence Đổi Bàn & Hợp Nhất Cảnh Báo / Knapsack / Phụ Huynh
 
 - Submission history layout: moved radar/AI/domain accuracy and detailed skill assessment above weak skills and the subject map. Production build and section-order checks passed; deployment/browser confirmation pending.
 
@@ -45,3 +45,15 @@
 
 
 - Linked parent details are read-only: real name, phone and email with named parent selection; no edit/save actions or unsupported parent contact API calls. Build and 230/230 tests passed. No backend changes.
+- **Lưu Thật Đổi Bàn, Lịch Phụ Đạo & Đồng Bộ TKB (`ClassMicroGroupsModal.jsx`, `practiceService.js`, `TeacherScheduleView.jsx`, `StudentScheduleView.jsx`)**:
+  - Kết nối `moveMicroGroupMember`, `scheduleMicroGroupRemedial`, `getTeacherRemedialSessions` & `getStudentRemedialSessions` (`practiceService.js`) vào modal chia nhóm và TKB Giáo viên/Học sinh để chuyển bàn & lịch phụ đạo được lưu xuống PostgreSQL.
+  - Tự động lưu nhóm tạm (`GRP-...`) thành UUID thật trước khi giao phiếu/lên lịch (`ensurePersistedGroup`), bỏ GUID fallback giả `'22222222-...'` trong `assignGroupWorksheet`.
+- **Render Công Thức KaTeX, Mẫu 1 Gọn Chiều Cao & KPI Heatmap ([`ClassMicroGroupsModal.jsx`](./src/components/modals/ClassMicroGroupsModal.jsx), [`TeacherDashboardView.jsx`](./src/components/dashboard/TeacherDashboardView.jsx))**:
+  - Tích hợp `<MathText />` cho tiêu đề cột Heatmap, nhóm, `focusArea`, tag chuyên đề yếu, `recommendedWorksheetTitle` & alert modal; nâng cấp UI **Mẫu 1 gọn chiều cao** (`max-w-6xl`, bỏ lặp 3 lần tiêu đề dài, `md:grid-cols-2` cho lớp 2 bàn, đồng bộ toàn bộ chuyên đề con & `TB XX%` dưới tên HS theo trạng thái mở rộng `+N chuyên đề khác ▾`, nút **`TB XX% ▾`/`▲`** trên từng HS mặc định thu gọn 1 dòng và bấm để bung/đóng điểm thành phần, nút đổi bàn `w-11` & `leading-normal` cho KaTeX), badge `TB` nhóm trên thẻ `⚠️`, `hasInvalidGroupSize`, ưu tiên `CRITICAL_RED` trong `focusColumns` & đồng bộ KPI `Cần hỗ trợ` / `Cần củng cố`.
+- **Tái Thiết Kế Giao Diện & Công Thức Học Phí ([`tuitionFlow2.js`](./src/utils/tuitionFlow2.js), [`TuitionPaymentView.jsx`](./src/components/payment/TuitionPaymentView.jsx), [`PayOsCheckoutModal.jsx`](./src/components/modals/PayOsCheckoutModal.jsx))**:
+  - Bỏ hoàn toàn miễn giảm `>= 85%` & phí `video record` `20%`, căn đều 3 card, hiển thị giá trừ thẳng trên cả khóa `> 30%` bị đóng nút.
+- **Hợp Nhất Cảnh Báo Sớm, Xem Đề Nhóm Vi Mô, Lịch Sử Phiếu/Knapsack & Cổng Phụ Huynh/Học Sinh (`PR #86–#92`)**:
+  - Giữ đầy đủ cập nhật từ `origin/develop` (`8e30513`): nút **`Xem đề`** (`readOnly` `AssignedWorksheetModal`) cạnh `Đổi đề`, cảnh báo sớm phân quyền Giảng viên/Quản lý (`EarlyWarningsMentorPanel.jsx`), lịch sử `KNAPSACK_PRACTICE` kèm đáp án & lời giải (`PrescriptionPracticeModal.jsx`, `StudentHistoryPage.jsx`), tab Phiếu bài tập (`StudentWorksheetsSection.jsx`), TKB gọn (`WeeklyScheduleCalendar.jsx`), đồng bộ chọn con & tên phụ huynh liên kết (`ParentDashboardView.jsx`, `AccountSettingsPage.jsx`).
+- **Kiểm Thử**: Sau merge `origin/develop` (`8e30513`), `node --test tests/*.test.js` đạt **187/187 pass** (`0` fail, `0` skipped); `npx oxlint src/components/modals/ClassMicroGroupsModal.jsx` **0 errors** (7 pre-existing warnings); `npx vite build` hoàn tất trong **1.85s**.
+
+- Merge develop 4fd39f8: resolved three documentation conflicts, preserving read-only linked parent details and child switching. Production build and 231/231 tests passed. No push.

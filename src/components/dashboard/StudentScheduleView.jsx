@@ -24,6 +24,7 @@ export default function StudentScheduleView({
   const [error, setError] = useState('');
   const requestVersion = useRef(0);
   const [planVersion, setPlanVersion] = useState(0);
+  const [dbRemedialSessions, setDbRemedialSessions] = useState([]);
   useEffect(() => {
     const refresh = () => { setPlanVersion((value) => value + 1); setSelectedSession(null); };
     const events = ['storage', 'veval:offline-session-updated', 'veval:remedial-session-scheduled', 'veval:remedial-session-deleted'];
@@ -43,15 +44,37 @@ export default function StudentScheduleView({
       return;
     }
     try {
-      const [timetableData, tuitionStatus] = await Promise.all([
+      const [timetableData, tuitionStatus, remedialFromDb] = await Promise.all([
         practiceService.getStudentTimetable({
           studentId,
           termId: termIdFilter !== 'ALL' ? termIdFilter : null
         }),
-        paymentService.getStudentTuitionStatus(studentId).catch(() => null)
+        paymentService.getStudentTuitionStatus(studentId).catch(() => null),
+        practiceService.getStudentRemedialSessions(studentId).catch(() => [])
       ]);
 
       if (request !== requestVersion.current) return;
+
+      const mappedDbRemedial = (Array.isArray(remedialFromDb) ? remedialFromDb : []).map((rs) => ({
+        id: `RS-${rs.groupId}`,
+        groupId: rs.groupId,
+        groupName: rs.groupName,
+        classId: rs.classId,
+        className: rs.className,
+        focusSkill: rs.focusArea,
+        topic: rs.focusArea,
+        sessionDate: rs.sessionDate,
+        slotNo: rs.slotNo,
+        timeSlot: rs.timeSlot,
+        startTime: rs.startTime,
+        endTime: rs.endTime,
+        format: rs.format,
+        room: rs.room,
+        notes: rs.notes,
+        members: rs.members || [],
+        isRemedial: true
+      }));
+      setDbRemedialSessions(mappedDbRemedial);
 
       // Chỉ giữ các Đợt học thực sự gắn với lớp đang học / khóa học đã mua của học sinh
       const termMap = new Map();
@@ -141,7 +164,14 @@ export default function StudentScheduleView({
 
 
   const filteredSessions = useMemo(() => {
-    const all = studentOfflineSessions(timetable, studentId, getOfflineSessionPlan, getAllRemedialSessions());
+    const mergedRemedialMap = new Map();
+    (getAllRemedialSessions() || []).forEach((s) => {
+      if (s?.groupId) mergedRemedialMap.set(String(s.groupId).toLowerCase(), s);
+    });
+    (dbRemedialSessions || []).forEach((s) => {
+      if (s?.groupId) mergedRemedialMap.set(String(s.groupId).toLowerCase(), s);
+    });
+    const all = studentOfflineSessions(timetable, studentId, getOfflineSessionPlan, Array.from(mergedRemedialMap.values()));
     void planVersion; // Local storage events invalidate the derived teacher plan.
     return all.filter((s) => {
       if (selectedCourseCode !== 'ALL' && s.courseCode !== selectedCourseCode) {

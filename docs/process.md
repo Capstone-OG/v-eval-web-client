@@ -2288,3 +2288,13 @@ Refined the compact summary strip, filter bar, and calendar header in [`WeeklySc
 - Account settings displays actual linked parent names, phone numbers and email addresses from parent-link-overview. Named account buttons switch the displayed contact. Unknown relationship metadata is not inferred.
 - Removed editable parent fields, relationship assignment, Save/Cancel actions and the parent contact save handler. This screen no longer calls the unsupported students/me/parent read/write endpoints or uses cached manual contacts as linked account data.
 - Validation: production build passed; 230/230 tests passed, including linked contact mapping and account switching. Focused lint has six existing warnings, zero errors. Authenticated browser verification pending. No backend changes; not committed or pushed.
+### Render KaTeX, Mẫu 1 Nhóm Vi Mô Thu Gọn & Persistence Đổi Bàn / Lịch Phụ Đạo - 06/12/2026
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| KaTeX (`MathText`), Mẫu 1 (`max-w-6xl`, `+N chuyên đề khác ▾`, nút `TB XX% ▾`/`▲` mặc định thu gọn 1 dòng), persistence đổi bàn & lịch phụ đạo (`ClassMicroGroupsModal.jsx`, `TeacherScheduleView.jsx`, `StudentScheduleView.jsx`), Top 8 Heatmap (`TeacherDashboardView.jsx`) | Implemented (merged `origin/develop`) | `node --test tests/*.test.js` **187/187 pass** (`0` fail, `0` skipped); `oxlint` **0 errors** (7 pre-existing warnings); `vite build` **1.85s**. |
+
+## [06/12/2026] Merge develop 4fd39f8 into TNhan/branch
+
+- Resolved documentation-only conflicts by preserving both branches updates. Retained read-only linked parent details and shared child selection; accepted incoming micro-group persistence, schedule and teacher dashboard updates.
+- Validation: production build and 231/231 tests passed; no conflict markers remain. Browser verification pending. No backend changes or push.

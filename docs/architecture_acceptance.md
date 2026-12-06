@@ -4307,7 +4307,6 @@ Replace the misleading health-check button caption with an icon-only refresh con
 
 AccountSettingsPage prioritizes isLoadingLinkCode over empty-code fallback in both the linking card and summary. Show Đang tải mã… while retrieving/regenerating the PIN; reserve empty-state text for idle requests without a code. Both frontend production builds passed; Web_Client regression suite 185/185 passed. Browser interaction unverified.
 
-
 ## [06/12/2026] Explicit Learn-to-Apply navigation
 
 The theory progress handler now clears holdPreviewReview and explicitly selects APPLY only when the existing API response reports isCompletedLearn or currentStep APPLY. It then loads the adaptive question using the existing stage identifier. This fixes a stale manually selected LEARN tab when server currentStep was already APPLY and the synchronization effect therefore did not rerun. Both frontend copies received the same change; no backend or progression threshold changes were made.
@@ -4441,3 +4440,19 @@ Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalen
 - Account settings displays actual linked parent names, phone numbers and email addresses from parent-link-overview. Named account buttons switch the displayed contact. Unknown relationship metadata is not inferred.
 - Removed editable parent fields, relationship assignment, Save/Cancel actions and the parent contact save handler. This screen no longer calls the unsupported students/me/parent read/write endpoints or uses cached manual contacts as linked account data.
 - Validation: production build passed; 230/230 tests passed, including linked contact mapping and account switching. Focused lint has six existing warnings, zero errors. Authenticated browser verification pending. No backend changes; not committed or pushed.
+---
+
+## [06/12/2026] - Micro-Group Card KaTeX Rendering, Collapsible Breakdown, DB Persistence & Teacher KPI Alignment (`ClassMicroGroupsModal.jsx`, `TeacherDashboardView.jsx`)
+
+- **KaTeX & Rubric Alignment (`ClassMicroGroupsModal.jsx`)**:
+  - Wrapped `groupName`, `focusArea`, weak-skill tags, `recommendedWorksheetTitle`, and scheduling modal focus headers with `MathText` so embedded formulas (e.g. `` `$\Delta U = A + Q$` ``) render cleanly instead of raw LaTeX delimiters.
+  - Updated `getDisplayMastery(member, group)` to align table mastery badges with the primary displayed focus topics (`commonWeakSkillIds.slice(0, 2)` / `FocusMastery`) rather than hidden columns, wired `handleMoveStudent`, `handleSaveSchedule`, and `ensurePersistedGroup` (`GRP-...` remedial groups) directly to PostgreSQL endpoints in `practiceService.js`, and hydrated remedial schedules from backend DB inside both `TeacherScheduleView` and `StudentScheduleView`.
+- **Dashboard KPI, Top-8 Prioritization & Alert Synchronization (`TeacherDashboardView.jsx`)**:
+  - Updated `focusColumns` to prioritize `CRITICAL_RED` columns and preserve backend sample-coverage ordering ahead of sparse `WARNING_AMBER` columns, updated `highRiskCount` (**Cần hỗ trợ**) to include `MEDIUM_RISK` and `bimodalCount` (**Cần củng cố**) to include `CRITICAL_RED`, and rendered both Heatmap column headers and alert skill titles with `MathText`.
+  - Compacted modal chrome (`max-w-6xl`, adaptive `1/2/3`-column grid, deduplicated verbose card headers), synchronized each student's breakdown cells and `TB XX%` calculation with the expandable `+N chuyên đề khác ▾` toggle (`includeAllWeak`), turned multi-skill student `TB XX%` badges into collapsible `TB XX% ▾`/`▲` buttons (`expandedStudentBreakdownKeys`, collapsed by default so rows stay 1 line), widened the move-group control (`w-11`) so `⇄` renders without clipping, and gave math formula chips `leading-normal` clearance.
+- **Post-Merge Verification**: Merged cleanly with `origin/develop` (`8e30513`); post-merge `node --test tests/*.test.js` passed **187/187** (`0` failed, `0` skipped), targeted `npx oxlint src/components/modals/ClassMicroGroupsModal.jsx` reported **0 errors** (7 pre-existing warnings), and `npx vite build` succeeded in **1.85s**.
+
+## [06/12/2026] Merge develop 4fd39f8 into TNhan/branch
+
+- Resolved documentation-only conflicts by preserving both branches updates. Retained read-only linked parent details and shared child selection; accepted incoming micro-group persistence, schedule and teacher dashboard updates.
+- Validation: production build and 231/231 tests passed; no conflict markers remain. Browser verification pending. No backend changes or push.
