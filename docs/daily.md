@@ -1,5 +1,13 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [07/12/2026] - Sửa Lỗi Reload Sau Khi Chuyển Cấp Cảnh Báo Lên Quản Lý Cơ Sở (`EarlyWarningsMentorPanel`)
+
+- **Sửa Callback Reload ([`EarlyWarningsMentorPanel.jsx`](../src/components/dashboard/EarlyWarningsMentorPanel.jsx))**:
+  - Thay `await loadDashboard();` bằng `await loadAlertsDashboard(true);` trong `handleConfirmEscalate` để tránh lỗi `ReferenceError: loadDashboard is not defined` sau khi chuyển cấp cảnh báo Cấp 3 lên Quản lý cơ sở thành công.
+- **Kiểm Thử**: `npm run build` (`vite build`) hoàn tất thành công (`4.76s`).
+
+---
+
 ## [06/12/2026] - Render Công Thức KaTeX, Đồng Bộ Ngưỡng Màu Nhóm Vi Mô (`ClassMicroGroupsModal`) & KPI Heatmap (`TeacherDashboardView`)
 
 - **Render Công Thức & Màu Sắc Đồng Nhất Heatmap ([`ClassMicroGroupsModal.jsx`](../src/components/modals/ClassMicroGroupsModal.jsx))**:
