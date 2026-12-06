@@ -391,16 +391,18 @@ export default function TeacherDashboardView({ currentUser, onOpenAdaptiveQuiz, 
     });
   }, [heatmap?.rows, riskFilter, searchQuery]);
 
-  // 1. Top chuyên đề lớp yếu nhất cần can thiệp gấp (Focus: classAveragePlt < 0.5 hoặc Top 8 thấp nhất)
+  // 1. Top chuyên đề lớp yếu nhất cần can thiệp gấp (ưu tiên thứ tự đã kiểm định độ phủ từ Backend: CRITICAL_RED -> đủ mẫu -> WARNING_AMBER)
   const focusColumns = useMemo(() => {
     if (!columns || columns.length === 0) return [];
-    const struggling = columns.filter(
-      (c) => c.alertStatus === 'CRITICAL_RED' || c.alertStatus === 'WARNING_AMBER' || Number(c.classAveragePlt || 0) < 0.5
+    const critical = columns.filter((c) => c.alertStatus === 'CRITICAL_RED');
+    const warning = columns.filter(
+      (c) => c.alertStatus !== 'CRITICAL_RED' && (c.alertStatus === 'WARNING_AMBER' || Number(c.classAveragePlt || 0) < 0.5)
     );
-    if (struggling.length > 0) {
-      return [...struggling].sort((a, b) => Number(a.classAveragePlt || 0) - Number(b.classAveragePlt || 0)).slice(0, 8);
+    const prioritized = [...critical, ...warning];
+    if (prioritized.length > 0) {
+      return prioritized.slice(0, 8);
     }
-    return [...columns].sort((a, b) => Number(a.classAveragePlt || 0) - Number(b.classAveragePlt || 0)).slice(0, 6);
+    return columns.slice(0, 6);
   }, [columns]);
 
   // 2. Gom nhóm các cột theo 4 Miền năng lực

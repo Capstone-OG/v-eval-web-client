@@ -172,3 +172,51 @@ test('practiceService exposes getStudentMicroWorksheets and forwards Bloom level
     apiClient.post = origPost;
   }
 });
+
+test('practiceService exposes moveMicroGroupMember and remedial schedule APIs and rejects non-GUID worksheet groupId', async () => {
+  const origGet = apiClient.get;
+  const origPost = apiClient.post;
+  const calls = [];
+
+  apiClient.get = async (url, cfg) => {
+    calls.push({ method: 'GET', url, cfg });
+    return { data: [{ groupId: 'g1', sessionDate: '2026-12-08' }] };
+  };
+  apiClient.post = async (url, body) => {
+    calls.push({ method: 'POST', url, body });
+    return { data: [{ groupId: 'g2' }] };
+  };
+
+  try {
+    await assert.rejects(
+      () => practiceService.assignGroupWorksheet('3fa85f64-5717-4562-b3fc-2c963f66afa6', 'GRP-math-01', null, 'Test'),
+      /chưa được lưu/
+    );
+
+    await practiceService.moveMicroGroupMember(
+      '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+      '11111111-1111-4111-8111-111111111111',
+      '22222222-2222-4222-8222-222222222222'
+    );
+    await practiceService.scheduleMicroGroupRemedial(
+      '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+      '22222222-2222-4222-8222-222222222222',
+      { sessionDate: '2026-12-08', slotNo: 3, format: 'ONLINE' }
+    );
+    const teacherSessions = await practiceService.getTeacherRemedialSessions(
+      '33333333-3333-4333-8333-333333333333',
+      '3fa85f64-5717-4562-b3fc-2c963f66afa6'
+    );
+    const studentSessions = await practiceService.getStudentRemedialSessions(
+      '11111111-1111-4111-8111-111111111111'
+    );
+
+    assert.equal(calls[0].url, '/api/practice/classes/3fa85f64-5717-4562-b3fc-2c963f66afa6/micro-groups/move-member');
+    assert.equal(calls[1].url, '/api/practice/classes/3fa85f64-5717-4562-b3fc-2c963f66afa6/micro-groups/22222222-2222-4222-8222-222222222222/schedule');
+    assert.equal(teacherSessions.length, 1);
+    assert.equal(studentSessions.length, 1);
+  } finally {
+    apiClient.get = origGet;
+    apiClient.post = origPost;
+  }
+});

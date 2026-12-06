@@ -1,12 +1,13 @@
 # CẬP NHẬT TIẾN ĐỘ (UPDATE) - V-EVAL WEB CLIENT
 
-## [06/12/2026] - Tái Thiết Kế Học Phí Thanh Toán, Render Công Thức & Hiển Thị Ngưỡng Đỏ Nhóm Vi Mô & Đồng Bộ Admin / Parent-Student
+## [06/12/2026] - Tái Thiết Kế Học Phí, Render KaTeX Heatmap & Persistence Đổi Bàn / Lịch Phụ Đạo Nhóm Vi Mô
 
-- **Render Công Thức KaTeX, Ngưỡng Màu Nhóm Vi Mô & KPI Heatmap ([`ClassMicroGroupsModal.jsx`](./src/components/modals/ClassMicroGroupsModal.jsx), [`TeacherDashboardView.jsx`](./src/components/dashboard/TeacherDashboardView.jsx))**:
-  - Tích hợp `<MathText />` cho tên nhóm (`groupName`), chuyên đề trọng tâm (`focusArea`), danh sách thẻ chuyên đề yếu, tiêu đề trong modal lên lịch phụ đạo, `recommendedWorksheetTitle`, tiêu đề cột bảng Heatmap và tiêu đề cảnh báo chuyên đề (chấm dứt hiển thị thô `` `$\Delta U = A + Q$` ``).
-  - Hiển thị `%` theo đúng chuyên đề trọng tâm của bàn học qua `getDisplayMastery(member, group)` (`FocusMastery` / cell Heatmap theo `CommonWeakSkillIds`, giữ `Mastery` chung trong tooltip và cho bàn nâng cao), sắp xếp thành viên từng bàn yếu -> khá, và đồng bộ KPI `Cần hỗ trợ` / `Cần củng cố` với banner cảnh báo `< 50%`.
+- **Lưu Thật Đổi Bàn, Lịch Phụ Đạo & Đồng Bộ TKB (`ClassMicroGroupsModal.jsx`, `practiceService.js`, `TeacherScheduleView.jsx`, `StudentScheduleView.jsx`)**:
+  - Kết nối `moveMicroGroupMember`, `scheduleMicroGroupRemedial`, `getTeacherRemedialSessions` & `getStudentRemedialSessions` (`practiceService.js`) vào modal chia nhóm và TKB Giáo viên/Học sinh để chuyển bàn & lịch phụ đạo được lưu xuống PostgreSQL.
+  - Tự động lưu nhóm tạm (`GRP-...`) thành UUID thật trước khi giao phiếu/lên lịch (`ensurePersistedGroup`), bỏ GUID fallback giả `'22222222-...'` trong `assignGroupWorksheet`.
+- **Render Công Thức KaTeX, Ngưỡng Màu & KPI Heatmap ([`ClassMicroGroupsModal.jsx`](./src/components/modals/ClassMicroGroupsModal.jsx), [`TeacherDashboardView.jsx`](./src/components/dashboard/TeacherDashboardView.jsx))**:
+  - Tích hợp `<MathText />` cho tiêu đề cột Heatmap, nhóm, `focusArea`, tag chuyên đề yếu, `recommendedWorksheetTitle` & alert modal; nâng cấp UI **Mẫu 1 gọn chiều cao** (`max-w-6xl`, bỏ lặp 3 lần tiêu đề dài, `md:grid-cols-2` cho lớp 2 bàn, đồng bộ toàn bộ chuyên đề con & `TB XX%` dưới tên HS theo trạng thái mở rộng `+N chuyên đề khác ▾`, nút **`TB XX% ▾`/`▲`** trên từng HS mặc định thu gọn 1 dòng và bấm để bung/đóng điểm thành phần, nút đổi bàn `w-11` & `leading-normal` cho KaTeX), badge `TB` nhóm trên thẻ `⚠️`, `hasInvalidGroupSize`, ưu tiên `CRITICAL_RED` trong `focusColumns` & đồng bộ KPI `Cần hỗ trợ` / `Cần củng cố`.
 - **Tái Thiết Kế Giao Diện & Công Thức Học Phí ([`tuitionFlow2.js`](./src/utils/tuitionFlow2.js), [`TuitionPaymentView.jsx`](./src/components/payment/TuitionPaymentView.jsx), [`PayOsCheckoutModal.jsx`](./src/components/modals/PayOsCheckoutModal.jsx))**:
-  - Bỏ hoàn toàn miễn giảm `>= 85%`, nút xem kỹ năng miễn và phí `video record` `20%`; hiển thị rõ `Đơn giá buổi học`, `Học phí gốc`, `Buổi đã qua`, `Số buổi cần đóng`/`Số buổi còn lại` trên cả 3 card (giữ khóa nút đăng ký trên thẻ `> 30%`), căn đều chiều cao 3 card, tiêu đề 1 dòng, giá căn giữa, làm nổi bật `Thời gian: ...` kèm icon lịch và bỏ nút `Chuyển sang ...`.
-- **Admin, Parent & Student (Đồng bộ `origin/develop` `259ba32`)**:
-  - Giữ các cập nhật `SettingsConsole`, `AdminDashboard`, `AccountSettingsPage` từ `PR #83`.
-- **Kiểm Thử**: `node --test tests/*.test.js` đạt **185/185 pass** (`0` fail, `0` skipped); `npx oxlint src/components/dashboard/TeacherDashboardView.jsx src/components/modals/ClassMicroGroupsModal.jsx` **0 errors**; `npx vite build` hoàn tất trong **2.15s**.
+  - Bỏ hoàn toàn miễn giảm `>= 85%` & phí `video record` `20%`, căn đều 3 card, hiển thị giá trừ thẳng trên cả khóa `> 30%` bị đóng nút.
+- **Admin, Parent & Student (Đồng bộ `origin/develop` `259ba32`)**: Giữ các cập nhật `SettingsConsole`, `AdminDashboard`, `AccountSettingsPage` từ `PR #83`.
+- **Kiểm Thử**: `node --test tests/*.test.js` đạt **186/186 pass** (`0` fail, `0` skipped); `npx oxlint src/components/modals/ClassMicroGroupsModal.jsx` **0 errors** (7 pre-existing warnings); `npx vite build` hoàn tất trong **1.73s**.

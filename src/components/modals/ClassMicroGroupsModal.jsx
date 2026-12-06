@@ -65,6 +65,8 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
 
   // Chế độ hiển thị danh sách học sinh khi bồi dưỡng chuyên đề
   const [remedialScope, setRemedialScope] = useState('STRUGGLING_ONLY'); // 'STRUGGLING_ONLY' | 'ALL_CLASS'
+  const [expandedWeakGroupIds, setExpandedWeakGroupIds] = useState(() => new Set());
+  const [expandedStudentBreakdownKeys, setExpandedStudentBreakdownKeys] = useState(() => new Set());
 
   // Phân nhóm học sinh tập trung bồi dưỡng đúng chuyên đề được chỉ định (Focus Skill)
   const partitionStudentsForFocusSkill = (focusSkill, skillId, rows = [], size = 4, scope = remedialScope) => {
@@ -327,10 +329,38 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
 
         setGroups(loadedGroups);
 
-        // 4. Nạp lịch phụ đạo đã lên cho lớp (hỗ trợ tra cứu fallback toàn hệ thống nếu có targetGroupId/focusSkill)
+        // 4. Nạp lịch phụ đạo từ Backend DB (group.remedialSchedule) kết hợp fallback localStorage
         const classIdToUse = classData.id || classData.classId;
-        let sessions = getRemedialSessions(classIdToUse);
-        if ((!sessions || sessions.length === 0) && classData.focusSkill) {
+        const dbSessions = loadedGroups
+          .filter((g) => g?.remedialSchedule?.sessionDate)
+          .map((g) => ({
+            id: `RS-${g.groupId}`,
+            groupId: g.groupId,
+            groupName: g.groupName,
+            classId: g.classId || classIdToUse,
+            className: classData.name,
+            topic: g.focusArea || classData.focusSkill || 'Củng cố kiến thức trọng tâm',
+            focusSkill: classData.focusSkill || g.focusArea,
+            focusSkillId: classData.focusSkillId || null,
+            sessionDate: g.remedialSchedule.sessionDate,
+            slotNo: g.remedialSchedule.slotNo || 3,
+            timeSlot: g.remedialSchedule.timeSlot || `Slot ${g.remedialSchedule.slotNo || 3}`,
+            startTime: g.remedialSchedule.startTime || '13:00',
+            endTime: g.remedialSchedule.endTime || '15:00',
+            format: g.remedialSchedule.format || 'OFFLINE',
+            room: g.remedialSchedule.room || classData?.room || 'Phòng học của lớp',
+            notes: g.remedialSchedule.notes || '',
+            members: (g.members || []).map((m) => ({
+              studentId: m.studentId || m.id,
+              name: m.name,
+              mastery: m.mastery
+            })),
+            studentCount: (g.members || []).length,
+            isRemedial: true
+          }));
+
+        let localSessions = getRemedialSessions(classIdToUse);
+        if ((!localSessions || localSessions.length === 0) && classData.focusSkill) {
           const allSessions = getAllRemedialSessions();
           const matched = allSessions.filter(s =>
             (s.classId === classIdToUse) ||
@@ -338,9 +368,18 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
             (s.focusSkill && s.focusSkill.toLowerCase().trim() === classData.focusSkill.toLowerCase().trim()) ||
             (s.topic && s.topic.toLowerCase().replace(/^phụ đạo:\s*/i, '').trim() === classData.focusSkill.toLowerCase().trim())
           );
-          if (matched.length > 0) sessions = matched;
+          if (matched.length > 0) localSessions = matched;
         }
-        setScheduledSessions(sessions);
+
+        const mergedSessionsMap = new Map();
+        (localSessions || []).forEach((s) => {
+          if (s?.groupId) mergedSessionsMap.set(String(s.groupId), s);
+        });
+        dbSessions.forEach((s) => {
+          mergedSessionsMap.set(String(s.groupId), s);
+          saveRemedialSession(classIdToUse, s);
+        });
+        setScheduledSessions(Array.from(mergedSessionsMap.values()));
       } catch (err) {
         console.warn('[ClassMicroGroupsModal] Error fetching data:', err.message);
         if (isMounted) setGroups([]);
@@ -394,35 +433,108 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
     return null;
   };
 
-  const getDisplayMastery = (member, group = null) => {
+  const getDisplayMastery = (member, group = null, includeAllWeak = false) => {
     const sId = member.studentId || member.StudentId || member.id;
-    const targetSkillIds = new Set();
+    const primarySkillIds = new Set();
+    const allWeakSkillIds = new Set();
     if (classData?.focusSkillId) {
-      targetSkillIds.add(String(classData.focusSkillId).toLowerCase());
+      primarySkillIds.add(String(classData.focusSkillId).toLowerCase());
+      allWeakSkillIds.add(String(classData.focusSkillId).toLowerCase());
     } else if (Array.isArray(group?.commonWeakSkillIds)) {
-      group.commonWeakSkillIds.forEach((id) => {
-        if (id) targetSkillIds.add(String(id).toLowerCase());
+      group.commonWeakSkillIds.forEach((id, idx) => {
+        if (!id) return;
+        const lower = String(id).toLowerCase();
+        allWeakSkillIds.add(lower);
+        if (includeAllWeak || idx < 2) primarySkillIds.add(lower);
       });
     }
 
-    if (targetSkillIds.size > 0 && sId && Array.isArray(heatmapRows) && heatmapRows.length > 0) {
+    if (primarySkillIds.size > 0 && sId && Array.isArray(heatmapRows) && heatmapRows.length > 0) {
       const row = heatmapRows.find((r) => String(r.studentId || r.StudentId || r.id || '').toLowerCase() === String(sId).toLowerCase());
       const cells = row?.skillCells || row?.SkillCells || [];
-      const matchedPlts = cells
-        .filter((c) => targetSkillIds.has(String(c.skillId || c.SkillId || '').toLowerCase()) && typeof (c.plt ?? c.Plt) === 'number')
+      const primaryPlts = cells
+        .filter((c) => primarySkillIds.has(String(c.skillId || c.SkillId || '').toLowerCase()) && typeof (c.plt ?? c.Plt) === 'number')
         .map((c) => Number(c.plt ?? c.Plt));
-      if (matchedPlts.length > 0) {
-        return matchedPlts.reduce((acc, v) => acc + v, 0) / matchedPlts.length;
+      if (primaryPlts.length > 0) {
+        return primaryPlts.reduce((acc, v) => acc + v, 0) / primaryPlts.length;
+      }
+      const anyWeakPlts = cells
+        .filter((c) => allWeakSkillIds.has(String(c.skillId || c.SkillId || '').toLowerCase()) && typeof (c.plt ?? c.Plt) === 'number')
+        .map((c) => Number(c.plt ?? c.Plt));
+      if (anyWeakPlts.length > 0) {
+        return anyWeakPlts.reduce((acc, v) => acc + v, 0) / anyWeakPlts.length;
       }
     }
 
-    if (targetSkillIds.size > 0) {
+    if (primarySkillIds.size > 0) {
       if (typeof member.focusMastery === 'number') return member.focusMastery;
       if (typeof member.FocusMastery === 'number') return member.FocusMastery;
     }
 
     return getOverallMastery(member);
   };
+
+  // Tra cứu điểm P(Lt) [0..1] của 1 học sinh trên 1 chuyên đề cụ thể từ ma trận Heatmap
+  const getStudentSkillPlt = (studentId, skillId) => {
+    if (!studentId || !skillId || !Array.isArray(heatmapRows) || heatmapRows.length === 0) return null;
+    const targetSid = String(studentId).toLowerCase();
+    const targetSkId = String(skillId).toLowerCase();
+    const row = heatmapRows.find((r) => String(r.studentId || r.StudentId || r.id || '').toLowerCase() === targetSid);
+    const cells = row?.skillCells || row?.SkillCells || [];
+    const cell = cells.find((c) => String(c.skillId || c.SkillId || '').toLowerCase() === targetSkId);
+    const val = cell?.plt ?? cell?.Plt;
+    return typeof val === 'number' ? val : null;
+  };
+
+  // Ánh xạ danh sách chuyên đề yếu của bàn kèm điểm trung bình của chính bàn đó trên từng chuyên đề
+  const getGroupWeakSkillEntries = (grp, resolvedWeakSkills = []) => {
+    const members = grp?.members || [];
+    const rawIds = classData?.focusSkillId
+      ? [classData.focusSkillId, ...((Array.isArray(grp?.commonWeakSkillIds) ? grp.commonWeakSkillIds : []).filter((id) => String(id).toLowerCase() !== String(classData.focusSkillId).toLowerCase()))]
+      : (Array.isArray(grp?.commonWeakSkillIds) ? grp.commonWeakSkillIds : []);
+
+    const seenIds = new Set();
+    const entries = [];
+
+    rawIds.forEach((id, idx) => {
+      if (!id) return;
+      const lower = String(id).toLowerCase();
+      if (seenIds.has(lower)) return;
+      seenIds.add(lower);
+
+      const resolvedName = skillNameMap.get(lower) || resolvedWeakSkills[idx] || (!isRawGuid(String(id)) ? String(id) : null);
+      if (!resolvedName) return;
+
+      const scores = members
+        .map((m) => getStudentSkillPlt(m.studentId || m.id, id))
+        .filter((v) => typeof v === 'number');
+      const groupAvgPct = scores.length > 0
+        ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 100)
+        : null;
+
+      entries.push({ id: String(id), name: resolvedName, groupAvgPct });
+    });
+
+    if (entries.length === 0 && resolvedWeakSkills.length > 0) {
+      resolvedWeakSkills.forEach((name, idx) => {
+        entries.push({ id: `name-${idx}`, name, groupAvgPct: null });
+      });
+    }
+
+    return entries;
+  };
+
+  const toggleSetKey = (setter, key) => {
+    setter((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const toggleExpandedWeakGroup = (groupId) => toggleSetKey(setExpandedWeakGroupIds, groupId);
+  const toggleExpandedStudentBreakdown = (key) => toggleSetKey(setExpandedStudentBreakdownKeys, key);
 
   // Ánh xạ danh sách điểm yếu sang tên chuyên đề tiếng Việt chuẩn, tuyệt đối không lộ raw UUID
   const getResolvedWeakSkills = (grp) => {
@@ -571,8 +683,29 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
     }
   };
 
-  // Thao tác chuyển đổi học sinh giữa các bàn học (Tự chủ giảng viên)
-  const handleMoveStudent = (studentId, fromGroupId, toGroupId) => {
+  // Đảm bảo nhóm bồi dưỡng (kể cả từ chế độ client GRP-...) đã lưu thành UUID thật trong DB trước khi ghi lịch/phiếu bài tập
+  const ensurePersistedGroup = async (targetGroup) => {
+    if (!targetGroup?.groupId) return targetGroup;
+    if (isRawGuid(String(targetGroup.groupId))) return targetGroup;
+
+    const targetDomainCode = classData.domainCode || classData.focusDomain || null;
+    const res = await practiceService.autoPartitionMicroGroups(classData.id, preferredGroupSize, {
+      domainCode: targetDomainCode,
+      focusSkillId: classData.focusSkillId,
+      focusSkillName: classData.focusSkill,
+      targetStudentIds: classData.targetStudentIds
+    });
+    const persistedGroups = Array.isArray(res?.groups) ? res.groups : (Array.isArray(res) ? res : []);
+    if (persistedGroups.length > 0) {
+      setGroups(persistedGroups);
+      const targetIdx = Math.max(0, groups.findIndex((g) => g.groupId === targetGroup.groupId));
+      return persistedGroups[targetIdx] || persistedGroups[0];
+    }
+    return targetGroup;
+  };
+
+  // Thao tác chuyển đổi học sinh giữa các bàn học (Tự chủ giảng viên + lưu trực tiếp xuống DB)
+  const handleMoveStudent = async (studentId, fromGroupId, toGroupId) => {
     const fromGroup = groups.find(g => g.groupId === fromGroupId);
     const toGroup = groups.find(g => g.groupId === toGroupId);
     if (!fromGroup || !toGroup) return;
@@ -588,6 +721,7 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
       toast.warning(`${toGroup.groupName?.split(' - ')[0] || 'Bàn đích'} sẽ có hơn 5 bạn. Chú ý đảm bảo khả năng kèm cặp tại bàn!`);
     }
 
+    const previousGroups = groups;
     const nextGroups = groups.map(g => {
       if (g.groupId === fromGroupId) {
         const newMembers = (g.members || []).filter(m => (m.studentId || m.id) !== studentId);
@@ -602,6 +736,21 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
 
     setGroups(nextGroups);
     const studentName = getDisplayStudentName(studentToMove);
+
+    if (isRawGuid(String(fromGroupId)) && isRawGuid(String(toGroupId)) && isRawGuid(String(classData?.id || ''))) {
+      try {
+        const updatedGroups = await practiceService.moveMicroGroupMember(classData.id, studentId, toGroupId);
+        if (Array.isArray(updatedGroups) && updatedGroups.length > 0) {
+          setGroups(updatedGroups);
+        }
+        toast.success(`Đã chuyển bạn ${studentName} sang ${toGroup.groupName?.split(' - ')[0] || toGroup.groupName} (đã lưu)!`);
+      } catch (err) {
+        setGroups(previousGroups);
+        toast.error('Không thể lưu chuyển bàn: ' + (err?.data?.detail || err?.message || 'Lỗi kết nối'));
+      }
+      return;
+    }
+
     toast.success(`Đã chuyển bạn ${studentName} sang ${toGroup.groupName?.split(' - ')[0] || toGroup.groupName}!`);
   };
 
@@ -636,8 +785,8 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
     });
   };
 
-  // Lưu lịch phụ đạo cho nhóm
-  const handleSaveSchedule = () => {
+  // Lưu lịch phụ đạo cho nhóm (lưu xuống Backend PostgreSQL & đồng bộ store TKB)
+  const handleSaveSchedule = async () => {
     if (!schedulingGroup) return;
     if (!scheduleForm.sessionDate) {
       toast.error('Vui lòng chọn ngày tổ chức buổi phụ đạo.');
@@ -645,12 +794,44 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
     }
 
     const currentSlot = STANDARD_ACADEMIC_SLOTS.find(s => s.slot === scheduleForm.slotNo) || STANDARD_ACADEMIC_SLOTS[2];
+    let targetGroup = schedulingGroup;
+
+    if (isRawGuid(String(classData?.id || '')) && !isRawGuid(String(targetGroup.groupId || ''))) {
+      try {
+        targetGroup = await ensurePersistedGroup(targetGroup);
+      } catch (err) {
+        toast.warn('Chưa lưu được nhóm lên DB, đang lưu lịch tạm cục bộ: ' + (err?.message || ''));
+      }
+    }
+
+    const resolvedRoom = scheduleForm.format === 'ONLINE'
+      ? 'Trực tuyến (Google Meet / Zoom)'
+      : (scheduleForm.room || classData?.room || 'Phòng học của lớp');
+
+    if (isRawGuid(String(classData?.id || '')) && isRawGuid(String(targetGroup.groupId || ''))) {
+      try {
+        const savedDb = await practiceService.scheduleMicroGroupRemedial(classData.id, targetGroup.groupId, {
+          sessionDate: scheduleForm.sessionDate,
+          slotNo: currentSlot.slot,
+          timeSlot: `${currentSlot.label}: ${currentSlot.timeRange}`,
+          startTime: currentSlot.startTime,
+          endTime: currentSlot.endTime,
+          format: scheduleForm.format,
+          room: resolvedRoom,
+          notes: scheduleForm.notes
+        });
+        setGroups(prev => prev.map(g => g.groupId === targetGroup.groupId ? { ...g, remedialSchedule: savedDb } : g));
+      } catch (err) {
+        toast.error('Không thể lưu lịch phụ đạo xuống máy chủ: ' + (err?.data?.detail || err?.message || 'Lỗi kết nối'));
+        return;
+      }
+    }
 
     const payload = {
-      groupId: schedulingGroup.groupId,
-      groupName: schedulingGroup.groupName,
-      topic: schedulingGroup.focusArea || classData.focusSkill || 'Củng cố kiến thức trọng tâm',
-      focusSkill: classData.focusSkill || schedulingGroup.focusArea,
+      groupId: targetGroup.groupId,
+      groupName: targetGroup.groupName,
+      topic: targetGroup.focusArea || classData.focusSkill || 'Củng cố kiến thức trọng tâm',
+      focusSkill: classData.focusSkill || targetGroup.focusArea,
       focusSkillId: classData.focusSkillId,
       sessionDate: scheduleForm.sessionDate,
       slotNo: currentSlot.slot,
@@ -658,9 +839,9 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
       startTime: currentSlot.startTime,
       endTime: currentSlot.endTime,
       format: scheduleForm.format,
-      room: scheduleForm.format === 'ONLINE' ? 'Trực tuyến (Google Meet / Zoom)' : (scheduleForm.room || classData?.room || 'Phòng học của lớp'),
-      studentCount: (schedulingGroup.members || []).length,
-      members: (schedulingGroup.members || []).map(m => ({
+      room: resolvedRoom,
+      studentCount: (targetGroup.members || []).length,
+      members: (targetGroup.members || []).map(m => ({
         studentId: m.studentId || m.id,
         name: m.name,
         mastery: m.mastery
@@ -674,9 +855,9 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
     const saved = saveRemedialSession(classData.id, payload);
     if (saved) {
       setScheduledSessions(getRemedialSessions(classData.id));
-      setSuccessNotice(`Đã lên lịch phụ đạo ${currentSlot.label} (${currentSlot.timeRange}) ngày ${saved.sessionDate} cho ${schedulingGroup.groupName}!`);
+      setSuccessNotice(`Đã lên lịch phụ đạo ${currentSlot.label} (${currentSlot.timeRange}) ngày ${saved.sessionDate} cho ${targetGroup.groupName}!`);
       setTimeout(() => setSuccessNotice(''), 6000);
-      toast.success(`Đã lưu lịch phụ đạo (${currentSlot.label}) và đồng bộ sang Thời Khóa Biểu!`);
+      toast.success(`Đã lưu lịch phụ đạo (${currentSlot.label}) xuống CSDL và đồng bộ Thời Khóa Biểu!`);
       setSchedulingGroup(null);
     }
   };
@@ -685,15 +866,20 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
   const handleAssignWorksheet = async (group) => {
     try {
       setAssigningGroupId(group.groupId);
-      const selectedLevelId = worksheetLevelsByGroup[group.groupId] || 'MEDIUM';
+      let targetGroup = group;
+      if (!isRawGuid(String(group.groupId || ''))) {
+        targetGroup = await ensurePersistedGroup(group);
+      }
+
+      const selectedLevelId = worksheetLevelsByGroup[group.groupId] || worksheetLevelsByGroup[targetGroup.groupId] || 'MEDIUM';
       const levelOpt = resolveWorksheetLevelOption(selectedLevelId);
-      const baseTitle = group.recommendedWorksheetTitle || `Phiếu bài tập vi mô: Củng cố ${group.focusArea || 'Chuyên đề trọng tâm'}`;
+      const baseTitle = targetGroup.recommendedWorksheetTitle || `Phiếu bài tập vi mô: Củng cố ${targetGroup.focusArea || 'Chuyên đề trọng tâm'}`;
       const desiredTitle = `${baseTitle} (${levelOpt.shortLabel})`;
 
-      // Backend tự động đóng gói bộ 5 câu hỏi thích ứng theo CommonWeakSkillIds & mức Bloom của nhóm
+      // Backend tự động đóng gói bộ 5 câu hỏi thích ứng theo CommonWeakSkillIds (hoặc chuyên đề lớp cho bàn nâng cao) & mức Bloom
       const res = await practiceService.assignGroupWorksheet(
         classData.id,
-        group.groupId,
+        targetGroup.groupId,
         null,
         desiredTitle,
         {
@@ -712,7 +898,7 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
 
       // Cập nhật state nhóm
       setGroups(prev => prev.map(g => {
-        if (g.groupId === group.groupId) {
+        if (g.groupId === targetGroup.groupId || g.groupId === group.groupId) {
           return {
             ...g,
             assignedWorksheetId: assignedId,
@@ -723,7 +909,7 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
         return g;
       }));
 
-      setSuccessNotice(`Đã phân phối thành công "${assignedTitle}" trực tiếp tới ${group.groupName}!`);
+      setSuccessNotice(`Đã phân phối thành công "${assignedTitle}" trực tiếp tới ${targetGroup.groupName}!`);
       setTimeout(() => setSuccessNotice(''), 5000);
     } catch (err) {
       console.warn('Assign worksheet error:', err.message);
@@ -742,30 +928,37 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
     groups.length > 0 &&
     classData.totalStudents > 0 &&
     placedStudentsCount !== classData.totalStudents;
+  const hasInvalidGroupSize =
+    !classData.focusSkill &&
+    totalStudents >= 3 &&
+    groups.some((g) => {
+      const cnt = g.members ? g.members.length : (g.memberCount || 0);
+      return cnt < 3 || cnt > 5;
+    });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/70 backdrop-blur-md animate-fade-in overflow-y-auto">
-      <div className="relative w-full max-w-5xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col my-auto max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/70 backdrop-blur-md animate-fade-in overflow-y-auto">
+      <div className="relative w-full max-w-6xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col my-auto max-h-[94vh]">
         
-        {/* Modal Header Với Ngữ Cảnh Lớp Rõ Ràng */}
-        <div className="p-5 sm:p-6 border-b border-slate-100 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30 shrink-0">
-              <Layers className="w-6 h-6" />
+        {/* Modal Header Với Ngữ Cảnh Lớp Gọn Gàng */}
+        <div className="px-5 py-3.5 border-b border-slate-100 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/30 shrink-0">
+              <Layers className="w-5 h-5" />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg sm:text-xl font-black tracking-tight text-white">
+                <h2 className="text-base sm:text-lg font-black tracking-tight text-white">
                   Sơ Đồ Chia Nhóm Học Tập (3 – 5 Học Sinh / Bàn)
                 </h2>
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[11px] font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[11px] font-bold">
                   Sĩ số: {totalStudents} Học sinh
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 text-[11px] font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 text-[11px] font-bold">
                   Phân hóa năng lực
                 </span>
               </div>
-              <p className="text-xs text-indigo-200/80 font-medium mt-1">
+              <p className="text-xs text-indigo-200/80 font-medium mt-0.5">
                 Lớp: <strong className="text-white">{classData.name}</strong> • Mã lớp: <strong className="text-cyan-300">{classData.code || classData.id?.slice(0, 8)}</strong> • Giảng viên: <strong className="text-white">{classData.assignedTeacher || 'Thầy/Cô phụ trách'}</strong>
               </p>
             </div>
@@ -849,15 +1042,15 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
         )}
 
         {/* Action & Strategy Toolbar */}
-        <div className="p-4 sm:p-5 bg-slate-50 border-b border-slate-200/80 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+        <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="text-slate-500 font-bold">Quy mô mỗi bàn học:</span>
-            <div className="inline-flex rounded-xl bg-white p-1 border border-slate-200 shadow-2xs">
+            <div className="inline-flex rounded-xl bg-white p-0.5 border border-slate-200 shadow-2xs">
               {[3, 4, 5].map((size) => (
                 <button
                   key={size}
                   onClick={() => handleSelectGroupSize(size)}
-                  className={`px-3 py-1 rounded-lg font-extrabold text-xs transition-all cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg font-extrabold text-xs transition-all cursor-pointer ${
                     preferredGroupSize === size
                       ? 'bg-indigo-600 text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -867,12 +1060,12 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
                 </button>
               ))}
             </div>
-            <span className="text-[11px] text-slate-400 italic">
-              (Chuẩn sư phạm: Mỗi bàn từ 3 đến 5 học sinh)
+            <span className="hidden xl:inline text-[11px] text-slate-400 italic">
+              (Chuẩn 3–5 HS/bàn)
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => handleAutoPartition()}
               disabled={loading}
@@ -901,13 +1094,16 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
           </div>
         </div>
 
-        {/* Roster Mismatch Alert */}
-        {hasRosterMismatch && (
+        {/* Roster Mismatch / Stale Group Size Alert */}
+        {(hasRosterMismatch || hasInvalidGroupSize) && (
           <div className="mx-6 mt-4 p-3.5 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-xs font-bold flex items-center justify-between gap-3 shadow-2xs">
             <div className="flex items-center gap-2.5">
               <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
               <span>
-                Sơ đồ nhóm hiện đang lưu <strong>{placedStudentsCount}/{totalStudents}</strong> học sinh của lớp. Bấm <strong>&quot;Tự Động Xếp Nhóm Theo Chuyên Đề&quot;</strong> để cập nhật đủ sĩ số và chuyên đề mới nhất.
+                {hasRosterMismatch
+                  ? <>Sơ đồ nhóm hiện đang lưu <strong>{placedStudentsCount}/{totalStudents}</strong> học sinh của lớp. </>
+                  : <>Sơ đồ nhóm đã lưu có bàn chưa đúng chuẩn sư phạm <strong>3 – 5 học sinh/bàn</strong>. </>}
+                Bấm <strong>&quot;Tự Động Xếp Nhóm Theo Chuyên Đề&quot;</strong> để hệ thống phân chia lại chuẩn xác nhất.
               </span>
             </div>
           </div>
@@ -922,13 +1118,13 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
         )}
 
         {/* Groups Grid / Study Stations */}
-        <div className="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
-          <div className="flex items-center justify-between text-xs text-slate-500 font-bold">
+        <div className="px-5 py-4 overflow-y-auto space-y-3 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 font-bold">
             <div className="flex items-center gap-2">
               <Target className="w-4 h-4 text-indigo-600" />
               <span>Sơ đồ {groups.length} Nhóm Bàn Học Cần Hỗ Trợ</span>
             </div>
-            <span className="text-slate-400 font-normal">
+            <span className="text-[11px] text-slate-400 font-normal">
               Thầy/cô có thể tự do đổi bàn hoặc lên lịch phụ đạo riêng cho từng nhóm
             </span>
           </div>
@@ -956,7 +1152,15 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div
+              className={`grid gap-3.5 ${
+                groups.length === 1
+                  ? 'grid-cols-1 max-w-2xl mx-auto'
+                  : groups.length === 2
+                    ? 'grid-cols-1 md:grid-cols-2'
+                    : 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
+              }`}
+            >
             {groups.map((grp, idx) => {
               const members = grp.members || [];
               const isWorksheetAssigned = !!grp.assignedWorksheetTitle;
@@ -969,65 +1173,86 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
                 ))
               );
 
+              const weakSkills = getResolvedWeakSkills(grp);
+              const weakEntries = getGroupWeakSkillEntries(grp, weakSkills);
+              const isWeakExpanded = expandedWeakGroupIds.has(grp.groupId);
+              const activeFocusEntries = isWeakExpanded ? weakEntries : weakEntries.slice(0, 2);
+              const shortGroupTitle = grp.groupName?.includes(' - ')
+                ? grp.groupName.split(' - ')[0]
+                : (grp.groupName || `Nhóm ${String(idx + 1).padStart(2, '0')}`);
+
               return (
                 <div 
                   key={grp.groupId || idx}
                   className="bg-white rounded-2xl border border-slate-200 hover:border-indigo-300 hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group"
                 >
-                  {/* Table Header */}
-                  <div className="p-4 bg-slate-50/80 border-b border-slate-100 space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="font-extrabold text-sm text-slate-900 group-hover:text-indigo-600 transition-colors">
-                        <MathText text={grp.groupName} />
+                  {/* Compact Table Header (Không lặp lại tiêu đề dài 3 lần) */}
+                  <div className="p-3 bg-slate-50/80 border-b border-slate-100 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-black text-sm text-slate-900 group-hover:text-indigo-600 transition-colors shrink-0">
+                          {shortGroupTitle}
+                        </span>
+                        <span className="text-[11px] font-bold text-indigo-700 truncate">
+                          {weakEntries.length > 0
+                            ? '• Trọng tâm cần kèm'
+                            : <>• <MathText text={grp.focusArea || classData.focusSkill || 'Nâng cao chuyên đề'} /></>}
+                        </span>
                       </div>
                       <span className="px-2 py-0.5 bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-black rounded-lg shrink-0">
                         {grp.memberCount || members.length} bạn
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 text-xs text-indigo-700 font-semibold">
-                      <BookOpen className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
-                      <span className="truncate">
-                        <MathText text={grp.focusArea || classData.focusSkill || 'Củng cố kiến thức trọng tâm'} />
-                      </span>
-                    </div>
-
-                    {/* Common Deficiencies Tags (Tối đa 2 thẻ chuyên đề, kèm badge rút gọn chống tràn UI) */}
-                    {(() => {
-                      const weakSkills = getResolvedWeakSkills(grp);
-                      if (weakSkills.length === 0) return null;
-
+                    {/* Common Deficiencies Tags (Hiện 2 thẻ trọng tâm kèm TB nhóm, bấm mở rộng chuyên đề còn lại) */}
+                    {weakEntries.length > 0 ? (() => {
                       const maxVisibleTags = 2;
-                      const visibleTags = weakSkills.slice(0, maxVisibleTags);
-                      const hiddenCount = weakSkills.length - maxVisibleTags;
+                      const visibleEntries = isWeakExpanded ? weakEntries : weakEntries.slice(0, maxVisibleTags);
+                      const hiddenCount = Math.max(0, weakEntries.length - maxVisibleTags);
 
                       return (
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                          {visibleTags.map((skill, sIdx) => (
-                            <span 
-                              key={sIdx}
-                              className="px-2 py-0.5 bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold rounded-md max-w-full truncate"
-                              title={skill}
+                        <div className="flex flex-wrap items-center gap-1">
+                          {visibleEntries.map((entry, sIdx) => (
+                            <span
+                              key={entry.id || sIdx}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold rounded-md max-w-full"
+                              title={entry.groupAvgPct != null ? `${entry.name} (TB nhóm: ${entry.groupAvgPct}%)` : entry.name}
                             >
-                              ⚠️ <MathText text={skill} />
+                              <span className="truncate">
+                                ⚠️ <MathText text={entry.name} />
+                              </span>
+                              {entry.groupAvgPct != null && (
+                                <span className="shrink-0 px-1 rounded bg-rose-100/90 text-rose-800 text-[9px] font-black tabular-nums">
+                                  TB: {entry.groupAvgPct}%
+                                </span>
+                              )}
                             </span>
                           ))}
                           {hiddenCount > 0 && (
-                            <span 
-                              className="px-1.5 py-0.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-600 text-[10px] font-bold rounded-md transition-colors cursor-help"
-                              title={`Các chuyên đề củng cố thêm:\n• ${weakSkills.slice(maxVisibleTags).join('\n• ')}`}
+                            <button
+                              type="button"
+                              onClick={() => toggleExpandedWeakGroup(grp.groupId)}
+                              className="px-1.5 py-0.5 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 border border-slate-200 text-slate-600 text-[10px] font-bold rounded-md transition-colors cursor-pointer"
+                              title={`Xem tất cả ${hiddenCount} chuyên đề củng cố thêm`}
                             >
-                              +{hiddenCount} chuyên đề khác
-                            </span>
+                              {isWeakExpanded ? 'Thu gọn ▲' : `+${hiddenCount} chuyên đề khác ▾`}
+                            </button>
                           )}
                         </div>
                       );
-                    })()}
+                    })() : (
+                      <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 font-semibold">
+                        <BookOpen className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span className="truncate">
+                          <MathText text={grp.focusArea || 'Nâng cao chuyên đề'} />
+                        </span>
+                      </div>
+                    )}
                   </div>
 
-                  {/* Members List Với Nút Chuyển Bàn Tự Chủ */}
-                  <div className="p-4 space-y-2.5 flex-1">
-                    <div className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider flex items-center justify-between">
+                  {/* Members List Với Nút Chuyển Bàn & Breakdown Gọn 2 Cột */}
+                  <div className="p-3 space-y-1.5 flex-1">
+                    <div className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider flex items-center justify-between px-0.5">
                       <span>Thành viên bàn học ({members.length} em)</span>
                       <span className="text-[10px] text-slate-400 font-normal">Đổi bàn ⇄</span>
                     </div>
@@ -1035,8 +1260,8 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
                     <div className="space-y-1.5">
                       {[...members]
                         .sort((a, b) => {
-                          const ma = getDisplayMastery(a, grp);
-                          const mb = getDisplayMastery(b, grp);
+                          const ma = getDisplayMastery(a, grp, isWeakExpanded);
+                          const mb = getDisplayMastery(b, grp, isWeakExpanded);
                           const va = typeof ma === 'number' ? ma : Number.POSITIVE_INFINITY;
                           const vb = typeof mb === 'number' ? mb : Number.POSITIVE_INFINITY;
                           if (Math.abs(va - vb) > 1e-6) return va - vb;
@@ -1044,64 +1269,123 @@ export default function ClassMicroGroupsModal({ isOpen, onClose, classData }) {
                         })
                         .map((m, mIdx) => {
                         const displayName = getDisplayStudentName(m);
-                        const mastery = getDisplayMastery(m, grp);
+                        const mastery = getDisplayMastery(m, grp, isWeakExpanded);
                         const overallMastery = getOverallMastery(m);
                         const sId = m.studentId || m.id;
+                        const skillBreakdown = activeFocusEntries.length >= 2
+                          ? activeFocusEntries
+                              .map((entry) => {
+                                const plt = getStudentSkillPlt(sId, entry.id);
+                                return plt != null ? { id: entry.id, name: entry.name, pct: Math.round(plt * 100) } : null;
+                              })
+                              .filter(Boolean)
+                          : [];
+                        const memberExpandKey = `${grp.groupId}:${sId || mIdx}`;
+                        const isMemberExpanded = expandedStudentBreakdownKeys.has(memberExpandKey);
 
                         return (
                           <div 
                             key={sId || mIdx}
-                            className="flex items-center justify-between p-2 rounded-xl bg-slate-50 hover:bg-slate-100/80 transition-all text-xs"
+                            className="px-2.5 py-1.5 rounded-xl bg-slate-50/90 hover:bg-slate-100/80 border border-slate-100 transition-all text-xs space-y-1.5"
                           >
-                            <div className="flex items-center gap-2 min-w-0 flex-1">
-                              <div className={`w-6 h-6 rounded-full ${m.avatarColor || 'bg-indigo-500'} text-white text-[10px] font-black flex items-center justify-center shrink-0`}>
-                                {displayName.charAt(0)}
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0 flex-1">
+                                <div className={`w-5 h-5 rounded-full ${m.avatarColor || 'bg-indigo-500'} text-white text-[10px] font-black flex items-center justify-center shrink-0`}>
+                                  {displayName.charAt(0)}
+                                </div>
+                                <span className="font-bold text-slate-800 truncate" title={displayName}>
+                                  {displayName}
+                                </span>
                               </div>
-                              <span className="font-bold text-slate-800 truncate" title={displayName}>
-                                {displayName}
-                              </span>
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {mastery != null ? (
+                                  (() => {
+                                    const pct = Math.round(mastery <= 1 ? mastery * 100 : mastery);
+                                    const overallPct = overallMastery != null ? Math.round(overallMastery <= 1 ? overallMastery * 100 : overallMastery) : null;
+                                    const badgeTone = pct >= 75
+                                      ? 'text-emerald-700 bg-emerald-50 border-emerald-200/80 hover:bg-emerald-100/80'
+                                      : pct >= 50
+                                        ? 'text-amber-700 bg-amber-50 border-amber-200/80 hover:bg-amber-100/80'
+                                        : 'text-rose-700 bg-rose-50 border-rose-200/80 hover:bg-rose-100/80';
+                                    const hasExpandableBreakdown = skillBreakdown.length >= 2;
+                                    const scoreTitle = hasExpandableBreakdown
+                                      ? `Bấm để xem/ẩn điểm ${skillBreakdown.length} chuyên đề thành phần • TB: ${pct}%${overallPct != null && overallPct !== pct ? ` • TB cả lớp: ${overallPct}%` : ''}`
+                                      : (overallPct != null && overallPct !== pct
+                                          ? `Điểm chuyên đề trọng tâm: ${pct}% • TB cả lớp: ${overallPct}%`
+                                          : `Mức độ hiểu bài: ${pct}%`);
+
+                                    if (!hasExpandableBreakdown) {
+                                      return (
+                                        <span
+                                          className={`px-1.5 py-0.5 rounded-md border text-[10.5px] font-black tabular-nums ${badgeTone}`}
+                                          title={scoreTitle}
+                                        >
+                                          {pct}%
+                                        </span>
+                                      );
+                                    }
+
+                                    return (
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleExpandedStudentBreakdown(memberExpandKey)}
+                                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10.5px] font-black tabular-nums cursor-pointer transition-colors ${badgeTone}`}
+                                        title={scoreTitle}
+                                      >
+                                        <span>TB {pct}%</span>
+                                        <span className="text-[9px] opacity-80">{isMemberExpanded ? '▲' : '▾'}</span>
+                                      </button>
+                                    );
+                                  })()
+                                ) : (
+                                  <span className="text-[10px] text-slate-400">Đang luyện</span>
+                                )}
+
+                                {/* Menu chuyển bàn gọn gàng để không bóp tên học sinh */}
+                                {groups.length > 1 && (
+                                  <select
+                                    value=""
+                                    onChange={(e) => {
+                                      if (e.target.value) handleMoveStudent(sId, grp.groupId, e.target.value);
+                                    }}
+                                    className="w-11 px-1 py-0.5 text-[10px] font-bold text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100 border border-indigo-200/80 rounded-md cursor-pointer transition-colors text-center"
+                                    title="Chuyển học sinh này sang bàn khác"
+                                  >
+                                    <option value="" disabled>⇄</option>
+                                    {groups
+                                      .filter(other => other.groupId !== grp.groupId)
+                                      .map(other => (
+                                        <option key={other.groupId} value={other.groupId}>
+                                          Sang {other.groupName?.split(' - ')[0] || other.groupName}
+                                        </option>
+                                      ))}
+                                  </select>
+                                )}
+                              </div>
                             </div>
 
-                            <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                              {mastery != null ? (
-                                (() => {
-                                  const pct = Math.round(mastery <= 1 ? mastery * 100 : mastery);
-                                  const overallPct = overallMastery != null ? Math.round(overallMastery <= 1 ? overallMastery * 100 : overallMastery) : null;
-                                  const tone = pct >= 75 ? 'text-emerald-600' : pct >= 50 ? 'text-amber-600' : 'text-rose-600';
-                                  const scoreTitle = overallPct != null && overallPct !== pct
-                                    ? `Điểm chuyên đề trọng tâm: ${pct}% • TB các chuyên đề của lớp: ${overallPct}%`
-                                    : `Mức độ hiểu bài: ${pct}%`;
+                            {isMemberExpanded && skillBreakdown.length >= 2 && (
+                              <div className="pl-7 grid grid-cols-2 gap-1.5 text-[10px] leading-normal animate-fade-in">
+                                {skillBreakdown.map((item, bIdx) => {
+                                  const itemTone = item.pct >= 75 ? 'text-emerald-600' : item.pct >= 50 ? 'text-amber-600' : 'text-rose-600';
                                   return (
-                                    <span className={`text-[11px] font-black ${tone}`} title={scoreTitle}>
-                                      {pct}%
-                                    </span>
+                                    <div
+                                      key={item.id || bIdx}
+                                      className="flex items-center justify-between gap-1 min-w-0 px-1.5 py-1 rounded bg-white/80 border border-slate-200/60"
+                                      title={`${item.name}: ${item.pct}%`}
+                                    >
+                                      <span className="truncate text-slate-500 min-w-0 leading-normal">
+                                        <MathText text={item.name} />
+                                      </span>
+                                      <strong className={`font-black shrink-0 tabular-nums ${itemTone}`}>
+                                        {item.pct}%
+                                      </strong>
+                                    </div>
                                   );
-                                })()
-                              ) : (
-                                <span className="text-[10px] text-slate-400">Đang luyện</span>
-                              )}
-
-                              {/* Menu chuyển bàn nhanh cho Giảng viên */}
-                              {groups.length > 1 && (
-                                <select
-                                  value=""
-                                  onChange={(e) => {
-                                    if (e.target.value) handleMoveStudent(sId, grp.groupId, e.target.value);
-                                  }}
-                                  className="text-[10px] font-bold text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100 border border-indigo-200/80 rounded-md px-1.5 py-0.5 cursor-pointer transition-colors"
-                                  title="Chuyển học sinh này sang bàn khác"
-                                >
-                                  <option value="" disabled>⇄</option>
-                                  {groups
-                                    .filter(other => other.groupId !== grp.groupId)
-                                    .map(other => (
-                                      <option key={other.groupId} value={other.groupId}>
-                                        Sang {other.groupName?.split(' - ')[0] || other.groupName}
-                                      </option>
-                                    ))}
-                                </select>
-                              )}
-                            </div>
+                                })}
+                              </div>
+                            )}
                           </div>
                         );
                       })}
