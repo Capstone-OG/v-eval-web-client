@@ -57,3 +57,6 @@
 - **Kiểm Thử**: Sau merge `origin/develop` (`8e30513`), `node --test tests/*.test.js` đạt **187/187 pass** (`0` fail, `0` skipped); `npx oxlint src/components/modals/ClassMicroGroupsModal.jsx` **0 errors** (7 pre-existing warnings); `npx vite build` hoàn tất trong **1.85s**.
 
 - Merge develop 4fd39f8: resolved three documentation conflicts, preserving read-only linked parent details and child switching. Production build and 231/231 tests passed. No push.
+- **Tách Riêng Tab Thi Đầu Vào & Thi Thử V-ACT Trên Giao Diện Giảng Viên ([`TeacherSubmissionHistoryView.jsx`](./src/components/dashboard/TeacherSubmissionHistoryView.jsx))**:
+  - Lọc bỏ `examType === 'MOCK_EXAM'` khỏi `diagPromise` để Tab `1. Thi Đầu Vào (30 câu)` chỉ hiển thị bài `DIAGNOSTIC`, không đếm trùng sang Tab `3. Thi Thử V-ACT (120 câu)`.
+- **Kiểm Thử**: `npm run build` (`vite build`) thành công trong **3.73s** (`0` lỗi).

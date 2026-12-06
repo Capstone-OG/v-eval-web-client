@@ -26,7 +26,9 @@
   - Bổ sung chế độ `readOnly` cho `AssignedWorksheetModal` và nút **`Xem đề`** cạnh `Đổi đề` trong `ClassMicroGroupsModal` để Giảng viên xem lại đầy đủ câu hỏi, đáp án đúng và lời giải đã giao.
 - **Lịch Sử Bài Làm & Toa Bù Điểm Knapsack ([`PrescriptionPracticeModal.jsx`](../src/components/modals/PrescriptionPracticeModal.jsx), [`StudentHistoryPage.jsx`](../src/components/diagnostic/StudentHistoryPage.jsx), [`MockExamHistoryTab.jsx`](../src/components/diagnostic/MockExamHistoryTab.jsx))**:
   - Sửa lỗi reset timer câu cuối trong `PrescriptionPracticeModal` (tính `elapsedNow` trước `recordElapsedForActive()`); lưu kết quả `KNAPSACK_PRACTICE` kèm đáp án đúng và lời giải vào `Phiếu bài tập`, tự động nạp lại `correct` / `explanation` cho lịch sử cũ qua `contentService.getQuestionById`, thiết kế lại header `Kết quả phiếu bài tập` với nút **`Quay lại danh sách`** nổi bật; đồng bộ lọc bỏ bản ghi `localStorage` đã bị xóa khỏi backend ở `MockExamHistoryTab`.
-- **Kiểm Thử**: `npm run build` (`vite build`) hoàn tất thành công (`3.65s`).
+- **Tách Riêng Tab Thi Đầu Vào & Thi Thử V-ACT Trên Giao Diện Giảng Viên ([`TeacherSubmissionHistoryView.jsx`](../src/components/dashboard/TeacherSubmissionHistoryView.jsx))**:
+  - Lọc bỏ `examType === 'MOCK_EXAM'` khỏi `diagPromise` để Tab `1. Thi Đầu Vào (30 câu)` chỉ hiển thị bài `DIAGNOSTIC`, không đếm trùng sang Tab `3. Thi Thử V-ACT (120 câu)`.
+- **Kiểm Thử**: `npm run build` (`vite build`) hoàn tất thành công (`3.73s`).
 
 ---
 
