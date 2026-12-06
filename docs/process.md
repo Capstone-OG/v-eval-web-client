@@ -2196,3 +2196,46 @@ AccountSettingsPage focuses on profile editing; official exam outcome reporting 
 | Item | Status | Validation |
 | --- | --- | --- |
 | Remove official score/progress block from profile | Implemented | Removed the component mount/import; production build passed. Browser verification pending. |
+
+
+### Student worksheets navigation - 06/12/2026
+
+Worksheets have a dedicated tab under the student roadmap menu. The tab reuses the existing worksheet section/modal and its real API; it does not require backend changes. The timetable no longer embeds the group worksheet listing. The dedicated tab uses the same activation access as the timetable.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Roadmap menu and worksheets tab | Implemented | Sidebar expansion, page title and student-only content dispatch wired |
+| Worksheet listing, open/retake and completion | Reused | Existing micro-worksheets API and modal retained; standalone loading/empty/error/retry/refresh states added |
+| Build and tests | Passed | Production build and 186/186 tests; authenticated browser acceptance pending |
+
+
+### Worksheet history naming - 06/12/2026
+
+StudentHistoryPage consistently presents its former practice category as worksheet history.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Worksheet history labels | Implemented | Tab/header/list/detail/empty copy updated; production build passed. |
+
+
+### Worksheet score badge - 06/12/2026
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Correct-answer badge wording | Complete | Changed only the label; retained correctCount/totalQuestions. |
+
+
+### Worksheet modal viewport - 06/12/2026
+
+The worksheet modal height is viewport-based instead of content-based. Long questions and explanations scroll inside the body while header/navigation/footer remain outside that scroll region.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Prevent modal jumping across question lengths | Implemented | Responsive fixed height, bounded flexible body and non-shrinking controls; production build passed. Browser visual checks pending. |
+
+
+### Worksheet keyboard dismissal - 06/12/2026
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Escape closes the worksheet modal | Implemented | Listener exists only while open and cleans up on close; production build passed. |

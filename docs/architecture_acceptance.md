@@ -4362,3 +4362,34 @@ Validation: production build succeeded with existing dependency warnings. Browse
 AccountSettingsPage no longer imports or renders StudentExamOutcomeCard below the profile form. Its dedicated outcomes route in App retains the reusable component, so this is a profile layout change without data deletion or backend/API changes.
 
 Validation: production build succeeded with existing dependency warnings; diff checks passed. Browser validation pending. Scope is V-Eval-Web_Client only.
+
+
+## [06/12/2026] Dedicated student worksheet workspace
+
+App dispatches a student-only worksheets tab, with matching portal/page labels, to the existing StudentWorksheetsSection in standalone mode. Sidebar nests the entry under the roadmap group and expands that group when selected. The tab is included in the paid activation set, preserving the access level previously applied through the timetable.
+
+StudentScheduleView no longer renders the group worksheet listing. StudentWorksheetsSection keeps its original real micro-worksheets API and AssignedWorksheetModal flow, including completion-map updates, retakes and AI context. Standalone mode renders loading, no-assignment and fetch-error states plus refresh/retry controls. Existing compact dashboard usage and session-specific worksheet links remain available. No backend or API contract changes were made.
+
+Validation: production build passed with existing dependency warnings; all 186 tests passed, including the new activation regression covering worksheets/timetable access parity. Authenticated list/open/retake/browser navigation remains to be verified. Only V-Eval-Web_Client was modified.
+
+
+## [06/12/2026] Worksheet history presentation
+
+StudentHistoryPage labels the existing practice category as Phi?u b?i t?p across navigation, heading, metadata, results, fallback titles and empty state. Internal category identifiers, stored exam-type filters and review data flow are retained, avoiding data migration or backend changes. Production build passed with existing dependency warnings; browser verification pending. Scope is V-Eval-Web_Client only.
+
+
+## [06/12/2026] Worksheet badge wording
+
+StudentWorksheetsSection now labels the completed worksheet correctCount/totalQuestions as ?? ??ng rather than ?? xong. This is a text-only change; counts, completion state and API behavior are unchanged. Verified the rendered expression and diff whitespace; no additional tests were needed.
+
+
+## [06/12/2026] Stable worksheet modal geometry
+
+AssignedWorksheetModal uses h-[80dvh] with a 560px cap and a flex column. Header, question navigation and footer are non-shrinking siblings of a min-height-zero scroll body, so question length no longer determines the outer frame height. Overscroll is contained within the question area. A scroll ref resets position on question/worksheet/submission changes. The question-number strip supports horizontal scrolling without shrinking buttons. Answer state, grading and API calls are unchanged.
+
+Validation: production build succeeded with existing dependency warnings and diff checks passed. Visual browser validation across viewport sizes remains pending. Scope is V-Eval-Web_Client only.
+
+
+## [06/12/2026] Worksheet Escape dismissal
+
+AssignedWorksheetModal registers a document keydown listener only while open with a worksheet. An unhandled Escape event invokes the same onClose callback as the existing close controls; cleanup removes the listener on close/unmount. Already-prevented events are respected. Production build passed with existing dependency warnings; browser keyboard verification pending. No backend changes.

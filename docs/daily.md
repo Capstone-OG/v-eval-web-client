@@ -3321,3 +3321,33 @@ DiagnosticSkillOverviewCard now initially shows six measured skill cards. For lo
 ## [06/12/2026] Remove official exam results from student profile
 
 Removed the StudentExamOutcomeCard import and student-only mount from AccountSettingsPage. The profile tab no longer displays the official exam score/progress panel shown in the request. The existing dedicated outcomes page retains its component. Production build passed; no API/backend or data changes. Browser verification pending.
+
+
+## [06/12/2026] Dedicated student worksheets page
+
+Added a Phi?u b?i t?p item under L? tr?nh c?a t?i and a dedicated student-only worksheets tab with the matching page title. Reused StudentWorksheetsSection and AssignedWorksheetModal, preserving the existing real micro-worksheets API, completion badges, retakes and AI-context action. Removed the group worksheet list from StudentScheduleView. Standalone mode provides loading, empty/error, retry and refresh states; worksheet access follows the same activation rules as the timetable. Production build and all 186 tests passed. Authenticated browser validation remains pending. Scope is V-Eval-Web_Client only.
+
+
+## [06/12/2026] Worksheet history labels
+
+Renamed the practice category in StudentHistoryPage to Phi?u b?i t?p, including its tab, heading, subtitle, badge, result title, fallback item names and empty-state text. Existing stored history types and review actions are unchanged. Production build passed; browser validation pending.
+
+
+## [06/12/2026] Worksheet score badge wording
+
+Changed the completed worksheet badge from ?? xong to ?? ??ng so the displayed correctCount/totalQuestions explicitly means correct answers. Verified the rendered expression retains the original counts; copy-only change.
+
+
+## [06/12/2026] Stable worksheet modal viewport
+
+AssignedWorksheetModal now uses a fixed responsive height of 80dvh capped at 560px. Header, question navigation and footer do not shrink; the question/review body uses the remaining space with internal scrolling and overscroll containment. Switching questions, opening another worksheet or submitting resets body scroll to the top. Question-number buttons retain their width and can scroll horizontally on narrow screens. Production build passed; browser visual validation pending.
+
+
+## [06/12/2026] Compact worksheet modal height
+
+Reduced the fixed worksheet frame to 80dvh with a 560px cap after layout feedback. Internal scrolling and stable controls remain. Verified the height classes and diff; this is a size-only adjustment.
+
+
+## [06/12/2026] Escape closes worksheet modal
+
+Added an Escape key listener while AssignedWorksheetModal is open. It invokes the existing close callback, respects already-handled Escape events and unregisters on close/unmount. Production build passed; browser keyboard validation pending.

@@ -47,6 +47,7 @@ export const PAID_STUDENT_TABS = new Set([
   'adaptive-practice',
   'foundation-knowledge',
   'mistake-notebook',
+  'worksheets',
   'quiz-practice',
   'mock-exam',
   'mock',

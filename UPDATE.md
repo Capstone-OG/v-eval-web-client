@@ -12,3 +12,15 @@
 - Detailed skill assessment: initially show six measured skills; add accessible show-more/show-less control for longer lists. Production build passed; browser interaction pending.
 
 - Student profile: removed the official exam score/progress panel from AccountSettingsPage. Production build passed; no backend or data changes. Browser verification pending.
+
+- Student worksheets: added a dedicated tab under the roadmap menu and removed the group worksheet listing from the timetable. Reused real worksheet API/modal with loading/empty/error/retry/refresh states. Production build and 186/186 tests passed; authenticated browser verification pending.
+
+- History: renamed the practice category and related labels to worksheet history. Production build passed; no backend or data changes.
+
+- Worksheet badge: changed completed wording to correct-answer wording while retaining correctCount/totalQuestions. Copy-only change verified.
+
+- Worksheet modal: fixed responsive outer height, non-shrinking header/navigation/footer and internally scrolling question/review content. Reset scroll when changing questions. Production build passed; browser visual verification pending.
+
+- Worksheet modal height refined to 80dvh, capped at 560px, to reduce empty space while keeping a stable scrollable frame.
+
+- Worksheet modal: Escape now invokes the existing close action while open; listener cleans up on close. Production build passed; browser keyboard verification pending.
