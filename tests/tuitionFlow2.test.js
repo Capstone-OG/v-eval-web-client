@@ -191,4 +191,3 @@ test('normalizePromotionList safely handles array, Result wrapper or empty paylo
   assert.deepEqual(normalizePromotionList({ value: [{ recommendationId: '2' }] }), [{ recommendationId: '2' }]);
   assert.deepEqual(normalizePromotionList(null), []);
 });
-

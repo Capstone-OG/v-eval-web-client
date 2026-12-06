@@ -3865,87 +3865,80 @@ This checkpoint preserves the existing implementation before further remote inte
 45. **Remedial Schedule Isolation Across Focus Skills, Standard 6-Slot Timetable Harmonization & Bi-directional Reactive Calendar Sync (`ClassMicroGroupsModal.jsx`, `TeacherScheduleView.jsx`, `remedialSessionStore.js`, `tests/remedialSessionStore.test.js`, `tests/classMicroGroups.test.js`) [23/11/2026]**:
     - **Architectural Motivation**:
       - When scheduling remedial sessions across multiple focus skills (e.g. "Giải quyết vấn đề Hóa học" vs "Dạng 1: Cơ chế sinh học trọng tâm"), generic station IDs (`GRP-FOCUS-01`) previously resulted in namespace collision in persistent local storage. Consequently, setting an offline remedial date and ca for Chemistry erroneously leaked and appeared as the active schedule for Biology.
-      - Furthermore, arbitrary unstructured time strings (such as "14:00 - 15:30") clashed with the institution's official 6-slot timetable grid. Pedagogical remedial sessions must align with the standardized academic slot periods (Slot 1–6) and immediately project into the Instructor Timetable (`TeacherScheduleView.jsx`) with dedicated visual differentiation without requiring manual page reload.
-    - **Implementation Details**:
-      - *Deterministic Skill-Slug Namespacing*: In `ClassMicroGroupsModal.jsx`, sanitizes Vietnamese skill names (`replace(/[đĐ]/g, 'd')`, Unicode NFD normalization, hyphen cleanup) to generate unique station IDs: `GRP-${skillSlug}-01` (e.g. `GRP-giai-quyet-van-de-h-01` strictly isolated from `GRP-dang-1-co-che-sinh-h-01`). This eliminates cross-skill data collisions.
-      - *Standard 6-Slot Timetable Harmonization*: Defined `STANDARD_ACADEMIC_SLOTS` in `remedialSessionStore.js` with exact time ranges and periods (Slot 1: 07:30–09:30, Slot 2: 09:45–11:45, Slot 3: 13:00–15:00, Slot 4: 15:15–17:15, Slot 5: 18:00–20:00, Slot 6: 20:15–22:30). Replaced freeform buttons in `ClassMicroGroupsModal.jsx` with an interactive 3x2 academic slot grid that binds explicit `slotNo`, `startTime`, and `endTime`.
-      - *Bi-directional Reactive Timetable Projection*: In `TeacherScheduleView.jsx`, `loadSchedule` dynamically queries all remedial sessions (`getAllRemedialSessions`) and merges them into the weekly matrix based on date and `slotNo`. Added real-time CustomEvent listeners for `veval:remedial-session-scheduled` and `veval:remedial-session-deleted`.
-      - *Dedicated Pastel Purple Remedial Card UI & Modal Drill-Down Context Preservation*:
-        - *Weekly Timetable Grid Mode*: Renders high-visibility pastel purple cards with a `⚡ Phụ đạo vi mô` badge, focus skill topic, class/station name, enrolled student count, exact slot time range, room, online/offline mode badge, and a direct 1-click CTA `Xem nhóm phụ đạo`.
-        - *Agenda / Timeline Mode*: Extends card with detailed participating student rosters and direct access to micro-group station layouts.
-        - *Modal Drill-Down Context Preservation*: Fixed missing context in `handleOpenMicroGroups` and `mappedRemedial` by passing full context (`focusSkill`, `focusSkillId`, `targetGroupId`, `targetStudentIds`, `initialMembers`), and implemented multi-criteria scheduled session resolution (`groupId` or `focusArea` match) in `ClassMicroGroupsModal.jsx`, ensuring that opening the modal from the timetable accurately displays the focus skill banner, candidate roster, and scheduled session badge.
-    - **Verification & Acceptance Metrics**:
-      - Unit test suite: Added 3 new test cases verifying `STANDARD_ACADEMIC_SLOTS`, cross-class aggregation `getAllRemedialSessions`, and schedule collision prevention between Chemistry and Biology; 36/36 tests passed 100% (`node --test tests/*.test.js`).
-      - Production build: `npm run build` completed in 1.13s with 3086 modules transformed and 0 errors.
+... [truncated for diff preview]
 
-## [24/11/2026] - Student offline timetable acceptance
+## [04/12/2026] - Campus filter placement
 
-The student screen now separates scheduled classroom remediation from online self-study. The weekly calendar supports Monday-to-Sunday navigation, all six academic slots, multiple sessions per cell and mobile daily cards. Session details expose room, teacher availability, class, micro-group, attendance and teacher preparation notes.
+... [truncated for diff preview]
 
-Only explicitly saved teacher focus topics are displayed as classroom assignments; curriculum titles are not treated as teacher preparation. Local remedial schedules require both enrollment and matching student membership. Three new projection/calendar tests and six existing store tests pass. Targeted Oxlint reports zero errors and one effect warning.
+## [04/12/2026] - Numbered pagination controls
 
-Acceptance is limited to source and unit validation. Production build remains blocked by existing Vite/Tailwind config/dependency loading failures; no browser or live account verification was performed. The current API does not return teacher names, and teacher plans/remedial schedules use existing localStorage, so cross-device delivery requires backend work. Pre-existing frontend merge conflicts remain outside this implementation.
-
-## [26/11/2026] Merge acceptance
-
-The pending merge with ed26426 is resolved. Diagnostic flows retain upstream draft recovery, ownership checks, server grading and wall-clock timing; account settings require server confirmation. Local timetable teacher-name mapping is retained. The production build passed using the native config loader and all 81 Node tests passed. Existing weekly-calendar working-tree changes remain uncommitted. Browser and live API acceptance are pending.
-
-## [23/11/2026] - Frontend develop merge resolution
-
-Resolved frontend merge with develop ed26426. Preserved local admin workspace, validation, activation gate, API-backed mock exams, schedule subtitle and payment monitoring; integrated upstream teacher tools, student roadmap workspace, reference drawer and textbook tabs. Adopted compact navbar and synchronized mock-exam menu selection.
-
-Verification: Production build passed with Vite runner/createRequire; all 20 test files passed. Targeted Oxlint returned no errors with existing warnings. Browser/live API acceptance remains pending.
+... [truncated for diff preview]
 
 
-## [23/11/2026] - Sidebar summary layout acceptance
+... [truncated for diff preview]
 
-Restored the earlier sidebar flow: role summary follows navigation without justify-between; navigation and expanded/collapsed summary cards use shrink-0 to prevent clipping in short viewports. Independent sidebar scrolling and collapse controls are preserved.
+## [04/12/2026] - Provisioning Modal Viewport Fit & Internal Scroll (`AccountProvisioningView.jsx`)
 
-Validation: Sidebar Oxlint completed with 0 errors and 7 existing warnings; git diff --check passed. Production build blocked during Vite configuration loading by Tailwind native dependency bundling and spawn EPERM; runner fallback also failed on CommonJS require resolution. Browser verification remains pending.
+- Fixed vertical clipping of the `Cấp Tài Khoản Mới` modal on `768px`-tall laptop screens where `items-center` + `my-8` pushed the rounded top and bottom borders outside the viewport: constrained the dialog shell with `max-w-2xl max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden`, pinned header and footer (`shrink-0`), made the form body scroll internally (`flex-1 min-h-0 overflow-y-auto`), and compacted role cards into horizontal `p-2.5` tiles.
+- Added `max-h-[calc(100dvh-2rem)] overflow-y-auto` safeguards to the deactivate and reactivate confirmation modals.
+- Validation: `npx oxlint src/components/admin/AccountProvisioningView.jsx` passed with **0 errors** (3 pre-existing warnings); `node --test tests/*.test.js` passed **163/163** tests; `npm run build` succeeded in **3.13s** (`0` errors).
+## [05/12/2026] - Teacher specialty dropdown alignment
 
-### Parent linking copy - 23/11/2026
-
-Updated account settings instructions to explain sharing the code and viewing academic results in plain Vietnamese. No changes to linking APIs or account behavior. Oxlint completed without errors; existing warnings remain.
+The provisioning dropdown now exposes the ten exact specialty strings returned by the local teacher users API. Labels and option values match, preserving the existing specialty string payload and Identity persistence contract. This change does not introduce a taxonomy endpoint, backend membership validation, or automatic teacher assignment. Verified exact equality with the ten distinct live API values, a successful production build, and all three existing provisioning payload tests. No test accounts were created or database records changed.
 
 
-## [23/11/2026] - Plain-language UI acceptance
+## [05/12/2026] - Admin Overview & Account Management Visual Alignment (`AdminDashboard.jsx`, `AccountProvisioningView.jsx`)
 
-Reviewed and simplified 70+ interface text passages across landing/footer, login, dashboards, parent linking, diagnostics, mock exams, tuition, curriculum, roadmap and administration. Replaced promotional wording, unexplained algorithm names and inflated promises with clear actions and outcomes. Preserved application behavior and required academic terms; attributed testimonials were not rewritten.
+- Unified the 4 stat/KPI cards across `AccountProvisioningView.jsx` and `AdminDashboard.jsx` using a cohesive 2-zone card architecture (`grid gap-4 sm:grid-cols-2 xl:grid-cols-4`, `rounded-3xl p-4 sm:p-5`, `h-1` top gradient accent, soft ambient corner glow, `72px` background watermark icon, glossy `w-11 h-11 rounded-2xl` halo icon badge, slim glowing ratio progress bar `h-1.5`, and pill-styled footer links), and removed the small inline badges beside the KPI numbers on `AdminDashboard.jsx` while preserving all underlying text, counters, and navigation/filter callbacks.
+- Enhanced the `AdminDashboard.jsx` hero banner with a subtle dot-matrix backdrop, a frosted shield emblem beside `Tổng quan hệ thống`, a glass action dock (`Quản lý tài khoản`, `Xem cơ sở đào tạo`), and a live 1-second real-time clock replacing `Cập nhật lúc` with the refresh action nested directly inside the clock pill; aligned top banner ambient glows on `AccountProvisioningView.jsx`.
+- Validation: `npx oxlint src/components/admin/AdminDashboard.jsx` and `AccountProvisioningView.jsx` passed with **0 errors** (only pre-existing warnings); `node --test tests/*.test.js` passed **163/163** tests; `npm run build` succeeded in **2.53s** (`0` errors).
 
-Changed JSX files: Oxlint completed with 0 errors and 249 warnings; git diff --check passed. Wider components scan found an existing conditional useMemo error in untouched AdaptiveQuizModal.jsx (783 warnings). Production build remains blocked by the previously observed local Vite/Tailwind configuration errors. Browser verification pending.
+## [05/12/2026] - Staff provisioning role selection
 
-## [24/11/2026] - Running frontend timetable acceptance
+The creation form now offers only TEACHER, ACADEMIC_MANAGER and ACADEMIC_DIRECTOR. Existing account directory role filters and backend contracts remain available. Production build and three provisioning payload tests passed. FE-24 groups account administration and RBAC; the reviewed requirements do not mandate separate pages. The current role page describes capabilities and data scope rather than editing permissions. Existing-user role editing remains unavailable as recorded in the 04/12/2026 UC57 status. No page consolidation was performed.
 
-Verified the Vite process uses v-eval-web-client and applied the student timetable changes there. Weekly navigation, six slots, student-specific teacher plan topics, classroom details and remedial membership filtering are implemented. Three targeted tests pass; lint has zero errors and one warning. Build remains blocked by existing Vite/Tailwind configuration loading errors. No live browser acceptance claimed. Teacher plans remain browser-local and the timetable API does not return teacher names.
+## [05/12/2026] - Role information dialog
 
-## [24/11/2026] - Compact session dialog acceptance
+... [truncated for diff preview]
+## [05/12/2026] - Parent linking input length
 
-Restored the prior dialog hierarchy while retaining offline-session content. Date and time precede the class card; room and teacher use compact rows; micro-group appears once beside the worksheet. Unassigned sessions use a short heading with explicit assignment status in the body. No data or scheduling behavior changed. Targeted Oxlint passed; visual browser acceptance remains pending.
+Removed the 12-character input limit and misleading six-character instructions in ParentDashboardView. Full student codes can now be entered while preserving uppercase normalization and allowed code characters.
 
-## [24/11/2026] - Frontend prescription eligibility acceptance
+Git attributes the added maxLength line to NguyenDuyKhoii in cb6fe12a49f9ff8781490fb4a581b10de4f9c8fd dated 19 November 2026. Production build passed with dependency warnings. End-to-end linking was not tested; the inspected backend resolves PIN/GUID/VE-prefix codes and acceptance of VEVAL-STU codes remains unverified.
 
-Only the active frontend was changed. Existing roadmap and forecast APIs determine eligibility: totalMilestones must be positive and equal completedMilestones, original scores must be valid and predicted score must be strictly below target. Normalization records original-score validity before legacy defaults. Identity and request-version checks prevent stale account responses from unlocking the UI. Full/compact prescription sections and modal share the guard; forecast charts remain visible. Existing quiz navigation is unchanged; P-L-A-R integration remains separate.
+- [05/12/2026] Replaced the numeric example with VEVAL-STU-XXXXX in the parent linking placeholder and empty-input guidance. Text verification passed; no behavioral changes.
 
-Three policy tests and two Flow 6 contract tests pass. Production build passes with configLoader native. Targeted lint reports zero errors and two effect/ref warnings. Live browser acceptance is pending; no backend contract or persistence changed.
+## [05/12/2026] - Backend-issued linking PIN in account settings
 
-## [24/11/2026] - Forecast range acceptance
+Replaced AccountSettingsPage random VEVAL-STU code generation and browser-local code persistence with GET /api/v1/users/me/parent-link-overview. Initial student loading displays activePinCode and derives linkage from linkedParents. Regeneration calls the same endpoint with regeneratePin=true. Legacy parent profile codes no longer populate the display. Loading disables regeneration and copying; errors do not fall back to invented codes. The backend currently expires PINs after 30 minutes.
 
-Removed SEM presentation from both forecast modes and removed the SEM-based range synthesis in frontend normalization and rendering. A shared validator accepts ordered finite API endpoints within the 0-1200 scale, preserving legitimate zero ranges. Missing or invalid ranges render no interval card/text/band. Backend computation is unchanged. Two new tests and two existing API contract tests pass; production build passes with configLoader native; lint has zero errors with existing effect/ref warnings. Browser verification is pending. Legacy fixed prediction/target defaults and seed recalculation fallback remain separately identified for future cleanup.
+Validation: production builds passed in both frontend checkouts, with dependency warnings. No authenticated end-to-end linking or deployment was performed. Both participants must use compatible backend data for linking.
 
-## [24/11/2026] - Score unit wording
+## [05/12/2026] - Linked parent dashboard render repair
 
-Expanded abbreviated score units to the full Vietnamese word 'điểm' across report and forecast labels, ranges, targets and prescription estimates. Targeted lint has zero errors with existing hook warnings. Display-only change; no calculation or BE changes.
+Replaced the undefined assignedTeacherDisplay reference in both approved and pending roadmap descriptions with the existing teacherName value and its missing-teacher fallback. This repairs a render-time ReferenceError reached after a child becomes linked; no linking API or relation data was changed. Both production builds and browser-aware no-undef checks passed, with existing unused-import/dependency warnings. Authenticated browser verification remains pending.
 
-## [24/11/2026] - Report information hierarchy acceptance
 
-Separated reports into progress, forecast/prescription and reminder sections, removing the combined view. Reminder presentation uses native expandable rows with keyboard-accessible summaries, newest-first ordering, initial five-item display and load-more. Read actions, exact message history and support notes remain available. Request failures are distinct from an empty result; empty results no longer imply good performance. No backend changes or new score estimates were introduced. Native-loader production build passes; targeted lint has zero errors with hook warnings. Browser visual verification remains pending. Existing score defaults are documented in process.md and remain pending separate cleanup.
+## [06/12/2026] Admin checkpoint
 
-- [24/11/2026] Simplified the report refresh button label to 'Làm mới'. Text-only change; refresh behavior unchanged. Verified old label is absent.
+Improve account provisioning modal, role information, rounded selectors and inline/API field validation.
 
-## [24/11/2026] - Pre-commit validation
+Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.
 
-Validated the current student timetable and report changes: ten targeted tests passed across range validation, prescription eligibility, student schedule projection and existing Flow 6 API contracts. Production build passed using configLoader native, with existing chunk-size and dependency eval warnings. Browser/live acceptance remains pending; no BE changes. Unrelated working-tree files remain outside this commit.
 
+## [06/12/2026] Parent checkpoint
+
+Accept full child linking codes and fix linked-child dashboard teacher name reference.
+
+Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.
+
+
+## [06/12/2026] Student checkpoint
+
+Retrieve and regenerate parent linking PIN through Identity API; remove local code generation and correct Vietnamese feedback.
+
+Validation: production build passed. Web_Client suite: 166 tests passed. Runtime integration not verified.
 ## [24/11/2026] - Remaining frontend checkpoint
 
 Preserved the remaining 24 modified frontend files: simplified Vietnamese copy across public/auth, curriculum, student/parent/admin views; revised sidebar/navigation styling and contextual history headings; added scrollbar styling. These existing changes were excluded from the previous scoped commit and are now included at user request. The successful production build and ten targeted tests from this session already covered this working tree; no source changes were made afterward. Diff formatting checks pass. Browser verification remains pending; no BE files changed.
@@ -4280,4 +4273,36 @@ SessionTile no longer renders the micro-group name or its unassigned fallback. S
 - **Tuition Breakdown & Checkout Summary Simplification (`tuitionFlow2.js`, `TuitionPaymentView.jsx`, `PayOsCheckoutModal.jsx`)**:
   - Updated `mergeCourseWithQuote`, `computeCoursePriceBreakdown`, and `formatPayableSessionsSummary` to zero out `exemptSessions` and `makeupSessions`/`makeupUnitPrice` and compute pricing strictly from `totalSessions`, `passedSessions`, `remainingSessions`, and `unitPrice`.
   - Updated course cards in `TuitionPaymentView.jsx` to remove `Miễn chữa đề (≥ 85%)`, exempt skills disclosure, `Video record đã qua (20%)`, and the `Chuyển sang ...` shortcut button on closed courses; aligned single-line titles (`whitespace-nowrap`), header (`min-h-[3.25rem]`), progress, price row (`min-h-[4.5rem]`), and breakdown/closed boxes (`flex-1`) uniformly across all 3 cards while surfacing closed-course timeframes (`StartDate → EndDate` or elapsed/total weeks).
-- **Verification**: Updated [`tests/tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js); `node --test tests/*.test.js` passed **176/176** tests (`0` failures, `0` skipped); `npx oxlint` on the 3 edited tuition files reported **0 errors**; `npx vite build` succeeded in **1.79s**.
+- **Verification**: Updated [`tests/tuitionFlow2.test.js`](../tests/tuitionFlow2.test.js); `node --test tests/*.test.js` passed **176/176** tests (`0` failures, `0` skipped); `npx oxlint` on the 3 edited tuition files reported **0 errors**; `npx vite build` succeeded in **1.68s**.
+
+---
+
+## [06/12/2026] Frontend merge reconciliation
+
+Merge 7e77bdf into TNhan/branch. Preserve local Admin provisioning and Parent/Student linking changes together with incoming diagnostic, tuition, worksheet, schedule, remedial and AI tutor workflow changes. Four documentation conflicts resolved by retaining both sides; previous UPDATE records archived in daily.md. Merged-tree production build passed (2.27s); 185/185 tests passed. Runtime integration unverified.
+
+## [06/12/2026] Campus directory scope correction
+
+Inspected Identity CampusesController and GetCampusesHandler: GET /api/v1/campuses lists active campuses; no campus create/update/delete endpoint exists in the checked backend source. Removed the account provisioning shortcut from the campus directory in AdminWorkspace. Account provisioning remains in account management. Production build passed; runtime UI unverified.
+
+
+## [06/12/2026] Remove Admin header timestamps
+
+Removed last-sync and last-check timestamp badges from AdminWorkspace headers, including campus and monitoring pages and the legacy role page where present. Removed the unused Clock import. Refresh behavior remains available. Production build passed; browser interaction unverified.
+
+
+## [06/12/2026] Existing AI connectivity API integration
+
+Extracted SettingsConsole from AdminWorkspace and connected its explicit connectivity action to existing aiService.pingVisionModels, GET /api/ai-engine/textbooks/ping-vision through the configured Gateway route. Show per-model provider, ID, status, HTTP code and latency, with loading, failure and empty states. No automatic model calls on mount. Do not render raw upstream errors, keys or recommendations as active tutor configuration. Removed browser-only settings save/reset and fixed default configuration metrics. Clearly mark platform, tutor model, quota, rate limit and maintenance editing unavailable because no matching settings API exists in inspected sources. No backend modifications.
+
+Validation: both frontend production builds passed; targeted lint has zero errors (existing workspace warnings remain); Web_Client 185/185 tests passed. Local Gateway health responded Healthy and existing OCR endpoint returned four Gemini models with status OK and HTTP 200. Browser click interaction not verified. No new settings persistence or enforcement is claimed.
+
+
+## [06/12/2026] Operations refresh icon
+
+Replace the misleading health-check button caption with an icon-only refresh control in AdminWorkspace operations. Provide title and aria-label 'Làm mới'; retain existing refresh callback, loading animation and disabled state. Production build passed. No backend changes or real health-check capability added.
+
+
+## [06/12/2026] Student linking code loading feedback
+
+AccountSettingsPage prioritizes isLoadingLinkCode over empty-code fallback in both the linking card and summary. Show Đang tải mã… while retrieving/regenerating the PIN; reserve empty-state text for idle requests without a code. Both frontend production builds passed; Web_Client regression suite 185/185 passed. Browser interaction unverified.

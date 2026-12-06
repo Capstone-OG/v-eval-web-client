@@ -171,4 +171,3 @@ export function normalizePromotionList(raw) {
   if (Array.isArray(raw?.items)) return raw.items;
   return [];
 }
-

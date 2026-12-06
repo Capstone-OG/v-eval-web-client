@@ -392,7 +392,6 @@ export default function Sidebar({
         return [{ sectionTitle: 'Quản trị hệ thống', items: [
           ['dashboard', 'Tổng quan hệ thống', 'Dữ liệu tài khoản & cơ sở', BarChart3, 'from-blue-600 to-indigo-600'],
           ['provision', 'Quản lý tài khoản', 'Cấp tài khoản, bật / tắt truy cập', Users, 'from-emerald-500 to-teal-600'],
-          ['user_roles', 'Vai trò & Phân quyền', 'Phạm vi của 6 vai trò', ShieldCheck, 'from-purple-600 to-indigo-700'],
           ['campuses', 'Cơ sở đào tạo', 'Danh mục & thông tin liên hệ', Building2, 'from-amber-500 to-orange-600'],
           ['system_settings', 'Cấu hình hệ thống', 'Thông tin chung & dịch vụ AI', Sparkles, 'from-indigo-500 to-violet-600'],
           ['operations', 'Giám sát & Sao lưu', 'Nhật ký, dịch vụ & dữ liệu', Activity, 'from-rose-500 to-red-600']
