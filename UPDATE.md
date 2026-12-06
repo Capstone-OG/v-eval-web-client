@@ -28,3 +28,11 @@
 - Student schedule UI: refined the compact single-row summary strip (status icons, late/absent dots, right-aligned present count and slim progress bar), filter bar (width-capped selects with custom chevrons, active tint, reset button), and compact `LỊCH HỌC CỦA BẠN` header (current-week badge, session/hour icons, segmented week switcher). `oxlint` (0 errors), 11/11 schedule tests, and production build passed; browser visual verification pending.
 
 - Web account settings: display actual linked parent names from parent-link-overview instead of only manual contact data. Build passed; authenticated browser check pending. No backend changes.
+
+- Parent dashboard: separate add-child action and labeled child switcher above the linking form and selected child header. Production build passed; browser verification pending. No backend changes.
+
+- Parent child switching: explicit named buttons, shared selection across history/results/warnings/tuition, child-specific remounts and cleared dashboard detail state. Build passed; two-child browser verification pending. No backend changes.
+
+- Full web regression suite: 228/228 tests passed.
+
+- [06/12/2026] Parent dashboard: always show named child selection buttons, including one-child families; selected child stays highlighted. Production build passed.

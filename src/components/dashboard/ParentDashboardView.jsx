@@ -85,6 +85,7 @@ export default function ParentDashboardView({
   activeChildId,
   childrenList = [],
   onSelectChildId,
+  onPortalLoaded,
   onNavigateTuition,
   onNavigateWarnings,
   onNavigateResults
@@ -121,6 +122,7 @@ export default function ParentDashboardView({
       try {
         const data = await practiceService.getParentDashboard(parentId);
         setPortalData(data);
+        onPortalLoaded?.(data);
         if (data?.children?.length > 0 && !activeChildId) {
           onSelectChildId?.(data.children[0].studentId);
         }
@@ -129,7 +131,7 @@ export default function ParentDashboardView({
         setRefreshing(false);
       }
     },
-    [parentId, activeChildId, onSelectChildId]
+    [parentId, activeChildId, onSelectChildId, onPortalLoaded]
   );
 
   useEffect(() => {
@@ -165,11 +167,10 @@ export default function ParentDashboardView({
   // 5. Xác định học sinh đang chọn (đồng bộ theo activeChildId)
   const children = portalData?.children || childrenList || [];
   const currentChild = useMemo(() => {
-    if (activeChild) return activeChild;
     if (activeChildId) {
-      return children.find((c) => c.studentId === activeChildId) || children[0] || null;
+      return children.find((c) => c.studentId === activeChildId) || (activeChild?.studentId === activeChildId ? activeChild : null);
     }
-    return children[0] || null;
+    return activeChild || children[0] || null;
   }, [activeChild, activeChildId, children]);
 
   const currentChildId = currentChild?.studentId || null;
@@ -187,6 +188,12 @@ export default function ParentDashboardView({
     }
 
     let isMounted = true;
+    setChildTuitionStatus(null);
+    setChildForecast(null);
+    setChildDashboard(null);
+    setChildRoadmap(null);
+    setChildAlerts([]);
+    setRecentExams([]);
 
     // 6.1 Trạng thái học phí thật
     paymentService
@@ -309,7 +316,7 @@ export default function ParentDashboardView({
 
   // Giao diện Trung tâm Liên kết Học sinh
   const renderStudentLinkingCenter = () => (
-    <div className="bg-white rounded-3xl border border-slate-200/90 shadow-md p-6 lg:p-8 space-y-6 animate-fade">
+    <div id="parent-child-linking" className="bg-white rounded-3xl border border-slate-200/90 shadow-md p-6 lg:p-8 space-y-6 animate-fade">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[11px] font-black uppercase tracking-wider">
@@ -568,6 +575,41 @@ export default function ParentDashboardView({
 
   return (
     <div className="space-y-6 animate-fade">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div className="space-y-2 sm:min-w-72">
+          <p id="parent-child-selector-label" className="block text-sm font-extrabold text-slate-800">
+            Chuyển đổi con đang theo dõi ({children.length})
+          </p>
+            <div role="group" aria-labelledby="parent-child-selector-label" className="flex flex-wrap gap-2">
+              {children.map((child) => (
+                <button
+                  key={child.studentId}
+                  type="button"
+                  aria-pressed={child.studentId === currentChildId}
+                  onClick={() => onSelectChildId?.(child.studentId)}
+                  className={`inline-flex items-center gap-2 rounded-xl border-2 px-4 py-3 text-sm font-bold transition-colors cursor-pointer ${child.studentId === currentChildId ? 'border-blue-600 bg-blue-600 text-white shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50'}`}
+                >
+                  <Users className="h-4 w-4 shrink-0" />
+                  {child.studentName}
+                  {child.studentId === currentChildId && <CheckCircle2 className="h-4 w-4 shrink-0" />}
+                </button>
+              ))}
+            </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowLinkPanel((prev) => !prev)}
+          aria-expanded={showLinkPanel}
+          aria-controls="parent-child-linking"
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-700 hover:bg-blue-100 cursor-pointer"
+        >
+          <UserPlus className="h-4 w-4" />
+          {showLinkPanel ? 'Ẩn phần liên kết con' : 'Liên kết thêm con'}
+        </button>
+      </div>
+
+      {showLinkPanel && renderStudentLinkingCenter()}
+
       {/* ========================================================================= */}
       {/* TẦNG 1 — THANH CHỌN CON & THÔNG TIN GIÁO VIÊN (1 DẢI NGANG TRÊN CÙNG)       */}
       {/* ========================================================================= */}
@@ -600,32 +642,11 @@ export default function ParentDashboardView({
               </h1>
 
               {/* Selector chuyển con nếu có nhiều con */}
-              {children.length > 1 && (
-                <div className="relative inline-block">
-                  <select
-                    value={currentChildId}
-                    onChange={(e) => onSelectChildId?.(e.target.value)}
-                    className="text-xs font-extrabold bg-blue-50 text-blue-800 border border-blue-200 rounded-xl px-2.5 py-1 focus:outline-none cursor-pointer"
-                  >
-                    {children.map((c) => (
-                      <option key={c.studentId} value={c.studentId}>
-                        Con: {c.studentName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
+
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setShowLinkPanel((prev) => !prev)}
-            className="ml-2 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-          >
-            <UserPlus className="w-3.5 h-3.5 text-blue-600" />
-            <span>+ Liên kết thêm con</span>
-          </button>
+
         </div>
 
         {/* Bên Phải: Thông tin Giáo viên lớp Offline phụ trách con + Nút Nhắn tin */}
@@ -653,7 +674,6 @@ export default function ParentDashboardView({
         </div>
       </div>
 
-      {showLinkPanel && renderStudentLinkingCenter()}
 
       {/* THẺ ĐỊNH HƯỚNG LỘ TRÌNH TỪ GIÁO VIÊN PHỤ TRÁCH (NON-BLOCKING APPROVAL - MUI) */}
       <Paper

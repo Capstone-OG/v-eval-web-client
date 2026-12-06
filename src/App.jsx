@@ -738,6 +738,7 @@ export default function App() {
     if (role === 'parent' && activeTab === 'results') {
       return (
         <ParentChildResultsView
+          key={`parent-results-${activeChildId}`}
           currentUser={currentUser}
           activeChild={activeChild}
           activeChildId={activeChildId}
@@ -750,6 +751,7 @@ export default function App() {
     if (role === 'parent' && activeTab === 'warnings') {
       return (
         <ParentEarlyWarningsAndTeacherView
+          key={`parent-warnings-${activeChildId}`}
           currentUser={currentUser}
           activeChild={activeChild}
           activeChildId={activeChildId}
@@ -908,15 +910,14 @@ export default function App() {
       );
     }
     if (activeTab === 'history') {
-      const parentChildren = parentPortalData?.children || [];
-      const defaultChild = parentChildren[0] || null;
       return (
         <SubmissionHistoryView
-          key={`history_${role}_${defaultChild?.studentId || 'default'}`}
+          key={`history_${role}_${activeChildId || 'default'}`}
           isParent={role === 'parent'}
-          studentId={role === 'parent' ? (defaultChild?.studentId || null) : (currentUser?.id || currentUser?.userId)}
-          studentName={role === 'parent' ? (defaultChild?.studentName || null) : (currentUser?.fullName || null)}
+          studentId={role === 'parent' ? activeChildId : (currentUser?.id || currentUser?.userId)}
+          studentName={role === 'parent' ? activeChild?.studentName : (currentUser?.fullName || null)}
           childrenList={role === 'parent' ? parentChildren : []}
+          onSelectChildId={role === 'parent' ? setParentActiveChildId : undefined}
           onStartNewDiagnostic={() => setActiveTab('diagnostic')}
           onOpenAiTutorWithContext={handleOpenAiTutorWithQuestion}
         />
@@ -1011,6 +1012,7 @@ export default function App() {
     if (activeTab === 'tuition') {
       return (
         <TuitionPaymentView
+          key={role === 'parent' ? `parent-tuition-${activeChildId}` : 'student-tuition'}
           currentUser={currentUser}
           isParent={role === 'parent'}
           activeChild={activeChild}
@@ -1146,11 +1148,13 @@ export default function App() {
       case 'parent':
         return (
           <ParentDashboardView
+            key={`parent-dashboard-${activeChildId}`}
             currentUser={currentUser}
             activeChild={activeChild}
             activeChildId={activeChildId}
             childrenList={parentChildren}
             onSelectChildId={setParentActiveChildId}
+            onPortalLoaded={setParentPortalData}
             onNavigateTuition={() => setActiveTab('tuition')}
             onNavigateWarnings={() => setActiveTab('warnings')}
             onNavigateResults={() => setActiveTab('results')}

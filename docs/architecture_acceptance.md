@@ -4405,3 +4405,18 @@ Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalen
 
 - Account settings now displays linked parent names from GET /api/v1/users/me/parent-link-overview (linkedParents), including multiple linked parents. Existing manually entered contact fields remain separate. No inferred family relationship is displayed for linked accounts.
 - Validation: production build passed; focused lint has existing warnings only. Full repository lint reports existing errors. Authenticated browser verification pending. No backend changes.
+
+## [06/12/2026] Parent dashboard layout
+
+- Moved add-child action and linking form above the selected child header so child identity and learning data remain consecutive. Added a separate labeled child selector for families with multiple linked children and accessible linking-panel toggle. Existing API calls and selection callback are reused.
+- Validation: production build passed; focused lint reports existing warnings. Browser visual verification pending. No backend changes.
+
+## [06/12/2026] Shared parent child selection
+
+- Replaced the dashboard dropdown with explicit named child buttons and selected-state feedback. Synced newly loaded linked children to App. Submission history now opens the globally selected child and propagates its child changes back to App.
+- Keyed parent dashboard, results, warnings and tuition views by selected student ID to reset previous child data and modal state on switches; dashboard clears detail state and ignores late responses after effect cleanup. Existing student-scoped APIs and per-student caches are reused.
+- Validation: production build passed; focused lint has warnings only. Authenticated two-child browser/network verification remains pending. No backend changes.
+
+- Full web regression suite: 228/228 tests passed.
+
+- [06/12/2026] Parent dashboard: always show named child selection buttons, including one-child families; selected child stays highlighted. Production build passed.
