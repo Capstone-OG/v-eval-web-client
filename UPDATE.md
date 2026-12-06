@@ -42,3 +42,6 @@
 - **Kiểm Thử**: `npm run build` (`vite build`) thành công (`3.65s`).
 
 - Merge develop a216548 into TNhan/branch: kept both branches documentation and parent selection fixes. Production build and 228/228 tests passed. No push.
+
+
+- Linked parent details are read-only: real name, phone and email with named parent selection; no edit/save actions or unsupported parent contact API calls. Build and 230/230 tests passed. No backend changes.

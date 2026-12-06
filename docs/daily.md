@@ -3021,3 +3021,9 @@
 
 - Merged develop a216548; resolved documentation-only conflicts by retaining both branches progress. Preserved linked parent names and shared child selection while accepting incoming worksheet/history/warning changes and removal of parent teacher guidance panel.
 - Validation: production build passed; 228/228 tests passed. Authenticated browser checks pending. No backend changes or push.
+
+## [06/12/2026] Read-only linked parent contact details
+
+- Account settings displays actual linked parent names, phone numbers and email addresses from parent-link-overview. Named account buttons switch the displayed contact. Unknown relationship metadata is not inferred.
+- Removed editable parent fields, relationship assignment, Save/Cancel actions and the parent contact save handler. This screen no longer calls the unsupported students/me/parent read/write endpoints or uses cached manual contacts as linked account data.
+- Validation: production build passed; 230/230 tests passed, including linked contact mapping and account switching. Focused lint has six existing warnings, zero errors. Authenticated browser verification pending. No backend changes; not committed or pushed.

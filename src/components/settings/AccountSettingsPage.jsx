@@ -45,6 +45,7 @@ import {
 import { authService, tokenStorage } from '../../services';
 import { userService } from '../../services/userService';
 import { formatApiError } from '../../utils/apiErrorHandler';
+import { linkedParentContact } from '../../utils/parentContact';
 import { mockUser, campusesList } from '../../data/mockData';
 
 // Avatar preset options
@@ -104,12 +105,12 @@ export default function AccountSettingsPage({
   const [isLoadingLinkCode, setIsLoadingLinkCode] = useState(false);
   const [isParentLinked, setIsParentLinked] = useState(false);
   const [linkedParents, setLinkedParents] = useState([]);
+  const [selectedParentId, setSelectedParentId] = useState(null);
   const linkedParentNames = linkedParents.map((parent) => parent.fullName?.trim()).filter(Boolean).join(', ');
   const representativeLabel = linkedParentNames || (parentName
     ? `${parentName}${parentRelation === 'father' ? ' (Cha)' : parentRelation === 'mother' ? ' (Mẹ)' : parentRelation === 'guardian' ? ' (Giám hộ)' : ''}`
     : 'Chưa cập nhật');
   const [isCopiedCode, setIsCopiedCode] = useState(false);
-  const [isSavingParent, setIsSavingParent] = useState(false);
   const [isSendingReport, setIsSendingReport] = useState(false);
 
   // Password Security States
@@ -165,7 +166,13 @@ export default function AccountSettingsPage({
   const hasChanges = (section, values) => !isLoading && Boolean(savedSettings)
     && Object.keys(values).some((key) => values[key] !== savedSettings[section][key]);
   const hasAcademicChanges = hasChanges('academic', academicValues);
-  const hasParentChanges = hasChanges('parent', parentValues);
+  const showParentContact = (contact, parentId = null) => {
+    setSelectedParentId(parentId);
+    setParentRelation(contact.parentRelation || '');
+    setParentName(contact.parentName || '');
+    setParentPhone(contact.parentPhone || '');
+    setParentEmail(contact.parentEmail || '');
+  };
   const hasPreferenceChanges = hasChanges('preferences', preferenceValues);
   const hasPasswordChanges = Boolean(currentPassword || newPassword || confirmPassword);
   const resetPassword = () => {
@@ -177,7 +184,6 @@ export default function AccountSettingsPage({
   const resetSettings = (section) => {
     const setters = {
       academic: { targetScore: setTargetScore, examDate: setExamDate, studyHoursDay: setStudyHoursDay, schoolName: setSchoolName },
-      parent: { parentRelation: setParentRelation, parentName: setParentName, parentPhone: setParentPhone, parentEmail: setParentEmail },
       preferences: { socraticMode: setSocraticMode, dailyReminder: setDailyReminder, reminderTime: setReminderTime,
         soundEffects: setSoundEffects, weeklyEmailReport: setWeeklyEmailReport, autoSaveDraft: setAutoSaveDraft }
     };
@@ -197,6 +203,9 @@ export default function AccountSettingsPage({
 
     async function loadData() {
       setIsLoading(true);
+      setLinkedParents([]);
+      setIsParentLinked(false);
+      setParentConnectCode('');
       setSchoolName('');
       setExamDate('');
       const loadedSettings = { academic: { ...academicValues, schoolName: '', examDate: '' }, parent: { ...parentValues }, preferences: { ...preferenceValues } };
@@ -299,22 +308,26 @@ export default function AccountSettingsPage({
         setSchoolName('');
       }
 
-      // Optional parent details belong only to the signed-in account.
-      let parentData = null;
-      try {
-        parentData = await authService.getParentInfo();
-      } catch (err) {
-        console.warn('Could not load parent information:', err);
+      loadedSettings.parent = { parentRelation: '', parentName: '', parentPhone: '', parentEmail: '' };
+      let overview = null;
+      if (activeRole === 'student') {
+        setIsLoadingLinkCode(true);
+        try {
+          overview = await userService.getStudentParentLinkOverview();
+        } catch (err) {
+          if (isMounted) toast.error(err.message || 'Không thể tải thông tin liên kết phụ huynh.');
+        }
       }
       if (!isMounted) return;
-      loadedSettings.parent = {
-        parentRelation: parentData?.parentRelation || '', parentName: parentData?.parentName || '',
-        parentPhone: parentData?.parentPhone || '', parentEmail: parentData?.parentEmail || ''
-      };
-      setParentRelation(loadedSettings.parent.parentRelation);
-      setParentName(loadedSettings.parent.parentName);
-      setParentPhone(loadedSettings.parent.parentPhone);
-      setParentEmail(loadedSettings.parent.parentEmail);
+      const parents = overview?.linkedParents || [];
+      setLinkedParents(parents);
+      setIsParentLinked(parents.length > 0);
+      setParentConnectCode(overview?.activePinCode || '');
+      setIsLoadingLinkCode(false);
+      if (parents.length > 0) {
+        loadedSettings.parent = linkedParentContact(parents[0]);
+      }
+      showParentContact(loadedSettings.parent, parents[0]?.parentId || null);
 
       // 6. Load saved preferences
       try {
@@ -348,29 +361,7 @@ export default function AccountSettingsPage({
     return () => {
       isMounted = false;
     };
-  }, [currentUser]);
-
-  useEffect(() => {
-    let cancelled = false;
-    setParentConnectCode('');
-    setIsParentLinked(false);
-    setLinkedParents([]);
-    if (activeRole !== 'student') return;
-    setIsLoadingLinkCode(true);
-    userService.getStudentParentLinkOverview()
-      .then((overview) => {
-        if (cancelled) return;
-        if (!overview?.activePinCode) throw new Error('Không nhận được mã liên kết từ hệ thống.');
-        setParentConnectCode(overview.activePinCode);
-        setIsParentLinked((overview.linkedParents || []).length > 0);
-        setLinkedParents(overview.linkedParents || []);
-      })
-      .catch((err) => {
-        if (!cancelled) toast.error(err.message || 'Không thể tải mã liên kết. Vui lòng thử lại.');
-      })
-      .finally(() => { if (!cancelled) setIsLoadingLinkCode(false); });
-    return () => { cancelled = true; };
-  }, [activeRole, currentUser?.userId, currentUser?.id]);
+  }, [currentUser, activeRole]);
 
   const showAlert = (type, message) => {
     setAlertInfo({ type, message });
@@ -487,44 +478,6 @@ export default function AccountSettingsPage({
   const hasAnyProfileChanges = hasProfileChanges || (activeRole === 'student' && hasAcademicChanges);
 
   // 3. Handle Save Parent & Family Info
-  const handleSaveParent = async (e) => {
-    if (e) e.preventDefault();
-    if (isSavingParent || !hasParentChanges) return;
-    if (!['father', 'mother', 'guardian'].includes(parentRelation)) {
-      showAlert('error', 'Vui lòng chọn cha, mẹ hoặc người giám hộ.');
-      return;
-    }
-    const validationError = validateContact({ fullName: parentName, phone: parentPhone, email: parentEmail });
-    if (validationError) {
-      showAlert('error', validationError);
-      return;
-    }
-
-    setIsSavingParent(true);
-    const parentPayload = {
-      parentRelation,
-      parentName: parentName.trim(),
-      parentPhone: normalizePhone(parentPhone),
-      parentEmail: parentEmail.trim(),
-      parentConnectCode,
-      isParentLinked
-    };
-
-    try {
-      await authService.updateParentInfo(parentPayload);
-      setSavedSettings((prev) => ({ ...prev, parent: parentValues }));
-
-      confetti({ particleCount: 65, spread: 70, origin: { y: 0.65 } });
-      const roleText = parentRelation === 'father' ? 'Cha (Bố)' : parentRelation === 'mother' ? 'Mẹ' : 'Người giám hộ';
-      showAlert('success', `Đã lưu thông tin phụ huynh [${roleText}: ${parentName}].`);
-    } catch (err) {
-      showAlert('error', err.message || 'Chưa lưu được thông tin phụ huynh.');
-    } finally {
-      setIsSavingParent(false);
-    }
-  };
-
-  // Handle Copy Student Connection Code
   const handleCopyCode = () => {
     if (!parentConnectCode || isLoadingLinkCode) return;
     navigator.clipboard.writeText(parentConnectCode);
@@ -1341,10 +1294,10 @@ export default function AccountSettingsPage({
                 <div>
                   <h3 className="text-base font-extrabold text-slate-800 flex items-center gap-2">
                     <HeartHandshake className="w-5 h-5 text-blue-600" />
-                    <span>Thông Tin Đại Diện Phụ Huynh (Cha hoặc Mẹ)</span>
+                    <span>Thông Tin Phụ Huynh Đã Liên Kết</span>
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Chọn đại diện Cha HOẶC Mẹ để nhận học bạ, kết quả thi thử và các thông báo khẩn từ trung tâm.
+                    Xem thông tin tài khoản phụ huynh đã liên kết. Phụ huynh cập nhật hồ sơ từ tài khoản của mình.
                   </p>
                 </div>
                 <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold border border-emerald-200">
@@ -1352,122 +1305,38 @@ export default function AccountSettingsPage({
                 </span>
               </div>
 
-              <form onSubmit={handleSaveParent} className="space-y-5">
-
-                {/* Parent Role Radio Selector: Cha (Bố) | Mẹ | Người giám hộ */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-2">
-                    Người đại diện liên lạc chính: <span className="text-rose-500">*</span>
-                  </label>
-                  <div className="grid grid-cols-3 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setParentRelation('father')}
-                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                        parentRelation === 'father'
-                          ? 'border-blue-600 bg-blue-50 text-blue-700 ring-2 ring-blue-500/20 shadow-xs'
-                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span>👨 Cha (Bố)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setParentRelation('mother')}
-                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                        parentRelation === 'mother'
-                          ? 'border-blue-600 bg-blue-50 text-blue-700 ring-2 ring-blue-500/20 shadow-xs'
-                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span>👩 Mẹ</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setParentRelation('guardian')}
-                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                        parentRelation === 'guardian'
-                          ? 'border-blue-600 bg-blue-50 text-blue-700 ring-2 ring-blue-500/20 shadow-xs'
-                          : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span>🤝 Người giám hộ</span>
-                    </button>
+              {linkedParents.length > 0 ? (
+                <div className="space-y-5">
+                  <div role="group" aria-label="Chọn phụ huynh đã liên kết" className="flex flex-wrap gap-2">
+                    {linkedParents.map((parent) => (
+                      <button key={parent.parentId} type="button"
+                        aria-pressed={selectedParentId === parent.parentId}
+                        onClick={() => showParentContact(linkedParentContact(parent), parent.parentId)}
+                        className={`rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer ${selectedParentId === parent.parentId ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
+                        {parent.fullName || 'Phụ huynh'}
+                      </button>
+                    ))}
                   </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Parent Full Name */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      Họ và Tên của {parentRelation === 'father' ? 'Cha (Bố)' : parentRelation === 'mother' ? 'Mẹ' : 'Người giám hộ'} <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                      <input
-                        type="text"
-                        value={parentName}
-                        onChange={(e) => setParentName(e.target.value)}
-                        placeholder="Ví dụ: Phạm Văn Minh"
-                        required
-                        className="w-full pl-10 pr-4 py-2.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all text-slate-800"
-                      />
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                      <dt className="text-xs font-bold text-slate-500">Họ và tên</dt>
+                      <dd className="mt-2 text-sm font-semibold text-slate-800 break-words">{parentName || 'Chưa cập nhật'}</dd>
                     </div>
-                  </div>
-
-                  {/* Parent Phone */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      Số điện thoại {parentRelation === 'father' ? 'Cha' : parentRelation === 'mother' ? 'Mẹ' : 'Giám hộ'} (SMS/Zalo) <span className="text-rose-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <Smartphone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                      <input
-                        type="tel"
-                        value={parentPhone}
-                        onChange={(e) => setParentPhone(e.target.value)}
-                        placeholder="0903123456"
-                        required
-                        className="w-full pl-10 pr-4 py-2.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all text-slate-800"
-                      />
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                      <dt className="text-xs font-bold text-slate-500">Số điện thoại</dt>
+                      <dd className="mt-2 text-sm font-semibold text-slate-800">{parentPhone || 'Chưa cập nhật'}</dd>
                     </div>
-                  </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:col-span-2">
+                      <dt className="text-xs font-bold text-slate-500">Email</dt>
+                      <dd className="mt-2 text-sm font-semibold text-slate-800 break-all">{parentEmail || 'Chưa cập nhật'}</dd>
+                    </div>
+                  </dl>
                 </div>
-
-                {/* Parent Email */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Email nhận Báo Cáo Học Bạ Tự Động
-                  </label>
-                  <div className="relative">
-                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input
-                      type="email"
-                      value={parentEmail}
-                      onChange={(e) => setParentEmail(e.target.value)}
-                      placeholder="minh.pham.ph@veval.edu.vn"
-                      className="w-full pl-10 pr-4 py-2.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all text-slate-800"
-                    />
-                  </div>
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Báo cáo phân tích năng lực IRT, kết quả thi thử và nhận xét của giáo viên sẽ được tự động gửi về email này định kỳ hàng tuần.
-                  </p>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-end">
-                  {cancelButton(hasParentChanges, () => resetSettings('parent'), isSavingParent)}
-                  <button
-                    type="submit"
-                    disabled={isLoading || !hasParentChanges || isSavingParent}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 hover:scale-102 active:scale-98 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-                  >
-                    <Save className="w-4 h-4" />
-                    <span>{isSavingParent ? 'Đang lưu...' : 'Lưu Thông Tin Phụ Huynh'}</span>
-                  </button>
-                </div>
-
-              </form>
+              ) : (
+                <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500" role="status">
+                  {isLoading ? 'Đang tải thông tin phụ huynh…' : 'Chưa có tài khoản phụ huynh liên kết.'}
+                </p>
+              )}
             </div>
 
           </div>
