@@ -4464,3 +4464,11 @@ Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalen
 - **Submission Tab Isolation (`TeacherSubmissionHistoryView.jsx`)**:
   - Filtered `MOCK_EXAM` records out of `diagPromise` (`/api/practice/diagnostic-submissions/student/{studentId}`) so Tab `1. Thi Đầu Vào (30 câu)` displays only `DIAGNOSTIC` submissions without double-counting 120-question V-ACT mock exams that belong in Tab `3. Thi Thử V-ACT (120 câu)`.
 - **Verification**: `npm run build` (`vite build`) succeeded in **3.73s** (`0` errors).
+
+---
+
+## [07/12/2026] - Escalation Dashboard Reload Fix (`EarlyWarningsMentorPanel.jsx`)
+
+- **Escalation Reload Callback (`EarlyWarningsMentorPanel.jsx`)**:
+  - Replaced the undefined `await loadDashboard();` call in `handleConfirmEscalate` with `await loadAlertsDashboard(true);` so escalating a Tier-3 alert to the Campus Manager refreshes the alert dashboard silently without throwing a `ReferenceError` toast.
+- **Verification**: `npm run build` (`vite build`) succeeded in **4.76s** (`0` errors).
