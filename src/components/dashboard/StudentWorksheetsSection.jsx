@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { FileText, Layers, Play, CheckCircle2, Clock } from 'lucide-react';
+import { FileText, Layers, Play, CheckCircle2, Clock, RefreshCw } from 'lucide-react';
 import { practiceService } from '../../services/practiceService';
 import {
   formatCompactGroupLabel,
@@ -11,20 +11,24 @@ import AssignedWorksheetModal from '../modals/AssignedWorksheetModal';
 export default function StudentWorksheetsSection({
   studentId,
   onOpenAiTutorWithContext,
-  compact = false
+  compact = false,
+  standalone = false
 }) {
   const [worksheets, setWorksheets] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(Boolean(studentId));
+  const [error, setError] = useState('');
   const [completedMap, setCompletedMap] = useState(() => getCompletedWorksheetMap(studentId));
   const [activeWorksheet, setActiveWorksheet] = useState(null);
 
   const loadWorksheets = useCallback(async () => {
     if (!studentId) return;
     setLoading(true);
+    setError('');
     try {
       const items = await practiceService.getStudentMicroWorksheets(studentId);
       setWorksheets(Array.isArray(items) ? items : []);
     } catch {
+      setError('Không tải được phiếu bài tập. Vui lòng thử lại.');
       setWorksheets([]);
     } finally {
       setLoading(false);
@@ -46,8 +50,7 @@ export default function StudentWorksheetsSection({
     };
   }, [studentId]);
 
-  if (loading && worksheets.length === 0) return null;
-  if (!worksheets || worksheets.length === 0) return null;
+  if (!standalone && worksheets.length === 0) return null;
 
   return (
     <>
@@ -66,9 +69,33 @@ export default function StudentWorksheetsSection({
               </p>
             </div>
           </div>
+          {standalone && (
+            <button
+              type="button"
+              onClick={loadWorksheets}
+              disabled={loading}
+              aria-label="Làm mới phiếu bài tập"
+              className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              Làm mới
+            </button>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {loading && worksheets.length === 0 ? (
+          <p role="status" className="rounded-xl bg-indigo-50 px-4 py-6 text-sm text-indigo-700">Đang tải phiếu bài tập...</p>
+        ) : error ? (
+          <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <p>{error}</p>
+            <button type="button" onClick={loadWorksheets} className="mt-2 font-bold underline cursor-pointer">Thử lại</button>
+          </div>
+        ) : worksheets.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center">
+            <p className="text-sm font-bold text-slate-700">Chưa có phiếu bài tập được giao</p>
+            <p className="mt-1 text-xs text-slate-500">Phiếu sẽ xuất hiện tại đây khi giảng viên giao bài cho nhóm của bạn.</p>
+          </div>
+        ) : (<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {worksheets.map((ws) => {
             const done = completedMap[String(ws.assignedWorksheetId || '').toLowerCase()];
             const weakTags = (ws.commonWeakSkillNames && ws.commonWeakSkillNames.length > 0)
@@ -92,7 +119,7 @@ export default function StudentWorksheetsSection({
                     {done ? (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
                         <CheckCircle2 className="w-3 h-3" />
-                        Đã xong ({done.correctCount}/{done.totalQuestions})
+                        Đã đúng ({done.correctCount}/{done.totalQuestions})
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">
@@ -138,7 +165,7 @@ export default function StudentWorksheetsSection({
               </div>
             );
           })}
-        </div>
+        </div>)}
       </section>
 
       <AssignedWorksheetModal

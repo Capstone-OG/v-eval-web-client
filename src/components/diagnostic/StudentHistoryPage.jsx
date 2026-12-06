@@ -7,7 +7,7 @@ import { practiceService } from '../../services/practiceService';
 
 const categories = [
   { id: 'diagnostic', label: 'Đầu vào', icon: ClipboardCheck },
-  { id: 'practice', label: 'Luyện tập', icon: BookOpen },
+  { id: 'practice', label: 'Phiếu bài tập', icon: BookOpen },
   { id: 'mock', label: 'Thi thử', icon: FileCheck2 }
 ];
 
@@ -35,10 +35,10 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
       tag: 'Khảo thí ĐGNL'
     },
     practice: {
-      title: 'Luyện tập theo lộ trình',
-      subtitle: 'Các bài luyện tập thích ứng & chi tiết đáp án đã làm',
+      title: 'Phiếu bài tập',
+      subtitle: 'Các phiếu bài tập đã làm & chi tiết đáp án',
       icon: BookOpen,
-      tag: 'Luyện tập cá nhân'
+      tag: 'Bài tập đã làm'
     },
     mock: {
       title: 'Phòng thi thử V-ACT',
@@ -127,10 +127,10 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
       aria-labelledby={detailOpen ? undefined : `history-tab-${category}`} aria-label={detailOpen ? 'Chi tiết kết quả bài làm' : undefined}>
       {category === 'diagnostic' && <DiagnosticAssessmentPage currentUser={currentUser} historyOnly isEmbedded onHistoryDetailChange={setDiagnosticDetailOpen} />}
       {category === 'practice' && <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6">
-        <div><h2 className="font-black text-slate-900 tracking-tight">Kết quả luyện tập</h2><p className="mt-1 text-sm text-slate-500">Các bài dưới đây được lưu trên trình duyệt này, chưa phải lịch sử đồng bộ giữa các thiết bị.</p></div>
+        <div><h2 className="font-black text-slate-900 tracking-tight">Kết quả phiếu bài tập</h2><p className="mt-1 text-sm text-slate-500">Các phiếu dưới đây được lưu trên trình duyệt này, chưa phải lịch sử đồng bộ giữa các thiết bị.</p></div>
         {selected ? <>
           <button type="button" onClick={() => setSelected(null)} className="flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"><ArrowLeft className="h-4 w-4" />Quay lại danh sách</button>
-          <h3 className="font-bold text-slate-900">{selected.title || 'Bài luyện tập'}</h3>
+          <h3 className="font-bold text-slate-900">{selected.title || 'Phiếu bài tập'}</h3>
           <AttemptAnswerReviewList
             questions={selected.reviewedQuestions || []}
             chunkSize={7}
@@ -139,11 +139,11 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
           />
         </> : localPractice.length ? <ul className="divide-y divide-slate-100">
           {localPractice.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-            <div><p className="font-semibold text-slate-800">{item.title || 'Bài luyện tập'}</p>
+            <div><p className="font-semibold text-slate-800">{item.title || 'Phiếu bài tập'}</p>
               <p className="mt-1 text-xs text-slate-500">{item.completedAt ? new Date(item.completedAt).toLocaleString('vi-VN') : 'Chưa có ngày hoàn thành'} · Lưu trên trình duyệt</p></div>
             <button type="button" onClick={() => setSelected(item)} className="rounded-xl bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors">Xem kết quả</button>
           </li>)}
-        </ul> : <p className="rounded-2xl bg-emerald-50/50 border border-emerald-100 p-5 text-sm text-slate-500">Chưa có bài luyện tập được lưu trên trình duyệt này.</p>}
+        </ul> : <p className="rounded-2xl bg-emerald-50/50 border border-emerald-100 p-5 text-sm text-slate-500">Chưa có phiếu bài tập được lưu trên trình duyệt này.</p>}
       </div>}
       {category === 'mock' && (
         <MockExamHistoryTab
