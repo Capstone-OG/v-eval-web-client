@@ -259,11 +259,8 @@ export default function PlarNodeStudioPanel({
   const previewStartTimeRef = useRef(0);
 
   // Phase L (Learn) state
-  const [learnProgressPct, setLearnProgressPct] = useState(0);
-  const [learnSeconds, setLearnSeconds] = useState(0);
   const [learnBusy, setLearnBusy] = useState(false);
   const [learnMessage, setLearnMessage] = useState('');
-  const [checkedMaterialIds, setCheckedMaterialIds] = useState({});
   const [learnSubTab, setLearnSubTab] = useState('theory'); // 'theory' | 'examples' | 'traps'
   const lastVideoReportRef = useRef(0);
 
@@ -310,6 +307,9 @@ export default function PlarNodeStudioPanel({
   const questionStartRef = useRef(0);
 
   // BR-03 Remedial state
+  const remedialPanelRef = useRef(null);
+  const remedialQuestionsRef = useRef(null);
+  const [remedialError, setRemedialError] = useState('');
   const [remedialPkg, setRemedialPkg] = useState(null);
   const [remedialAnswers, setRemedialAnswers] = useState({});
   const [remedialResult, setRemedialResult] = useState(null);
@@ -461,14 +461,22 @@ export default function PlarNodeStudioPanel({
   const requestSeqRef = useRef(0);
 
   const loadRemedialPackage = useCallback(async (stageProgressId) => {
+    setError('');
     setRemedialBusy(true);
+    setRemedialError('');
+    setRemedialPkg(null);
     setRemedialResult(null);
     setRemedialAnswers({});
     try {
       const pkg = await practiceService.getStageRemedial(stageProgressId);
+      if (!Array.isArray(pkg?.questions) || pkg.questions.length === 0) {
+        throw new Error('Gói bổ trợ chưa có câu hỏi. Vui lòng tải lại gói bổ trợ.');
+      }
       setRemedialPkg(pkg);
     } catch (err) {
-      setError(err?.data?.detail || err?.message || 'Không thể tải gói cứu trợ phụ đạo BR-03.');
+      const message = err?.data?.detail || err?.message || 'Không thể tải gói cứu trợ phụ đạo BR-03.';
+      setRemedialError(message);
+      setError(message);
     } finally {
       setRemedialBusy(false);
     }
@@ -522,7 +530,6 @@ export default function PlarNodeStudioPanel({
     setPreviewAnswers({});
     setPreviewResult(null);
     setLearnMessage('');
-    setCheckedMaterialIds({});
     setCurrentQuestion(null);
     setAnswerFeedback(null);
     setApplyFinishedMsg('');
@@ -532,7 +539,6 @@ export default function PlarNodeStudioPanel({
     setLearnedSummary('');
     setMistakeNotes('');
     setConfidenceRating(4);
-    setLearnSeconds(0);
 
     (async () => {
       try {
@@ -604,7 +610,6 @@ export default function PlarNodeStudioPanel({
         setStage(mergedStage);
         if (restoredPreview?.previewAnswers) setPreviewAnswers(restoredPreview.previewAnswers);
         if (restoredPreview?.previewResult) setPreviewResult(restoredPreview.previewResult);
-        setLearnProgressPct(Number(started.videoWatchPercentage || 0));
         if (started.confidenceRating) setConfidenceRating(started.confidenceRating);
         if (started.learnedSummary) setLearnedSummary(started.learnedSummary);
         if (started.mistakeNotes) setMistakeNotes(started.mistakeNotes);
@@ -650,15 +655,6 @@ export default function PlarNodeStudioPanel({
     }
   }, [studentId, node?.nodeId, stage?.previewQuestions, previewAnswers, previewResult]);
 
-  // Real study reading timer during Phase L (LEARN)
-  useEffect(() => {
-    if (stage?.currentStep !== 'LEARN' || stage?.status === 'COMPLETED') return undefined;
-    const timer = setInterval(() => {
-      setLearnSeconds((s) => s + 1);
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [stage?.currentStep, stage?.status]);
-
   // Phase P: Submit Preview 3 questions
   const handleSubmitPreview = async () => {
     if (!stage || previewBusy) return;
@@ -699,7 +695,7 @@ export default function PlarNodeStudioPanel({
     }
   };
 
-  // Phase L: Report Learn progress (Video watching OR SGK Theory mastery confirmation >= 80%)
+  // Phase L: Optional video telemetry and explicit entry to practice.
   const reportLearnProgress = async (watchedSeconds, totalSeconds) => {
     if (!stage?.stageProgressId || learnBusy || stage.status === 'REMEDIAL_REQUIRED') return;
     setLearnBusy(true);
@@ -710,7 +706,6 @@ export default function PlarNodeStudioPanel({
         watchedSeconds,
         totalSeconds
       });
-      setLearnProgressPct(Number(res.videoWatchPercentage || 0));
       setLearnMessage(res.message || '');
       setStage((prev) => prev ? {
         ...prev,
@@ -719,6 +714,8 @@ export default function PlarNodeStudioPanel({
       } : prev);
 
       if (res.isCompletedLearn || res.currentStep === 'APPLY') {
+        setHoldPreviewReview(false);
+        setSelectedTab('APPLY');
         await loadNextAdaptiveQuestion(stage.stageProgressId);
       }
     } catch (err) {
@@ -732,9 +729,7 @@ export default function PlarNodeStudioPanel({
     const vid = e.currentTarget;
     if (!vid.duration || vid.duration <= 0) return;
     const now = Date.now();
-    const pct = Math.min(100, Math.round((vid.currentTime / vid.duration) * 100));
-    setLearnProgressPct((prev) => Math.max(prev, pct));
-    if (now - lastVideoReportRef.current >= 5000 || pct >= 80) {
+    if (now - lastVideoReportRef.current >= 5000) {
       lastVideoReportRef.current = now;
       reportLearnProgress(Math.round(vid.currentTime), Math.round(vid.duration));
     }
@@ -797,6 +792,13 @@ export default function PlarNodeStudioPanel({
         consecutiveAdvancedCorrect: res.consecutiveAdvancedCorrect,
         consecutiveIncorrect: res.consecutiveIncorrect
       } : prev);
+      if (res.isRemedialTriggered || res.status === 'REMEDIAL_REQUIRED') {
+        setStage((prev) => prev ? { ...prev, status: 'REMEDIAL_REQUIRED' } : prev);
+        setHoldPreviewReview(false);
+        setSelectedTab('LEARN');
+        setCurrentQuestion(null);
+        await loadRemedialPackage(stage.stageProgressId);
+      }
       onNodeEvaluated?.({ nodeId: node?.nodeId, evaluatedPlt: res.posteriorPlt, isEvaluatedOk: res.posteriorPlt >= 0.7 });
     } catch (err) {
       setError(err?.data?.detail || err?.message || 'Không thể chấm câu trả lời thích ứng.');
@@ -873,6 +875,12 @@ export default function PlarNodeStudioPanel({
       setReflectBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (!loading && stage?.status === 'REMEDIAL_REQUIRED' && !remedialBusy) {
+      remedialPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [loading, stage?.status, remedialBusy]);
 
   const activeStepKey = stage?.status === 'COMPLETED'
     ? 'REFLECT'
@@ -1358,7 +1366,7 @@ export default function PlarNodeStudioPanel({
         )}
 
         {/* =============================================================== */}
-        {/* PHASE L: LEARN (REAL SGK THEORY + VIDEO TRACKING >= 80%)        */}
+        {/* PHASE L: LEARN (OPTIONAL THEORY AND VIDEO)        */}
         {/* =============================================================== */}
         {!loading && !tuitionBlocked && stage && visibleTab === 'LEARN' && (
           <div className="space-y-5">
@@ -1367,7 +1375,7 @@ export default function PlarNodeStudioPanel({
               <h3 className="text-sm font-black text-blue-950">Pha L — Learn: Lý Thuyết Trọng Tâm SGK &amp; Phương Pháp Giải</h3>
               {hasAnyVideo && (
                 <p className="text-xs text-blue-700 mt-0.5">
-                  Xem video bài giảng và đọc kỹ lý thuyết đạt tối thiểu 80% để mở khóa pha Luyện tập thích ứng APPLY.
+                  Bạn có thể tham khảo video, lý thuyết và bấm Sang Luyện Tập bất cứ lúc nào.
                 </p>
               )}
             </div>
@@ -1452,22 +1460,7 @@ export default function PlarNodeStudioPanel({
                                 : `Lưu ý sư phạm & Bẫy đề thi ĐGNL V-ACT`}
                           </h4>
                         </div>
-                        {materials[0] && (
-                          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={!!checkedMaterialIds[materials[0].materialId]}
-                              onChange={(e) =>
-                                setCheckedMaterialIds((prev) => ({
-                                  ...prev,
-                                  [materials[0].materialId]: e.target.checked
-                                }))
-                              }
-                              className="accent-emerald-600 w-4 h-4"
-                            />
-                            <span>Đã đọc kỹ bài này</span>
-                          </label>
-                        )}
+
                       </div>
 
                       <div className="overflow-x-hidden break-words">
@@ -1538,7 +1531,8 @@ export default function PlarNodeStudioPanel({
                   </span>
                   <button
                     type="button"
-                    onClick={() => setSelectedTab('APPLY')}
+                    disabled={learnBusy}
+                    onClick={() => reportLearnProgress(80, 100)}
                     className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 px-5 py-2.5 text-sm font-extrabold text-white shadow-md shadow-emerald-600/20 transition-all hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
                   >
                     <span>Chuyển nhanh sang Luyện tập</span>
@@ -1548,16 +1542,16 @@ export default function PlarNodeStudioPanel({
               ) : (
                 <>
                   <span className="text-xs text-slate-500">
-                    Hoàn thành ít nhất 80% nội dung lý thuyết để mở khóa phần Luyện tập.
+                    Bấm Sang Luyện Tập khi bạn muốn bắt đầu làm bài.
                   </span>
                   <button
                     type="button"
                     disabled={learnBusy}
-                    onClick={() => reportLearnProgress(Math.max(100, learnSeconds), 100)}
+                    onClick={() => reportLearnProgress(80, 100)}
                     className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 disabled:opacity-50 px-6 py-3 text-sm font-extrabold text-white shadow-md cursor-pointer"
                   >
                     <Play className="w-4 h-4 fill-white" />
-                    <span>{learnBusy ? 'Đang xác nhận tiến độ...' : 'Đã Nắm Vững Lý Thuyết (Sang Luyện Tập)'}</span>
+                    <span>{learnBusy ? 'Đang mở luyện tập...' : 'Sang Luyện Tập'}</span>
                   </button>
                 </>
               )}
@@ -1569,7 +1563,7 @@ export default function PlarNodeStudioPanel({
         {/* BR-03 REMEDIAL INTERVENTION PANEL (3 CONSECUTIVE WRONG)          */}
         {/* =============================================================== */}
         {!loading && !tuitionBlocked && stage && stage.status === 'REMEDIAL_REQUIRED' && (
-          <div className="space-y-5">
+          <div ref={remedialPanelRef} className="space-y-5 scroll-mt-24">
             <div className="rounded-2xl border border-amber-300 bg-amber-50 p-5 space-y-2">
               <div className="flex items-center gap-2 text-amber-900 font-black text-sm">
                 <ShieldAlert className="w-5 h-5 text-amber-600" />
@@ -1584,6 +1578,21 @@ export default function PlarNodeStudioPanel({
                 </div>
               )}
             </div>
+
+            {!remedialBusy && (!remedialPkg?.questions?.length || remedialError) && (
+              <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3">
+                <p className="text-sm text-amber-900">{remedialError || 'Chưa tải được câu hỏi bổ trợ. Bấm tải lại để tiếp tục.'}</p>
+                <button type="button" onClick={() => loadRemedialPackage(stage.stageProgressId)} className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-bold text-white cursor-pointer">
+                  Tải lại câu hỏi bổ trợ
+                </button>
+              </div>
+            )}
+            {remedialPkg?.questions?.length > 0 && (
+              <button type="button" onClick={() => remedialQuestionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-bold text-amber-900 cursor-pointer">
+                Đến phần câu hỏi bổ trợ ↓
+              </button>
+            )}
+            <div ref={remedialQuestionsRef} className="scroll-mt-24" />
 
             {remedialBusy && !remedialPkg && (
               <div className="py-6 text-center text-sm text-slate-500">Đang tải gói cứu trợ phụ đạo...</div>

@@ -3271,3 +3271,23 @@ Replace the misleading health-check button caption with an icon-only refresh con
 ## [06/12/2026] Student linking code loading feedback
 
 AccountSettingsPage prioritizes isLoadingLinkCode over empty-code fallback in both the linking card and summary. Show Đang tải mã… while retrieving/regenerating the PIN; reserve empty-state text for idle requests without a code. Both frontend production builds passed; Web_Client regression suite 185/185 passed. Browser interaction unverified.
+
+
+## [06/12/2026] PLAR Learn-to-Apply tab transition
+
+Fixed the theory completion action remaining on the manually selected LEARN tab after the server confirms APPLY is unlocked. Both frontend copies now clear Preview review retention and select APPLY before loading its adaptive question. This also handles an already-APPLY server state without depending on a currentStep change. Both production builds passed; four isolated handler behavior checks per frontend passed (already APPLY, newly completed Learn, not unlocked, API failure). Browser verification with a real student remains pending.
+
+
+## [06/12/2026] Load BR-03 questions on third incorrect answer
+
+Fixed the missing remedial package after the third consecutive incorrect Apply answer. Submission now loads the package immediately when server status/flag requires remediation, instead of depending on a follow-up button hidden by that status. Added automatic package scrolling, a jump-to-questions button, package error/empty feedback and retry. Both frontend builds passed; 16 isolated entry/loading checks and 5 existing remedial tests passed. Live browser/API verification remains pending.
+
+
+## [06/12/2026] Restore original Practice percentage contract
+
+Reverted the previous task's six backend source edits and removed its new StartPractice tests at the user's request. Restored frontend transport to the existing watchedSeconds/totalSeconds contract. Rebuilt the original backend and restarted local Practice on port 5261; live Swagger has no StartPractice flag. Both frontend builds passed. The existing 80% API rule remains. Checkbox-driven acknowledgment is proposed only and not implemented pending the user's decision.
+
+
+## [06/12/2026] Single-click PLAR practice entry using existing API
+
+Removed the read-material checkbox and its local state in both frontend copies. Both theory-to-practice buttons now call the existing track-video endpoint with watchedSeconds=80 and totalSeconds=100, wait for server acknowledgment and open Apply using the existing handler. No StartPractice contract or backend changes. Both production builds and 8 isolated request/navigation checks passed; authenticated browser validation remains pending.

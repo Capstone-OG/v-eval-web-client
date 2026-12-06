@@ -4296,3 +4296,31 @@ Replace the misleading health-check button caption with an icon-only refresh con
 ## [06/12/2026] Student linking code loading feedback
 
 AccountSettingsPage prioritizes isLoadingLinkCode over empty-code fallback in both the linking card and summary. Show Đang tải mã… while retrieving/regenerating the PIN; reserve empty-state text for idle requests without a code. Both frontend production builds passed; Web_Client regression suite 185/185 passed. Browser interaction unverified.
+
+
+## [06/12/2026] Explicit Learn-to-Apply navigation
+
+The theory progress handler now clears holdPreviewReview and explicitly selects APPLY only when the existing API response reports isCompletedLearn or currentStep APPLY. It then loads the adaptive question using the existing stage identifier. This fixes a stale manually selected LEARN tab when server currentStep was already APPLY and the synchronization effect therefore did not rerun. Both frontend copies received the same change; no backend or progression threshold changes were made.
+
+Validation: both production builds passed (existing dependency warnings remain). Four isolated handler checks per frontend confirmed navigation for already-APPLY and newly completed Learn, and no navigation for a non-unlocking response or API failure. Full browser/server verification remains pending.
+
+
+## [06/12/2026] BR-03 package entry recovery
+
+Previously SubmitAnswer could set REMEDIAL_REQUIRED, hiding Apply feedback and its follow-up button before that button loaded the remedial questions. The answer-submit handler now fetches the package directly when either the server status or trigger flag indicates remediation, and normalizes the displayed stage status. Empty/missing question responses become visible recoverable errors rather than a silent blocked panel. Package retry clears stale package/result/answer/error state. Automatic panel scrolling and an explicit question jump expose the rescue tasks. Existing API contracts and backend progression rules were retained.
+
+Validation: both production builds passed; 8 isolated submit/loading checks per frontend passed for status trigger, boolean trigger, ordinary answer, submission failure, populated package, empty package, missing questions and fetch failure. Five existing remedial gate/session tests passed. Live browser/backend verification remains pending.
+
+
+## [06/12/2026] Original backend contract restored
+
+The attempted StartPractice extension and changed percentage rules were reverted at the user's request. Six backend source files are byte-identical to their pre-change index versions; the added backend tests were removed. The original backend was rebuilt (0 warnings/errors) and local Practice restarted; live Swagger exposes the original request fields with no StartPractice extension. Frontend requests again use watchedSeconds and totalSeconds, compatible with the existing 80% API rule. Both frontend production builds passed.
+
+The read checkbox still stores frontend state only. Checkbox-based reporting through the existing API, followed by a separate navigation button, remains a proposal for the user to consider; it was not implemented in this correction.
+
+
+## [06/12/2026] Frontend-only practice acknowledgment
+
+Removed the read-material checkbox and local checkedMaterialIds state. Both normal and quick Learn-to-Apply buttons submit watchedSeconds=80 and totalSeconds=100 through the existing track-video API. The existing response handler waits for server-confirmed Learn completion/Apply, selects Apply and loads its adaptive question; API rejection does not navigate. The original backend 80% policy and request schema remain unchanged, and no backend code or runtime was modified in this task. The previous checkbox-based proposal is superseded.
+
+Validation: both frontend production builds passed. Four isolated handler checks per frontend cover completion, an already-Apply stage, a non-unlocking response and API failure; request assertions verify 80/100 and no StartPractice flag. Full authenticated browser verification remains pending.
