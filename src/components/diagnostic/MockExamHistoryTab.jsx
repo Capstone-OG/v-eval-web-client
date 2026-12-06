@@ -59,13 +59,24 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
         (item) => (!item.studentId || item.studentId === studentId) && item.examType === 'MOCK_EXAM'
       );
 
+      let backendOk = true;
       const [backendSubs, examsCatalog] = await Promise.all([
-        studentId ? practiceService.getStudentDiagnosticHistory(studentId).catch(() => []) : Promise.resolve([]),
+        studentId
+          ? practiceService.getStudentDiagnosticHistory(studentId).catch(() => { backendOk = false; return []; })
+          : Promise.resolve([]),
         mockExamService.getExams().catch(() => []),
       ]);
 
       if (!active) return;
-      const merged = mergeMockHistoryRecords(localMocks, backendSubs, examsCatalog);
+      const backendIdSet = new Set(
+        (Array.isArray(backendSubs) ? backendSubs : [])
+          .map((b) => String(b?.submissionId || b?.id || '').toLowerCase())
+          .filter(Boolean)
+      );
+      const validLocalMocks = backendOk && studentId
+        ? localMocks.filter((lm) => backendIdSet.has(String(lm?.submissionId || lm?.id || '').toLowerCase()))
+        : localMocks;
+      const merged = mergeMockHistoryRecords(validLocalMocks, backendSubs, examsCatalog);
       setAttempts(merged);
       setLoadingList(false);
     };

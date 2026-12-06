@@ -1,11 +1,6 @@
-## [06/12/2026]
+# CẬP NHẬT TIẾN ĐỘ - V-EVAL WEB CLIENT
 
-- Merged 81ee1af into TNhan/branch, retaining the incoming tuition redesign and local student PLAR fixes from e5bef7e.
-- Student PLAR: no read checkbox; practice-entry buttons report 80/100 through the original API before switching to Apply. BR-03 loads questions on the server trigger and supports scrolling, question navigation and retry/error recovery.
-- Student/parent tuition: removed skill-based 85% exemptions and 20% video-record charges; new courses keep their full price and ongoing courses deduct passed sessions. Retained closed-enrollment behavior and aligned course dates, session counts, prices and card layout.
-- Preserved existing Admin changes, server-issued family-link codes, linking-code loading feedback and parent dashboard fixes.
-- Validation: production build and 185/185 tests passed; no conflict markers remain. Authenticated browser/payment checks pending.
-- Scope: V-Eval-Web_Client only; no backend or lowercase-repository changes. No push.
+## [06/12/2026] - Chuẩn Hóa Cảnh Báo Sớm, Xem Đề Nhóm Vi Mô, Lịch Sử Phiếu & Luyện Tập Knapsack
 
 - Submission history layout: moved radar/AI/domain accuracy and detailed skill assessment above weak skills and the subject map. Production build and section-order checks passed; deployment/browser confirmation pending.
 
@@ -36,3 +31,14 @@
 - Full web regression suite: 228/228 tests passed.
 
 - [06/12/2026] Parent dashboard: always show named child selection buttons, including one-child families; selected child stays highlighted. Production build passed.
+- **Cảnh Báo Sớm & Phân Quyền ([`EarlyWarningsMentorPanel.jsx`](./src/components/dashboard/EarlyWarningsMentorPanel.jsx))**:
+  - Đổi nhãn badge thành `Tự học 7 ngày:` và `Điểm danh lớp:`; ẩn nút `Ghi Nhận Can Thiệp` ở Cấp 3 (`RED`) đối với Giảng viên để chỉ chuyển lên Quản lý cơ sở.
+- **Tổng Quan Phụ Huynh & Học Sinh ([`ParentDashboardView.jsx`](./src/components/dashboard/ParentDashboardView.jsx), [`StudentWorksheetsSection.jsx`](./src/components/dashboard/StudentWorksheetsSection.jsx))**:
+  - Xóa khối định hướng lộ trình của GV khỏi màn hình Phụ huynh; ẩn các phiếu bài tập đã hoàn thành trên trang Tổng quan học sinh.
+- **Giáo Viên Xem Đề Đã Giao ([`AssignedWorksheetModal.jsx`](./src/components/modals/AssignedWorksheetModal.jsx), [`ClassMicroGroupsModal.jsx`](./src/components/modals/ClassMicroGroupsModal.jsx))**:
+  - Bổ sung chế độ `readOnly` cho `AssignedWorksheetModal` và nút **`Xem đề`** cạnh `Đổi đề` trong `ClassMicroGroupsModal`.
+- **Lịch Sử Phiếu Bài Tập & Knapsack ([`PrescriptionPracticeModal.jsx`](./src/components/modals/PrescriptionPracticeModal.jsx), [`StudentHistoryPage.jsx`](./src/components/diagnostic/StudentHistoryPage.jsx), [`MockExamHistoryTab.jsx`](./src/components/diagnostic/MockExamHistoryTab.jsx))**:
+  - Sửa lỗi tính thời gian câu cuối trước khi reset timer; lưu kết quả `KNAPSACK_PRACTICE` kèm đáp án đúng và lời giải chi tiết vào tab `Phiếu bài tập` (tự động nạp cho bài cũ qua `contentService.getQuestionById`); thiết kế lại header `Kết quả phiếu bài tập` với nút **`Quay lại danh sách`** nổi bật; lọc bỏ bản ghi `localStorage` đã bị xóa khỏi DB ở tab `Thi thử`.
+- **Kiểm Thử**: `npm run build` (`vite build`) thành công (`3.65s`).
+
+- Merge develop a216548 into TNhan/branch: kept both branches documentation and parent selection fixes. Production build and 228/228 tests passed. No push.

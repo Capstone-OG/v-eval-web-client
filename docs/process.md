@@ -2268,3 +2268,17 @@ Refined the compact summary strip, filter bar, and calendar header in [`WeeklySc
 - Full web regression suite: 228/228 tests passed.
 
 - [06/12/2026] Parent dashboard: always show named child selection buttons, including one-child families; selected child stays highlighted. Production build passed.
+
+### Role-Gated Warning Actions, Worksheet Preview & Knapsack Practice History - 06/12/2026
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Rename attendance/self-study badges & hide Tier-3 resolve button for Teachers (`EarlyWarningsMentorPanel.jsx`) | Implemented | `vite build` passed (`0` errors). |
+| Remove Teacher roadmap guidance card from Parent Dashboard (`ParentDashboardView.jsx`) & hide completed worksheets on Student Overview (`StudentWorksheetsSection.jsx`) | Implemented | `vite build` passed (`0` errors). |
+| Add `Xem đề` (`readOnly`) worksheet preview for Teachers (`AssignedWorksheetModal.jsx`, `ClassMicroGroupsModal.jsx`) | Implemented | `vite build` passed (`0` errors). |
+| Fix Knapsack last-question timer, persist `KNAPSACK_PRACTICE` with explanations, redesign Worksheet History header & prune stale mock cache (`PrescriptionPracticeModal.jsx`, `StudentHistoryPage.jsx`, `MockExamHistoryTab.jsx`) | Implemented | `vite build` passed (`3.65s`). |
+
+## [06/12/2026] Merge develop into TNhan/branch
+
+- Merged develop a216548; resolved documentation-only conflicts by retaining both branches progress. Preserved linked parent names and shared child selection while accepting incoming worksheet/history/warning changes and removal of parent teacher guidance panel.
+- Validation: production build passed; 228/228 tests passed. Authenticated browser checks pending. No backend changes or push.

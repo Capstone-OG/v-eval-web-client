@@ -4420,3 +4420,18 @@ Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalen
 - Full web regression suite: 228/228 tests passed.
 
 - [06/12/2026] Parent dashboard: always show named child selection buttons, including one-child families; selected child stays highlighted. Production build passed.
+
+## [06/12/2026] Role-Gated Early Warnings, Teacher Worksheet Preview & Knapsack Practice History
+
+- **Early Warnings & Parent/Student Overview (`EarlyWarningsMentorPanel.jsx`, `ParentDashboardView.jsx`, `StudentWorksheetsSection.jsx`)**:
+  - Clarified `Tự học 7 ngày:` vs `Điểm danh lớp:` badges and restricted Teacher Tier-3 (`RED`) actions to escalation only (`isManagerMode || alert.alertType !== 'RED'`). Removed the Teacher roadmap guidance card from `ParentDashboardView` and filtered completed worksheets out of the compact Student Overview section.
+- **Teacher Micro-Group Worksheet Preview (`AssignedWorksheetModal.jsx`, `ClassMicroGroupsModal.jsx`)**:
+  - Added a `readOnly` mode to `AssignedWorksheetModal` displaying correct options and explanations, wired to a new `Xem đề` action in `ClassMicroGroupsModal`.
+- **Knapsack Timer, Explanation Persistence & History Sync (`PrescriptionPracticeModal.jsx`, `StudentHistoryPage.jsx`, `MockExamHistoryTab.jsx`)**:
+  - Captured `elapsedNow` before `recordElapsedForActive()` in `PrescriptionPracticeModal` to avoid `< 5s` false flags on the final question; persisted `KNAPSACK_PRACTICE` attempts with `QuestionResults` (`correct`, `isCorrect`, `explanation`) and added on-demand hydration via `contentService.getQuestionById` for legacy entries in `StudentHistoryPage`; redesigned the `Kết quả phiếu bài tập` header with a prominent `Quay lại danh sách` control; filtered stale `localStorage` mock exam records against backend `getStudentDiagnosticHistory` results in `MockExamHistoryTab`.
+- **Validation**: `npm run build` (`vite build`) completed in `3.65s` with `0` errors. Scope is `V-Eval-Web_Client`.
+
+## [06/12/2026] Merge develop into TNhan/branch
+
+- Merged develop a216548; resolved documentation-only conflicts by retaining both branches progress. Preserved linked parent names and shared child selection while accepting incoming worksheet/history/warning changes and removal of parent teacher guidance panel.
+- Validation: production build passed; 228/228 tests passed. Authenticated browser checks pending. No backend changes or push.
