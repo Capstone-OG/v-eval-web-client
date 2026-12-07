@@ -2236,8 +2236,8 @@ export const practiceService = {
           }
 
           if (parsed?.interaction_id || parsed?.interactionId) {
-            const id = parsed.interaction_id || parsed.interactionId;
-            if (onInteractionId) onInteractionId(id);
+            const validId = ensureGuid(parsed.interaction_id || parsed.interactionId, null);
+            if (validId && onInteractionId) onInteractionId(validId);
           }
 
           if (parsed?.token) {

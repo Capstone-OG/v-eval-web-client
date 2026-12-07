@@ -1,5 +1,15 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [07/12/2026] - Chặn Báo Cáo `interactionId` Giả Trên Tin Nhắn Fallback / Chưa Đồng Bộ (`LOG-02`)
+
+- **Loại Bỏ UUID Giả & Khóa Nút Góp Ý Khi Thiếu Mã Phiên Server ([`AISocraticTutorModal.jsx`](../src/components/modals/AISocraticTutorModal.jsx), [`aiSessionManager.js`](../src/utils/aiSessionManager.js), [`practiceService.js`](../src/services/practiceService.js))**:
+  - Khởi tạo `aiMsgPlaceholder.interactionId = null` (chỉ tách UUID tạm thành `fallbackQuestionId` cho trường `questionId` khi cần), đồng thời gộp helper `updateTargetLastAiMessage(targetSessionId, ...)` để chỉ gán `interactionId` khi nhận UUID thật qua SSE `onInteractionId` và reset `interactionId: null` khi stream rơi vào nhánh `onError`/fallback.
+  - Bổ sung helper `isReportableAiMessage(message)` kiểm tra đúng tin nhắn `sender === 'ai'` có `interactionId` UUID hợp lệ; dùng `ensureGuid` lọc `interaction_id` trong `practiceService.askAiTutorStream`, và khóa nút **Góp ý** trên tin nhắn mở đầu, tin đang stream hoặc phản hồi dự phòng offline để triệt tiêu lỗi `404` khi báo cáo.
+- **Kiểm Thử ([`aiSessionManager.test.js`](../tests/aiSessionManager.test.js))**:
+  - Bổ sung test `isReportableAiMessage rejects placeholder/fallback without server UUID`; `node --test tests/*.test.js` đạt **188/188 pass** (`0` fail, `0` skipped); `npx oxlint` **0 errors** (18 cảnh báo có sẵn); `npx vite build` hoàn tất trong **3.45s**.
+
+---
+
 ## [06/12/2026] - Render Công Thức KaTeX, Đồng Bộ Ngưỡng Màu Nhóm Vi Mô (`ClassMicroGroupsModal`) & KPI Heatmap (`TeacherDashboardView`)
 
 - **Render Công Thức & Màu Sắc Đồng Nhất Heatmap ([`ClassMicroGroupsModal.jsx`](../src/components/modals/ClassMicroGroupsModal.jsx))**:

@@ -2288,3 +2288,9 @@ Refined the compact summary strip, filter bar, and calendar header in [`WeeklySc
 | Item | Status | Validation |
 | --- | --- | --- |
 | KaTeX (`MathText`), Mẫu 1 (`max-w-6xl`, `+N chuyên đề khác ▾`, nút `TB XX% ▾`/`▲` mặc định thu gọn 1 dòng), persistence đổi bàn & lịch phụ đạo (`ClassMicroGroupsModal.jsx`, `TeacherScheduleView.jsx`, `StudentScheduleView.jsx`), Top 8 Heatmap (`TeacherDashboardView.jsx`) | Implemented (merged `origin/develop`) | `node --test tests/*.test.js` **187/187 pass** (`0` fail, `0` skipped); `oxlint` **0 errors** (7 pre-existing warnings); `vite build` **1.85s**. |
+
+### Chặn Báo Cáo `interactionId` Giả Trên Tin Nhắn Fallback AI Socratic (`LOG-02`) - 07/12/2026
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Bỏ UUID giả ở placeholder `AISocraticTutorModal.jsx`, lọc `ensureGuid` ở `practiceService.askAiTutorStream`, thêm `isReportableAiMessage` trong `aiSessionManager.js` & disable nút `Góp ý` khi chưa có UUID server | Implemented | `node --test tests/*.test.js` **188/188 pass** (`0` fail, `0` skipped); `oxlint` **0 errors**; `vite build` **3.45s**. |

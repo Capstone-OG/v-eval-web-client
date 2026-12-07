@@ -69,6 +69,18 @@ export function generateSessionTitle(questionText, skillName) {
   return 'Phiên hỏi đáp Socratic';
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Chỉ cho phép báo cáo những tin nhắn AI thực sự có interactionId UUID hợp lệ từ máy chủ AI
+ * (chặn tin nhắn mở đầu, placeholder đang stream và phản hồi dự phòng offline).
+ */
+export function isReportableAiMessage(message) {
+  if (!message || message.sender !== 'ai') return false;
+  const id = String(message.interactionId || '').trim();
+  return UUID_RE.test(id);
+}
+
 /**
  * Khử sạch lỗi lặp từ do React StrictMode/SSE double concatenation
  */
@@ -414,7 +426,8 @@ export const aiSessionManager = {
   deleteSession,
   clearAllSessions,
   mergeCloudInteractions,
-  cleanDoubledWords
+  cleanDoubledWords,
+  isReportableAiMessage
 };
 
 export default aiSessionManager;
