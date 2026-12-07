@@ -2294,3 +2294,4 @@ Refined the compact summary strip, filter bar, and calendar header in [`WeeklySc
 | Item | Status | Validation |
 | --- | --- | --- |
 | Bỏ UUID giả ở placeholder `AISocraticTutorModal.jsx`, lọc `ensureGuid` ở `practiceService.askAiTutorStream`, thêm `isReportableAiMessage` trong `aiSessionManager.js` & disable nút `Góp ý` khi chưa có UUID server | Implemented | `node --test tests/*.test.js` **188/188 pass** (`0` fail, `0` skipped); `oxlint` **0 errors**; `vite build` **3.45s**. |
+| Route `overrideTutorExemplar` & `addTutorNovelTrap` qua `/api/practice/ai-tutor/...` RBAC (`practiceService.js`, `AiTutorModerationView.jsx`) (`LOG-03`) | Implemented | `node --test tests/*.test.js` **189/189 pass** (`0` fail, `0` skipped); `oxlint` **0 errors** (12 warnings); `vite build` **1.86s**. |

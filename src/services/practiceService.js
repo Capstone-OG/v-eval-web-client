@@ -2309,25 +2309,25 @@ export const practiceService = {
 
   async overrideTutorExemplar({ interactionId, archetypePatternId, questionLatex, goldenSolution, correctOption, explanationSteps }) {
     return (
-      await apiClient.post(`/api/v1/socratic/interactions/${interactionId}/override-exemplar`, {
-        archetype_pattern_id: archetypePatternId,
-        question_latex: questionLatex,
-        golden_solution: goldenSolution,
-        correct_option: correctOption,
-        explanation_steps: explanationSteps || []
+      await apiClient.post(`/api/practice/ai-tutor/interactions/${interactionId}/override-exemplar`, {
+        archetypePatternId: ensureGuid(archetypePatternId, null),
+        questionLatex,
+        goldenSolution,
+        correctOption,
+        explanationSteps: explanationSteps || []
       })
     ).data;
   },
 
   async addTutorNovelTrap({ interactionId, archetypePatternId, trapCode, trapName, wrongOption, misconceptionExplanation, socraticHint }) {
     return (
-      await apiClient.post(`/api/v1/socratic/interactions/${interactionId}/add-trap`, {
-        archetype_pattern_id: archetypePatternId,
-        trap_code: trapCode,
-        trap_name: trapName,
-        wrong_option: wrongOption,
-        misconception_explanation: misconceptionExplanation,
-        socratic_hint: socraticHint
+      await apiClient.post(`/api/practice/ai-tutor/interactions/${interactionId}/add-trap`, {
+        archetypePatternId: ensureGuid(archetypePatternId, null),
+        trapCode,
+        trapName,
+        wrongOption,
+        misconceptionExplanation,
+        socraticHint
       })
     ).data;
   },

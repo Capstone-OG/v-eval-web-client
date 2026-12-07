@@ -1,5 +1,14 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [07/12/2026] - Chuyển Route `overrideTutorExemplar` & `addTutorNovelTrap` Qua Practice Service RBAC (`LOG-03`)
+
+- **Chuẩn Hóa Endpoint Qua Lớp RBAC ([`practiceService.js`](../src/services/practiceService.js), [`AiTutorModerationView.jsx`](../src/components/dashboard/AiTutorModerationView.jsx))**:
+  - Chuyển `overrideTutorExemplar` và `addTutorNovelTrap` từ đường gọi thẳng `/api/v1/socratic/interactions/...` sang `/api/practice/ai-tutor/interactions/...` qua `Practice_Service` (có kiểm tra `HasElevatedRole`), dùng `ensureGuid` cho `archetypePatternId` và sửa `AiTutorModerationView` truyền đúng `selectedItem.archetype_pattern_id || null` thay vì fallback sang `selectedItem.id`.
+- **Kiểm Thử ([`assignedWorksheet.test.js`](../tests/assignedWorksheet.test.js))**:
+  - Bổ sung test kiểm chứng đường route `/api/practice/ai-tutor/interactions/.../override-exemplar` & `/add-trap`; `node --test tests/*.test.js` đạt **189/189 pass** (`0` fail, `0` skipped); `npx oxlint` **0 errors** (12 cảnh báo có sẵn); `npx vite build` hoàn tất trong **1.86s**.
+
+---
+
 ## [07/12/2026] - Chặn Báo Cáo `interactionId` Giả Trên Tin Nhắn Fallback / Chưa Đồng Bộ (`LOG-02`)
 
 - **Loại Bỏ UUID Giả & Khóa Nút Góp Ý Khi Thiếu Mã Phiên Server ([`AISocraticTutorModal.jsx`](../src/components/modals/AISocraticTutorModal.jsx), [`aiSessionManager.js`](../src/utils/aiSessionManager.js), [`practiceService.js`](../src/services/practiceService.js))**:

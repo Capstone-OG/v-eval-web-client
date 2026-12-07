@@ -582,7 +582,7 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
       const stepsList = socraticSteps.split('\n').filter((s) => s.trim().length > 0);
       await practiceService.overrideTutorExemplar({
         interactionId: selectedItem.id,
-        archetypePatternId: selectedItem.matched_trap_id || selectedItem.id,
+        archetypePatternId: selectedItem.archetype_pattern_id || selectedItem.archetypePatternId || null,
         questionLatex: selectedItem.question_latex,
         goldenSolution: goldenSolution.trim(),
         correctOption: selectedItem.correct_option,
@@ -607,7 +607,7 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
       setIsSubmitting(true);
       await practiceService.addTutorNovelTrap({
         interactionId: selectedItem.id,
-        archetypePatternId: selectedItem.matched_trap_id || selectedItem.id,
+        archetypePatternId: selectedItem.archetype_pattern_id || selectedItem.archetypePatternId || null,
         trapCode: trapCode.trim(),
         trapName: trapName.trim(),
         wrongOption: trapOption,

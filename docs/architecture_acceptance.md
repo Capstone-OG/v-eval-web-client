@@ -4454,3 +4454,10 @@ Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalen
   - Removed client-side UUID assignment on `aiMsgPlaceholder.interactionId` (initializing it to `null` and keeping temporary UUID generation strictly scoped to `fallbackQuestionId`), validated incoming SSE `interaction_id` values with `ensureGuid`, consolidated last-message session updates via `updateTargetLastAiMessage(targetSessionId, ...)`, and forced `interactionId: null` on stream error fallbacks.
   - Added `isReportableAiMessage(message)` in `aiSessionManager.js` and disabled the `Góp ý` (report) button while streaming or when an AI message lacks a persisted server UUID (greeting/offline fallback), eliminating false `404` report submissions.
 - **Verification**: Added unit coverage in [`aiSessionManager.test.js`](../tests/aiSessionManager.test.js); `node --test tests/*.test.js` passed **188/188** (`0` failed, `0` skipped), `npx oxlint` reported **0 errors** (18 pre-existing warnings), and `npx vite build` succeeded in **3.45s**.
+
+---
+
+## [07/12/2026] - Knowledge Graph Mutation RBAC Routing Alignment (`LOG-03`)
+- **Practice Service RBAC Proxy Routing (`practiceService.js`, `AiTutorModerationView.jsx`)**:
+  - Migrated `overrideTutorExemplar` and `addTutorNovelTrap` from direct unguarded `/api/v1/socratic/interactions/...` FastAPI routes to RBAC-enforced `/api/practice/ai-tutor/interactions/...` endpoints, validated `archetypePatternId` via `ensureGuid(..., null)`, and fixed `AiTutorModerationView.jsx` to pass `selectedItem.archetype_pattern_id || selectedItem.archetypePatternId || null` instead of falling back to the interaction log ID.
+- **Verification**: Added regression test in [`assignedWorksheet.test.js`](../tests/assignedWorksheet.test.js); `node --test tests/*.test.js` passed **189/189** (`0` failed, `0` skipped), `npx oxlint` reported **0 errors** (12 pre-existing warnings), and `npx vite build` succeeded in **1.86s**.

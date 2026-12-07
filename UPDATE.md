@@ -1,9 +1,10 @@
 # CẬP NHẬT TIẾN ĐỘ - V-EVAL WEB CLIENT
 
-## [07/12/2026] - Chặn Báo Cáo `interactionId` Giả Trên Tin Nhắn Fallback Gia Sư AI (`LOG-02`)
+## [07/12/2026] - Khắc Phục `LOG-02` & `LOG-03` Cho Luồng Gia Sư AI Socratic
 
-- **Đồng Bộ `interaction_id` Thật & Ràng Buộc Nút Góp Ý ([`AISocraticTutorModal.jsx`](./src/components/modals/AISocraticTutorModal.jsx), [`aiSessionManager.js`](./src/utils/aiSessionManager.js), [`practiceService.js`](./src/services/practiceService.js))**:
-  - Gỡ bỏ `newInteractionId` giả khỏi `aiMsgPlaceholder.interactionId` (giữ `null` mặc định, chỉ dùng UUID tạm làm `fallbackQuestionId` cho `questionId`); chỉ gắn `interactionId` khi `askAiTutorStream` nhận UUID hợp lệ từ server (`ensureGuid` + `onInteractionId`) và giữ `interactionId: null` khi stream gặp lỗi.
-  - Bổ sung `isReportableAiMessage(message)` và disable nút **Góp ý** trên tin nhắn mở đầu, tin đang stream hoặc phản hồi dự phòng chưa có mã phiên trên DB, tránh lỗi `404` khi học sinh bấm báo cáo.
-- **Kiểm Thử ([`aiSessionManager.test.js`](./tests/aiSessionManager.test.js))**:
-  - `node --test tests/*.test.js` đạt **188/188 pass** (`0` fail, `0` skipped); `npx oxlint` **0 errors** (18 pre-existing warnings); `npx vite build` hoàn tất trong **3.45s**.
+- **Chặn Báo Cáo `interactionId` Giả (`LOG-02` — [`AISocraticTutorModal.jsx`](./src/components/modals/AISocraticTutorModal.jsx), [`aiSessionManager.js`](./src/utils/aiSessionManager.js), [`practiceService.js`](./src/services/practiceService.js))**:
+  - Giữ `aiMsgPlaceholder.interactionId = null` (tách UUID tạm thành `fallbackQuestionId`), chỉ gắn `interactionId` khi nhận UUID hợp lệ qua SSE (`ensureGuid` + `onInteractionId`), và disable nút **Góp ý** qua `isReportableAiMessage(message)` cho tin nhắn mở đầu/đang stream/fallback.
+- **Route `overrideTutorExemplar` & `addTutorNovelTrap` Qua RBAC Practice Service (`LOG-03` — [`practiceService.js`](./src/services/practiceService.js), [`AiTutorModerationView.jsx`](./src/components/dashboard/AiTutorModerationView.jsx))**:
+  - Chuyển 2 hàm thao tác trực tiếp Knowledge Graph sang `/api/practice/ai-tutor/interactions/.../override-exemplar` và `/add-trap` (có kiểm tra `HasElevatedRole` ở BE), đồng thời sửa `AiTutorModerationView` truyền đúng `archetype_pattern_id` thay vì log/trap ID.
+- **Kiểm Thử ([`aiSessionManager.test.js`](./tests/aiSessionManager.test.js), [`assignedWorksheet.test.js`](./tests/assignedWorksheet.test.js))**:
+  - `node --test tests/*.test.js` đạt **189/189 pass** (`0` fail, `0` skipped); `npx oxlint` **0 errors** (12 cảnh báo có sẵn); `npx vite build` hoàn tất trong **1.86s**.
