@@ -1,10 +1,11 @@
+import DiagnosticAnswerTree from './DiagnosticAnswerTree';
 import { ExamRoomBody, ExamRoomHeader, ExamSubmitConfirmation } from './ExamRoom';
 import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import { LinearProgress } from '@mui/material';
 import DiagnosticSkillOverviewCard from './DiagnosticSkillOverviewCard';
 import DiagnosticSubjectMapCard from './DiagnosticSubjectMapCard';
 import { isRapidClickAnswer } from '../../utils/mockExam';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
 import {
@@ -496,6 +497,21 @@ export default function DiagnosticAssessmentPage({
 
   // Selected attempt from history to view in detail (null = show history overview list)
   const [selectedHistoryExam, setSelectedHistoryExam] = useState(null);
+  const historyReportRef = useRef(null);
+
+  useLayoutEffect(() => {
+    if (!selectedHistoryExam || !historyReportRef.current) return;
+    // The dashboard owns an overflow container; resetting window alone leaves
+    // the report at the previous history-list scroll position.
+    let parent = historyReportRef.current.parentElement;
+    while (parent) {
+      if (parent.scrollHeight > parent.clientHeight && /(auto|scroll)/.test(getComputedStyle(parent).overflowY)) {
+        parent.scrollTo({ top: 0, behavior: 'instant' });
+      }
+      parent = parent.parentElement;
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [selectedHistoryExam]);
   useEffect(() => {
     onHistoryDetailChange?.(Boolean(selectedHistoryExam));
   }, [selectedHistoryExam, onHistoryDetailChange]);
@@ -1599,62 +1615,78 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
         <div className={`flex-1 w-full mx-auto space-y-5 animate-fade-in ${isEmbedded ? 'min-w-0 pb-3' : 'max-w-[1700px] px-4 sm:px-6 lg:px-8 pt-1 sm:pt-2 pb-8'}`}>
 
           {selectedHistoryExam ? (
-            <div className="space-y-4 sm:space-y-5 animate-fade-in">
+            <div ref={historyReportRef} className="space-y-4 sm:space-y-5 animate-fade-in">
 
               {/* Top Navigation Bar with Back Button */}
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-4 rounded-2xl bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-900 border border-indigo-800 shadow-lg shadow-indigo-950/10">
-                <div className="flex items-start sm:items-center gap-4 min-w-0">
+              <div className="relative overflow-hidden flex flex-col lg:flex-row lg:items-center justify-between gap-4 px-5 sm:px-6 py-4 sm:py-5 rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 border border-indigo-800/80 shadow-lg shadow-slate-900/15">
+                <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
                   <button
                     type="button"
                     onClick={() => {
                       setSelectedHistoryExam(null);
                       setResultData(null);
                     }}
-                    className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 shadow-sm text-xs flex items-center gap-2 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-white"
+                    className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 shadow-xs text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-white"
                     aria-label="Quay lại danh sách lần thi"
                     title="Quay lại danh sách lần thi"
                   >
                     <ChevronLeft className="w-4 h-4" />
+                    <span className="hidden sm:inline">Quay lại</span>
                   </button>
                   <div className="min-w-0 space-y-1">
-                    <span className="block text-[10px] font-bold uppercase tracking-widest text-blue-300">Chi tiết lần thi</span>
-                    <h1 className="text-base sm:text-lg font-bold text-white leading-snug">{selectedHistoryExam.examTitle || 'Bài Khảo Sát Năng Lực'}</h1>
-                    <span className="block text-xs text-blue-100/80">
-                      Nộp lúc {new Date(selectedHistoryExam.completedAt).toLocaleString('vi-VN')}
-                    </span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/25 text-[10px] font-extrabold uppercase tracking-wider text-blue-200">
+                        Chi tiết lần thi
+                      </span>
+                      <span className="text-xs text-slate-300 font-medium">
+                        Nộp lúc {new Date(selectedHistoryExam.completedAt).toLocaleString('vi-VN')}
+                      </span>
+                    </div>
+                    <h1 className="text-base sm:text-xl font-extrabold text-white tracking-tight leading-snug">
+                      {selectedHistoryExam.examTitle || 'Bài Khảo Sát Năng Lực'}
+                    </h1>
                   </div>
                 </div>
 
-                <div className={historyOnly ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
-                  {onNavigateRoadmap && (
+                {historyOnly ? (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-emerald-200">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Đã hoàn thành · {currentDisplayResult.pacing?.totalQuestions || 30} câu</span>
+                    </span>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {onNavigateRoadmap && (
+                      <button
+                        type="button"
+                        onClick={onNavigateRoadmap}
+                        className="px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xs shadow-md shadow-emerald-500/20 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                      >
+                        <ArrowRight className="w-3.5 h-3.5" />
+                        <span>Xem Lộ Trình Cá Nhân (PLAR)</span>
+                      </button>
+                    )}
+                    {onNavigateTuition && (
+                      <button
+                        type="button"
+                        onClick={onNavigateTuition}
+                        className="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/20 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                      >
+                        <Award className="w-3.5 h-3.5" />
+                        <span>Đóng Học Phí Mở Khóa</span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={onNavigateRoadmap}
-                      className="px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xs shadow-md shadow-emerald-500/20 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                      onClick={() => onNavigateQuestionBank ? onNavigateQuestionBank() : handleRetakeExam()}
+                      className="px-4 py-2.5 rounded-2xl bg-linear-to-r from-blue-600 to-indigo-600 hover:opacity-95 text-white font-bold text-xs shadow-md shadow-blue-500/20 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
                     >
-                      <ArrowRight className="w-3.5 h-3.5" />
-                      <span>Xem Lộ Trình Cá Nhân (PLAR)</span>
+                      <Play className="w-3.5 h-3.5 fill-white" />
+                      <span>Làm Đề Tiếp Theo</span>
                     </button>
-                  )}
-                  {onNavigateTuition && (
-                    <button
-                      type="button"
-                      onClick={onNavigateTuition}
-                      className="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/20 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-                    >
-                      <Award className="w-3.5 h-3.5" />
-                      <span>Đóng Học Phí Mở Khóa</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onNavigateQuestionBank ? onNavigateQuestionBank() : handleRetakeExam()}
-                    className="px-4 py-2.5 rounded-2xl bg-linear-to-r from-blue-600 to-indigo-600 hover:opacity-95 text-white font-bold text-xs shadow-md shadow-blue-500/20 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-white" />
-                    <span>Làm Đề Tiếp Theo</span>
-                  </button>
-                </div>
+                  </div>
+                )}
               </div>
 
               <DiagnosticResultSummary result={currentDisplayResult} compact={historyOnly} />
@@ -1829,7 +1861,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                 </div>
 
                 {/* List of 30 Detailed Questions */}
-                <div className="space-y-4">
+                <DiagnosticAnswerTree questions={filteredReviewQuestions}>
                   {filteredReviewQuestions.map((q) => {
                     const isSelected = !!q.studentChoice;
 
@@ -1976,7 +2008,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                               </div>
                             );
                           })}
-                        </div>
+</div>
 
                         {/* Detailed Explanation */}
                         <div className="p-4 sm:p-5 rounded-2xl bg-purple-50/70 border border-purple-200 text-xs sm:text-sm space-y-2 text-slate-800">
@@ -1991,7 +2023,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                       </div>
                     );
                   })}
-                </div>
+                </DiagnosticAnswerTree>
               </div>
 
 
@@ -3004,7 +3036,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
             </div>
 
             {/* List of 30 Detailed Questions */}
-            <div className="space-y-4">
+            <DiagnosticAnswerTree questions={filteredReviewQuestions}>
               {filteredReviewQuestions.map((q) => {
                 const isSelected = !!q.studentChoice;
 
@@ -3151,7 +3183,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                           </div>
                         );
                       })}
-                    </div>
+</div>
 
                     {/* Detailed Explanation */}
                     <div className="p-4 sm:p-5 rounded-2xl bg-purple-50/70 border border-purple-200 text-xs sm:text-sm space-y-2 text-slate-800">
@@ -3166,7 +3198,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                   </div>
                 );
               })}
-            </div>
+            </DiagnosticAnswerTree>
           </div>
 
 

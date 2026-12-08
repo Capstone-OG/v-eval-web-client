@@ -1,5 +1,21 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [09/12/2026] - Tối Ưu Mục Lục Bài Làm Trên Đầu Trang (`DiagnosticAnswerTree`) & Tinh Chỉnh Header/Summary/Tabs Báo Cáo
+
+- **Mục Lục Dạng Bài Dính Phía Trên & Cuộn Trang Tự Nhiên ([`DiagnosticAnswerTree.jsx`](../src/components/diagnostic/DiagnosticAnswerTree.jsx))**:
+  - Chuyển mục lục thành thanh dính phía trên (`sticky top-[68px]`) gồm dải nút 4 Phần tự động chạy theo vị trí lướt (`scroll-spy` gắn trên container cuộn của `App.jsx` và `window`), nút **`Dạng bài (N) ▾`** mở bảng chọn dạng bài + `Câu X`, và nút **`Mở hết` / `Thu gọn câu`**.
+  - Gỡ bỏ khung cuộn lồng bên trái (`h-[70dvh]`) để tránh kẹt cuộn và mặc định thu gọn từng dạng bài thành thanh 1 dòng (chỉ bung khi bấm dạng bài hoặc `Câu X`, riêng bấm nút `Phần 1..4` chỉ nhảy tới tiêu đề phần mà không tự mở bài đầu; tự mở hết nếu bộ lọc còn `<= 6` câu).
+- **Tinh Chỉnh Header, 3 Thẻ Tóm Tắt & Thanh 3 Tab ([`DiagnosticAssessmentPage.jsx`](../src/components/diagnostic/DiagnosticAssessmentPage.jsx), [`DiagnosticResultSummary.jsx`](../src/components/diagnostic/DiagnosticResultSummary.jsx), [`DiagnosticReportTabs.jsx`](../src/components/diagnostic/DiagnosticReportTabs.jsx))**:
+  - Cân đối header lịch sử (pill `Chi tiết lần thi`, nút `Quay lại`, pill `Đã hoàn thành · N câu` ở góc phải khi `historyOnly`).
+  - Khắc phục lỗi CSS làm mờ viền màu trên cùng của 3 thẻ `compact` trong `DiagnosticResultSummary.jsx`, thêm pill trạng thái và đổ bóng đồng bộ.
+  - Thu gọn thanh 3 tab `DiagnosticReportTabs.jsx` thành dock nổi căn giữa (`max-w-3xl`) với hộp icon màu riêng cho từng tab và trạng thái active nổi bật.
+- **Kiểm Thử**:
+  - `npx oxlint src/components/diagnostic/DiagnosticAnswerTree.jsx src/components/diagnostic/DiagnosticResultSummary.jsx src/components/diagnostic/DiagnosticReportTabs.jsx`: **0 warnings, 0 errors**.
+  - `node --test tests/*.test.js`: **191/191 pass** (`0` fail, `0` skipped).
+  - `npm run build` (`vite build`): thành công trong **2.57s** (`0` lỗi). Giao diện trình duyệt chưa được kiểm chứng trực tiếp trong phiên này.
+
+---
+
 ## [09/12/2026] - Tối Ưu Giao Diện Báo Cáo Kết Quả Chẩn Đoán: Popup 4 Miền, Tab Kỹ Năng Yếu & Bản Đồ Môn Học
 
 - **Popup Chi Tiết Dạng Bài Theo 4 Miền ([`DiagnosticSkillOverviewCard.jsx`](../src/components/diagnostic/DiagnosticSkillOverviewCard.jsx))**:
@@ -3123,3 +3139,17 @@ Separated the suspected-guess label into its own orange bordered badge beside th
 
 - Restored UTF-8 labels in WeakSkills domain headings, skill counts, empty notices and expand/collapse controls after shell encoding replaced accented characters with question marks.
 - Architecture unchanged: shared four-domain grouping. Status: complete. Verified source labels contain no known corruption patterns; production build and targeted oxlint passed. Browser validation pending.
+
+
+### [09/12/2026] - Scrollable answer review tree
+
+- Added shared DiagnosticAnswerTree to both result and history answer panels. Questions are grouped by diagnostic domain and skill type, preserving original question numbering and existing answer cards.
+- A right-side collapsible domain/type/question index scrolls to the selected content within a fixed-height review viewport. Scrolling highlights the nearest question. The index moves above the content on smaller screens; status filters apply to both content and index.
+- Validation: production build passed; targeted lint has no errors with existing hook warnings in DiagnosticAssessmentPage. Domain tests passed (2/2). Existing build warnings remain. Browser interaction validation pending.
+
+
+### [09/12/2026] - Open history report at the header
+
+- Fixed inherited history-list scroll position when opening a report. A report ref and layout effect reset scrollable ancestors and window before paint, ensuring the top navigation and report header are visible on entry.
+- Architecture: the dashboard scrolls inside an overflow container, so window-only scrolling is insufficient. No API changes.
+- Validation: production build passed; targeted lint has existing warnings, no errors. Browser reproduction verification pending.

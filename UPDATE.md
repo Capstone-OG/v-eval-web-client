@@ -1,7 +1,6 @@
-## [09/12/2026] - Redesign Diagnostic Result & History Cards (4-Part Popup, WeakSkills Tabs & SubjectMapCard)
+## [09/12/2026] - Top Sticky Answer Outline, Natural Scroll & Report Header/Summary/Tabs Polish
 
-- **4-Domain Overview + Detail Popup (`DiagnosticSkillOverviewCard.jsx`)**: Kept only the 4 spacious domain summary cards (`Phần 1`–`Phần 4`) inline on the report page and moved detailed 2-column subject-grouped skill rows + mastery filters into `DomainDetailModal` on click.
-- **Compact Weak-Skill Tabs (`WeakSkills.jsx`)**: Grouped weak skills into 4 prominent gradient/tinted domain tabs with compact 2-column rows, increased vertical spacing (`mt-7 mb-3`, `gap-4`, `px-4 py-4`), and per-part expand/collapse past 6 items.
-- **Subject Competency Map (`DiagnosticSubjectMapCard.jsx`, `DiagnosticAssessmentPage.jsx`)**: Replaced uneven subject cards with an aligned horizontal comparison list sorted weakest-first with domain icons.
-- **Prominent Headers & Outer Shadows**: Upgraded all 3 report cards with full-bleed tinted header banners (`5px` left accent, `48x48` icons, `22px` headings) and layered outer shadows.
-- **Verification**: `npx oxlint` on modified files passed (0 warnings, 0 errors); `node --test tests/*.test.js` passed 191/191; `npm run build` (`vite build`) passed in 2.64s. Live browser validation pending.
+- **Top Sticky Answer Outline (`DiagnosticAnswerTree.jsx`)**: Replaced the nested scroll viewport and side index with a slim sticky top bar (`Phần 1..4` scroll-spy pills, collapsible `Dạng bài` drawer, `Mở hết / Thu gọn câu`) and full-width 1-line collapsed pattern bars that expand on click (or automatically when `<= 6` filtered questions); jumping to a domain header no longer auto-expands its first pattern.
+- **Top Banner, Compact Summary Cards & Tabs (`DiagnosticAssessmentPage.jsx`, `DiagnosticResultSummary.jsx`, `DiagnosticReportTabs.jsx`)**: Balanced the history banner (`historyOnly` completion pill), fixed `borderTop` accent colors and added status pills + soft elevation on compact summary cards, and centered `DiagnosticReportTabs` (`max-w-3xl`) with colored icon tiles.
+- **Preserved**: Initial scroll-reset fix on history report mount (`DiagnosticAssessmentPage.jsx`).
+- **Verification**: `npx oxlint` on `DiagnosticAnswerTree.jsx`, `DiagnosticResultSummary.jsx`, and `DiagnosticReportTabs.jsx` passed (0 warnings, 0 errors); `node --test tests/*.test.js` passed 191/191; `npm run build` (`vite build`) passed in 2.57s. Live browser verification pending.

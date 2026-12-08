@@ -2370,3 +2370,35 @@ Architecture: domain summary cards open the shared result/history detail popup. 
 | Vietnamese label repair | Complete | UTF-8 source check, build and lint passed |
 
 | Diagnostic 4-part popup, compact WeakSkills tabs, SubjectMapCard & elevated section headers (`DiagnosticSkillOverviewCard.jsx`, `WeakSkills.jsx`, `DiagnosticSubjectMapCard.jsx`, `DiagnosticAssessmentPage.jsx`) | Complete | `oxlint` (0 errors, 0 warnings), `node --test tests/*.test.js` (191/191 pass), and `vite build` (2.64s) passed; live browser check pending. |
+
+
+### [09/12/2026] - Scrollable answer review tree
+
+- Added shared DiagnosticAnswerTree to both result and history answer panels. Questions are grouped by diagnostic domain and skill type, preserving original question numbering and existing answer cards.
+- A right-side collapsible domain/type/question index scrolls to the selected content within a fixed-height review viewport. Scrolling highlights the nearest question. The index moves above the content on smaller screens; status filters apply to both content and index.
+- Validation: production build passed; targeted lint has no errors with existing hook warnings in DiagnosticAssessmentPage. Domain tests passed (2/2). Existing build warnings remain. Browser interaction validation pending.
+
+| Item | Status | Progress |
+| --- | --- | --- |
+| Answer review tree and independent scroll | Complete | Integrated in both report paths; build and domain tests passed |
+
+
+### [09/12/2026] - Open history report at the header
+
+- Fixed inherited history-list scroll position when opening a report. A report ref and layout effect reset scrollable ancestors and window before paint, ensuring the top navigation and report header are visible on entry.
+- Architecture: the dashboard scrolls inside an overflow container, so window-only scrolling is insufficient. No API changes.
+- Validation: production build passed; targeted lint has existing warnings, no errors. Browser reproduction verification pending.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| History report initial scroll | Complete | Reset on report mount; production build passed |
+
+### [09/12/2026] - Top sticky answer outline & report header/summary/tabs polish
+
+- Refactored `DiagnosticAnswerTree.jsx` into a slim sticky top bar (`4 Phần` scroll-spy pills + collapsible `Dạng bài` drawer + `Mở hết / Thu gọn câu`) over a full-width natural-scroll list of 1-line collapsed pattern bars (`<= 6` filtered items auto-expand; domain jump scrolls cleanly without forcing open the first pattern).
+- Refined history detail top banner (`DiagnosticAssessmentPage.jsx`), fixed `borderTop` accent rendering and added subtle status pills + shadow on `DiagnosticResultSummary.jsx` compact cards, and centered `DiagnosticReportTabs.jsx` (`max-w-3xl`) with per-tab colored icon tiles.
+- Validation: `oxlint` on `DiagnosticAnswerTree.jsx`, `DiagnosticResultSummary.jsx`, `DiagnosticReportTabs.jsx` (0 errors, 0 warnings); `node --test tests/*.test.js` (191/191 pass); `vite build` (2.57s) passed. Browser validation pending.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Top answer outline & report header/summary/tabs polish | Complete | Targeted lint (0 errors/warnings), 191/191 tests, `vite build` (2.57s) passed |
