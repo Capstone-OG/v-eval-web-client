@@ -14,56 +14,83 @@ function getAbilityBand(theta, accuracy) {
   return { label: 'Cần củng cố nền tảng', detail: 'Tập trung ôn tập các dạng bài ưu tiên', color: 'warning' };
 }
 
+function getScoreAccent(accuracy) {
+  if (accuracy >= 75) return { accent: '#10b981', pillBg: 'rgba(16,185,129,0.12)', pillText: '#047857', barColor: '#10b981', trackBg: 'rgba(16,185,129,0.16)' };
+  if (accuracy >= 50) return { accent: '#3b82f6', pillBg: 'rgba(59,130,246,0.12)', pillText: '#1d4ed8', barColor: '#3b82f6', trackBg: 'rgba(59,130,246,0.16)' };
+  return { accent: '#f59e0b', pillBg: 'rgba(245,158,11,0.14)', pillText: '#b45309', barColor: '#f59e0b', trackBg: 'rgba(245,158,11,0.18)' };
+}
+
+function getBandAccent(color) {
+  if (color === 'success') return { accent: '#10b981', pillBg: 'rgba(16,185,129,0.12)', pillText: '#047857', tag: 'Nền tảng vững' };
+  if (color === 'primary') return { accent: '#4f46e5', pillBg: 'rgba(79,70,229,0.1)', pillText: '#4338ca', tag: 'Đang tiến bộ' };
+  if (color === 'info') return { accent: '#0284c7', pillBg: 'rgba(2,132,199,0.1)', pillText: '#0369a1', tag: 'Trung bình khá' };
+  return { accent: '#d97706', pillBg: 'rgba(245,158,11,0.13)', pillText: '#b45309', tag: 'Cần ưu tiên' };
+}
+
 export default function DiagnosticResultSummary({ result, compact = false }) {
   const correct = result.pacing?.totalCorrect ?? 0;
   const total = result.pacing?.totalQuestions ?? 0;
   const accuracy = total > 0 ? Math.round((correct / total) * 100) : 0;
   const seconds = result.pacing?.totalTimeSpent ?? 0;
+  const avgSec = total > 0 ? Math.round(seconds / total) : 0;
   const theta = Number(result.theta_0);
   const band = getAbilityBand(theta, accuracy);
 
   if (compact) {
+    const scoreTone = getScoreAccent(accuracy);
+    const bandTone = getBandAccent(band.color);
+
     const metrics = [
       {
         label: 'Kết quả bài làm',
         icon: CheckCircle2,
-        accent: '#10b981',
+        accent: scoreTone.accent,
+        pillBg: scoreTone.pillBg,
+        pillText: scoreTone.pillText,
+        pillLabel: `${accuracy}% đúng`,
         value: (
           <>
             {correct}
-            <Typography component="span" sx={{ ml: 0.75, fontSize: '0.95rem', fontWeight: 500, color: 'text.secondary' }}>
+            <Typography component="span" sx={{ ml: 0.75, fontSize: '0.95rem', fontWeight: 600, color: 'text.secondary' }}>
               / {total} câu
             </Typography>
           </>
         ),
         detail: `${accuracy}% câu trả lời đúng`,
         progress: accuracy,
+        barColor: scoreTone.barColor,
+        trackBg: scoreTone.trackBg,
       },
       {
         label: 'Đánh giá mức năng lực',
         icon: Award,
-        accent: '#4f46e5',
+        accent: bandTone.accent,
+        pillBg: bandTone.pillBg,
+        pillText: bandTone.pillText,
+        pillLabel: bandTone.tag,
         value: band.label,
         detail: band.detail,
-        chipColor: band.color,
       },
       {
         label: 'Thời gian làm bài',
         icon: Clock,
         accent: '#7c3aed',
+        pillBg: 'rgba(124,58,237,0.1)',
+        pillText: '#6d28d9',
+        pillLabel: `${avgSec}s / câu`,
         value: (
           <>
             {Math.floor(seconds / 60)}
-            <Typography component="span" sx={{ mx: 0.5, fontSize: '0.95rem', fontWeight: 500, color: 'text.secondary' }}>
+            <Typography component="span" sx={{ mx: 0.5, fontSize: '0.95rem', fontWeight: 600, color: 'text.secondary' }}>
               phút
             </Typography>
             {String(seconds % 60).padStart(2, '0')}
-            <Typography component="span" sx={{ ml: 0.5, fontSize: '0.95rem', fontWeight: 500, color: 'text.secondary' }}>
+            <Typography component="span" sx={{ ml: 0.5, fontSize: '0.95rem', fontWeight: 600, color: 'text.secondary' }}>
               giây
             </Typography>
           </>
         ),
-        detail: `Trung bình ${total > 0 ? Math.round(seconds / total) : 0} giây / câu`,
+        detail: `Trung bình ${avgSec} giây / câu`,
       },
     ];
 
@@ -71,43 +98,95 @@ export default function DiagnosticResultSummary({ result, compact = false }) {
       <Box
         component="section"
         aria-label="Tóm tắt kết quả"
-        sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' } }}
+        sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, 1fr)' } }}
       >
-        {metrics.map(({ label, icon: Icon, accent, value, detail, progress }) => (
+        {metrics.map(({ label, icon: Icon, accent, pillBg, pillText, pillLabel, value, detail, progress, barColor, trackBg }) => (
           <Paper
             key={label}
             variant="outlined"
             sx={{
               position: 'relative',
               overflow: 'hidden',
-              borderRadius: 3,
-              p: 2.25,
+              borderRadius: 3.5,
+              p: 2.5,
+              bgcolor: '#ffffff',
+              borderColor: 'rgba(203, 213, 225, 0.85)',
               borderTop: `4px solid ${accent}`,
-              borderColor: 'divider',
+              boxShadow: '0 10px 24px -14px rgba(15, 23, 42, 0.14), 0 2px 6px -2px rgba(15, 23, 42, 0.05)',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
             }}
           >
-            <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
-              <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary', textTransform: 'uppercase', letterSpacing: 0.4 }}>
-                {label}
-              </Typography>
-              <Box sx={{ width: 34, height: 34, borderRadius: 2, bgcolor: `${accent}18`, color: accent, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Icon size={18} />
+            <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1.5}>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography
+                  variant="caption"
+                  sx={{ fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.55 }}
+                >
+                  {label}
+                </Typography>
+                <Typography
+                  variant="h5"
+                  sx={{ mt: 1, fontWeight: 900, color: '#0f172a', fontVariantNumeric: 'tabular-nums', lineHeight: 1.25 }}
+                >
+                  {value}
+                </Typography>
+              </Box>
+              <Box
+                sx={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 2.25,
+                  bgcolor: `${accent}16`,
+                  color: accent,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Icon size={19} />
               </Box>
             </Stack>
-            <Typography variant="h5" sx={{ mt: 1, fontWeight: 800, color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>
-              {value}
-            </Typography>
-            <Typography variant="caption" sx={{ mt: 0.75, display: 'block', color: 'text.secondary' }}>
-              {detail}
-            </Typography>
-            {progress !== undefined && (
-              <LinearProgress
-                variant="determinate"
-                value={Math.max(0, Math.min(progress, 100))}
-                color="success"
-                sx={{ mt: 1.25, height: 5, borderRadius: 3, bgcolor: 'rgba(16,185,129,0.14)' }}
-              />
-            )}
+
+            <Box sx={{ mt: 1.5 }}>
+              <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1}>
+                <Typography variant="caption" sx={{ color: '#475569', fontWeight: 500 }}>
+                  {detail}
+                </Typography>
+                <Box
+                  component="span"
+                  sx={{
+                    px: 1,
+                    py: 0.25,
+                    borderRadius: 1.5,
+                    bgcolor: pillBg,
+                    color: pillText,
+                    fontSize: '0.68rem',
+                    fontWeight: 800,
+                    whiteSpace: 'nowrap',
+                    flexShrink: 0,
+                  }}
+                >
+                  {pillLabel}
+                </Box>
+              </Stack>
+
+              {progress !== undefined && (
+                <Box sx={{ mt: 1.15, height: 5, width: '100%', borderRadius: 3, bgcolor: trackBg, overflow: 'hidden' }}>
+                  <Box
+                    sx={{
+                      height: '100%',
+                      width: `${Math.max(4, Math.min(progress, 100))}%`,
+                      borderRadius: 3,
+                      bgcolor: barColor,
+                      transition: 'width 0.3s ease',
+                    }}
+                  />
+                </Box>
+              )}
+            </Box>
           </Paper>
         ))}
       </Box>
