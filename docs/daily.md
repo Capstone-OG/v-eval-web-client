@@ -3153,3 +3153,10 @@ Separated the suspected-guess label into its own orange bordered badge beside th
 - Fixed inherited history-list scroll position when opening a report. A report ref and layout effect reset scrollable ancestors and window before paint, ensuring the top navigation and report header are visible on entry.
 - Architecture: the dashboard scrolls inside an overflow container, so window-only scrolling is insufficient. No API changes.
 - Validation: production build passed; targeted lint has existing warnings, no errors. Browser reproduction verification pending.
+
+
+### [09/12/2026] - Commit diagnostic presentation checkpoint
+
+- Diagnostic UI: consolidate pacing panels into DiagnosticPacingCard, expand skill profile presentation, simplify weak-skill controls, refine domain/subject card styling and adjust MUI theme presentation. Both report paths use the shared pacing component.
+- Validation: production build and all 191 tests passed. Targeted lint completed without errors; existing warnings remain. Browser validation pending.
+- Read-only backend audit: all five backend working trees are clean. Differences since last recorded pull are already committed. AI and Content include merged upstream functionality; Gateway includes local routing configuration; Identity has documentation changes; Practice includes previously merged business changes and local configuration. Practice HEAD versus cached origin/develop: 2 local commits and 8 remote-only commits. No fetch, pull or backend mutation performed.

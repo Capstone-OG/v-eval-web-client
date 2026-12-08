@@ -4472,22 +4472,8 @@ The shared diagnostic result/history skill component (`DiagnosticSkillOverviewCa
 The diagnostic result and history review compute a display-only suspicion flag using the existing isRapidClickAnswer helper on raw API questions. This avoids treating missing timing as zero. Only selected answers below five recorded seconds receive the suspicion label; correctness is irrelevant. Backend code and API schema are unchanged. Production build and 18/18 relevant tests passed; browser validation remains pending.
 
 
-### [09/12/2026] - Scrollable answer review tree
+### [09/12/2026] - Commit diagnostic presentation checkpoint
 
-- Added shared DiagnosticAnswerTree to both result and history answer panels. Questions are grouped by diagnostic domain and skill type, preserving original question numbering and existing answer cards.
-- A right-side collapsible domain/type/question index scrolls to the selected content within a fixed-height review viewport. Scrolling highlights the nearest question. The index moves above the content on smaller screens; status filters apply to both content and index.
-- Validation: production build passed; targeted lint has no errors with existing hook warnings in DiagnosticAssessmentPage. Domain tests passed (2/2). Existing build warnings remain. Browser interaction validation pending.
-
-
-### [09/12/2026] - Open history report at the header
-
-- Fixed inherited history-list scroll position when opening a report. A report ref and layout effect reset scrollable ancestors and window before paint, ensuring the top navigation and report header are visible on entry.
-- Architecture: the dashboard scrolls inside an overflow container, so window-only scrolling is insufficient. No API changes.
-- Validation: production build passed; targeted lint has existing warnings, no errors. Browser reproduction verification pending.
-
-
-### [09/12/2026] - Top sticky answer outline & report header/summary/tabs polish
-
-- **Natural-Scroll Answer Review (`DiagnosticAnswerTree.jsx`)**: Removed the inner `70dvh` scroll container and placed a slim sticky top outline (`sticky top-[68px]`) with scroll-spy `Phần 1..4` jump pills, an on-demand `Dạng bài` picker drawer, and full-width collapsed 1-line pattern bars (auto-expanding when `<= 6` filtered questions; domain jumps scroll strictly to the section heading without auto-expanding the first pattern).
-- **Top Banner, Summary Cards & Tabs (`DiagnosticAssessmentPage.jsx`, `DiagnosticResultSummary.jsx`, `DiagnosticReportTabs.jsx`)**: Balanced the history detail top banner (`historyOnly` completion chip), repaired `borderTop` accent colors and added concise status pills on compact summary cards, and centered the 3-tab dock (`max-w-3xl`) with distinct colored icon badges.
-- **Validation**: `npx oxlint` on `DiagnosticAnswerTree.jsx`, `DiagnosticResultSummary.jsx`, `DiagnosticReportTabs.jsx` passed (0 errors, 0 warnings); `node --test tests/*.test.js` passed 191/191; `npm run build` (`vite build`) succeeded in 2.57s. Live browser verification pending.
+- Diagnostic UI: consolidate pacing panels into DiagnosticPacingCard, expand skill profile presentation, simplify weak-skill controls, refine domain/subject card styling and adjust MUI theme presentation. Both report paths use the shared pacing component.
+- Validation: production build and all 191 tests passed. Targeted lint completed without errors; existing warnings remain. Browser validation pending.
+- Read-only backend audit: all five backend working trees are clean. Differences since last recorded pull are already committed. AI and Content include merged upstream functionality; Gateway includes local routing configuration; Identity has documentation changes; Practice includes previously merged business changes and local configuration. Practice HEAD versus cached origin/develop: 2 local commits and 8 remote-only commits. No fetch, pull or backend mutation performed.

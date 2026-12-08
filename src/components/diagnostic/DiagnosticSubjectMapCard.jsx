@@ -77,22 +77,22 @@ export default function DiagnosticSubjectMapCard({ subjectBreakdowns = [] }) {
 
   return (
     <section className="overflow-hidden bg-white border border-slate-300/80 rounded-3xl shadow-[0_16px_38px_-12px_rgba(15,23,42,0.16),0_4px_12px_-4px_rgba(15,23,42,0.06)] text-slate-900">
-      {/* Prominent Section Header Banner */}
-      <div className="px-5 sm:px-7 py-4 sm:py-5 bg-gradient-to-r from-blue-50/90 via-indigo-50/45 to-slate-50/50 border-b border-indigo-200/70 border-l-[5px] border-l-blue-600 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* Clean Section Header */}
+      <div className="px-5 sm:px-7 py-4 sm:py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-500/30">
-            <BookOpen className="w-6 h-6" />
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 border border-indigo-200/80 text-indigo-600 flex items-center justify-center shrink-0">
+            <BookOpen className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h3 className="text-lg sm:text-[22px] font-black tracking-tight text-slate-950 leading-tight">
-                Bản Đồ Năng Lực Chi Tiết Theo Môn Học
+              <h3 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 leading-tight">
+                Bản đồ năng lực chi tiết theo môn học
               </h3>
-              <span className="px-3 py-0.5 rounded-full bg-white text-indigo-700 border border-indigo-200/90 text-xs font-extrabold">
+              <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-bold">
                 Chuẩn GDPT 2018
               </span>
             </div>
-            <p className="mt-1 text-[13px] sm:text-sm font-medium text-slate-600">
+            <p className="mt-0.5 text-xs sm:text-[13px] font-medium text-slate-500">
               So sánh trực quan độ chính xác từng môn xuất hiện trong đề thi (sắp xếp môn cần chú ý lên đầu).
             </p>
           </div>

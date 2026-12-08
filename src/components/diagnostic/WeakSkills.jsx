@@ -1,83 +1,10 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  Atom,
-  BookOpen,
-  Calculator,
   CheckCircle2,
   ChevronDown,
-  Globe,
-  Layers,
 } from 'lucide-react';
 import { groupDiagnosticSkills } from '../../utils/diagnosticDomains.js';
-
-const PART_STYLES = [
-  {
-    icon: BookOpen,
-    activeCard:
-      'border-blue-600 bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25',
-    activeIconBox: 'bg-white/20 text-white',
-    activeLabel: 'text-blue-100',
-    activeBadge: 'bg-white text-blue-700',
-    idleCard:
-      'border-blue-200/90 bg-blue-50/45 text-slate-900 hover:border-blue-400 hover:bg-blue-50/85',
-    idleIconBox: 'bg-blue-100 text-blue-700',
-    idleLabel: 'text-blue-700',
-    idleBadge: 'bg-blue-100 text-blue-800',
-  },
-  {
-    icon: Calculator,
-    activeCard:
-      'border-violet-600 bg-gradient-to-br from-violet-600 to-purple-600 text-white shadow-md shadow-violet-500/25',
-    activeIconBox: 'bg-white/20 text-white',
-    activeLabel: 'text-violet-100',
-    activeBadge: 'bg-white text-violet-700',
-    idleCard:
-      'border-violet-200/90 bg-violet-50/45 text-slate-900 hover:border-violet-400 hover:bg-violet-50/85',
-    idleIconBox: 'bg-violet-100 text-violet-700',
-    idleLabel: 'text-violet-700',
-    idleBadge: 'bg-violet-100 text-violet-800',
-  },
-  {
-    icon: Atom,
-    activeCard:
-      'border-emerald-600 bg-gradient-to-br from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-500/25',
-    activeIconBox: 'bg-white/20 text-white',
-    activeLabel: 'text-emerald-100',
-    activeBadge: 'bg-white text-emerald-700',
-    idleCard:
-      'border-emerald-200/90 bg-emerald-50/45 text-slate-900 hover:border-emerald-400 hover:bg-emerald-50/85',
-    idleIconBox: 'bg-emerald-100 text-emerald-700',
-    idleLabel: 'text-emerald-700',
-    idleBadge: 'bg-emerald-100 text-emerald-800',
-  },
-  {
-    icon: Globe,
-    activeCard:
-      'border-amber-500 bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/25',
-    activeIconBox: 'bg-white/20 text-white',
-    activeLabel: 'text-amber-50',
-    activeBadge: 'bg-white text-amber-700',
-    idleCard:
-      'border-amber-200/90 bg-amber-50/50 text-slate-900 hover:border-amber-400 hover:bg-amber-50/90',
-    idleIconBox: 'bg-amber-100 text-amber-700',
-    idleLabel: 'text-amber-700',
-    idleBadge: 'bg-amber-100 text-amber-800',
-  },
-  {
-    icon: Layers,
-    activeCard:
-      'border-slate-700 bg-gradient-to-br from-slate-700 to-slate-800 text-white shadow-md shadow-slate-500/25',
-    activeIconBox: 'bg-white/20 text-white',
-    activeLabel: 'text-slate-200',
-    activeBadge: 'bg-white text-slate-800',
-    idleCard:
-      'border-slate-200 bg-slate-50 text-slate-900 hover:border-slate-400 hover:bg-slate-100',
-    idleIconBox: 'bg-slate-200 text-slate-700',
-    idleLabel: 'text-slate-600',
-    idleBadge: 'bg-slate-200 text-slate-800',
-  },
-];
 
 export default function WeakSkills({ result }) {
   const sorted = useMemo(() => {
@@ -100,8 +27,7 @@ export default function WeakSkills({ result }) {
 
   const activeCode =
     selectedCode && groups.some((g) => g.code === selectedCode) ? selectedCode : firstNonEmptyCode;
-  const activeGroupIndex = groups.findIndex((g) => g.code === activeCode);
-  const activeGroup = activeGroupIndex >= 0 ? groups[activeGroupIndex] : null;
+  const activeGroup = groups.find((g) => g.code === activeCode) || null;
   const isExpanded = Boolean(activeGroup && expanded[activeGroup.code]);
   const visibleSkills = activeGroup
     ? isExpanded
@@ -111,24 +37,24 @@ export default function WeakSkills({ result }) {
 
   return (
     <section className="overflow-hidden rounded-3xl border border-slate-300/80 bg-white shadow-[0_16px_38px_-12px_rgba(15,23,42,0.16),0_4px_12px_-4px_rgba(15,23,42,0.06)] text-slate-900">
-      {/* Prominent Section Header Banner */}
-      <div className="px-5 sm:px-7 py-4 sm:py-5 bg-gradient-to-r from-amber-50/95 via-orange-50/45 to-slate-50/50 border-b border-amber-200/70 border-l-[5px] border-l-amber-500 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/30">
-            <AlertTriangle className="w-6 h-6" />
+      {/* Clean Section Header */}
+      <div className="px-5 sm:px-7 py-4 sm:py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start sm:items-center gap-3.5">
+          <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-600 flex items-center justify-center shrink-0">
+            <AlertTriangle className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h3 className="text-lg sm:text-[22px] font-black tracking-tight text-slate-950 leading-tight">
+              <h3 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 leading-tight">
                 Kỹ năng cần củng cố
               </h3>
               {sorted.length > 0 && (
-                <span className="px-3 py-0.5 rounded-full bg-white border border-amber-300/90 text-amber-800 text-xs font-extrabold shadow-2xs">
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/90 text-amber-800 text-xs font-bold">
                   {sorted.length} kỹ năng ưu tiên
                 </span>
               )}
             </div>
-            <p className="mt-1 text-[13px] sm:text-sm font-medium text-slate-600">
+            <p className="mt-0.5 text-xs sm:text-[13px] font-medium text-slate-500">
               Chọn từng phần bên dưới để xem nhanh các dạng bài cần ôn tập trước.
             </p>
           </div>
@@ -139,18 +65,13 @@ export default function WeakSkills({ result }) {
 
       {sorted.length > 0 ? (
         <div className="space-y-4">
-          {/* 4-Part Prominent Tabs */}
-          <div
-            className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${
-              groups.length >= 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-4'
-            }`}
-          >
+          {/* Compact Pill-Style 4-Part Selector */}
+          <div className="flex flex-wrap items-center gap-2">
             {groups.map((group, idx) => {
               const isSelected = group.code === activeCode;
-              const style = PART_STYLES[idx] || PART_STYLES[4];
-              const Icon = style.icon;
               const count = group.skills.length;
-              const partLabel = group.code === 'UNKNOWN' ? 'Khác' : `Phần ${idx + 1}`;
+              const partLabel =
+                group.code === 'UNKNOWN' ? group.name || 'Khác' : `Phần ${idx + 1}: ${group.name}`;
 
               return (
                 <button
@@ -158,61 +79,26 @@ export default function WeakSkills({ result }) {
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setSelectedCode(group.code)}
-                  className={`text-left rounded-2xl border-[1.5px] px-3.5 py-3 transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                     isSelected
-                      ? style.activeCard
+                      ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm shadow-indigo-600/20'
                       : count > 0
-                        ? style.idleCard
-                        : 'border-slate-200/80 bg-slate-50/80 text-slate-500 hover:border-slate-300 hover:bg-slate-100/80'
+                        ? 'border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-white hover:border-slate-300 hover:text-slate-950'
+                        : 'border-slate-200/70 bg-slate-50 text-slate-400 hover:bg-slate-100/70'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
-                          isSelected
-                            ? style.activeIconBox
-                            : count > 0
-                              ? style.idleIconBox
-                              : 'bg-slate-200/80 text-slate-500'
-                        }`}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                      </span>
-                      <span
-                        className={`text-[11px] font-black uppercase tracking-wider ${
-                          isSelected
-                            ? style.activeLabel
-                            : count > 0
-                              ? style.idleLabel
-                              : 'text-slate-500'
-                        }`}
-                      >
-                        {partLabel}
-                      </span>
-                    </div>
-
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-black tabular-nums shrink-0 ${
-                        isSelected
-                          ? style.activeBadge
-                          : count > 0
-                            ? style.idleBadge
-                            : 'bg-emerald-100/80 text-emerald-700'
-                      }`}
-                    >
-                      {count > 0 ? `${count} yếu` : 'Ổn'}
-                    </span>
-                  </div>
-
-                  <p
-                    className={`text-[13px] font-extrabold leading-snug line-clamp-2 ${
-                      isSelected ? 'text-white' : count > 0 ? 'text-slate-900' : 'text-slate-500'
+                  <span className="truncate max-w-[210px] sm:max-w-none">{partLabel}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${
+                      isSelected
+                        ? 'bg-white/20 text-white'
+                        : count > 0
+                          ? 'bg-white text-slate-600 border border-slate-200/70'
+                          : 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
                     }`}
-                    title={group.name}
                   >
-                    {group.name}
-                  </p>
+                    {count > 0 ? `${count} yếu` : 'Ổn'}
+                  </span>
                 </button>
               );
             })}
@@ -220,7 +106,7 @@ export default function WeakSkills({ result }) {
 
           {/* Active Part Compact Skill List */}
           {activeGroup && activeGroup.skills.length > 0 ? (
-            <div className="mt-7 mb-3">
+            <div className="mt-6 mb-2">
               <div className="grid gap-4 sm:grid-cols-2">
                 {visibleSkills.map((skill, idx) => {
                   const pct = Math.max(

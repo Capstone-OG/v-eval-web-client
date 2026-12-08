@@ -1030,29 +1030,26 @@ export default function DiagnosticSkillOverviewCard({ skillPriors = [] }) {
           alignItems: { xs: 'flex-start', sm: 'center' },
           gap: 1.5,
           px: { xs: 2.5, sm: 3.5 },
-          py: { xs: 2.25, sm: 2.75 },
-          background:
-            'linear-gradient(90deg, rgba(238, 242, 255, 0.95) 0%, rgba(248, 250, 252, 0.75) 100%)',
-          borderBottom: '1px solid rgba(199, 210, 254, 0.75)',
-          borderLeft: '5px solid #4f46e5',
+          py: { xs: 2, sm: 2.5 },
+          borderBottom: '1px solid #f1f5f9',
         }}
       >
         <Stack direction="row" spacing={1.75} sx={{ alignItems: 'center', minWidth: 0 }}>
           <Box
             sx={{
-              width: 48,
-              height: 48,
+              width: 40,
+              height: 40,
               flexShrink: 0,
-              borderRadius: 3,
-              background: 'linear-gradient(135deg, #2563eb 0%, #4f46e5 100%)',
-              color: '#fff',
+              borderRadius: '12px',
+              bgcolor: '#eef2ff',
+              border: '1px solid rgba(199, 210, 254, 0.85)',
+              color: '#4f46e5',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 8px 18px -6px rgba(79, 70, 229, 0.55)',
             }}
           >
-            <Target size={24} />
+            <Target size={20} />
           </Box>
           <Box sx={{ minWidth: 0 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.15, flexWrap: 'wrap' }}>
@@ -1060,8 +1057,8 @@ export default function DiagnosticSkillOverviewCard({ skillPriors = [] }) {
                 variant="h6"
                 sx={{
                   fontWeight: 900,
-                  fontSize: { xs: '1.12rem', sm: '1.35rem' },
-                  letterSpacing: '-0.02em',
+                  fontSize: { xs: '1.125rem', sm: '1.25rem' },
+                  letterSpacing: '-0.025em',
                   color: '#0f172a',
                   lineHeight: 1.25,
                 }}
@@ -1071,13 +1068,13 @@ export default function DiagnosticSkillOverviewCard({ skillPriors = [] }) {
               <Typography
                 component="span"
                 sx={{
-                  fontSize: '0.78rem',
-                  fontWeight: 800,
-                  color: '#3730a3',
-                  bgcolor: '#ffffff',
-                  border: '1px solid rgba(165, 180, 252, 0.9)',
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  color: '#4338ca',
+                  bgcolor: '#eef2ff',
+                  border: '1px solid rgba(199, 210, 254, 0.85)',
                   px: 1.25,
-                  py: 0.3,
+                  py: 0.25,
                   borderRadius: 99,
                 }}
               >
@@ -1087,11 +1084,11 @@ export default function DiagnosticSkillOverviewCard({ skillPriors = [] }) {
             <Typography
               variant="body2"
               sx={{
-                color: '#475569',
+                color: '#64748b',
                 fontWeight: 500,
-                fontSize: '0.84rem',
+                fontSize: { xs: '0.75rem', sm: '0.8125rem' },
                 display: 'block',
-                mt: 0.4,
+                mt: 0.35,
               }}
             >
               Bấm vào từng phần bên dưới để mở popup xem chi tiết từng dạng bài — đồng bộ giữa Kết quả thi và Lịch sử làm bài.
