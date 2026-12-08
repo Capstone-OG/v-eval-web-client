@@ -2,6 +2,8 @@ import { ExamRoomBody, ExamRoomHeader, ExamSubmitConfirmation } from './ExamRoom
 import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import { LinearProgress } from '@mui/material';
 import DiagnosticSkillOverviewCard from './DiagnosticSkillOverviewCard';
+import DiagnosticSubjectMapCard from './DiagnosticSubjectMapCard';
+import { isRapidClickAnswer } from '../../utils/mockExam';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
@@ -345,6 +347,7 @@ function normalizeSkillPriors(rawSkillPriors, skillBreakdowns = [], questions = 
         skillId,
         skill_name: skillName,
         skillName,
+        domain_code: sp.domainCode || sp.domain_code || matchedSb?.domainCode || '',
         domain_id: sp.domainId || sp.domain_id || '',
         domain_name: sp.domainName || sp.domain_name || '',
         domainName: sp.domainName || sp.domain_name || '',
@@ -382,6 +385,7 @@ function normalizeSkillPriors(rawSkillPriors, skillBreakdowns = [], questions = 
         skillId,
         skill_name: skillName,
         skillName,
+        domain_code: sb.domainCode || sb.domain_code || '',
         domain_id: sb.domainId || sb.domain_id || '',
         domain_name: domainName,
         domainName,
@@ -655,6 +659,7 @@ export default function DiagnosticAssessmentPage({
           studentChoice: q.selectedOption || '',
           correctChoice: correctChoice,
           isCorrect: Boolean(q.isCorrect),
+          isRapidGuess: isRapidClickAnswer(q),
           timeSpent: timeSpent,
           isFlagged: false,
           speedCategory,
@@ -1320,6 +1325,7 @@ export default function DiagnosticAssessmentPage({
           isCorrect,
           timeSpent,
           isFlagged: Boolean(flagged[q.id]),
+          isRapidGuess: isRapidClickAnswer(backendQ),
           speedCategory
         };
       });
@@ -1760,41 +1766,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 
               <WeakSkills result={currentDisplayResult} />
 
-              {Array.isArray(currentDisplayResult?.subjectBreakdowns) && currentDisplayResult.subjectBreakdowns.length > 0 && (
-                <div className="p-6 bg-white border border-slate-200/90 rounded-3xl shadow-sm space-y-4 text-slate-900">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                    <div className="flex items-center gap-2">
-                      <BookOpen className="w-4 h-4 text-indigo-600" />
-                      <h3 className="text-sm font-black text-slate-900">Bản Đồ Năng Lực Chi Tiết Theo Môn Học (Chuẩn GDPT 2018)</h3>
-                    </div>
-                    <span className="text-xs font-semibold text-slate-500">
-                      {currentDisplayResult.subjectBreakdowns.length} môn được đánh giá trực tiếp
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {currentDisplayResult.subjectBreakdowns.map((subj) => {
-                      const pct = Math.round(subj.accuracyPercentage ?? 0);
-                      const tone = pct < 50 ? 'border-rose-200 bg-rose-50/70 text-rose-700' : pct < 75 ? 'border-amber-200 bg-amber-50/70 text-amber-800' : 'border-emerald-200 bg-emerald-50/70 text-emerald-700';
-                      const bar = pct < 50 ? 'bg-rose-500' : pct < 75 ? 'bg-amber-500' : 'bg-emerald-500';
-                      return (
-                        <div key={subj.subjectName} className={`rounded-2xl border p-3.5 space-y-2 ${tone}`}>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-extrabold text-xs text-slate-900 truncate">{subj.subjectName}</span>
-                            <span className="text-xs font-black">{pct}%</span>
-                          </div>
-                          <div className="h-1.5 w-full rounded-full bg-white/80 overflow-hidden">
-                            <div className={`h-full rounded-full ${bar}`} style={{ width: `${Math.max(4, pct)}%` }} />
-                          </div>
-                          <div className="flex items-center justify-between text-[11px] text-slate-600">
-                            <span>Đúng {subj.correctCount}/{subj.totalQuestions} câu</span>
-                            <span className="font-bold">{subj.isWeak ? 'Ưu tiên PLAR' : 'Đạt chuẩn'}</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+              <DiagnosticSubjectMapCard subjectBreakdowns={currentDisplayResult?.subjectBreakdowns} />
 
 </DiagnosticReportPanel>
 <DiagnosticReportPanel id="answers" active={reportTab}>
@@ -1881,7 +1853,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                       >
                         {/* Question Card Header */}
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex items-center gap-2">
                             <span className="text-sm font-black text-blue-600">
                               Câu {q.question_number}:
                             </span>
@@ -1903,7 +1875,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                           </div>
 
                           {/* Speed badge & status */}
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className={`px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1 ${q.speedCategory === 'fast'
                               ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                               : q.speedCategory === 'slow'
@@ -1913,9 +1885,15 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                               <Clock className="w-3.5 h-3.5" />
                               <span>{q.timeSpent}s</span>
                               <span className="text-[10px] opacity-80">
-                                ({q.speedCategory === 'fast' ? '⚡ Nhanh' : q.speedCategory === 'slow' ? '⏳ Chậm' : '⏱️ Chuẩn'})
+                                ({q.speedCategory === 'fast' ? 'Nhanh' : q.speedCategory === 'slow' ? '⏳ Chậm' : '⏱️ Chuẩn'})
                               </span>
                             </span>
+                            {q.isRapidGuess && (
+                              <span className="px-2.5 py-1 rounded-xl text-xs font-bold inline-flex items-center gap-1 bg-orange-50 text-orange-800 border border-orange-300">
+                                <AlertTriangle className="w-3.5 h-3.5" />
+                                Nghi ngờ đánh lụi
+                              </span>
+                            )}
 
                             <span className={`px-3 py-1 rounded-xl text-xs font-black ${q.isCorrect
                               ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
@@ -3050,7 +3028,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                   >
                     {/* Question Card Header */}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-2">
                         <span className="text-sm font-black text-blue-600">
                           Câu {q.question_number}:
                         </span>
@@ -3072,7 +3050,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                       </div>
 
                       {/* Speed badge & status */}
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className={`px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1 ${q.speedCategory === 'fast'
                           ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                           : q.speedCategory === 'slow'
@@ -3082,9 +3060,15 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                           <Clock className="w-3.5 h-3.5" />
                           <span>{q.timeSpent}s</span>
                           <span className="text-[10px] opacity-80">
-                            ({q.speedCategory === 'fast' ? '⚡ Nhanh' : q.speedCategory === 'slow' ? '⏳ Chậm' : '⏱️ Chuẩn'})
+                            ({q.speedCategory === 'fast' ? 'Nhanh' : q.speedCategory === 'slow' ? '⏳ Chậm' : '⏱️ Chuẩn'})
                           </span>
                         </span>
+                            {q.isRapidGuess && (
+                              <span className="px-2.5 py-1 rounded-xl text-xs font-bold inline-flex items-center gap-1 bg-orange-50 text-orange-800 border border-orange-300">
+                                <AlertTriangle className="w-3.5 h-3.5" />
+                                Nghi ngờ đánh lụi
+                              </span>
+                            )}
 
                         <span className={`px-3 py-1 rounded-xl text-xs font-black ${q.isCorrect
                           ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'

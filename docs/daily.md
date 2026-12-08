@@ -1,5 +1,36 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [09/12/2026] - Tối Ưu Giao Diện Báo Cáo Kết Quả Chẩn Đoán: Popup 4 Miền, Tab Kỹ Năng Yếu & Bản Đồ Môn Học
+
+- **Popup Chi Tiết Dạng Bài Theo 4 Miền ([`DiagnosticSkillOverviewCard.jsx`](../src/components/diagnostic/DiagnosticSkillOverviewCard.jsx))**:
+  - Giữ màn hình chính chỉ hiển thị dải 4 thẻ miền năng lực rộng thoáng (`PHẦN 1`..`PHẦN 4` kèm icon, tỷ lệ `%`, thanh tiến độ, số câu đúng, số dạng cần ôn và gợi ý `Xem N dạng bài`), khi bấm vào từng phần mới mở popup (`DomainDetailModal`) chứa bộ lọc trạng thái (`Tất cả`, `Cần ôn ưu tiên`, `Khá ổn`, `Vững kiến thức`) và danh sách 2 cột nhóm theo môn học, xếp dạng yếu lên đầu.
+- **Tối Ưu Khối Kỹ Năng Cần Củng Cố ([`WeakSkills.jsx`](../src/components/diagnostic/WeakSkills.jsx))**:
+  - Gom theo 4 tab miền năng lực nổi bật (`PHẦN 1`..`PHẦN 4`) với nền gradient khi đang chọn, nền tint + icon màu cho các tab còn lại; chuyển danh sách kỹ năng thành các hàng 2 cột gọn nhẹ với khoảng cách `mt-7 mb-3`, `gap-4`, padding `px-4 py-4`, mặc định hiển thị tối đa 6 kỹ năng kèm nút mở rộng/thu gọn.
+- **Tách & Chuẩn Hóa Bản Đồ Năng Lực Theo Môn Học ([`DiagnosticSubjectMapCard.jsx`](../src/components/diagnostic/DiagnosticSubjectMapCard.jsx), [`DiagnosticAssessmentPage.jsx`](../src/components/diagnostic/DiagnosticAssessmentPage.jsx))**:
+  - Chuyển sang bố cục hàng ngang thẳng cột để so sánh trực quan giữa các môn (sắp xếp môn cần chú ý lên đầu) kèm badge miền năng lực chuẩn GDPT 2018.
+- **Đồng Bộ Tiêu Đề & Đổ Bóng Nổi Khối**:
+  - Phóng to dải tiêu đề đầu mục (`22px` đậm, icon `48x48px`, nền chuyển sắc và vạch nhấn trái `5px`) và thêm đổ bóng nổi khối cho viền ngoài cả 3 khối báo cáo.
+- **Kiểm Thử**:
+  - `npx oxlint` trên 4 file chỉnh sửa đạt **0 warnings, 0 errors**.
+  - `node --test tests/*.test.js` đạt **191/191 pass** (`0` fail, `0` skipped).
+  - `npm run build` (`vite build`) hoàn tất thành công (**2.64s**, `0` lỗi). Giao diện trình duyệt chưa được kiểm chứng trực tiếp trong phiên này.
+
+---
+
+## [08/12/2026] - Thiết Kế Lại Giao Diện Đánh Giá 4 Miền Năng Lực & Dạng Bài Chẩn Đoán (`DiagnosticSkillOverviewCard`)
+
+- **Tái Cấu Trúc Bố Cục 4 Miền Gọn Đẹp & Nổi Bật Tiêu Đề Từng Phần ([`DiagnosticSkillOverviewCard.jsx`](../src/components/diagnostic/DiagnosticSkillOverviewCard.jsx))**:
+  - Giữ **đầy đủ cả 4 phần miền năng lực** (`Sử dụng ngôn ngữ`, `Toán học, tư duy logic & phân tích số liệu`, `Khoa học tự nhiên`, `Khoa học xã hội`) hiển thị cả trên dải 4 thẻ tóm tắt trên cùng lẫn 4 khối chi tiết bên dưới (miền chưa có câu hỏi trong đề vẫn hiển thị thành phần thứ 4 gọn nhẹ 1 dòng).
+  - Làm nổi bật rõ rệt tiêu đề từng phần (`DomainSkillSection`): thanh nhấn màu `5px` bên trái, nền header chuyển sắc theo màu từng miền (xanh dương / tím / xanh ngọc / hổ phách), icon đặc, nhãn **`PHẦN 1`..`PHẦN 4`**, badge số dạng bài và hộp điểm `X/Y câu đúng · Z%` nổi bật trên nền trắng.
+  - Bổ sung thanh lọc nhanh theo mức nắm vững (`Tất cả`, `Cần ôn ưu tiên`, `Khá ổn`, `Vững kiến thức`) và bấm trực tiếp vào từng thẻ miền để lọc riêng hoặc bấm `Xem tất cả 4 phần` để xem toàn bộ.
+  - Chuyển từng thẻ dạng bài sang **hàng gọn 2 cột (`SkillRow`)** nhóm theo môn học và **sắp xếp dạng cần ôn (`%` thấp) lên trước**.
+- **Kiểm Thử**:
+  - `npx oxlint src/components/diagnostic/DiagnosticSkillOverviewCard.jsx` đạt **0 warnings, 0 errors**.
+  - `node --test tests/diagnosticDomains.test.js tests/diagnosticDisplay.test.js` đạt **4/4 pass**.
+  - `npm run build` (`vite build`) hoàn tất thành công (`3.77s`, `0` lỗi).
+
+---
+
 ## [06/12/2026] - Render Công Thức KaTeX, Đồng Bộ Ngưỡng Màu Nhóm Vi Mô (`ClassMicroGroupsModal`) & KPI Heatmap (`TeacherDashboardView`)
 
 - **Render Công Thức & Màu Sắc Đồng Nhất Heatmap ([`ClassMicroGroupsModal.jsx`](../src/components/modals/ClassMicroGroupsModal.jsx))**:
@@ -3048,3 +3079,47 @@
 
 - Resolved documentation-only conflicts by preserving both branches updates. Retained read-only linked parent details and shared child selection; accepted incoming micro-group persistence, schedule and teacher dashboard updates.
 - Validation: production build and 231/231 tests passed; no conflict markers remain. Browser verification pending. No backend changes or push.
+
+
+## [08/12/2026] - Group diagnostic skill assessment into four domains
+
+- Group shared diagnostic results/history skill cards using returned subjectName first, then domain code/name/ID. Preserve domainCode through result normalization.
+- Language: Vietnamese Literature/Vietnamese and English; Math: Mathematics and Logic/Data; Natural Sciences: Physics, Chemistry, Biology; Social Sciences: History, Geography, Economic and Legal Education.
+- Show returned subjects, question-weighted accuracy and collapsible skill lists; empty domains have no score; unresolved metadata stays unclassified. Skills with distinct IDs/subjects are not merged by name.
+- Verification: production build passed; focused taxonomy and aggregation tests 2/2 passed; changed helper/card lint passed. Browser and live submission payload not verified.
+
+
+## [08/12/2026] - FE rapid-response suspicion label
+
+- Diagnostic immediate results and history review reuse isRapidClickAnswer against raw API question data. An answered question with recorded time below 5 seconds shows Nghi ngờ đánh lụi beside its timing badge.
+- Exactly 5 seconds, unanswered questions and missing timing are not flagged. Backend remains unchanged; no API boolean is required.
+- Verification: 18/18 existing helper and domain tests passed; Vite production build passed. Browser validation pending.
+
+
+### [08/12/2026] - Diagnostic suspicion badge presentation
+
+Separated the suspected-guess label into its own orange bordered badge beside the time badge in both result and history review. Removed the lightning symbol from the Fast label. Badge rows can wrap on narrow screens. Vite production build passed; timing rules and backend remain unchanged.
+
+
+## [09/12/2026] - Diagnostic popup navigation
+
+- Removed the Part 1-4 button strip inside DiagnosticSkillOverviewCard's detail popup and its unused switching callback. Domain summary cards still open their respective detail popups.
+- Validation: targeted oxlint and Vite production build passed. Build reports chunk-size and third-party JSXGraph eval warnings. Browser validation pending.
+
+
+### [09/12/2026] - Stable diagnostic popup height
+
+- Architecture: the detail popup uses a viewport-based fixed height with a 32px outer margin; header and filter bar retain their size while the content scrolls independently.
+- Status: complete. Targeted oxlint and production build passed; existing chunk-size and JSXGraph eval warnings remain. Browser validation pending.
+
+
+### [09/12/2026] - Group weak skills by diagnostic domain
+
+- WeakSkills now shares groupDiagnosticSkills with the overview, displaying four ordered domain sections with colored headers and counts. Each section sorts weakest first and independently expands beyond four skills. Empty sections show a notice; unknown metadata is retained in a separate group.
+- Validation: production build, targeted oxlint and domain tests (2/2) passed. Existing build warnings remain; browser validation pending.
+
+
+### [09/12/2026] - Repair weak-skill Vietnamese labels
+
+- Restored UTF-8 labels in WeakSkills domain headings, skill counts, empty notices and expand/collapse controls after shell encoding replaced accented characters with question marks.
+- Architecture unchanged: shared four-domain grouping. Status: complete. Verified source labels contain no known corruption patterns; production build and targeted oxlint passed. Browser validation pending.

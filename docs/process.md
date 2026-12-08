@@ -2298,3 +2298,75 @@ Refined the compact summary strip, filter bar, and calendar header in [`WeeklySc
 
 - Resolved documentation-only conflicts by preserving both branches updates. Retained read-only linked parent details and shared child selection; accepted incoming micro-group persistence, schedule and teacher dashboard updates.
 - Validation: production build and 231/231 tests passed; no conflict markers remain. Browser verification pending. No backend changes or push.
+
+
+## [08/12/2026] - Diagnostic domain grouping
+
+Shared result/history UI uses diagnosticDomains.js for subject-first classification aligned with Content SubjectTaxonomyHelper. API schema remains unchanged.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Four domain groups | Complete | Returned subjects, counts and expandable skill details |
+| Accurate aggregation | Passed | Weighted by question count; empty domain score omitted |
+| Unknown metadata | Complete | Separate unclassified section; no default to Mathematics |
+| Verification | Passed | Build; 2/2 tests; helper/card lint |
+| Live browser/API | Pending | Not validated against the screenshot submission |
+| 4-domain UI redesign (`DiagnosticSkillOverviewCard.jsx`) | Complete | All 4 domain sections preserved (`Phần 1`–`Phần 4` with distinct colored left border, gradient header, solid icon, and score badge), top 4-domain summary strip, mastery filters, subject sub-grouping, weakest-first ordering, and compact 2-column rows; `oxlint` (0 errors, 0 warnings), 4/4 tests, and `vite build` (3.77s) passed. |
+
+
+## [08/12/2026] - FE timing heuristic
+
+Diagnostic review classifies raw API timing with the existing rapid-click helper; backend contract unchanged.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Result/history label | Complete | Answered and recorded time < 5 seconds |
+| Boundary and missing values | Passed | Existing helper tests |
+| Validation | Passed | 18/18 tests and production build |
+| Browser check | Pending | Not performed |
+
+
+### [08/12/2026] - Diagnostic suspicion badge presentation
+
+Separated the suspected-guess label into its own orange bordered badge beside the time badge in both result and history review. Removed the lightning symbol from the Fast label. Badge rows can wrap on narrow screens. Vite production build passed; timing rules and backend remain unchanged.
+
+
+## [09/12/2026] - Diagnostic popup navigation
+
+Architecture: domain summary cards open the shared result/history detail popup. The popup header no longer renders the redundant part switcher.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Remove popup part switcher and unused callback | Complete | Targeted oxlint and production build passed; browser validation pending |
+
+
+### [09/12/2026] - Stable diagnostic popup height
+
+- Architecture: the detail popup uses a viewport-based fixed height with a 32px outer margin; header and filter bar retain their size while the content scrolls independently.
+- Status: complete. Targeted oxlint and production build passed; existing chunk-size and JSXGraph eval warnings remain. Browser validation pending.
+
+| Item | Status | Progress |
+| --- | --- | --- |
+| Fixed popup height and internal scroll | Complete | Implemented and build verified |
+
+
+### [09/12/2026] - Group weak skills by diagnostic domain
+
+- WeakSkills now shares groupDiagnosticSkills with the overview, displaying four ordered domain sections with colored headers and counts. Each section sorts weakest first and independently expands beyond four skills. Empty sections show a notice; unknown metadata is retained in a separate group.
+- Validation: production build, targeted oxlint and domain tests (2/2) passed. Existing build warnings remain; browser validation pending.
+
+| Item | Status | Progress |
+| --- | --- | --- |
+| Four-domain weak skill sections | Complete | Shared grouping, per-domain expansion, build and domain tests passed |
+
+
+### [09/12/2026] - Repair weak-skill Vietnamese labels
+
+- Restored UTF-8 labels in WeakSkills domain headings, skill counts, empty notices and expand/collapse controls after shell encoding replaced accented characters with question marks.
+- Architecture unchanged: shared four-domain grouping. Status: complete. Verified source labels contain no known corruption patterns; production build and targeted oxlint passed. Browser validation pending.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Vietnamese label repair | Complete | UTF-8 source check, build and lint passed |
+
+| Diagnostic 4-part popup, compact WeakSkills tabs, SubjectMapCard & elevated section headers (`DiagnosticSkillOverviewCard.jsx`, `WeakSkills.jsx`, `DiagnosticSubjectMapCard.jsx`, `DiagnosticAssessmentPage.jsx`) | Complete | `oxlint` (0 errors, 0 warnings), `node --test tests/*.test.js` (191/191 pass), and `vite build` (2.64s) passed; live browser check pending. |
