@@ -45,6 +45,21 @@
   - `node --test tests/diagnosticDomains.test.js tests/diagnosticDisplay.test.js` đạt **4/4 pass**.
   - `npm run build` (`vite build`) hoàn tất thành công (`3.77s`, `0` lỗi).
 
+## [09/12/2026] - Xây Dựng Tab Đồ Thị DAG Tương Tác (Skill Tree + Node Inspector) Chia Theo 4 Khối Môn Trong Lộ Trình Cá Nhân Hóa
+
+- **Component đồ thị DAG mới ([RoadmapDagSkillTree.jsx](../src/components/roadmap/RoadmapDagSkillTree.jsx))**:
+  - Phân tách trực quan theo 4 khối môn ĐGNL (**Toán & Tư duy Logic**, **Sử dụng Ngôn ngữ**, **Khoa học Tự nhiên**, **Khoa học Xã hội**) kèm tỷ lệ hoàn thành & thanh tiến độ `%`.
+  - Đồ thị DAG phân nhánh theo tầng Topological (trái → phải) từ Node gốc khối môn, vẽ cạnh cong Bezier có mũi tên định hướng, hỗ trợ **kéo thả (drag-to-pan)**, **zoom `50%–140%`**, **Fit-to-View**, và **highlight chuỗi tiên quyết (ancestors / descendants)** khi bấm/hover từng node.
+  - Bảng **Node Detail Inspector** bên phải hiển thị: thanh đo **độ thành thạo BKT** (kèm mốc `85%`), **lý do đạt được / lý do bị khóa**, chi tiết môn/chương/bài học + **tiến trình 4 bước P-L-A-R**, danh sách điều kiện tiên quyết & chặng mở khóa kế tiếp (clickable) và nút vào học thẳng PLAR.
+- **Tích hợp vào [ConnectedRoadmapPage.jsx](../src/components/roadmap/ConnectedRoadmapPage.jsx)**:
+  - Thêm tab **`Sơ đồ DAG`** ngay cạnh tab **`Tất cả`** trong thanh lọc Lộ trình cá nhân hóa.
+- **Kiểm Thử**: `npm run build` hoàn tất trong **1.75s** (`0` lỗi).
+## [07/12/2026] - Sửa Lỗi Reload Sau Khi Chuyển Cấp Cảnh Báo Lên Quản Lý Cơ Sở (`EarlyWarningsMentorPanel`)
+
+- **Sửa Callback Reload ([`EarlyWarningsMentorPanel.jsx`](../src/components/dashboard/EarlyWarningsMentorPanel.jsx))**:
+  - Thay `await loadDashboard();` bằng `await loadAlertsDashboard(true);` trong `handleConfirmEscalate` để tránh lỗi `ReferenceError: loadDashboard is not defined` sau khi chuyển cấp cảnh báo Cấp 3 lên Quản lý cơ sở thành công.
+- **Kiểm Thử**: `npm run build` (`vite build`) hoàn tất thành công (`4.76s`).
+
 ---
 
 ## [06/12/2026] - Render Công Thức KaTeX, Đồng Bộ Ngưỡng Màu Nhóm Vi Mô (`ClassMicroGroupsModal`) & KPI Heatmap (`TeacherDashboardView`)
@@ -73,7 +88,9 @@
   - Bổ sung chế độ `readOnly` cho `AssignedWorksheetModal` và nút **`Xem đề`** cạnh `Đổi đề` trong `ClassMicroGroupsModal` để Giảng viên xem lại đầy đủ câu hỏi, đáp án đúng và lời giải đã giao.
 - **Lịch Sử Bài Làm & Toa Bù Điểm Knapsack ([`PrescriptionPracticeModal.jsx`](../src/components/modals/PrescriptionPracticeModal.jsx), [`StudentHistoryPage.jsx`](../src/components/diagnostic/StudentHistoryPage.jsx), [`MockExamHistoryTab.jsx`](../src/components/diagnostic/MockExamHistoryTab.jsx))**:
   - Sửa lỗi reset timer câu cuối trong `PrescriptionPracticeModal` (tính `elapsedNow` trước `recordElapsedForActive()`); lưu kết quả `KNAPSACK_PRACTICE` kèm đáp án đúng và lời giải vào `Phiếu bài tập`, tự động nạp lại `correct` / `explanation` cho lịch sử cũ qua `contentService.getQuestionById`, thiết kế lại header `Kết quả phiếu bài tập` với nút **`Quay lại danh sách`** nổi bật; đồng bộ lọc bỏ bản ghi `localStorage` đã bị xóa khỏi backend ở `MockExamHistoryTab`.
-- **Kiểm Thử**: `npm run build` (`vite build`) hoàn tất thành công (`3.65s`).
+- **Tách Riêng Tab Thi Đầu Vào & Thi Thử V-ACT Trên Giao Diện Giảng Viên ([`TeacherSubmissionHistoryView.jsx`](../src/components/dashboard/TeacherSubmissionHistoryView.jsx))**:
+  - Lọc bỏ `examType === 'MOCK_EXAM'` khỏi `diagPromise` để Tab `1. Thi Đầu Vào (30 câu)` chỉ hiển thị bài `DIAGNOSTIC`, không đếm trùng sang Tab `3. Thi Thử V-ACT (120 câu)`.
+- **Kiểm Thử**: `npm run build` (`vite build`) hoàn tất thành công (`3.73s`).
 
 ---
 
@@ -3160,3 +3177,10 @@ Separated the suspected-guess label into its own orange bordered badge beside th
 - Diagnostic UI: consolidate pacing panels into DiagnosticPacingCard, expand skill profile presentation, simplify weak-skill controls, refine domain/subject card styling and adjust MUI theme presentation. Both report paths use the shared pacing component.
 - Validation: production build and all 191 tests passed. Targeted lint completed without errors; existing warnings remain. Browser validation pending.
 - Read-only backend audit: all five backend working trees are clean. Differences since last recorded pull are already committed. AI and Content include merged upstream functionality; Gateway includes local routing configuration; Identity has documentation changes; Practice includes previously merged business changes and local configuration. Practice HEAD versus cached origin/develop: 2 local commits and 8 remote-only commits. No fetch, pull or backend mutation performed.
+
+
+### [09/12/2026] - Merge Web Client develop fa08691
+
+- Completed the pending origin/develop merge into TNhan/branch. Resolved UPDATE, daily and architecture documentation conflicts; preserved both branches in historical logs and retained a single current-date UPDATE section.
+- Preserved local diagnostic UI changes and incoming roadmap DAG, teacher diagnostic/mock-exam submission separation and escalation reload fix.
+- Validation: post-merge production build and 191/191 tests passed. Existing build warnings remain. No browser validation or push.

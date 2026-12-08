@@ -4477,3 +4477,26 @@ The diagnostic result and history review compute a display-only suspicion flag u
 - Diagnostic UI: consolidate pacing panels into DiagnosticPacingCard, expand skill profile presentation, simplify weak-skill controls, refine domain/subject card styling and adjust MUI theme presentation. Both report paths use the shared pacing component.
 - Validation: production build and all 191 tests passed. Targeted lint completed without errors; existing warnings remain. Browser validation pending.
 - Read-only backend audit: all five backend working trees are clean. Differences since last recorded pull are already committed. AI and Content include merged upstream functionality; Gateway includes local routing configuration; Identity has documentation changes; Practice includes previously merged business changes and local configuration. Practice HEAD versus cached origin/develop: 2 local commits and 8 remote-only commits. No fetch, pull or backend mutation performed.
+
+---
+
+## [06/12/2026] - Diagnostic vs. Mock Exam Tab Separation (`TeacherSubmissionHistoryView.jsx`)
+
+- **Submission Tab Isolation (`TeacherSubmissionHistoryView.jsx`)**:
+  - Filtered `MOCK_EXAM` records out of `diagPromise` (`/api/practice/diagnostic-submissions/student/{studentId}`) so Tab `1. Thi Đầu Vào (30 câu)` displays only `DIAGNOSTIC` submissions without double-counting 120-question V-ACT mock exams that belong in Tab `3. Thi Thử V-ACT (120 câu)`.
+- **Verification**: `npm run build` (`vite build`) succeeded in **3.73s** (`0` errors).
+
+---
+
+## [07/12/2026] - Escalation Dashboard Reload Fix (`EarlyWarningsMentorPanel.jsx`)
+
+- **Escalation Reload Callback (`EarlyWarningsMentorPanel.jsx`)**:
+  - Replaced the undefined `await loadDashboard();` call in `handleConfirmEscalate` with `await loadAlertsDashboard(true);` so escalating a Tier-3 alert to the Campus Manager refreshes the alert dashboard silently without throwing a `ReferenceError` toast.
+- **Verification**: `npm run build` (`vite build`) succeeded in **4.76s** (`0` errors).
+
+
+### [09/12/2026] - Merge Web Client develop fa08691
+
+- Completed the pending origin/develop merge into TNhan/branch. Resolved UPDATE, daily and architecture documentation conflicts; preserved both branches in historical logs and retained a single current-date UPDATE section.
+- Preserved local diagnostic UI changes and incoming roadmap DAG, teacher diagnostic/mock-exam submission separation and escalation reload fix.
+- Validation: post-merge production build and 191/191 tests passed. Existing build warnings remain. No browser validation or push.

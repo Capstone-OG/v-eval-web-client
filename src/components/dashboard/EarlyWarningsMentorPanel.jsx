@@ -131,7 +131,7 @@ export default function EarlyWarningsMentorPanel({
       toast.success('Đã chuyển cấp cảnh báo lên Quản lý cơ sở thành công! Quản lý cơ sở sẽ chủ trì buổi họp 3 bên.');
       setEscalateTarget(null);
       setEscalateNotes('');
-      await loadDashboard();
+      await loadAlertsDashboard(true);
     } catch (err) {
       toast.error(err?.response?.data?.error?.message || err?.message || 'Không thể lưu trạng thái chuyển cấp.');
     } finally {
