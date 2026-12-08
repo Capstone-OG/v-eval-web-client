@@ -1,5 +1,14 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [09/12/2026] - Xây Dựng Tab Đồ Thị DAG Tương Tác (Skill Tree + Node Inspector) Chia Theo 4 Khối Môn Trong Lộ Trình Cá Nhân Hóa
+
+- **Component đồ thị DAG mới ([RoadmapDagSkillTree.jsx](../src/components/roadmap/RoadmapDagSkillTree.jsx))**:
+  - Phân tách trực quan theo 4 khối môn ĐGNL (**Toán & Tư duy Logic**, **Sử dụng Ngôn ngữ**, **Khoa học Tự nhiên**, **Khoa học Xã hội**) kèm tỷ lệ hoàn thành & thanh tiến độ `%`.
+  - Đồ thị DAG phân nhánh theo tầng Topological (trái → phải) từ Node gốc khối môn, vẽ cạnh cong Bezier có mũi tên định hướng, hỗ trợ **kéo thả (drag-to-pan)**, **zoom `50%–140%`**, **Fit-to-View**, và **highlight chuỗi tiên quyết (ancestors / descendants)** khi bấm/hover từng node.
+  - Bảng **Node Detail Inspector** bên phải hiển thị: thanh đo **độ thành thạo BKT** (kèm mốc `85%`), **lý do đạt được / lý do bị khóa**, chi tiết môn/chương/bài học + **tiến trình 4 bước P-L-A-R**, danh sách điều kiện tiên quyết & chặng mở khóa kế tiếp (clickable) và nút vào học thẳng PLAR.
+- **Tích hợp vào [ConnectedRoadmapPage.jsx](../src/components/roadmap/ConnectedRoadmapPage.jsx)**:
+  - Thêm tab **`Sơ đồ DAG`** ngay cạnh tab **`Tất cả`** trong thanh lọc Lộ trình cá nhân hóa.
+- **Kiểm Thử**: `npm run build` hoàn tất trong **1.75s** (`0` lỗi).
 ## [07/12/2026] - Sửa Lỗi Reload Sau Khi Chuyển Cấp Cảnh Báo Lên Quản Lý Cơ Sở (`EarlyWarningsMentorPanel`)
 
 - **Sửa Callback Reload ([`EarlyWarningsMentorPanel.jsx`](../src/components/dashboard/EarlyWarningsMentorPanel.jsx))**:
