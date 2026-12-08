@@ -1,8 +1,12 @@
+import DiagnosticAnswerTree from './DiagnosticAnswerTree';
 import { ExamRoomBody, ExamRoomHeader, ExamSubmitConfirmation } from './ExamRoom';
 import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import { LinearProgress } from '@mui/material';
 import DiagnosticSkillOverviewCard from './DiagnosticSkillOverviewCard';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import DiagnosticSubjectMapCard from './DiagnosticSubjectMapCard';
+import DiagnosticPacingCard from './DiagnosticPacingCard';
+import { isRapidClickAnswer } from '../../utils/mockExam';
+import React, { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import confetti from 'canvas-confetti';
 import {
@@ -345,6 +349,7 @@ function normalizeSkillPriors(rawSkillPriors, skillBreakdowns = [], questions = 
         skillId,
         skill_name: skillName,
         skillName,
+        domain_code: sp.domainCode || sp.domain_code || matchedSb?.domainCode || '',
         domain_id: sp.domainId || sp.domain_id || '',
         domain_name: sp.domainName || sp.domain_name || '',
         domainName: sp.domainName || sp.domain_name || '',
@@ -382,6 +387,7 @@ function normalizeSkillPriors(rawSkillPriors, skillBreakdowns = [], questions = 
         skillId,
         skill_name: skillName,
         skillName,
+        domain_code: sb.domainCode || sb.domain_code || '',
         domain_id: sb.domainId || sb.domain_id || '',
         domain_name: domainName,
         domainName,
@@ -492,6 +498,21 @@ export default function DiagnosticAssessmentPage({
 
   // Selected attempt from history to view in detail (null = show history overview list)
   const [selectedHistoryExam, setSelectedHistoryExam] = useState(null);
+  const historyReportRef = useRef(null);
+
+  useLayoutEffect(() => {
+    if (!selectedHistoryExam || !historyReportRef.current) return;
+    // The dashboard owns an overflow container; resetting window alone leaves
+    // the report at the previous history-list scroll position.
+    let parent = historyReportRef.current.parentElement;
+    while (parent) {
+      if (parent.scrollHeight > parent.clientHeight && /(auto|scroll)/.test(getComputedStyle(parent).overflowY)) {
+        parent.scrollTo({ top: 0, behavior: 'instant' });
+      }
+      parent = parent.parentElement;
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [selectedHistoryExam]);
   useEffect(() => {
     onHistoryDetailChange?.(Boolean(selectedHistoryExam));
   }, [selectedHistoryExam, onHistoryDetailChange]);
@@ -655,6 +676,7 @@ export default function DiagnosticAssessmentPage({
           studentChoice: q.selectedOption || '',
           correctChoice: correctChoice,
           isCorrect: Boolean(q.isCorrect),
+          isRapidGuess: isRapidClickAnswer(q),
           timeSpent: timeSpent,
           isFlagged: false,
           speedCategory,
@@ -1320,6 +1342,7 @@ export default function DiagnosticAssessmentPage({
           isCorrect,
           timeSpent,
           isFlagged: Boolean(flagged[q.id]),
+          isRapidGuess: isRapidClickAnswer(backendQ),
           speedCategory
         };
       });
@@ -1593,62 +1616,78 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
         <div className={`flex-1 w-full mx-auto space-y-5 animate-fade-in ${isEmbedded ? 'min-w-0 pb-3' : 'max-w-[1700px] px-4 sm:px-6 lg:px-8 pt-1 sm:pt-2 pb-8'}`}>
 
           {selectedHistoryExam ? (
-            <div className="space-y-4 sm:space-y-5 animate-fade-in">
+            <div ref={historyReportRef} className="space-y-4 sm:space-y-5 animate-fade-in">
 
               {/* Top Navigation Bar with Back Button */}
-              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 px-5 py-4 rounded-2xl bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-900 border border-indigo-800 shadow-lg shadow-indigo-950/10">
-                <div className="flex items-start sm:items-center gap-4 min-w-0">
+              <div className="relative overflow-hidden flex flex-col lg:flex-row lg:items-center justify-between gap-4 px-5 sm:px-6 py-4 sm:py-5 rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 border border-indigo-800/80 shadow-lg shadow-slate-900/15">
+                <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
                   <button
                     type="button"
                     onClick={() => {
                       setSelectedHistoryExam(null);
                       setResultData(null);
                     }}
-                    className="p-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 shadow-sm text-xs flex items-center gap-2 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-white"
+                    className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 shadow-xs text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-white"
                     aria-label="Quay lại danh sách lần thi"
                     title="Quay lại danh sách lần thi"
                   >
                     <ChevronLeft className="w-4 h-4" />
+                    <span className="hidden sm:inline">Quay lại</span>
                   </button>
                   <div className="min-w-0 space-y-1">
-                    <span className="block text-[10px] font-bold uppercase tracking-widest text-blue-300">Chi tiết lần thi</span>
-                    <h1 className="text-base sm:text-lg font-bold text-white leading-snug">{selectedHistoryExam.examTitle || 'Bài Khảo Sát Năng Lực'}</h1>
-                    <span className="block text-xs text-blue-100/80">
-                      Nộp lúc {new Date(selectedHistoryExam.completedAt).toLocaleString('vi-VN')}
-                    </span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/25 text-[10px] font-extrabold uppercase tracking-wider text-blue-200">
+                        Chi tiết lần thi
+                      </span>
+                      <span className="text-xs text-slate-300 font-medium">
+                        Nộp lúc {new Date(selectedHistoryExam.completedAt).toLocaleString('vi-VN')}
+                      </span>
+                    </div>
+                    <h1 className="text-base sm:text-xl font-extrabold text-white tracking-tight leading-snug">
+                      {selectedHistoryExam.examTitle || 'Bài Khảo Sát Năng Lực'}
+                    </h1>
                   </div>
                 </div>
 
-                <div className={historyOnly ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
-                  {onNavigateRoadmap && (
+                {historyOnly ? (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-xs font-bold text-emerald-200">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Đã hoàn thành · {currentDisplayResult.pacing?.totalQuestions || 30} câu</span>
+                    </span>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {onNavigateRoadmap && (
+                      <button
+                        type="button"
+                        onClick={onNavigateRoadmap}
+                        className="px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xs shadow-md shadow-emerald-500/20 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                      >
+                        <ArrowRight className="w-3.5 h-3.5" />
+                        <span>Xem Lộ Trình Cá Nhân (PLAR)</span>
+                      </button>
+                    )}
+                    {onNavigateTuition && (
+                      <button
+                        type="button"
+                        onClick={onNavigateTuition}
+                        className="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/20 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                      >
+                        <Award className="w-3.5 h-3.5" />
+                        <span>Đóng Học Phí Mở Khóa</span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={onNavigateRoadmap}
-                      className="px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xs shadow-md shadow-emerald-500/20 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                      onClick={() => onNavigateQuestionBank ? onNavigateQuestionBank() : handleRetakeExam()}
+                      className="px-4 py-2.5 rounded-2xl bg-linear-to-r from-blue-600 to-indigo-600 hover:opacity-95 text-white font-bold text-xs shadow-md shadow-blue-500/20 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
                     >
-                      <ArrowRight className="w-3.5 h-3.5" />
-                      <span>Xem Lộ Trình Cá Nhân (PLAR)</span>
+                      <Play className="w-3.5 h-3.5 fill-white" />
+                      <span>Làm Đề Tiếp Theo</span>
                     </button>
-                  )}
-                  {onNavigateTuition && (
-                    <button
-                      type="button"
-                      onClick={onNavigateTuition}
-                      className="px-4 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/20 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-                    >
-                      <Award className="w-3.5 h-3.5" />
-                      <span>Đóng Học Phí Mở Khóa</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => onNavigateQuestionBank ? onNavigateQuestionBank() : handleRetakeExam()}
-                    className="px-4 py-2.5 rounded-2xl bg-linear-to-r from-blue-600 to-indigo-600 hover:opacity-95 text-white font-bold text-xs shadow-md shadow-blue-500/20 flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-white" />
-                    <span>Làm Đề Tiếp Theo</span>
-                  </button>
-                </div>
+                  </div>
+                )}
               </div>
 
               <DiagnosticResultSummary result={currentDisplayResult} compact={historyOnly} />
@@ -1661,15 +1700,17 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 
                 {/* Left: Recharts 5-Axis Radar Chart */}
                 <div className="lg:col-span-6 p-6 sm:p-7 bg-white border border-slate-200/90 rounded-3xl shadow-xl space-y-4 text-slate-900">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div className="flex items-center gap-2 text-sm font-black text-slate-900">
-                      <BarChart3 className="w-4 h-4 text-blue-600" />
-                      <span>
-                        Biểu Đồ Radar Năng Lực
-                        {currentDisplayResult.radar_chart?.length ? ` (${currentDisplayResult.radar_chart.length} Miền)` : ''}
-                      </span>
+                  <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200/80 text-blue-600 flex items-center justify-center shrink-0">
+                        <BarChart3 className="w-5 h-5" />
+                      </div>
+                      <h3 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 leading-tight">
+                        Biểu đồ radar năng lực
+                        {currentDisplayResult.radar_chart?.length ? ` (${currentDisplayResult.radar_chart.length} miền)` : ''}
+                      </h3>
                     </div>
-                    <div className="text-xs text-slate-500 font-bold">Thang đo %</div>
+                    <div className="text-xs text-slate-500 font-semibold shrink-0">Thang đo %</div>
                   </div>
 
                   <div className="h-72 w-full">
@@ -1717,9 +1758,13 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                 <div className="lg:col-span-6 flex flex-col space-y-5">
                   {/* AI Socratic Commentary Box */}
                   <div className="p-6 bg-linear-to-br from-purple-50/90 to-indigo-50/80 border border-purple-200/80 rounded-3xl shadow-xl space-y-3 text-slate-900">
-                    <div className="flex items-center gap-2 text-sm font-black text-purple-900">
-                      <Bot className="w-4 h-4 text-purple-600" />
-                      <span>Nhận Xét &amp; Gợi Ý Học Tập Từ Cố Vấn AI</span>
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-white/90 border border-purple-200/80 text-purple-600 flex items-center justify-center shrink-0">
+                        <Bot className="w-5 h-5" />
+                      </div>
+                      <h3 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 leading-tight">
+                        Nhận xét &amp; gợi ý học tập từ cố vấn AI
+                      </h3>
                     </div>
                     <p className="text-xs sm:text-sm text-slate-800 leading-relaxed bg-white p-4 rounded-2xl border border-purple-200 shadow-xs whitespace-pre-line">
                       {currentDisplayResult.ai_commentary ? (
@@ -1734,9 +1779,9 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 
                   {/* 5 Domains Accuracy Progress Bar Chart */}
                   <div className="p-6 bg-white border border-slate-200/90 rounded-3xl shadow-xl space-y-3.5 flex-1 text-slate-900">
-                    <div className="text-xs font-black uppercase text-slate-400 tracking-wider">
-                      Tỷ Lệ Chính Xác Từng Miền Năng Lực
-                    </div>
+                    <h3 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 leading-tight">
+                      Tỷ lệ chính xác từng miền năng lực
+                    </h3>
                     <div className="h-44 w-full">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={currentDisplayResult.domain_scores || []} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
@@ -1760,55 +1805,25 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 
               <WeakSkills result={currentDisplayResult} />
 
-              {Array.isArray(currentDisplayResult?.subjectBreakdowns) && currentDisplayResult.subjectBreakdowns.length > 0 && (
-                <div className="p-6 bg-white border border-slate-200/90 rounded-3xl shadow-sm space-y-4 text-slate-900">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                    <div className="flex items-center gap-2">
-                      <BookOpen className="w-4 h-4 text-indigo-600" />
-                      <h3 className="text-sm font-black text-slate-900">Bản Đồ Năng Lực Chi Tiết Theo Môn Học (Chuẩn GDPT 2018)</h3>
-                    </div>
-                    <span className="text-xs font-semibold text-slate-500">
-                      {currentDisplayResult.subjectBreakdowns.length} môn được đánh giá trực tiếp
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {currentDisplayResult.subjectBreakdowns.map((subj) => {
-                      const pct = Math.round(subj.accuracyPercentage ?? 0);
-                      const tone = pct < 50 ? 'border-rose-200 bg-rose-50/70 text-rose-700' : pct < 75 ? 'border-amber-200 bg-amber-50/70 text-amber-800' : 'border-emerald-200 bg-emerald-50/70 text-emerald-700';
-                      const bar = pct < 50 ? 'bg-rose-500' : pct < 75 ? 'bg-amber-500' : 'bg-emerald-500';
-                      return (
-                        <div key={subj.subjectName} className={`rounded-2xl border p-3.5 space-y-2 ${tone}`}>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-extrabold text-xs text-slate-900 truncate">{subj.subjectName}</span>
-                            <span className="text-xs font-black">{pct}%</span>
-                          </div>
-                          <div className="h-1.5 w-full rounded-full bg-white/80 overflow-hidden">
-                            <div className={`h-full rounded-full ${bar}`} style={{ width: `${Math.max(4, pct)}%` }} />
-                          </div>
-                          <div className="flex items-center justify-between text-[11px] text-slate-600">
-                            <span>Đúng {subj.correctCount}/{subj.totalQuestions} câu</span>
-                            <span className="font-bold">{subj.isWeak ? 'Ưu tiên PLAR' : 'Đạt chuẩn'}</span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
+              <DiagnosticSubjectMapCard subjectBreakdowns={currentDisplayResult?.subjectBreakdowns} />
 
 </DiagnosticReportPanel>
 <DiagnosticReportPanel id="answers" active={reportTab}>
 
 <div className="p-6 sm:p-8 bg-white border border-slate-200/90 rounded-3xl shadow-xl space-y-6 text-slate-900">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
-                  <div>
-                    <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                      <FileText className="w-5 h-5 text-blue-600" />
-                      <span>Bảng Đánh Giá Chi Tiết & Đáp Án 30 Câu Hỏi</span>
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-1">
-                      Đối chiếu câu trả lời của thí sinh với đáp án chính xác, lời giải chi tiết và thời gian làm bài.
-                    </p>
+                  <div className="flex items-start sm:items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200/80 text-blue-600 flex items-center justify-center shrink-0">
+                      <FileText className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 leading-tight">
+                        Bảng đánh giá chi tiết &amp; đáp án {currentDisplayResult.reviewedQuestions?.length || 30} câu hỏi
+                      </h3>
+                      <p className="mt-0.5 text-xs sm:text-[13px] font-medium text-slate-500">
+                        Đối chiếu câu trả lời của thí sinh với đáp án chính xác, lời giải chi tiết và thời gian làm bài.
+                      </p>
+                    </div>
                   </div>
 
                   {/* Review Filters */}
@@ -1857,7 +1872,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                 </div>
 
                 {/* List of 30 Detailed Questions */}
-                <div className="space-y-4">
+                <DiagnosticAnswerTree questions={filteredReviewQuestions}>
                   {filteredReviewQuestions.map((q) => {
                     const isSelected = !!q.studentChoice;
 
@@ -1881,7 +1896,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                       >
                         {/* Question Card Header */}
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex items-center gap-2">
                             <span className="text-sm font-black text-blue-600">
                               Câu {q.question_number}:
                             </span>
@@ -1903,7 +1918,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                           </div>
 
                           {/* Speed badge & status */}
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className={`px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1 ${q.speedCategory === 'fast'
                               ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                               : q.speedCategory === 'slow'
@@ -1913,9 +1928,15 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                               <Clock className="w-3.5 h-3.5" />
                               <span>{q.timeSpent}s</span>
                               <span className="text-[10px] opacity-80">
-                                ({q.speedCategory === 'fast' ? '⚡ Nhanh' : q.speedCategory === 'slow' ? '⏳ Chậm' : '⏱️ Chuẩn'})
+                                ({q.speedCategory === 'fast' ? 'Nhanh' : q.speedCategory === 'slow' ? '⏳ Chậm' : '⏱️ Chuẩn'})
                               </span>
                             </span>
+                            {q.isRapidGuess && (
+                              <span className="px-2.5 py-1 rounded-xl text-xs font-bold inline-flex items-center gap-1 bg-orange-50 text-orange-800 border border-orange-300">
+                                <AlertTriangle className="w-3.5 h-3.5" />
+                                Nghi ngờ đánh lụi
+                              </span>
+                            )}
 
                             <span className={`px-3 py-1 rounded-xl text-xs font-black ${q.isCorrect
                               ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
@@ -1998,7 +2019,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                               </div>
                             );
                           })}
-                        </div>
+</div>
 
                         {/* Detailed Explanation */}
                         <div className="p-4 sm:p-5 rounded-2xl bg-purple-50/70 border border-purple-200 text-xs sm:text-sm space-y-2 text-slate-800">
@@ -2013,7 +2034,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                       </div>
                     );
                   })}
-                </div>
+                </DiagnosticAnswerTree>
               </div>
 
 
@@ -2022,72 +2043,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 
 <DiagnosticSkillProfile result={currentDisplayResult} />
 
-              {/* ================================================================= */}
-              {/* PACING ANALYSIS SPEEDOMETERS                                      */}
-              {/* ================================================================= */}
-              <div className="p-6 sm:p-7 bg-white border border-slate-200/90 rounded-3xl shadow-xl space-y-5 text-slate-900">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                  <div className="flex items-center gap-2.5 text-base font-black text-slate-900">
-                    <Gauge className="w-5 h-5 text-amber-500" />
-                    <span>Phân Tích Tốc Độ & Chiến Thuật Làm Bài (Pacing Analysis)</span>
-                  </div>
-                  <div className="text-xs text-slate-500 font-medium">
-                    Tổng thời gian làm bài: <strong className="text-slate-900 font-mono font-bold">{formatTime(currentDisplayResult.pacing?.totalTimeSpent || 0)}</strong> / 45:00
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  {/* Average Time */}
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 hover:shadow-sm transition-all">
-                    <div className="flex items-center justify-between text-xs text-slate-600 font-bold">
-                      <span>Thời Gian Trung Bình</span>
-                      <Clock className="w-4 h-4 text-blue-600" />
-                    </div>
-                    <div className="text-2xl font-black text-slate-900 font-mono">
-                      {currentDisplayResult.pacing?.avgTimePerQ || 0}<span className="text-xs font-semibold text-slate-500">s / câu</span>
-                    </div>
-                    <div className="text-[11px] text-blue-700 font-semibold">Nhịp độ tiêu chuẩn V-ACT (90s)</div>
-                  </div>
-
-                  {/* Fast (<25s) */}
-                  <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-1.5 hover:shadow-sm transition-all">
-                    <div className="flex items-center justify-between text-xs text-emerald-700 font-bold">
-                      <span>Phản Xạ Nhanh (&lt;25s)</span>
-                      <Zap className="w-4 h-4 text-emerald-600" />
-                    </div>
-                    <div className="text-2xl font-black text-emerald-900 font-mono">
-                      {currentDisplayResult.pacing?.fastCount || 0}<span className="text-xs font-semibold text-slate-500"> câu</span>
-                    </div>
-                    <div className="text-[11px] text-emerald-700 font-semibold">Phản xạ nhạy bén ở câu quen thuộc</div>
-                  </div>
-
-                  {/* Normal (25-90s) */}
-                  <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200 space-y-1.5 hover:shadow-sm transition-all">
-                    <div className="flex items-center justify-between text-xs text-blue-700 font-bold">
-                      <span>Chuẩn Nhịp Độ (25-90s)</span>
-                      <CheckSquare className="w-4 h-4 text-blue-600" />
-                    </div>
-                    <div className="text-2xl font-black text-blue-900 font-mono">
-                      {currentDisplayResult.pacing?.normalCount || 0}<span className="text-xs font-semibold text-slate-500"> câu</span>
-                    </div>
-                    <div className="text-[11px] text-blue-700 font-semibold">Theo dõi thời gian làm bài: 45 phút</div>
-                  </div>
-
-                  {/* Slow (>90s) */}
-                  <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-1.5 hover:shadow-sm transition-all">
-                    <div className="flex items-center justify-between text-xs text-amber-800 font-bold">
-                      <span>Tốn Thời Gian (&gt;90s)</span>
-                      <AlertTriangle className="w-4 h-4 text-amber-600" />
-                    </div>
-                    <div className="text-2xl font-black text-amber-900 font-mono">
-                      {currentDisplayResult.pacing?.slowCount || 0}<span className="text-xs font-semibold text-slate-500"> câu</span>
-                    </div>
-                    <div className="text-[11px] text-amber-800 font-semibold">
-                      {(currentDisplayResult.pacing?.slowCount || 0) > 4 ? 'Cần cải thiện tốc độ câu khó' : 'Phân bổ thời gian an toàn'}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <DiagnosticPacingCard pacing={currentDisplayResult.pacing} />
 
               {/* ================================================================= */}
 
@@ -2095,16 +2051,20 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 {/* PERFORMANCE GROWTH TREND GRAPH OVER ATTEMPTS (Area Chart)         */}
               {/* ================================================================= */}
               <div className="p-6 sm:p-7 bg-white border border-slate-200/90 rounded-3xl shadow-xl space-y-4 text-slate-900">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                  <div className="flex items-center gap-2">
-                    <TrendingUp className="w-5 h-5 text-blue-600" />
-                    <h3 className="text-base font-black text-slate-900">
-                      Đồ Thị Tăng Trưởng Năng Lực IRT θ Qua Các Đợt Khảo Thí
-                    </h3>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                  <div className="flex items-start sm:items-center gap-3.5">
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200/80 text-blue-600 flex items-center justify-center shrink-0">
+                      <TrendingUp className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 leading-tight">
+                        Đồ thị tăng trưởng năng lực IRT θ qua các đợt khảo thí
+                      </h3>
+                      <p className="mt-0.5 text-xs sm:text-[13px] font-medium text-slate-500">
+                        So sánh kết quả các lần kiểm tra từ đầu khóa đến nay.
+                      </p>
+                    </div>
                   </div>
-                  <span className="text-xs text-slate-500 font-medium">
-                    So sánh kết quả các lần kiểm tra từ đầu khóa đến nay
-                  </span>
                 </div>
 
                 <div className="h-64 sm:h-72 w-full pt-2">
@@ -2857,15 +2817,17 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 
             {/* Left: Recharts 5-Axis Radar Chart */}
             <div className="lg:col-span-6 p-6 sm:p-7 bg-white border border-slate-200/90 rounded-3xl shadow-xl space-y-4 text-slate-900">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2 text-sm font-black text-slate-900">
-                  <BarChart3 className="w-4 h-4 text-blue-600" />
-                  <span>
-                    Biểu Đồ Radar Năng Lực
-                    {resultData.radar_chart?.length ? ` (${resultData.radar_chart.length} Miền)` : ''}
-                  </span>
+              <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200/80 text-blue-600 flex items-center justify-center shrink-0">
+                    <BarChart3 className="w-5 h-5" />
+                  </div>
+                  <h3 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 leading-tight">
+                    Biểu đồ radar năng lực
+                    {resultData.radar_chart?.length ? ` (${resultData.radar_chart.length} miền)` : ''}
+                  </h3>
                 </div>
-                <div className="text-xs text-slate-500 font-bold">Thang đo %</div>
+                <div className="text-xs text-slate-500 font-semibold shrink-0">Thang đo %</div>
               </div>
 
               <div className="h-72 w-full">
@@ -2914,9 +2876,13 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 
               {/* AI Socratic Commentary Box */}
               <div className="p-6 bg-linear-to-br from-purple-50/90 to-indigo-50/80 border border-purple-200/80 rounded-3xl shadow-xl space-y-3 text-slate-900">
-                <div className="flex items-center gap-2 text-sm font-black text-purple-900">
-                  <Bot className="w-4 h-4 text-purple-600" />
-                  <span>Nhận Xét &amp; Gợi Ý Học Tập Từ Cố Vấn AI</span>
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-white/90 border border-purple-200/80 text-purple-600 flex items-center justify-center shrink-0">
+                    <Bot className="w-5 h-5" />
+                  </div>
+                  <h3 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 leading-tight">
+                    Nhận xét &amp; gợi ý học tập từ cố vấn AI
+                  </h3>
                 </div>
                 <p className="text-xs sm:text-sm text-slate-800 leading-relaxed bg-white p-4 rounded-2xl border border-purple-200 shadow-xs">
                   {resultData.ai_commentary ? (
@@ -2931,9 +2897,9 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 
               {/* 5 Domains Accuracy Progress */}
               <div className="p-6 bg-white border border-slate-200/90 rounded-3xl shadow-xl space-y-3.5 flex-1 text-slate-900">
-                <div className="text-xs font-black uppercase text-slate-400 tracking-wider">
-                  Chi Tiết Từng Lĩnh Vực ĐGNL
-                </div>
+                <h3 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 leading-tight">
+                  Chi tiết từng lĩnh vực ĐGNL
+                </h3>
                 <div className="space-y-3">
                   {(resultData.domain_scores || []).map((ds) => (
                     <div key={ds.domain_id} className="space-y-1">
@@ -2970,14 +2936,18 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 
             {/* Header & Filter Tabs */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
-              <div>
-                <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                  <FileText className="w-5 h-5 text-blue-600" />
-                  <span>Bảng Đánh Giá Chi Tiết & Đáp Án 30 Câu Hỏi</span>
-                </h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  Đối chiếu câu trả lời của thí sinh với đáp án chính xác, lời giải chi tiết và thời gian làm bài.
-                </p>
+              <div className="flex items-start sm:items-center gap-3.5">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200/80 text-blue-600 flex items-center justify-center shrink-0">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 leading-tight">
+                    Bảng đánh giá chi tiết &amp; đáp án {resultData.reviewedQuestions?.length || 30} câu hỏi
+                  </h3>
+                  <p className="mt-0.5 text-xs sm:text-[13px] font-medium text-slate-500">
+                    Đối chiếu câu trả lời của thí sinh với đáp án chính xác, lời giải chi tiết và thời gian làm bài.
+                  </p>
+                </div>
               </div>
 
               {/* Filters */}
@@ -3026,7 +2996,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
             </div>
 
             {/* List of 30 Detailed Questions */}
-            <div className="space-y-4">
+            <DiagnosticAnswerTree questions={filteredReviewQuestions}>
               {filteredReviewQuestions.map((q) => {
                 const isSelected = !!q.studentChoice;
 
@@ -3050,7 +3020,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                   >
                     {/* Question Card Header */}
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex items-center gap-2">
                         <span className="text-sm font-black text-blue-600">
                           Câu {q.question_number}:
                         </span>
@@ -3072,7 +3042,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                       </div>
 
                       {/* Speed badge & status */}
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className={`px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1 ${q.speedCategory === 'fast'
                           ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
                           : q.speedCategory === 'slow'
@@ -3082,9 +3052,15 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                           <Clock className="w-3.5 h-3.5" />
                           <span>{q.timeSpent}s</span>
                           <span className="text-[10px] opacity-80">
-                            ({q.speedCategory === 'fast' ? '⚡ Nhanh' : q.speedCategory === 'slow' ? '⏳ Chậm' : '⏱️ Chuẩn'})
+                            ({q.speedCategory === 'fast' ? 'Nhanh' : q.speedCategory === 'slow' ? '⏳ Chậm' : '⏱️ Chuẩn'})
                           </span>
                         </span>
+                            {q.isRapidGuess && (
+                              <span className="px-2.5 py-1 rounded-xl text-xs font-bold inline-flex items-center gap-1 bg-orange-50 text-orange-800 border border-orange-300">
+                                <AlertTriangle className="w-3.5 h-3.5" />
+                                Nghi ngờ đánh lụi
+                              </span>
+                            )}
 
                         <span className={`px-3 py-1 rounded-xl text-xs font-black ${q.isCorrect
                           ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
@@ -3167,7 +3143,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                           </div>
                         );
                       })}
-                    </div>
+</div>
 
                     {/* Detailed Explanation */}
                     <div className="p-4 sm:p-5 rounded-2xl bg-purple-50/70 border border-purple-200 text-xs sm:text-sm space-y-2 text-slate-800">
@@ -3182,7 +3158,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                   </div>
                 );
               })}
-            </div>
+            </DiagnosticAnswerTree>
           </div>
 
 
@@ -3191,76 +3167,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 
 <DiagnosticSkillProfile result={resultData} />
 
-              {/* ===================================================================== */}
-          {/* PHÂN TÍCH TỐC ĐỘ & CHIẾN THUẬT LÀM BÀI (PACING ANALYSIS)              */}
-          {/* ===================================================================== */}
-          <div className="p-6 sm:p-7 bg-white border border-slate-200/90 rounded-3xl shadow-xl space-y-5 text-slate-900">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-2.5 text-base font-black text-slate-900">
-                <Gauge className="w-5 h-5 text-amber-500" />
-                <span>Phân Tích Tốc Độ & Chiến Thuật Làm Bài (Pacing Analysis)</span>
-              </div>
-              <div className="text-xs text-slate-500 font-medium">
-                Tổng thời gian làm bài: <strong className="text-slate-900 font-mono font-bold">{formatTime(resultData.pacing?.totalTimeSpent || 0)}</strong> / 45:00
-              </div>
-            </div>
-
-            {/* 4 Speedometer Cards: Fast / Normal / Slow / Average */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-
-              {/* Average Time */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 hover:shadow-sm transition-all">
-                <div className="flex items-center justify-between text-xs text-slate-600 font-bold">
-                  <span>Thời Gian Trung Bình</span>
-                  <Clock className="w-4 h-4 text-blue-600" />
-                </div>
-                <div className="text-2xl font-black text-slate-900 font-mono">
-                  {resultData.pacing?.avgTimePerQ || 0}<span className="text-xs font-semibold text-slate-500">s / câu</span>
-                </div>
-                <div className="text-[11px] text-blue-700 font-semibold">Nhịp độ tiêu chuẩn V-ACT (90s)</div>
-              </div>
-
-              {/* Fast (<25s) */}
-              <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 space-y-1.5 hover:shadow-sm transition-all">
-                <div className="flex items-center justify-between text-xs text-emerald-700 font-bold">
-                  <span>Phản Xạ Nhanh (&lt;25s)</span>
-                  <Zap className="w-4 h-4 text-emerald-600" />
-                </div>
-                <div className="text-2xl font-black text-emerald-900 font-mono">
-                  {resultData.pacing?.fastCount || 0}<span className="text-xs font-semibold text-slate-500"> câu</span>
-                </div>
-                <div className="text-[11px] text-emerald-700 font-semibold">Phản xạ nhạy bén ở câu quen thuộc</div>
-              </div>
-
-              {/* Normal (25-90s) */}
-              <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200 space-y-1.5 hover:shadow-sm transition-all">
-                <div className="flex items-center justify-between text-xs text-blue-700 font-bold">
-                  <span>Chuẩn Nhịp Độ (25-90s)</span>
-                  <CheckSquare className="w-4 h-4 text-blue-600" />
-                </div>
-                <div className="text-2xl font-black text-blue-900 font-mono">
-                  {resultData.pacing?.normalCount || 0}<span className="text-xs font-semibold text-slate-500"> câu</span>
-                </div>
-                <div className="text-[11px] text-blue-700 font-semibold">Theo dõi thời gian làm bài: 45 phút</div>
-              </div>
-
-              {/* Slow (>90s) */}
-              <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-1.5 hover:shadow-sm transition-all">
-                <div className="flex items-center justify-between text-xs text-amber-800 font-bold">
-                  <span>Tốn Nhiều Thời Gian (&gt;90s)</span>
-                  <AlertTriangle className="w-4 h-4 text-amber-600" />
-                </div>
-                <div className="text-2xl font-black text-amber-900 font-mono">
-                  {resultData.pacing?.slowCount || 0}<span className="text-xs font-semibold text-slate-500"> câu</span>
-                </div>
-                <div className="text-[11px] text-amber-800 font-semibold">
-                  {resultData.pacing?.slowCount > 4 ? 'Cần cải thiện tốc độ câu khó' : 'Phân bổ thời gian an toàn'}
-                </div>
-              </div>
-
-            </div>
-          </div>
-
+          <DiagnosticPacingCard pacing={resultData.pacing} />
 
 </DiagnosticReportPanel>
 {/* Bottom Action buttons */}
