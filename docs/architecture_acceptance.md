@@ -4461,3 +4461,12 @@ Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalen
 - **Practice Service RBAC Proxy Routing (`practiceService.js`, `AiTutorModerationView.jsx`)**:
   - Migrated `overrideTutorExemplar` and `addTutorNovelTrap` from direct unguarded `/api/v1/socratic/interactions/...` FastAPI routes to RBAC-enforced `/api/practice/ai-tutor/interactions/...` endpoints, validated `archetypePatternId` via `ensureGuid(..., null)`, and fixed `AiTutorModerationView.jsx` to pass `selectedItem.archetype_pattern_id || selectedItem.archetypePatternId || null` instead of falling back to the interaction log ID.
 - **Verification**: Added regression test in [`assignedWorksheet.test.js`](../tests/assignedWorksheet.test.js); `node --test tests/*.test.js` passed **189/189** (`0` failed, `0` skipped), `npx oxlint` reported **0 errors** (12 pre-existing warnings), and `npx vite build` succeeded in **1.86s**.
+
+---
+
+## [09/12/2026] - AI Tutor Moderation Transcript (`NONE`/`query`) & Report Reason Normalization
+- **Shared Formatting & Payload Sanitization (`src/utils/aiSessionManager.js`, `src/components/dashboard/AiTutorModerationView.jsx`)**:
+  - Exported shared `normalizeTutorOptionLetter`, `formatAiTranscriptMessage`, and `formatReportReason` helpers so both student session hydration and the Teacher/Manager moderation inspector treat `'NONE'` / placeholder strings as unset instead of rendering `Em chọn phương án NONE:`.
+  - Updated `formatAiTranscriptMessage` to prioritize `msg.query` alongside any real selected option (`A`–`D`), restoring student follow-up questions in the moderation transcript.
+  - Localized `report_reason` enum prefixes (`revealed_direct_answer`, `hallucination`, `confusing_guidance`, `other`), trimmed dangling colons when detail notes are omitted, mapped `archetype_pattern_id` onto moderation items, and prevented placeholder strings (`'NONE'`, `'Chưa xác định'`) from leaking into Teacher/Manager Knowledge Graph mutation payloads.
+- **Verification**: Added unit coverage in [`src/utils/aiSessionManager.test.js`](../src/utils/aiSessionManager.test.js); full `node --test` suite across `src/` and `tests/` passed **234/234** (`0` failed, `0` skipped), targeted `npx oxlint --quiet` on the touched files reported **0 errors**, and `npm run build` (`vite build`) succeeded in **2.80s**.

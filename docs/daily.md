@@ -1,5 +1,17 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [09/12/2026] - Chuẩn Hóa Hiển Thị `NONE`, Câu Hỏi Học Sinh (`query`) & Lý Do Báo Cáo Trên Kiểm Duyệt Gia Sư AI
+
+- **Định Dạng Transcript, Tùy Chọn & Lý Do Báo Cáo Thống Nhất ([`aiSessionManager.js`](../src/utils/aiSessionManager.js), [`AiTutorModerationView.jsx`](../src/components/dashboard/AiTutorModerationView.jsx))**:
+  - Bổ sung 3 helper dùng chung `normalizeTutorOptionLetter`, `formatAiTranscriptMessage` và `formatReportReason` trong `aiSessionManager.js` (dùng chung cho cả đồng bộ chat học sinh lẫn giao diện Kiểm duyệt Giáo viên/Manager).
+  - Loại bỏ hiển thị thô `"Em chọn phương án NONE:"` khi học sinh chưa chọn đáp án; đọc đúng `msg.query` để hiển thị trọn vẹn câu hỏi thật của học sinh (ví dụ `"vậy chỉ em hướng đi đi"`), chuyển `student_selected_option`/`correct_option` dạng `'NONE'` thành `'Chưa chọn'`/`'Chưa xác định'` và tránh truyền `'NONE'` hoặc `'Chưa xác định'` lên API `override-exemplar` / `add-trap` / `teacher-handle`.
+  - Việt hóa mã lý do báo cáo (`confusing_guidance`, `revealed_direct_answer`, `hallucination`, `other`) và cắt dấu hai chấm thừa khi học sinh bỏ trống ghi chú bổ sung.
+  - Bổ sung truyền `archetype_pattern_id` vào model item trong `AiTutorModerationView.jsx`.
+- **Kiểm Thử ([`aiSessionManager.test.js`](../src/utils/aiSessionManager.test.js))**:
+  - `node --test` trên toàn bộ file `*.test.js` (`src` & `tests`) đạt **234/234 pass** (`0` fail, `0` skipped); `npx oxlint --quiet` trên 3 file sửa đạt **0 errors** (0 new warnings); `npm run build` (`vite build`) hoàn tất trong **2.80s**.
+
+---
+
 ## [07/12/2026] - Chuyển Route `overrideTutorExemplar` & `addTutorNovelTrap` Qua Practice Service RBAC (`LOG-03`)
 
 - **Chuẩn Hóa Endpoint Qua Lớp RBAC ([`practiceService.js`](../src/services/practiceService.js), [`AiTutorModerationView.jsx`](../src/components/dashboard/AiTutorModerationView.jsx))**:
