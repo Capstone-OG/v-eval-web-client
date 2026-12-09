@@ -4567,3 +4567,12 @@ Validation: Chrome measured filter-bar position and scrollTop before/after selec
 ### [10/12/2026] - Per-question rapid-answer wording
 
 Removed the aggregate rapid-answer count/percentage line from AttemptAnswerReviewList. Rapid-answer clock indicators now visibly display the same suspected-guessing wording used by the entrance review; updated tooltip and accessible label accordingly. Timing and the under-five-second detection rule are unchanged. FE production build and targeted lint passed.
+
+
+### [10/12/2026] - Foundation Knowledge Two-Screen Library & Detail Reader Redesign
+
+Refactored `src/components/curriculum/StudentFoundationKnowledgeView.jsx` from a cramped split-pane layout into a clean two-screen flow (`catalog` and `detail`):
+- **Catalog screen**: Subject/grade hero header, 8-subject strip, instant search, and collapsible white chapter cards collapsed by default for fast scanning. Expanding a chapter reveals a responsive 1–3 column grid of numbered lesson cards (`01`, `02`, ...) with flush pattern rows and `Vào học →` triggers.
+- **Detail reading screen**: Clicking a lesson or pattern opens a dedicated full-width (`w-full`) reading view with soft per-subject pastel accents, elevated pattern switcher chips with layered shadows, clean underline tabs (`Lý thuyết & Công thức`, `Ví dụ mẫu & Lời giải`, `Tự luyện nhanh`), duplicate leading title/subject-line deduplication in markdown rendering, AI Tutor/Scratchpad shortcuts, and previous/next lesson navigation.
+
+Validation: `npx oxlint src/components/curriculum/StudentFoundationKnowledgeView.jsx` passed with 0 errors; `npm run build` (`vite build`) succeeded in 2.62s.

@@ -2508,3 +2508,10 @@ Validation: Chrome measured filter-bar position and scrollTop before/after selec
 Removed the aggregate rapid-answer count/percentage line from AttemptAnswerReviewList. Rapid-answer clock indicators now visibly display the same suspected-guessing wording used by the entrance review; updated tooltip and accessible label accordingly. Timing and the under-five-second detection rule are unchanged. FE production build and targeted lint passed.
 
 | Rapid-answer wording | Complete | 100% | Build and targeted lint passed |
+
+
+### [10/12/2026] - Thiết kế lại Kiến thức nền 2 màn hình (Thư viện Chương/Bài → Trang đọc chi tiết)
+
+Tái cấu trúc `StudentFoundationKnowledgeView.jsx` thành 2 chế độ riêng biệt (`catalog` và `detail`). Màn hình ngoài chỉ hiển thị banner môn/lớp, tìm kiếm và danh sách các Chương nền trắng đóng gọn mặc định; bấm vào Chương mở lưới thẻ Bài học đánh số (`01`, `02`,...) có danh sách dạng bài gọn đẹp. Bấm vào bài học hoặc dạng bài mới chuyển sang trang đọc chi tiết rộng toàn khung (`w-full`) với tông màu pastel nhẹ theo môn, nút chọn dạng bài có bóng đổ nổi khối, 3 tab gạch chân (`Lý thuyết & Công thức`, `Ví dụ mẫu & Lời giải`, `Tự luyện nhanh`) và nút chuyển bài trước/tiếp theo.
+
+| Foundation Knowledge 2-screen redesign (Catalog + Full-width Detail Reader) | Complete | 100% | `oxlint` (0 errors), `vite build` (2.62s) passed |

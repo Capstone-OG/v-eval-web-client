@@ -7,6 +7,10 @@
   - Làm nổi bật cân đối 4 thanh tiêu đề trên 1 hàng (`py-3 sm:py-3.5`, vạch nhấn trái `6px`, nền gradient rõ theo miền, icon `36×36px`, nhãn `PHẦN 1..4`, hộp thống kê `Đúng X/Y câu · N dạng bài · Z%`, nút mũi tên `32×32px` và đường dẫn dọc phân cấp khi mở).
   - Danh sách dạng bài bên trong mỗi phần giữ gọn ở trạng thái thu gọn cho tới khi người dùng bấm vào dạng bài hoặc nhãn `Câu X` (trừ tập lọc nhỏ `<= 6` câu). Đồng bộ trạng thái highlight `scroll-spy` theo các phần đang mở.
   - Kiểm thử: `npx oxlint src/components/diagnostic/DiagnosticAnswerTree.jsx` đạt 0 warnings, 0 errors; `node --test tests/diagnosticDomains.test.js tests/mockExam.test.js` đạt 20/20 pass; `npm run build` (`vite build`) thành công trong 3.28s.
+- **Thiết kế lại giao diện 2 màn hình cho Kiến thức nền ([`StudentFoundationKnowledgeView.jsx`](../src/components/curriculum/StudentFoundationKnowledgeView.jsx))**:
+  - **Màn hình ngoài (Thư viện SGK)**: Tách hoàn toàn phần lý thuyết khỏi màn hình danh mục; hiển thị banner môn học & khối lớp (`Lớp 10–12`), thanh chọn 8 môn, tìm kiếm nhanh và danh sách các Chương nền trắng có vạch màu trái `6px` **thu gọn mặc định** để mở nhanh. Bấm vào từng Chương mới xổ lưới thẻ Bài học (`01`, `02`, `03`...) kèm danh sách dạng bài phẳng gọn và nút **`Vào học →`**.
+  - **Màn hình trong (Trang đọc chi tiết toàn chiều ngang)**: Bấm thẻ bài học hoặc 1 dạng bài mới chuyển vào trang đọc riêng (`w-full`) với nút **`← Quay lại`**, **`Hỏi Gia sư AI`**, nháp toán, breadcrumb gọn, dải nút chọn dạng bài có bóng đổ nổi khối, thanh 3 tab gạch chân dịu mắt (`Lý thuyết & Công thức`, `Ví dụ mẫu & Lời giải`, `Tự luyện nhanh`), tự ẩn tiêu đề/chuyên đề lặp trong markdown và thanh chuyển **`Bài trước / Bài tiếp theo`** cuối trang.
+  - Kiểm thử: `npx oxlint src/components/curriculum/StudentFoundationKnowledgeView.jsx` đạt 0 errors; `npm run build` (`vite build`) thành công trong 2.62s.
 
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 

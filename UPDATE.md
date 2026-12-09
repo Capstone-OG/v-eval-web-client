@@ -19,3 +19,5 @@
 - Fixed review jumping upward when selecting an empty unanswered filter by retaining viewport space below the filter bar. Chrome verified scroll and filter coordinates in nested/document scrolling; build and lint passed.
 
 - Removed aggregate rapid-answer summary; added visible suspected-guessing label beside the clock on rapid answers, matching entrance-review wording. Build and lint passed.
+
+- Redesigned Foundation Knowledge (`StudentFoundationKnowledgeView.jsx`) into a two-screen flow: outer catalog with white chapter accordions collapsed by default and clean numbered lesson cards (`01`, `02`, ...) with flush pattern lists; clicking a lesson or pattern opens a dedicated full-width detail reader with soft subject pastel accents, shadowed pattern switcher chips, underline tabs, duplicate heading cleanup, and prev/next lesson navigation. Targeted oxlint (0 errors) and Vite production build (2.62s) passed.
