@@ -1,12 +1,11 @@
 # CẬP NHẬT TIẾN ĐỘ - V-EVAL WEB CLIENT
 
-## [09/12/2026] - Giao Diện Giám Đốc & Kiểm Duyệt Gán Hệ Số Phân Biệt IRT (`0.65 / 1.20 / 1.55 / 1.85`, `[0.35, 2.50]`) & Đồng Bộ `origin/develop`
+## [09/12/2026] - Sơ Đồ DAG Toàn Màn Hình (Toán Học · 100%), Overlay Nhánh Ưu Tiên ±1, KaTeX, Tinh Gọn Màn Học 4 Bước & Đồng Bộ `origin/develop`
 
-- **Chuẩn Hóa Utils & Component Dùng Chung ([`examParserUtils.js`](./src/utils/examParserUtils.js), [`examOrganizerUtils.js`](./src/utils/examOrganizerUtils.js), [`contentService.js`](./src/services/contentService.js), [`DiscriminationControl.jsx`](./src/components/curriculum/DiscriminationControl.jsx))**:
-  - Bổ sung `DISCRIMINATION_TIERS` (`0.65 / 1.20 / 1.55 / 1.85`), `normalizeDiscriminationA`, `resolveDiscriminationTier` và `getDiscriminationTierMeta`, đồng bộ truyền `itemDiscriminationA`, `discriminationTier`, `discriminationReason` qua `normalizeQuestionItem`, `convertDraftToExamQuestion`, `buildImportExamPayload` và `contentService.importExam`.
-  - Tạo component `DiscriminationControl` dùng chung cho phép chọn nhanh 4 mốc Baker, nhập tay số tự do trong `[0.35, 2.50]` và sửa lý do phân hóa.
-- **Tích Hợp Toàn Bộ Màn Hình Soạn Đề & Duyệt Câu Hỏi ([`ExamItemCards.jsx`](./src/components/curriculum/ExamItemCards.jsx), [`ExamQuestionStudioTab.jsx`](./src/components/curriculum/ExamQuestionStudioTab.jsx), [`ExamBloomAiGeneratorTab.jsx`](./src/components/curriculum/ExamBloomAiGeneratorTab.jsx), [`CurriculumStudioEditor.jsx`](./src/components/curriculum/CurriculumStudioEditor.jsx), [`ExamStudioView.jsx`](./src/components/curriculum/ExamStudioView.jsx), [`ExamSharedModals.jsx`](./src/components/curriculum/ExamSharedModals.jsx), [`FlaggedQuestionsReviewPanel.jsx`](./src/components/dashboard/FlaggedQuestionsReviewPanel.jsx))**:
-  - Hiển thị huy hiệu `a = X.XX` (kèm tooltip `discriminationReason`) và nhúng `<DiscriminationControl />` vào chế độ chỉnh sửa của các màn hình, bao gồm cả **Studio Sửa Từng Câu** (`CurriculumStudioEditor` tab `Cài đặt` & khối `Câu hỏi mẫu` trong `Câu hỏi (1)` kèm badge trên thanh tiêu đề) thông qua `buildExamStudioPattern` / `applyExamStudioQuestionUpdate`.
-- **Hợp Nhất `origin/develop` (`fd55eae`)**:
-  - Giữ trọn bộ đồ thị DAG Lộ trình (`RoadmapDagSkillTree.jsx`), cải tiến báo cáo chẩn đoán 4 miền/cây đáp án dính trên (`DiagnosticAnswerTree.jsx`, `DiagnosticSkillOverviewCard.jsx`, `DiagnosticPacingCard.jsx`), tách tab Thi thử (`TeacherSubmissionHistoryView.jsx`) và sửa reload chuyển cấp (`EarlyWarningsMentorPanel.jsx`).
-- **Kiểm Thử**: Hợp nhất sạch, sẽ xác minh lại toàn bộ `node --test`, `oxlint` và `vite build` sau khi hoàn tất merge.
+- **Sơ đồ lộ trình DAG & Floating Inspector ([`RoadmapDagSkillTree.jsx`](./src/components/roadmap/RoadmapDagSkillTree.jsx), [`ConnectedRoadmapPage.jsx`](./src/components/roadmap/ConnectedRoadmapPage.jsx), [`App.jsx`](./src/App.jsx), [`practiceService.js`](./src/services/practiceService.js))**:
+  - Nối trực tiếp `GET /api/practice/roadmaps/my-roadmap/dag` (cache client `60s`), mặc định miền **`Toán học (MATH)`** và tỷ lệ thu phóng **`100%`**, tự đóng Sidebar trái, zoom theo con trỏ + kéo chuột phải + chọn chuột trái; gỡ bỏ `BKT`/`PLAR`/`ZPD`.
+  - Hiển thị nhãn **`Ưu tiên`** (`< 85%`), **`Đã đạt`**, **`Nền tảng trước`**, **`Kế tiếp sau`**, dòng lý do mở khóa thực tế (*Mở đặc cách* / tiên quyết), chặn vòng DFS 2 tầng và render KaTeX inline (`InlineMathLabel`).
+- **Tái thiết kế tinh gọn màn học 4 bước ([`PlarNodeStudioPanel.jsx`](./src/components/roadmap/PlarNodeStudioPanel.jsx))**:
+  - Gộp header/banner thừa thành **1 thanh tiêu đề gọn** (tích hợp `← Sơ đồ`, breadcrumb không lặp môn, thanh `Thành thạo % / 85%` + chuỗi `0/2` inline, `Bảng nháp`, `Gia sư AI`, khử lặp tên bài học & KaTeX), stepper gạch chân 4 cột mảnh, ô đáp án vuông `A/B/C/D` và dùng chung 1 giao diện gốc cho cả lộ trình cá nhân & khung chuẩn.
+- **Đồng bộ `origin/develop` (`f3d9a09`)**: giữ trọn bộ giao diện `item_discrimination_a` (`DiscriminationControl.jsx`, Exam Studio, Moderation).
+- **Kiểm thử**: `npm run build` sạch (**0** lỗi).
