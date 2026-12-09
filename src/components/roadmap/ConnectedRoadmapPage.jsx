@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronRight,
   Compass,
+  GitBranch,
   Lock,
   Play,
   RefreshCw,
@@ -22,6 +23,7 @@ import { authService } from '../../services/authService';
 import { tokenStorage } from '../../services/apiClient';
 import { setTuitionPaid } from '../curriculum/curriculumAccess';
 import PlarNodeStudioPanel from './PlarNodeStudioPanel';
+import RoadmapDagSkillTree from './RoadmapDagSkillTree';
 
 const validateRoadmap = (value, studentId) => {
   if (!value?.roadmapId || value.studentId !== studentId || !Array.isArray(value.stages) || !Array.isArray(value.nodes)) {
@@ -903,6 +905,7 @@ export default function ConnectedRoadmapPage({
                 { key: 'MASTERED', label: 'Đã nắm vững', count: zoneCounts.ok, activeCls: 'bg-white text-teal-700 shadow-xs ring-1 ring-teal-200/80', badgeCls: 'bg-teal-50 text-teal-700' },
                 { key: 'COMPLETED', label: 'Đã hoàn thành', count: zoneCounts.completed, activeCls: 'bg-white text-emerald-700 shadow-xs ring-1 ring-emerald-200/80', badgeCls: 'bg-emerald-50 text-emerald-700' },
                 { key: 'ALL', label: 'Tất cả', count: zoneCounts.all, activeCls: 'bg-white text-blue-700 shadow-xs ring-1 ring-blue-200/80', badgeCls: 'bg-blue-50 text-blue-700' },
+                { key: 'DAG', label: 'Sơ đồ DAG', count: zoneCounts.all, isDag: true, activeCls: 'bg-white text-indigo-700 shadow-xs ring-1 ring-indigo-200/80', badgeCls: 'bg-indigo-50 text-indigo-700' },
               ].map((tab) => {
                 const isActive = zoneFilter === tab.key;
                 return (
@@ -916,6 +919,7 @@ export default function ConnectedRoadmapPage({
                         : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                     }`}
                   >
+                    {tab.isDag && <GitBranch className="w-3.5 h-3.5 shrink-0" />}
                     <span>{tab.label}</span>
                     <span
                       className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold leading-none ${
@@ -931,17 +935,19 @@ export default function ConnectedRoadmapPage({
 
             {/* Right Controls: Subject, Grade & Search */}
             <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
-              <select
-                value={selectedSubjectFilter}
-                onChange={(e) => setSelectedSubjectFilter(e.target.value)}
-                aria-label="Lọc theo môn học"
-                className="h-8.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-700 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:outline-none cursor-pointer"
-              >
-                <option value="ALL">Tất cả môn</option>
-                {availableSubjects.map((s) => (
-                  <option key={s.name} value={s.name}>{s.name} ({s.count})</option>
-                ))}
-              </select>
+              {zoneFilter !== 'DAG' && (
+                <select
+                  value={selectedSubjectFilter}
+                  onChange={(e) => setSelectedSubjectFilter(e.target.value)}
+                  aria-label="Lọc theo môn học"
+                  className="h-8.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-700 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:outline-none cursor-pointer"
+                >
+                  <option value="ALL">Tất cả môn</option>
+                  {availableSubjects.map((s) => (
+                    <option key={s.name} value={s.name}>{s.name} ({s.count})</option>
+                  ))}
+                </select>
+              )}
 
               {availableGrades.length > 0 && (
                 <select
@@ -980,8 +986,16 @@ export default function ConnectedRoadmapPage({
             </div>
           </div>
 
-          {/* Compact Chapter Accordions (Clean, Scannable, Zero Clutter) */}
-          {chapterGroups.length === 0 ? (
+          {/* Visual DAG Skill Tree Tab OR Compact Chapter Accordions */}
+          {zoneFilter === 'DAG' ? (
+            <RoadmapDagSkillTree
+              nodes={allNodes}
+              selectedNodeId={selectedNode?.nodeId}
+              onSelectNode={handleOpenNodeStudio}
+              searchQuery={searchQuery}
+              selectedGradeFilter={selectedGradeFilter}
+            />
+          ) : chapterGroups.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 py-10 px-4 text-center text-sm text-slate-500 space-y-2.5">
               <div>
                 {zoneFilter === 'WEAK' && zoneCounts.weak === 0 && zoneCounts.all > 0 && !searchQuery && selectedSubjectFilter === 'ALL' && selectedGradeFilter === 0

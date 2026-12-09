@@ -94,9 +94,9 @@
 | 52 | **Phân Định Phân Quyền Giảng Viên & Triệt Tiêu Lấn Sân Quyền Quản Trị Cấp Hệ Thống (TCH-01)** | `Sidebar.jsx`, `App.jsx`, `CurriculumExplorerView.jsx`, `TextbookStandardView.jsx`, `ExamBankView.jsx`, `ExamWorkspaceHeader.jsx` | 🟢 Hoàn thành | 100% | Tái cấu trúc Sidebar Giảng viên thành 1 mục tra cứu cho Khung CT, 1 mục SGK chuẩn và 1 mục Kho đề đã xuất bản; ẩn hoàn toàn các mục Nạp PDF và Studio biên soạn; bổ sung Route Guard tự động chuyển hướng; khóa chỉnh sửa và ẩn nút xóa sách/xóa đề/phê duyệt |
 | 53 | **Tách Rõ 2 Tầng Nghiệp Vụ Kiểm Duyệt Gia Sư AI Core Flow 4 Giữa Giảng Viên Và Giám Đốc Học Thuật** | `AiTutorModerationView.jsx` | 🟢 Hoàn thành | 100% | Giảng viên theo dõi trong phạm vi các lớp phụ trách qua bộ lọc lớp, gửi đề xuất sửa lời giải/thêm bẫy tư duy ở trạng thái `PENDING_DIRECTOR_REVIEW`; Giám đốc Học thuật giám sát toàn trường với bộ lọc đề xuất từ GV và 2 nút 1-chạm Phê duyệt ghi đè vào RAG hoặc Từ chối đề xuất |
 | 54 | **Mô Hình Lớp Học Đảo Ngược 2 Phần & Đồng Bộ 100% Dữ Liệu Học Sinh Thực Tế (TCH-02)** | `TeacherScheduleView.jsx`, `OfflineSessionPreparationModal.jsx`, `offlineSessionStore.js`, `TextbookIngestView.jsx`, `CurriculumStudioEditor.jsx`, `ExamWorkspaceHeader.jsx`, `tests/offlineSessionStore.test.js` | 🟢 Hoàn thành | 100% | Tái cấu trúc thẻ ca học Thời khóa biểu Giảng viên gồm 2 phần (Phần 1: Chữa đề chung cả lớp từ Heatmap • Phần 2: Phụ đạo nhóm vi mô 3–5 HS tại bàn kèm phiếu bài tập ZPD); modal chuẩn bị buổi học Offline đồng bộ trực tiếp 100% danh sách học sinh thật từ CSDL PostgreSQL qua API `practiceService.getClassHeatmap` & `getSessionAttendances` (`Trần Thái Thịnh`, `Trần Ngọc Mai`, `Mai Thành Nhân`, `Lê Hoàng Long`, `Nguyễn Hoàng An`, `Phạm Tấn Lộc`); tự động thanh lọc cache cũ lỗi thời trong Local Storage; áp dụng cơ chế Giảng viên tự quyết 100% nội dung chữa đề cho buổi đã xếp lịch (không cần Giám đốc Học thuật duyệt); nạp tài liệu SGK áp dụng chế độ Chỉ xem (Read-only); Studio biên soạn áp dụng chế độ Soạn thảo Maker (Lưu nháp / Gửi duyệt `PENDING_REVIEW`); 30/30 unit tests pass 100% |
-| 55 | **Tra Cứu Lịch Sử Làm Bài & Phân Tích Lỗ Hổng Kiến Thức Học Viên Đa Lớp (TCH-03)** | `TeacherSubmissionHistoryView.jsx`, `App.jsx`, `TeacherPortalView.jsx` | 🟢 Hoàn thành | 100% | Đồng bộ bộ chọn lớp động đa lớp (`assignedClasses`) qua API `practiceService.getClasses({ teacherId })`; hỗ trợ 3 nhóm bài làm chuẩn hóa: Thi đầu vào 30 câu (Theta 0, điểm, radar chart), Luyện tập thích ứng ZPD & Topic Quiz, Thi thử V-ACT 120 câu kèm trạng thái Proctoring; hiển thị chi tiết từng câu hỏi làm sai (MathText KaTeX, đáp án học sinh, đáp án chuẩn, lời giải); tích hợp form lưu ghi chú sư phạm nhanh theo từng học sinh |
+| 55 | **Tra Cứu Lịch Sử Làm Bài & Phân Tích Lỗ Hổng Kiến Thức Học Viên Đa Lớp (TCH-03)** | `TeacherSubmissionHistoryView.jsx`, `App.jsx`, `TeacherPortalView.jsx` | 🟢 Hoàn thành | 100% | Đồng bộ bộ chọn lớp động đa lớp (`assignedClasses`) qua API `practiceService.getClasses({ teacherId })`; hỗ trợ 3 nhóm bài làm tách biệt: Thi đầu vào 30 câu (lọc bỏ `MOCK_EXAM`, hiển thị Theta 0, điểm, radar chart), Luyện tập thích ứng ZPD & Topic Quiz, Thi thử V-ACT 120 câu kèm trạng thái Proctoring; hiển thị chi tiết từng câu hỏi làm sai (MathText KaTeX, đáp án học sinh, đáp án chuẩn, lời giải); tích hợp form lưu ghi chú sư phạm nhanh theo từng học sinh |
 | 56 | **Kênh Nhận & Phản Hồi Tin Nhắn Trao Đổi 2 Chiều Phụ Huynh - Giảng Viên (TCH-04)** | `parentTeacherMessagingStore.js`, `ParentEarlyWarningsAndTeacherView.jsx`, `EarlyWarningsMentorPanel.jsx`, `tests/parentTeacherMessagingStore.test.js` | 🟢 Hoàn thành | 100% | Thiết kế module lưu trữ phản ứng 2 chiều `parentTeacherMessagingStore.js` với sự kiện CustomEvent; Phía Phụ huynh hiển thị lịch sử trao đổi và phản hồi của Giảng viên; Phía Giảng viên bổ sung nút Hộp thư Phụ huynh trên header, gắn huy hiệu tin nhắn trên từng thẻ cảnh báo và modal gửi phản hồi sư phạm tức thì về Cổng Phụ huynh; 2/2 unit tests pass 100% |
-| 57 | **Phân Định Rõ Thẩm Quyền Xử Lý Cảnh Báo Cấp 1–2 vs Cấp 3 Bàn Giao Cơ Sở (TCH-05)** | `EarlyWarningsMentorPanel.jsx` | 🟢 Hoàn thành | 100% | Chuẩn hóa nhãn phân cấp xử lý (Cấp 1 Nhắc nhở kèm cặp tại lớp, Cấp 2 Lệch mục tiêu tư vấn sư phạm, Cấp 3 Nguy cơ cao sa sút >7 ngày Quản lý cơ sở chủ trì); bổ sung nút action `Chuyển Lên Quản Lý Cơ Sở (Họp 3 Bên)` cho cảnh báo Cấp 3 thay thế việc giáo viên tự đặt lịch; tích hợp modal bàn giao hồ sơ học tập và lưu vết trạng thái chuyển cấp |
+| 57 | **Phân Định Rõ Thẩm Quyền Xử Lý Cảnh Báo Cấp 1–2 vs Cấp 3 Bàn Giao Cơ Sở (TCH-05)** | `EarlyWarningsMentorPanel.jsx` | 🟢 Hoàn thành | 100% | Chuẩn hóa nhãn phân cấp xử lý (Cấp 1 Nhắc nhở kèm cặp tại lớp, Cấp 2 Lệch mục tiêu tư vấn sư phạm, Cấp 3 Nguy cơ cao sa sút >7 ngày Quản lý cơ sở chủ trì); bổ sung nút action `Chuyển Lên Quản Lý Cơ Sở (Họp 3 Bên)` cho cảnh báo Cấp 3 thay thế việc giáo viên tự đặt lịch; tích hợp modal bàn giao hồ sơ học tập, lưu vết trạng thái chuyển cấp và reload danh sách qua `loadAlertsDashboard(true)` |
 | 58 | **Triệt Tiêu Rò Rỉ Mã UUID & Đồng Bộ Dữ Liệu Thực Tế Cho Sơ Đồ Nhóm Bàn Học Vi Mô** | `ClassMicroGroupsModal.jsx`, `offlineSessionStore.js`, `tests/classMicroGroups.test.js` | 🟢 Hoàn thành | 100% | Nạp song song ma trận nhiệt năng lực lớp, nhóm vi mô và cây kỹ năng từ CSDL Backend; loại bỏ hoàn toàn các chuỗi UUID thô; ánh xạ `CommonWeakSkillIds` sang tên chuyên đề tiếng Việt chuẩn; giới hạn hiển thị tối đa 2 thẻ chuyên đề kèm badge rút gọn `+X chuyên đề khác`; phân giải danh tính học sinh thực tế từ CSDL và gắn hậu tố định danh ngắn gọn (`#8A51`, `#B099`) khi trong lớp có nhiều học sinh trùng họ tên; bổ sung 3 unit tests nâng tổng số lên 29/29 tests pass 100% |
 | 59 | **Lọc Đối Tượng Bồi Dưỡng Chuyên Đề & Ngăn Ngừa Gom Cả Lớp Vào Bàn Học Vi Mô** | `ClassMicroGroupsModal.jsx`, `TeacherDashboardView.jsx`, `tests/classMicroGroups.test.js` | 🟢 Hoàn thành | 100% | Lọc chuẩn xác theo học sinh thực tế chưa đạt (< 50%) thay vì kéo cả lớp; với 4 học sinh chưa đạt tự động tạo đúng 1 bàn bồi dưỡng 4 bạn; bổ sung bộ chuyển đổi phạm vi nhanh `🎯 Chỉ học sinh chưa đạt` vs `👥 Cả lớp`; đồng bộ số liệu cảnh báo sư phạm ngoài danh sách; 33/33 tests pass |
 | 60 | **Cô Lập Lịch Phụ Đạo Theo Chuyên Đề, Chuẩn Hóa Khung 6 Slot & Đồng Bộ Thời Khóa Biểu Giảng Viên** | `ClassMicroGroupsModal.jsx`, `TeacherScheduleView.jsx`, `remedialSessionStore.js`, `tests/remedialSessionStore.test.js` | 🟢 Hoàn thành | 100% | Khắc phục xung đột hiển thị chéo lịch phụ đạo giữa các chuyên đề bằng không gian slug duy nhất `GRP-${skillSlug}-01`; chuẩn hóa bộ 6 slot học chuẩn trung tâm (`STANDARD_ACADEMIC_SLOTS`); tích hợp đồng bộ tức thời hai chiều sang Thời khóa biểu Giảng viên với thẻ phụ đạo màu tím chuyên biệt ở cả 2 chế độ Weekly Grid và Agenda View; 36/36 tests pass |
@@ -2283,13 +2283,18 @@ Refined the compact summary strip, filter bar, and calendar header in [`WeeklySc
 - Merged develop a216548; resolved documentation-only conflicts by retaining both branches progress. Preserved linked parent names and shared child selection while accepting incoming worksheet/history/warning changes and removal of parent teacher guidance panel.
 - Validation: production build passed; 228/228 tests passed. Authenticated browser checks pending. No backend changes or push.
 
+## [06/12/2026] Read-only linked parent contact details
+
+- Account settings displays actual linked parent names, phone numbers and email addresses from parent-link-overview. Named account buttons switch the displayed contact. Unknown relationship metadata is not inferred.
+- Removed editable parent fields, relationship assignment, Save/Cancel actions and the parent contact save handler. This screen no longer calls the unsupported students/me/parent read/write endpoints or uses cached manual contacts as linked account data.
+- Validation: production build passed; 230/230 tests passed, including linked contact mapping and account switching. Focused lint has six existing warnings, zero errors. Authenticated browser verification pending. No backend changes; not committed or pushed.
 ### Render KaTeX, Mẫu 1 Nhóm Vi Mô Thu Gọn & Persistence Đổi Bàn / Lịch Phụ Đạo - 06/12/2026
 
 | Item | Status | Validation |
 | --- | --- | --- |
 | KaTeX (`MathText`), Mẫu 1 (`max-w-6xl`, `+N chuyên đề khác ▾`, nút `TB XX% ▾`/`▲` mặc định thu gọn 1 dòng), persistence đổi bàn & lịch phụ đạo (`ClassMicroGroupsModal.jsx`, `TeacherScheduleView.jsx`, `StudentScheduleView.jsx`), Top 8 Heatmap (`TeacherDashboardView.jsx`) | Implemented (merged `origin/develop`) | `node --test tests/*.test.js` **187/187 pass** (`0` fail, `0` skipped); `oxlint` **0 errors** (7 pre-existing warnings); `vite build` **1.85s**. |
 
-### Chặn Báo Cáo `interactionId` Giả Trên Tin Nhắn Fallback AI Socratic (`LOG-02`) - 07/12/2026
+### Chặn Báo Cáo `interactionId` Giả Trên Tin Nhắn Fallback AI Socratic (`LOG-02`) & Hệ Số Phân Biệt IRT - 07–09/12/2026
 
 | Item | Status | Validation |
 | --- | --- | --- |
@@ -2297,3 +2302,135 @@ Refined the compact summary strip, filter bar, and calendar header in [`WeeklySc
 | Route `overrideTutorExemplar` & `addTutorNovelTrap` qua `/api/practice/ai-tutor/...` RBAC (`practiceService.js`, `AiTutorModerationView.jsx`) (`LOG-03`) | Implemented | `node --test tests/*.test.js` **189/189 pass** (`0` fail, `0` skipped); `oxlint` **0 errors** (12 warnings); `vite build` **1.86s**. |
 | Chuẩn hóa transcript `NONE`/`msg.query`, Việt hóa `report_reason` & mapping `archetype_pattern_id` (`aiSessionManager.js`, `AiTutorModerationView.jsx`, `src/utils/aiSessionManager.test.js`) - 09/12/2026 | Implemented | `node --test` (`src` + `tests`) **234/234 pass** (`0` fail); targeted `oxlint --quiet` **0 errors**; `vite build` **2.80s**. |
 | Hệ số phân biệt IRT 4 mốc (`0.65 / 1.20 / 1.55 / 1.85`) + chỉnh tay `[0.35, 2.50]` trên UI Giám đốc & Kiểm duyệt (gồm cả `Studio Sửa Từng Câu` tab `Cài đặt` & `Câu hỏi (1)`) (`DiscriminationControl.jsx`, `examParserUtils.js`, `examOrganizerUtils.js`, `contentService.js`, `ExamItemCards.jsx`, `ExamQuestionStudioTab.jsx`, `ExamBloomAiGeneratorTab.jsx`, `CurriculumStudioEditor.jsx`, `ExamStudioView.jsx`, `ExamSharedModals.jsx`, `FlaggedQuestionsReviewPanel.jsx`) - 09/12/2026 | Implemented | `node --test` (`src` + `tests`) **236/236 pass** (`0` fail); targeted `oxlint --quiet` **0 errors**; `vite build` **1.93s**. |
+
+## [06/12/2026] Merge develop 4fd39f8 into TNhan/branch
+
+- Resolved documentation-only conflicts by preserving both branches updates. Retained read-only linked parent details and shared child selection; accepted incoming micro-group persistence, schedule and teacher dashboard updates.
+- Validation: production build and 231/231 tests passed; no conflict markers remain. Browser verification pending. No backend changes or push.
+
+
+## [08/12/2026] - Diagnostic domain grouping
+
+Shared result/history UI uses diagnosticDomains.js for subject-first classification aligned with Content SubjectTaxonomyHelper. API schema remains unchanged.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Four domain groups | Complete | Returned subjects, counts and expandable skill details |
+| Accurate aggregation | Passed | Weighted by question count; empty domain score omitted |
+| Unknown metadata | Complete | Separate unclassified section; no default to Mathematics |
+| Verification | Passed | Build; 2/2 tests; helper/card lint |
+| Live browser/API | Pending | Not validated against the screenshot submission |
+| 4-domain UI redesign (`DiagnosticSkillOverviewCard.jsx`) | Complete | All 4 domain sections preserved (`Phần 1`–`Phần 4` with distinct colored left border, gradient header, solid icon, and score badge), top 4-domain summary strip, mastery filters, subject sub-grouping, weakest-first ordering, and compact 2-column rows; `oxlint` (0 errors, 0 warnings), 4/4 tests, and `vite build` (3.77s) passed. |
+
+
+## [08/12/2026] - FE timing heuristic
+
+Diagnostic review classifies raw API timing with the existing rapid-click helper; backend contract unchanged.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Result/history label | Complete | Answered and recorded time < 5 seconds |
+| Boundary and missing values | Passed | Existing helper tests |
+| Validation | Passed | 18/18 tests and production build |
+| Browser check | Pending | Not performed |
+
+
+### [08/12/2026] - Diagnostic suspicion badge presentation
+
+Separated the suspected-guess label into its own orange bordered badge beside the time badge in both result and history review. Removed the lightning symbol from the Fast label. Badge rows can wrap on narrow screens. Vite production build passed; timing rules and backend remain unchanged.
+
+
+## [09/12/2026] - Diagnostic popup navigation
+
+Architecture: domain summary cards open the shared result/history detail popup. The popup header no longer renders the redundant part switcher.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Remove popup part switcher and unused callback | Complete | Targeted oxlint and production build passed; browser validation pending |
+
+
+### [09/12/2026] - Stable diagnostic popup height
+
+- Architecture: the detail popup uses a viewport-based fixed height with a 32px outer margin; header and filter bar retain their size while the content scrolls independently.
+- Status: complete. Targeted oxlint and production build passed; existing chunk-size and JSXGraph eval warnings remain. Browser validation pending.
+
+| Item | Status | Progress |
+| --- | --- | --- |
+| Fixed popup height and internal scroll | Complete | Implemented and build verified |
+
+
+### [09/12/2026] - Group weak skills by diagnostic domain
+
+- WeakSkills now shares groupDiagnosticSkills with the overview, displaying four ordered domain sections with colored headers and counts. Each section sorts weakest first and independently expands beyond four skills. Empty sections show a notice; unknown metadata is retained in a separate group.
+- Validation: production build, targeted oxlint and domain tests (2/2) passed. Existing build warnings remain; browser validation pending.
+
+| Item | Status | Progress |
+| --- | --- | --- |
+| Four-domain weak skill sections | Complete | Shared grouping, per-domain expansion, build and domain tests passed |
+
+
+### [09/12/2026] - Repair weak-skill Vietnamese labels
+
+- Restored UTF-8 labels in WeakSkills domain headings, skill counts, empty notices and expand/collapse controls after shell encoding replaced accented characters with question marks.
+- Architecture unchanged: shared four-domain grouping. Status: complete. Verified source labels contain no known corruption patterns; production build and targeted oxlint passed. Browser validation pending.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Vietnamese label repair | Complete | UTF-8 source check, build and lint passed |
+
+| Diagnostic 4-part popup, compact WeakSkills tabs, SubjectMapCard & elevated section headers (`DiagnosticSkillOverviewCard.jsx`, `WeakSkills.jsx`, `DiagnosticSubjectMapCard.jsx`, `DiagnosticAssessmentPage.jsx`) | Complete | `oxlint` (0 errors, 0 warnings), `node --test tests/*.test.js` (191/191 pass), and `vite build` (2.64s) passed; live browser check pending. |
+
+
+### [09/12/2026] - Scrollable answer review tree
+
+- Added shared DiagnosticAnswerTree to both result and history answer panels. Questions are grouped by diagnostic domain and skill type, preserving original question numbering and existing answer cards.
+- A right-side collapsible domain/type/question index scrolls to the selected content within a fixed-height review viewport. Scrolling highlights the nearest question. The index moves above the content on smaller screens; status filters apply to both content and index.
+- Validation: production build passed; targeted lint has no errors with existing hook warnings in DiagnosticAssessmentPage. Domain tests passed (2/2). Existing build warnings remain. Browser interaction validation pending.
+
+| Item | Status | Progress |
+| --- | --- | --- |
+| Answer review tree and independent scroll | Complete | Integrated in both report paths; build and domain tests passed |
+
+
+### [09/12/2026] - Open history report at the header
+
+- Fixed inherited history-list scroll position when opening a report. A report ref and layout effect reset scrollable ancestors and window before paint, ensuring the top navigation and report header are visible on entry.
+- Architecture: the dashboard scrolls inside an overflow container, so window-only scrolling is insufficient. No API changes.
+- Validation: production build passed; targeted lint has existing warnings, no errors. Browser reproduction verification pending.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| History report initial scroll | Complete | Reset on report mount; production build passed |
+
+### [09/12/2026] - Top sticky answer outline & report header/summary/tabs polish
+
+- Refactored `DiagnosticAnswerTree.jsx` into a slim sticky top bar (`4 Phần` scroll-spy pills + collapsible `Dạng bài` drawer + `Mở hết / Thu gọn câu`) over a full-width natural-scroll list of 1-line collapsed pattern bars (`<= 6` filtered items auto-expand; domain jump scrolls cleanly without forcing open the first pattern).
+- Refined history detail top banner (`DiagnosticAssessmentPage.jsx`), fixed `borderTop` accent rendering and added subtle status pills + shadow on `DiagnosticResultSummary.jsx` compact cards, and centered `DiagnosticReportTabs.jsx` (`max-w-3xl`) with per-tab colored icon tiles.
+- Validation: `oxlint` on `DiagnosticAnswerTree.jsx`, `DiagnosticResultSummary.jsx`, `DiagnosticReportTabs.jsx` (0 errors, 0 warnings); `node --test tests/*.test.js` (191/191 pass); `vite build` (2.57s) passed. Browser validation pending.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Top answer outline & report header/summary/tabs polish | Complete | Targeted lint (0 errors/warnings), 191/191 tests, `vite build` (2.57s) passed |
+
+
+### [09/12/2026] - Commit diagnostic presentation checkpoint
+
+- Diagnostic UI: consolidate pacing panels into DiagnosticPacingCard, expand skill profile presentation, simplify weak-skill controls, refine domain/subject card styling and adjust MUI theme presentation. Both report paths use the shared pacing component.
+- Validation: production build and all 191 tests passed. Targeted lint completed without errors; existing warnings remain. Browser validation pending.
+- Read-only backend audit: all five backend working trees are clean. Differences since last recorded pull are already committed. AI and Content include merged upstream functionality; Gateway includes local routing configuration; Identity has documentation changes; Practice includes previously merged business changes and local configuration. Practice HEAD versus cached origin/develop: 2 local commits and 8 remote-only commits. No fetch, pull or backend mutation performed.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Diagnostic presentation checkpoint | Complete | Build and 191/191 tests passed |
+| Backend comparison | Complete | Clean working trees; reflog pull baselines and cached upstream inspected |
+
+
+### [09/12/2026] - Merge Web Client develop fa08691
+
+- Completed the pending origin/develop merge into TNhan/branch. Resolved UPDATE, daily and architecture documentation conflicts; preserved both branches in historical logs and retained a single current-date UPDATE section.
+- Preserved local diagnostic UI changes and incoming roadmap DAG, teacher diagnostic/mock-exam submission separation and escalation reload fix.
+- Validation: post-merge production build and 191/191 tests passed. Existing build warnings remain. No browser validation or push.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Merge develop fa08691 | Complete | Documentation reconciled; build and 191/191 tests passed |
