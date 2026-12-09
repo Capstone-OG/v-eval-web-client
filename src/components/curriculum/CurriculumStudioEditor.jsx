@@ -1380,6 +1380,26 @@ export default function CurriculumStudioEditor({
 
   const parsedInitial = parseSolutionMethodSections(pattern?.solutionMethod || '');
 
+  const buildSampleQuestionForm = (sq) => {
+    const normA = normalizeDiscriminationA(sq?.itemDiscriminationA, sq?.discriminationTier);
+    return {
+      questionId: sq?.questionId || null,
+      difficultyLevel: Number(sq?.difficultyLevel) || 2,
+      itemDiscriminationA: normA,
+      discriminationTier: resolveDiscriminationTier(normA, sq?.discriminationTier),
+      discriminationReason: sq?.discriminationReason || '',
+      contentLatex: cleanOptionOrText(sq?.content || sq?.contentLatex || ''),
+      optionA: cleanOptionOrText(sq?.optionA || sq?.options?.[0]?.replace(/^A\.\s*/, '') || ''),
+      optionB: cleanOptionOrText(sq?.optionB || sq?.options?.[1]?.replace(/^B\.\s*/, '') || ''),
+      optionC: cleanOptionOrText(sq?.optionC || sq?.options?.[2]?.replace(/^C\.\s*/, '') || ''),
+      optionD: cleanOptionOrText(sq?.optionD || sq?.options?.[3]?.replace(/^D\.\s*/, '') || ''),
+      correctOption:
+        sq?.correctOption ||
+        (sq?.correct !== undefined ? String.fromCharCode(65 + Number(sq.correct || 0)) : 'A'),
+      explanation: cleanOptionOrText(sq?.explanation || '')
+    };
+  };
+
   const [form, setForm] = useState({
     patternId: pattern?.patternId || '',
     name: cleanOptionOrText(pattern?.name || pattern?.patternName || ''),
@@ -1397,20 +1417,7 @@ export default function CurriculumStudioEditor({
       { time: '03:15', title: 'Quy trình giải chi tiết từng bước' },
       { time: '07:30', title: 'Ví dụ minh họa & Phân tích bẫy đề thi' }
     ],
-    sampleQuestion: {
-      questionId: pattern?.sampleQuestion?.questionId || null,
-      difficultyLevel: 2,
-      contentLatex: cleanOptionOrText(pattern?.sampleQuestion?.content || ''),
-      optionA: cleanOptionOrText(pattern?.sampleQuestion?.options?.[0]?.replace(/^A\.\s*/, '') || ''),
-      optionB: cleanOptionOrText(pattern?.sampleQuestion?.options?.[1]?.replace(/^B\.\s*/, '') || ''),
-      optionC: cleanOptionOrText(pattern?.sampleQuestion?.options?.[2]?.replace(/^C\.\s*/, '') || ''),
-      optionD: cleanOptionOrText(pattern?.sampleQuestion?.options?.[3]?.replace(/^D\.\s*/, '') || ''),
-      correctOption:
-        pattern?.sampleQuestion?.correct !== undefined
-          ? String.fromCharCode(65 + pattern.sampleQuestion.correct)
-          : 'A',
-      explanation: cleanOptionOrText(pattern?.sampleQuestion?.explanation || '')
-    }
+    sampleQuestion: buildSampleQuestionForm(pattern?.sampleQuestion)
   });
 
   // Gracefully sync async pattern updates (e.g. when TextbookStudioView loads chunks/saved data after mount)
@@ -1422,19 +1429,6 @@ export default function CurriculumStudioEditor({
     if (!pattern) return;
 
     const parsed = parseSolutionMethodSections(pattern?.solutionMethod || '');
-    const buildSampleQ = (sq) => ({
-      questionId: sq?.questionId || null,
-      difficultyLevel: Number(sq?.difficultyLevel) || 2,
-      contentLatex: cleanOptionOrText(sq?.content || sq?.contentLatex || ''),
-      optionA: cleanOptionOrText(sq?.optionA || sq?.options?.[0]?.replace(/^A\.\s*/, '') || ''),
-      optionB: cleanOptionOrText(sq?.optionB || sq?.options?.[1]?.replace(/^B\.\s*/, '') || ''),
-      optionC: cleanOptionOrText(sq?.optionC || sq?.options?.[2]?.replace(/^C\.\s*/, '') || ''),
-      optionD: cleanOptionOrText(sq?.optionD || sq?.options?.[3]?.replace(/^D\.\s*/, '') || ''),
-      correctOption:
-        sq?.correctOption ||
-        (sq?.correct !== undefined ? String.fromCharCode(65 + Number(sq.correct || 0)) : 'A'),
-      explanation: cleanOptionOrText(sq?.explanation || '')
-    });
 
     if (pattern.patternId && pattern.patternId !== form.patternId) {
       setForm(prev => ({
@@ -1448,7 +1442,7 @@ export default function CurriculumStudioEditor({
         sampleProblem: unescapeLiteralNewlines(parsed.sampleProblem || ''),
         examTraps: cleanOptionOrText(pattern.examTraps || parsed.traps || ''),
         casioTricks: cleanOptionOrText(pattern.casioTricks || parsed.casio || ''),
-        sampleQuestion: pattern.sampleQuestion ? buildSampleQ(pattern.sampleQuestion) : prev.sampleQuestion
+        sampleQuestion: pattern.sampleQuestion ? buildSampleQuestionForm(pattern.sampleQuestion) : prev.sampleQuestion
       }));
       lastPatternKeyRef.current = nextKey;
     } else if (lastPatternKeyRef.current !== nextKey) {
@@ -1462,12 +1456,19 @@ export default function CurriculumStudioEditor({
         casioTricks: prev.casioTricks || cleanOptionOrText(pattern.casioTricks || parsed.casio || ''),
         sampleQuestion:
           !prev.sampleQuestion?.contentLatex && pattern.sampleQuestion
-            ? buildSampleQ(pattern.sampleQuestion)
+            ? buildSampleQuestionForm(pattern.sampleQuestion)
             : prev.sampleQuestion
       }));
       lastPatternKeyRef.current = nextKey;
     }
   }, [pattern?.patternId, pattern?.theoryRecap, pattern?.solutionMethod, pattern?.sampleQuestion]);
+
+  const handleSampleDiscriminationChange = (next) => {
+    setForm(prev => ({
+      ...prev,
+      sampleQuestion: { ...prev.sampleQuestion, ...next }
+    }));
+  };
 
   // Canvas imperative refs
   const theoryCanvasRef = useRef(null);
@@ -2047,6 +2048,11 @@ export default function CurriculumStudioEditor({
           ? {
               questionId: validSampleQId,
               difficultyLevel: parseInt(form.sampleQuestion.difficultyLevel, 10) || bloomLevelNum,
+              itemDiscriminationA: normalizeDiscriminationA(
+                form.sampleQuestion.itemDiscriminationA,
+                form.sampleQuestion.discriminationTier
+              ),
+              discriminationReason: form.sampleQuestion.discriminationReason?.trim() || null,
               contentLatex: form.sampleQuestion.contentLatex.trim(),
               optionA: form.sampleQuestion.optionA || '',
               optionB: form.sampleQuestion.optionB || '',
@@ -2396,6 +2402,24 @@ export default function CurriculumStudioEditor({
           <span className="px-2 py-0.5 rounded-md bg-[#FAF9F6] border border-[#ECEAE4] text-slate-600 font-medium">
             {form.level}
           </span>
+          {mode === 'exam' && (() => {
+            const dMeta = getDiscriminationTierMeta(
+              form.sampleQuestion?.itemDiscriminationA,
+              form.sampleQuestion?.discriminationTier
+            );
+            const discVal = normalizeDiscriminationA(
+              form.sampleQuestion?.itemDiscriminationA,
+              form.sampleQuestion?.discriminationTier
+            );
+            return (
+              <span
+                title={form.sampleQuestion?.discriminationReason || dMeta.desc}
+                className={`px-2 py-0.5 rounded-md border font-semibold ${dMeta.badgeClass}`}
+              >
+                a = {discVal.toFixed(2)} · {dMeta.tier === 'VERY_HIGH' ? 'Rất cao' : dMeta.tier === 'HIGH' ? 'Cao' : dMeta.tier === 'LOW' ? 'Thấp' : 'Chuẩn'}
+              </span>
+            );
+          })()}
           <span>Trọng số {form.weight}%</span>
         </div>
       </nav>
@@ -2674,6 +2698,15 @@ export default function CurriculumStudioEditor({
                       />
                     </div>
                   </div>
+
+                  {mode === 'exam' && (
+                    <DiscriminationControl
+                      value={form.sampleQuestion?.itemDiscriminationA}
+                      tier={form.sampleQuestion?.discriminationTier}
+                      reason={form.sampleQuestion?.discriminationReason || ''}
+                      onChange={handleSampleDiscriminationChange}
+                    />
+                  )}
                 </div>
               )}
 
@@ -2810,6 +2843,15 @@ export default function CurriculumStudioEditor({
                       ))}
                     </div>
                   </div>
+
+                  {mode === 'exam' && (
+                    <DiscriminationControl
+                      value={form.sampleQuestion?.itemDiscriminationA}
+                      tier={form.sampleQuestion?.discriminationTier}
+                      reason={form.sampleQuestion?.discriminationReason || ''}
+                      onChange={handleSampleDiscriminationChange}
+                    />
+                  )}
                 </div>
               )}
 
@@ -2933,6 +2975,14 @@ export default function CurriculumStudioEditor({
                         );
                       })}
                     </div>
+
+                    <DiscriminationControl
+                      compact
+                      value={form.sampleQuestion?.itemDiscriminationA}
+                      tier={form.sampleQuestion?.discriminationTier}
+                      reason={form.sampleQuestion?.discriminationReason || ''}
+                      onChange={handleSampleDiscriminationChange}
+                    />
 
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-slate-600 block">Lời giải chi tiết</label>
@@ -3241,6 +3291,15 @@ export default function CurriculumStudioEditor({
                       })}
                     </div>
                   </div>
+
+                  {mode === 'exam' && (
+                    <DiscriminationControl
+                      value={form.sampleQuestion?.itemDiscriminationA}
+                      tier={form.sampleQuestion?.discriminationTier}
+                      reason={form.sampleQuestion?.discriminationReason || ''}
+                      onChange={handleSampleDiscriminationChange}
+                    />
+                  )}
                 </div>
               )}
             </div>

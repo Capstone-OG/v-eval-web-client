@@ -12,7 +12,9 @@ import {
   formatTimerSeconds,
   DISCRIMINATION_TIERS,
   normalizeDiscriminationA,
-  resolveDiscriminationTier
+  resolveDiscriminationTier,
+  buildExamStudioPattern,
+  applyExamStudioQuestionUpdate
 } from './examParserUtils.js';
 
 test('sanitizeExamMathAndLatex recovers ASCII escapes, Delta, STEM units and bare math symbols', () => {
@@ -227,4 +229,55 @@ test('discrimination helpers enforce 4 anchors and [0.35, 2.50] manual bounds ac
   assert.equal(payload.singleQuestions[0].itemDiscriminationA, 1.85);
   assert.equal(payload.singleQuestions[0].discriminationTier, 'VERY_HIGH');
   assert.equal(payload.singleQuestions[0].discriminationReason, 'Bẫy điều kiện biên và chống Casio');
+});
+
+test('buildExamStudioPattern & applyExamStudioQuestionUpdate round-trip IRT discrimination', () => {
+  const question = {
+    questionId: 'q-27',
+    questionNumber: 27,
+    difficultyLevel: 2,
+    itemDiscriminationA: 1.55,
+    discriminationTier: 'HIGH',
+    discriminationReason: 'Bẫy thực nghiệm khí phổ biến',
+    content: 'Trong phòng thí nghiệm...',
+    options: { A: 'Al', B: 'NH4Cl', C: 'C2H5NH3Cl', D: 'Cu' },
+    correctOption: 'A',
+    explanation: 'Giải thích chuẩn'
+  };
+
+  const pattern = buildExamStudioPattern(question, { subjectCode: 'CHEM' });
+  assert.equal(pattern.level, 'L2');
+  assert.equal(pattern.sampleQuestion.itemDiscriminationA, 1.55);
+  assert.equal(pattern.sampleQuestion.discriminationTier, 'HIGH');
+  assert.equal(pattern.sampleQuestion.discriminationReason, 'Bẫy thực nghiệm khí phổ biến');
+
+  const updated = applyExamStudioQuestionUpdate(
+    question,
+    {
+      level: 'Vận dụng cao (L4)',
+      theoryRecap: '![Hình minh họa](https://cdn.example/fig.png)\n\nNội dung đã sửa',
+      solutionMethod: 'Lời giải mới',
+      sampleQuestion: {
+        difficultyLevel: 3,
+        optionA: 'Al mới',
+        optionB: 'NH4Cl',
+        optionC: 'C2H5NH3Cl',
+        optionD: 'Cu',
+        correctOption: 'B',
+        itemDiscriminationA: 1.85,
+        discriminationTier: 'VERY_HIGH',
+        discriminationReason: 'Phân hóa cực cao'
+      }
+    },
+    { extractMarkdownImage: true }
+  );
+
+  assert.equal(updated.difficultyLevel, 4);
+  assert.equal(updated.content, 'Nội dung đã sửa');
+  assert.equal(updated.imageUrl, 'https://cdn.example/fig.png');
+  assert.equal(updated.correctOption, 'B');
+  assert.equal(updated.options.A, 'Al mới');
+  assert.equal(updated.itemDiscriminationA, 1.85);
+  assert.equal(updated.discriminationTier, 'VERY_HIGH');
+  assert.equal(updated.discriminationReason, 'Phân hóa cực cao');
 });

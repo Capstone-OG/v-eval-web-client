@@ -1222,3 +1222,107 @@ export function buildOrderedExamView(exam) {
     passageQuestionNumbers
   };
 }
+
+/**
+ * Chuẩn hóa đối tượng `pattern` để truyền vào `CurriculumStudioEditor` (mode="exam"),
+ * đảm bảo mang theo đầy đủ Bloom và tham số phân biệt IRT (a, tier, reason).
+ */
+export function buildExamStudioPattern(question, exam = {}, contentOverride = null) {
+  if (!question) return null;
+  const content = contentOverride !== null && contentOverride !== undefined
+    ? contentOverride
+    : (question.content || '');
+  const difficulty = Number(question.difficultyLevel) || 2;
+  const normA = normalizeDiscriminationA(question.itemDiscriminationA, question.discriminationTier);
+  const tier = resolveDiscriminationTier(normA, question.discriminationTier);
+
+  return {
+    patternId: `EXAM_Q${question.questionNumber}`,
+    name: `Câu ${question.questionNumber} · ${
+      question.suggestedSkillName || formatSubjectLabel(exam?.subjectCode)
+    }`,
+    theoryRecap: content,
+    solutionMethod: question.explanation || '',
+    level: `L${difficulty}`,
+    sampleQuestion: {
+      questionId: question.questionId,
+      difficultyLevel: difficulty,
+      itemDiscriminationA: normA,
+      discriminationTier: tier,
+      discriminationReason: question.discriminationReason || '',
+      content,
+      options: [
+        `A. ${question.options?.A || ''}`,
+        `B. ${question.options?.B || ''}`,
+        `C. ${question.options?.C || ''}`,
+        `D. ${question.options?.D || ''}`
+      ],
+      correct: Math.max(0, ['A', 'B', 'C', 'D'].indexOf(question.correctOption || 'A')),
+      explanation: question.explanation || ''
+    }
+  };
+}
+
+/**
+ * Gộp dữ liệu trả về từ `CurriculumStudioEditor.onSaveSuccess` vào câu hỏi đề thi,
+ * giữ đồng bộ Bloom, đáp án, lời giải và hệ số phân biệt IRT (a, tier, reason).
+ */
+export function applyExamStudioQuestionUpdate(question, updated, options = {}) {
+  if (!updated) return question;
+  const sq = updated.sampleQuestion;
+  const matchBloom = String(updated.level || '').match(/L([1-6])/i);
+  const bloomFromLevel = matchBloom ? Number(matchBloom[1]) : null;
+
+  let nextContent = updated.theoryRecap !== undefined ? updated.theoryRecap : question.content;
+  let imagePatch = {};
+  if (options.extractMarkdownImage) {
+    const extracted = extractLeadingMarkdownImage(nextContent);
+    const hasInlineImg = /!\[[^\]]*\]\([^)]+\)/.test(extracted.cleanContent);
+    nextContent = extracted.cleanContent;
+    imagePatch = {
+      imageUrl: extracted.imageUrl || (hasInlineImg ? null : question.imageUrl),
+      images: hasInlineImg ? [] : question.images
+    };
+  }
+
+  let samplePatch = {};
+  if (sq) {
+    const hasA = sq.itemDiscriminationA !== undefined && sq.itemDiscriminationA !== null;
+    const nextA = hasA
+      ? normalizeDiscriminationA(sq.itemDiscriminationA, sq.discriminationTier)
+      : question.itemDiscriminationA;
+    const nextTier = hasA
+      ? resolveDiscriminationTier(nextA, sq.discriminationTier)
+      : question.discriminationTier;
+    samplePatch = {
+      options: {
+        A: sq.optionA !== undefined ? sq.optionA : question.options?.A || '',
+        B: sq.optionB !== undefined ? sq.optionB : question.options?.B || '',
+        C: sq.optionC !== undefined ? sq.optionC : question.options?.C || '',
+        D: sq.optionD !== undefined ? sq.optionD : question.options?.D || ''
+      },
+      correctOption: sq.correctOption
+        ? normalizeOptionLetter(sq.correctOption)
+        : question.correctOption,
+      ...(hasA
+        ? {
+            itemDiscriminationA: nextA,
+            discriminationTier: nextTier,
+            discriminationReason:
+              sq.discriminationReason !== undefined
+                ? (String(sq.discriminationReason || '').trim() || null)
+                : question.discriminationReason
+          }
+        : {})
+    };
+  }
+
+  return {
+    ...question,
+    content: nextContent,
+    ...imagePatch,
+    explanation: updated.solutionMethod !== undefined ? updated.solutionMethod : question.explanation,
+    difficultyLevel: bloomFromLevel || Number(sq?.difficultyLevel) || question.difficultyLevel,
+    ...samplePatch
+  };
+}
