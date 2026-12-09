@@ -23,8 +23,8 @@ function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
 
   return (
     <div
-      className={`rounded-2xl border px-4 py-4 transition-all shadow-[0_10px_24px_-4px_rgba(15,23,42,0.12),0_4px_10px_-2px_rgba(15,23,42,0.06)] hover:shadow-[0_14px_28px_-4px_rgba(15,23,42,0.17),0_6px_12px_-2px_rgba(15,23,42,0.08)] hover:border-slate-300 flex flex-col justify-between gap-3 ${
-        isPriority ? 'border-slate-300/90 bg-slate-50/75' : 'border-slate-200/90 bg-white'
+      className={`rounded-2xl border-[3px] px-4 py-4 transition-all shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_12px_-2px_rgba(0,0,0,0.07)] hover:shadow-[0_16px_34px_-5px_rgba(0,0,0,0.18),0_6px_14px_-2px_rgba(0,0,0,0.09)] hover:border-slate-400/90 flex flex-col justify-between gap-3 ${
+        isPriority ? 'border-slate-300 bg-slate-50/75' : 'border-slate-300/90 bg-white'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -169,7 +169,7 @@ export default function DiagnosticSkillProfile({ result }) {
     : [];
 
   return (
-    <section className="overflow-hidden rounded-3xl border border-slate-300/80 bg-white shadow-[0_16px_38px_-12px_rgba(15,23,42,0.16),0_4px_12px_-4px_rgba(15,23,42,0.06)] text-slate-900">
+    <section className="overflow-hidden rounded-3xl border-[3px] border-slate-300/90 bg-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] text-slate-900">
       {/* Clean Minimal Header */}
       <div className="px-5 sm:px-7 py-4 sm:py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3.5">
@@ -222,7 +222,7 @@ export default function DiagnosticSkillProfile({ result }) {
                       onClick={() => setSelectedCode(group.code)}
                       className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                         isSelected
-                          ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm shadow-indigo-600/20'
+                          ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm shadow-slate-900/15'
                           : count > 0
                             ? 'border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-white hover:border-slate-300 hover:text-slate-950'
                             : 'border-slate-200/70 bg-slate-50 text-slate-400 hover:bg-slate-100/70'
@@ -303,7 +303,7 @@ export default function DiagnosticSkillProfile({ result }) {
 
         {/* Indirectly Inferred Skills Accordion */}
         {inferred.length > 0 && (
-          <div className="rounded-2xl border border-slate-200/85 bg-slate-50/40 overflow-hidden">
+          <div className="rounded-2xl border-[3px] border-slate-300/85 bg-slate-50/50 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.1)] overflow-hidden">
             <button
               type="button"
               aria-expanded={showInferred}
@@ -342,7 +342,7 @@ export default function DiagnosticSkillProfile({ result }) {
 
         {/* Unknown Source Skills Accordion */}
         {unknown.length > 0 && (
-          <div className="rounded-2xl border border-slate-200/85 bg-slate-50/40 overflow-hidden">
+          <div className="rounded-2xl border-[3px] border-slate-300/85 bg-slate-50/50 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.1)] overflow-hidden">
             <button
               type="button"
               aria-expanded={showUnknown}

@@ -1,4 +1,29 @@
+## [10/12/2026] - Mock exam history: four-part answer tree
+
+- Reused DiagnosticAnswerTree for mock exam history: Language, Math and Logic, Natural Sciences, Social Sciences. Questions are grouped by taxonomy and skill, retain original numbering, and support type/question navigation plus expand/collapse. Removed seven-question chunk navigation from this history view; other shared review consumers retain their current mode. Preserved domain/subject/skill metadata from API and legacy snapshots. Existing local UI changes were retained.
+- Validation: FE production build passed using --configLoader runner; targeted lint passed; 20/20 Node tests passed. Chrome fixture with 120 questions passed four-part grouping, expand all, original question 120 visibility, mobile overflow and runtime error checks. Browser fixture is synthetic; authenticated live attempt was not inspected.
+- **Thu gọn mặc định & làm nổi bật 4 Phần trong [`DiagnosticAnswerTree.jsx`](../src/components/diagnostic/DiagnosticAnswerTree.jsx)**:
+  - Chuyển 4 thanh tiêu đề phần (`Phần 1 · Sử dụng ngôn ngữ`, `Phần 2 · Toán học & Tư duy logic`, `Phần 3 · Khoa học Tự nhiên`, `Phần 4 · Khoa học Xã hội`) thành nút accordion thu gọn mặc định; chỉ xổ danh sách các dạng bài khi bấm vào tiêu đề từng phần hoặc bấm nút tương ứng trên thanh `Mục lục:`.
+  - Làm nổi bật cân đối 4 thanh tiêu đề trên 1 hàng (`py-3 sm:py-3.5`, vạch nhấn trái `6px`, nền gradient rõ theo miền, icon `36×36px`, nhãn `PHẦN 1..4`, hộp thống kê `Đúng X/Y câu · N dạng bài · Z%`, nút mũi tên `32×32px` và đường dẫn dọc phân cấp khi mở).
+  - Danh sách dạng bài bên trong mỗi phần giữ gọn ở trạng thái thu gọn cho tới khi người dùng bấm vào dạng bài hoặc nhãn `Câu X` (trừ tập lọc nhỏ `<= 6` câu). Đồng bộ trạng thái highlight `scroll-spy` theo các phần đang mở.
+  - Kiểm thử: `npx oxlint src/components/diagnostic/DiagnosticAnswerTree.jsx` đạt 0 warnings, 0 errors; `node --test tests/diagnosticDomains.test.js tests/mockExam.test.js` đạt 20/20 pass; `npm run build` (`vite build`) thành công trong 3.28s.
+
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
+
+## [09/12/2026] - Tăng Viền & Đổ Bóng Toàn Bộ Các Khối Trong Lịch Sử Làm Bài
+
+- **Đồng Bộ Viền `1.5px` & Đổ Bóng Nổi Khối Cho Toàn Bộ Giao Diện Lịch Sử Làm Bài**:
+  - **Khung điều hướng & Phiếu bài tập ([`StudentHistoryPage.jsx`](../src/components/diagnostic/StudentHistoryPage.jsx))**: Tăng viền `border-[1.5px] border-slate-300/90` và bổ sung đổ bóng nổi khối cho thanh header chuyển tab (`Đầu vào`, `Phiếu bài tập`, `Thi thử`), hộp danh sách phiếu bài tập, từng dòng bài tập đã chuyển thành thẻ nổi có hover elevation và khung trạng thái rỗng.
+  - **Tóm tắt & Thanh tab báo cáo ([`DiagnosticResultSummary.jsx`](../src/components/diagnostic/DiagnosticResultSummary.jsx), [`DiagnosticReportTabs.jsx`](../src/components/diagnostic/DiagnosticReportTabs.jsx))**: Nâng độ dày viền `1.5px` cho 3 thẻ tóm tắt `compact` (giữ nguyên vạch nhấn màu `borderTop: 4px`) và khối báo cáo đầy đủ kèm bóng đổ rõ nét; tăng viền `border-[1.5px] border-indigo-300/90` và bóng đổ nổi cho thanh 3 tab `Tổng quan`, `Bài làm của tôi`, `Phân tích năng lực`.
+  - **Các khối phân tích, câu hỏi & biểu đồ ([`DiagnosticAssessmentPage.jsx`](../src/components/diagnostic/DiagnosticAssessmentPage.jsx), [`DiagnosticSkillProfile.jsx`](../src/components/diagnostic/DiagnosticSkillProfile.jsx), [`DiagnosticPacingCard.jsx`](../src/components/diagnostic/DiagnosticPacingCard.jsx), [`WeakSkills.jsx`](../src/components/diagnostic/WeakSkills.jsx), [`DiagnosticSubjectMapCard.jsx`](../src/components/diagnostic/DiagnosticSubjectMapCard.jsx), [`DiagnosticSkillOverviewCard.jsx`](../src/components/diagnostic/DiagnosticSkillOverviewCard.jsx), [`DiagnosticAnswerTree.jsx`](../src/components/diagnostic/DiagnosticAnswerTree.jsx))**: Tăng viền `border-[1.5px]` và đổ bóng cho toàn bộ banner chi tiết/danh sách, 4 thẻ KPI, đồ thị Radar, hộp nhận xét AI, biểu đồ cột miền, đồ thị tăng trưởng `theta`, bảng chi tiết các lần thi, thẻ kỹ năng/dạng bài, bảng môn học, thanh mục lục dính và từng thẻ câu hỏi/phương án/ngữ liệu/lời giải.
+  - **Thi thử & Xem lại đáp án ([`MockExamHistoryTab.jsx`](../src/components/diagnostic/MockExamHistoryTab.jsx), [`AttemptAnswerReviewList.jsx`](../src/components/common/AttemptAnswerReviewList.jsx), [`SubmissionHistoryView.jsx`](../src/components/diagnostic/SubmissionHistoryView.jsx))**: Nâng cấp viền `1.5px` và bóng đổ cho khối tóm tắt, 4 thẻ chỉ số, thẻ từng lượt thi thử, khung chuyển cụm câu hỏi và từng thẻ câu hỏi xem lại đáp án (kể cả góc nhìn phụ huynh).
+- **Kiểm Thử**:
+  - `npx oxlint` trên 11 component cập nhật (`StudentHistoryPage`, `DiagnosticResultSummary`, `DiagnosticReportTabs`, `DiagnosticSkillProfile`, `DiagnosticPacingCard`, `WeakSkills`, `DiagnosticSubjectMapCard`, `DiagnosticSkillOverviewCard`, `DiagnosticAnswerTree`, `MockExamHistoryTab`, `AttemptAnswerReviewList`): **0 warnings, 0 errors**.
+  - `npx oxlint` trên `DiagnosticAssessmentPage.jsx` và `SubmissionHistoryView.jsx`: **0 errors** (63 cảnh báo pre-existing).
+  - `node --test tests/*.test.js`: **191/191 pass** (`0` fail, `0` skipped); `node --test src/components/diagnostic/*.test.js`: **15/15 pass**.
+  - `npm run build` (`vite build`): thành công trong **3.85s** (`0` lỗi). Giao diện trình duyệt chưa được kiểm chứng trực tiếp trong phiên này.
+
+---
 
 ## [09/12/2026] - Tối Ưu Mục Lục Bài Làm Trên Đầu Trang (`DiagnosticAnswerTree`) & Tinh Chỉnh Header/Summary/Tabs Báo Cáo
 
@@ -3184,3 +3209,47 @@ Separated the suspected-guess label into its own orange bordered badge beside th
 - Completed the pending origin/develop merge into TNhan/branch. Resolved UPDATE, daily and architecture documentation conflicts; preserved both branches in historical logs and retained a single current-date UPDATE section.
 - Preserved local diagnostic UI changes and incoming roadmap DAG, teacher diagnostic/mock-exam submission separation and escalation reload fix.
 - Validation: post-merge production build and 191/191 tests passed. Existing build warnings remain. No browser validation or push.
+- [09/12/2026] Đã hoàn tác các thay đổi chia phần/dạng bài thi thử theo yêu cầu. Khôi phục màn hình kết quả, lịch sử và ánh xạ đáp án thi thử về trạng thái trước yêu cầu; giữ chỉnh sửa giao diện có sẵn và sửa hiển thị đủ bốn miền ở thi đầu vào. Build thành công; lint các component hoàn tác đạt.
+### [10/12/2026] - Full exam review for legacy partial submissions
+
+Read-only database inspection confirmed the 2024 exam contains 120 distinct questions, while legacy attempts store only 30 answer rows. The detail handler now combines the complete Content answer-key catalog with saved answers. Missing records carry HasRecordedAnswer=false; original saved score and correct count are preserved, with no database rewriting or invented choices. The FE shows a missing-data notice and a separate filter instead of labeling these records as unanswered.
+
+Validation: FE build and targeted lint passed; 20/20 FE tests and 88/88 backend tests passed, including a regression with 120 exam keys and 30 saved answers. API build passed with 0 warnings/errors. After restarting Practice, a real legacy attempt returned totalQuestions=120, answers=120, recordedAnswers=30, missingAnswers=90, totalCorrect=22 and totalScore=880 over HTTP.
+
+
+### [10/12/2026] - Remove answer-tree toolbar actions
+
+Removed the type-picker button and expand-all button, along with their unused drawer/state, from shared DiagnosticAnswerTree. Applies to entrance-test reviews and mock-exam history. Four-part navigation, individual type expansion and question jumps remain available. FE production build (--configLoader runner) and targeted oxlint passed.
+
+
+### [10/12/2026] - Synchronize review outline with scrolling
+
+Fixed shared DiagnosticAnswerTree scroll tracking: include collapsed domain headers, determine active domain independently of expansion, use the actual sticky outline bottom, and recognize the final visible section at scroll end. Observe nested scrolling, resize and accordion layout changes; resolve the current scroll container after responsive layout changes. Individual expand/collapse and question navigation remain available.
+
+Validation: Chrome regression passed sequential sections 1-4 with 120 questions in both nested and document scrolling, plus the collapsed final section at the bottom. FE build and targeted lint passed.
+
+
+### [10/12/2026] - Track expanded answer content only
+
+Corrected scroll tracking to inspect expanded answer content, preserving the current outline when all four sections are collapsed. Removed the end-of-page shortcut that could skip section 3 and select section 4 immediately. Prefer the expanded content at the sticky outline anchor, otherwise the largest visible expanded content area. Applies to both entrance and mock reviews.
+
+Validation: Chrome passed sequential parts 1/2/3/4 with nested and document scrolling, and verified that collapsing all sections then scrolling preserves the outline selection. Production build and targeted lint passed. This supersedes the earlier collapsed-final-section selection behavior.
+
+
+### [10/12/2026] - Select the predominant visible review part
+
+Removed priority for a previous section merely touching the top reading anchor. Outline selection now follows the expanded answer content with the largest visible height below the sticky bar. This fixes a viewport containing two trailing Math rows, five Natural Sciences types and three Social Sciences types incorrectly remaining on Math. Fully collapsed overview still preserves selection.
+
+Validation: Chrome passed nested/document sequential sections 1-4, a mixed viewport matching the reported layout selecting part 3, and stable selection after collapsing all parts. FE build and targeted lint passed.
+
+
+### [10/12/2026] - Keep answer-filter scroll position
+
+AttemptAnswerReviewList reserves only the remaining visible viewport height when switching filters and disables scroll anchoring inside the review. An empty unanswered result no longer shortens the page enough to clamp scrollTop and move the filter bar upward. Existing filtering and domain navigation remain unchanged.
+
+Validation: Chrome measured filter-bar position and scrollTop before/after selecting an empty unanswered filter; both stayed within 2px for nested and document scrolling. FE production build and targeted lint passed.
+
+
+### [10/12/2026] - Per-question rapid-answer wording
+
+Removed the aggregate rapid-answer count/percentage line from AttemptAnswerReviewList. Rapid-answer clock indicators now visibly display the same suspected-guessing wording used by the entrance review; updated tooltip and accessible label accordingly. Timing and the under-five-second detection rule are unchanged. FE production build and targeted lint passed.

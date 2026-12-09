@@ -36,7 +36,7 @@ export default function WeakSkills({ result }) {
     : [];
 
   return (
-    <section className="overflow-hidden rounded-3xl border border-slate-300/80 bg-white shadow-[0_16px_38px_-12px_rgba(15,23,42,0.16),0_4px_12px_-4px_rgba(15,23,42,0.06)] text-slate-900">
+    <section className="overflow-hidden rounded-3xl border-[3px] border-slate-300/90 bg-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] text-slate-900">
       {/* Clean Section Header */}
       <div className="px-5 sm:px-7 py-4 sm:py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3.5">
@@ -81,7 +81,7 @@ export default function WeakSkills({ result }) {
                   onClick={() => setSelectedCode(group.code)}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                     isSelected
-                      ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm shadow-indigo-600/20'
+                      ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm shadow-slate-900/15'
                       : count > 0
                         ? 'border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-white hover:border-slate-300 hover:text-slate-950'
                         : 'border-slate-200/70 bg-slate-50 text-slate-400 hover:bg-slate-100/70'
@@ -125,7 +125,7 @@ export default function WeakSkills({ result }) {
                   return (
                     <div
                       key={skill.skillId || `${skill.skillName || 'skill'}-${idx}`}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/85 bg-slate-50/40 px-4 py-4 transition-colors hover:bg-white hover:border-slate-300"
+                      className="flex items-center justify-between gap-3 rounded-2xl border-[3px] border-slate-300/90 bg-white px-4 py-4 shadow-[0_10px_24px_-4px_rgba(0,0,0,0.12),0_4px_10px_-2px_rgba(0,0,0,0.06)] transition-all hover:border-slate-400 hover:shadow-[0_14px_28px_-4px_rgba(0,0,0,0.17)]"
                     >
                       <div className="flex items-start gap-2.5 min-w-0 flex-1">
                         <span

@@ -110,9 +110,9 @@ export default function DiagnosticResultSummary({ result, compact = false }) {
               borderRadius: 3.5,
               p: 2.5,
               bgcolor: '#ffffff',
-              borderColor: 'rgba(203, 213, 225, 0.85)',
+              border: '3px solid rgba(148, 163, 184, 0.65)',
               borderTop: `4px solid ${accent}`,
-              boxShadow: '0 10px 24px -14px rgba(15, 23, 42, 0.14), 0 2px 6px -2px rgba(15, 23, 42, 0.05)',
+              boxShadow: '0 14px 32px -6px rgba(0, 0, 0, 0.14), 0 4px 12px -2px rgba(0, 0, 0, 0.08)',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'space-between',
@@ -194,7 +194,15 @@ export default function DiagnosticResultSummary({ result, compact = false }) {
   }
 
   return (
-    <Paper variant="outlined" sx={{ overflow: 'hidden', borderRadius: 4, borderColor: 'divider' }}>
+    <Paper
+      variant="outlined"
+      sx={{
+        overflow: 'hidden',
+        borderRadius: 4,
+        border: '3px solid rgba(148, 163, 184, 0.65)',
+        boxShadow: '0 18px 40px -10px rgba(0, 0, 0, 0.16), 0 6px 16px -4px rgba(0, 0, 0, 0.08)',
+      }}
+    >
       <Box
         sx={{
           position: 'relative',

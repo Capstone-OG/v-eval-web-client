@@ -1619,7 +1619,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
             <div ref={historyReportRef} className="space-y-4 sm:space-y-5 animate-fade-in">
 
               {/* Top Navigation Bar with Back Button */}
-              <div className="relative overflow-hidden flex flex-col lg:flex-row lg:items-center justify-between gap-4 px-5 sm:px-6 py-4 sm:py-5 rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 border border-indigo-800/80 shadow-lg shadow-slate-900/15">
+              <div className="relative overflow-hidden flex flex-col lg:flex-row lg:items-center justify-between gap-4 px-5 sm:px-6 py-4 sm:py-5 rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 border-[3px] border-slate-700/80 shadow-[0_20px_44px_-10px_rgba(0,0,0,0.32),0_8px_18px_-4px_rgba(0,0,0,0.18)]">
                 <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
                   <button
                     type="button"
@@ -1699,7 +1699,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
                 {/* Left: Recharts 5-Axis Radar Chart */}
-                <div className="lg:col-span-6 p-6 sm:p-7 bg-white border border-slate-200/90 rounded-3xl shadow-xl space-y-4 text-slate-900">
+                <div className="lg:col-span-6 p-6 sm:p-7 bg-white border-[3px] border-slate-300/90 rounded-3xl shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-4 text-slate-900">
                   <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200/80 text-blue-600 flex items-center justify-center shrink-0">
@@ -1757,7 +1757,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                 {/* Right: Domain Bar Chart & AI Commentary */}
                 <div className="lg:col-span-6 flex flex-col space-y-5">
                   {/* AI Socratic Commentary Box */}
-                  <div className="p-6 bg-linear-to-br from-purple-50/90 to-indigo-50/80 border border-purple-200/80 rounded-3xl shadow-xl space-y-3 text-slate-900">
+                  <div className="p-6 bg-linear-to-br from-purple-50/90 to-indigo-50/80 border-[3px] border-slate-300/90 rounded-3xl shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-3 text-slate-900">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-xl bg-white/90 border border-purple-200/80 text-purple-600 flex items-center justify-center shrink-0">
                         <Bot className="w-5 h-5" />
@@ -1766,7 +1766,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                         Nhận xét &amp; gợi ý học tập từ cố vấn AI
                       </h3>
                     </div>
-                    <p className="text-xs sm:text-sm text-slate-800 leading-relaxed bg-white p-4 rounded-2xl border border-purple-200 shadow-xs whitespace-pre-line">
+                    <p className="text-xs sm:text-sm text-slate-800 leading-relaxed bg-white p-4 rounded-2xl border-[3px] border-slate-200/95 shadow-[0_6px_14px_-4px_rgba(0,0,0,0.08)] whitespace-pre-line">
                       {currentDisplayResult.ai_commentary ? (
                         formatAiCommentarySegments(currentDisplayResult.ai_commentary).map((seg, i) =>
                           seg.bold ? <strong key={i} className="font-bold text-slate-900">{seg.text}</strong> : <span key={i}>{seg.text}</span>
@@ -1778,7 +1778,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                   </div>
 
                   {/* 5 Domains Accuracy Progress Bar Chart */}
-                  <div className="p-6 bg-white border border-slate-200/90 rounded-3xl shadow-xl space-y-3.5 flex-1 text-slate-900">
+                  <div className="p-6 bg-white border-[3px] border-slate-300/90 rounded-3xl shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-3.5 flex-1 text-slate-900">
                     <h3 className="text-lg sm:text-xl font-black tracking-tight text-slate-900 leading-tight">
                       Tỷ lệ chính xác từng miền năng lực
                     </h3>
@@ -1810,7 +1810,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 </DiagnosticReportPanel>
 <DiagnosticReportPanel id="answers" active={reportTab}>
 
-<div className="p-6 sm:p-8 bg-white border border-slate-200/90 rounded-3xl shadow-xl space-y-6 text-slate-900">
+<div className="p-6 sm:p-8 bg-white border-[3px] border-slate-300/90 rounded-3xl shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-6 text-slate-900">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
                   <div className="flex items-start sm:items-center gap-3.5">
                     <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200/80 text-blue-600 flex items-center justify-center shrink-0">
@@ -1887,11 +1887,11 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                           selectedWrong: !q.isCorrect && isSelected ? q.studentChoice : undefined,
                           correctOption: q.correctChoice || undefined,
                         })}
-                        className={`p-5 sm:p-6 rounded-2xl border transition-all space-y-4 cursor-grab active:cursor-grabbing ${q.isCorrect
-                          ? 'bg-emerald-50/30 border-emerald-200'
+                        className={`p-5 sm:p-6 rounded-2xl border-[3px] transition-all space-y-4 cursor-grab active:cursor-grabbing shadow-[0_10px_24px_-6px_rgba(0,0,0,0.12),0_4px_10px_-2px_rgba(0,0,0,0.06)] ${q.isCorrect
+                          ? 'bg-emerald-50/30 border-emerald-300'
                           : isSelected
-                            ? 'bg-rose-50/30 border-rose-200'
-                            : 'bg-slate-50/80 border-slate-200'
+                            ? 'bg-rose-50/30 border-rose-300'
+                            : 'bg-slate-50/80 border-slate-300'
                           }`}
                       >
                         {/* Question Card Header */}
@@ -1951,7 +1951,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 
                         {/* Passage text if any */}
                         {q.passage_content && (
-                          <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-blue-50/90 to-indigo-50/50 border border-blue-200/80 text-slate-800 font-sans leading-relaxed shadow-xs">
+                          <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-blue-50/90 to-indigo-50/50 border-[3px] border-blue-300/80 text-slate-800 font-sans leading-relaxed shadow-[0_6px_16px_-4px_rgba(0,0,0,0.08)]">
                             <div className="flex items-center justify-between border-b border-blue-200/60 pb-2.5 mb-3">
                               <div className="flex items-center gap-2 text-blue-800 font-black text-xs uppercase tracking-wider">
                                 <BookOpen className="w-4 h-4 text-blue-600" />
@@ -1979,17 +1979,17 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                             const isStudentChoice = q.studentChoice === optChar;
                             const isCorrectChoice = q.correctChoice === optChar;
 
-                            let cardStyle = 'bg-white border-slate-200 text-slate-800 hover:border-slate-300';
+                            let cardStyle = 'bg-white border-slate-300/90 text-slate-800 hover:border-slate-400 shadow-2xs';
                             if (isCorrectChoice) {
-                              cardStyle = 'bg-emerald-50 border-emerald-500 text-emerald-950 font-semibold ring-1 ring-emerald-500/30 shadow-xs';
+                              cardStyle = 'bg-emerald-50 border-emerald-500 text-emerald-950 font-semibold ring-1 ring-emerald-500/30 shadow-sm';
                             } else if (isStudentChoice && !q.isCorrect) {
-                              cardStyle = 'bg-rose-50 border-rose-500 text-rose-950 font-semibold ring-1 ring-rose-500/30 shadow-xs';
+                              cardStyle = 'bg-rose-50 border-rose-500 text-rose-950 font-semibold ring-1 ring-rose-500/30 shadow-sm';
                             }
 
                             return (
                               <div
                                 key={optChar}
-                                className={`p-3.5 sm:p-4 rounded-xl border text-sm flex items-start gap-3 transition-all ${cardStyle}`}
+                                className={`p-3.5 sm:p-4 rounded-xl border-[3px] text-sm flex items-start gap-3 transition-all ${cardStyle}`}
                               >
                                 <div
                                   className={`w-7 h-7 rounded-lg flex items-center justify-center font-black text-xs shrink-0 shadow-xs ${isCorrectChoice
@@ -2022,7 +2022,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 </div>
 
                         {/* Detailed Explanation */}
-                        <div className="p-4 sm:p-5 rounded-2xl bg-purple-50/70 border border-purple-200 text-xs sm:text-sm space-y-2 text-slate-800">
+                        <div className="p-4 sm:p-5 rounded-2xl bg-purple-50/70 border-[3px] border-slate-300/85 text-xs sm:text-sm space-y-2 text-slate-800 shadow-[0_6px_16px_-4px_rgba(0,0,0,0.08)]">
                           <div className="text-xs font-black text-purple-900 flex items-center gap-2">
                             <Sparkles className="w-4 h-4 text-purple-600" />
                             <span>Lời Giải & Hướng Dẫn Tư Duy Chi Tiết:</span>
@@ -2050,7 +2050,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 
 {/* PERFORMANCE GROWTH TREND GRAPH OVER ATTEMPTS (Area Chart)         */}
               {/* ================================================================= */}
-              <div className="p-6 sm:p-7 bg-white border border-slate-200/90 rounded-3xl shadow-xl space-y-4 text-slate-900">
+              <div className="p-6 sm:p-7 bg-white border-[3px] border-slate-300/90 rounded-3xl shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-4 text-slate-900">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
                   <div className="flex items-start sm:items-center gap-3.5">
                     <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200/80 text-blue-600 flex items-center justify-center shrink-0">
@@ -2090,7 +2090,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                   </ResponsiveContainer>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-4 text-xs font-semibold text-slate-600 bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
+                <div className="flex flex-wrap items-center justify-between gap-4 text-xs font-semibold text-slate-600 bg-slate-50 p-3.5 rounded-2xl border-[3px] border-slate-300/85 shadow-[0_6px_14px_-4px_rgba(0,0,0,0.08)]">
                   <div className="flex items-center gap-2">
                     <span className="w-3 h-3 rounded-full bg-blue-600"></span>
                     <span>Đường tham số năng lực IRT &theta; thực tế của thí sinh</span>
@@ -2115,7 +2115,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                     setSelectedHistoryExam(null);
                     setResultData(null);
                   }}
-                  className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-2 transition-all shadow-sm active:scale-95 cursor-pointer"
+                  className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white hover:bg-slate-50 border-[3px] border-slate-300 text-slate-700 font-extrabold text-xs flex items-center justify-center gap-2 transition-all shadow-[0_8px_18px_-4px_rgba(0,0,0,0.12)] active:scale-95 cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4 text-blue-600" />
                   <span>← Quay Lại Danh Sách Lần Thi</span>
@@ -2138,7 +2138,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
             <div className="space-y-8 animate-fade-in">
 
               {/* Top Title & Header – Clean White Banner */}
-              <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
+              <div className="rounded-3xl border-[3px] border-slate-300/90 bg-white p-6 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] sm:p-8">
                 <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
                   {/* Left: Text content */}
                   <div className="min-w-0 flex-1 space-y-3">
@@ -2255,7 +2255,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                 return (
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                     {/* Card 1 – Tổng đợt thi */}
-                    <div className="relative overflow-hidden rounded-3xl bg-white border border-blue-100 shadow-sm shadow-blue-100 p-5 group hover:shadow-md hover:shadow-blue-100 transition-all">
+                    <div className="relative overflow-hidden rounded-3xl bg-white border-[3px] border-blue-200/90 shadow-[0_14px_32px_-8px_rgba(0,0,0,0.14),0_4px_12px_-3px_rgba(0,0,0,0.07)] p-5 group hover:shadow-[0_18px_36px_-8px_rgba(0,0,0,0.18)] transition-all">
                       <div className="absolute inset-x-0 top-0 h-1 rounded-t-3xl bg-gradient-to-r from-blue-500 to-indigo-500" />
                       <div className="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-blue-50 group-hover:bg-blue-100 transition-colors" />
                       <div className="relative space-y-3">
@@ -2281,7 +2281,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                     </div>
 
                     {/* Card 2 – Điểm cao nhất */}
-                    <div className="relative overflow-hidden rounded-3xl bg-white border border-emerald-100 shadow-sm shadow-emerald-100 p-5 group hover:shadow-md hover:shadow-emerald-100 transition-all">
+                    <div className="relative overflow-hidden rounded-3xl bg-white border-[3px] border-emerald-200/90 shadow-[0_14px_32px_-8px_rgba(0,0,0,0.14),0_4px_12px_-3px_rgba(0,0,0,0.07)] p-5 group hover:shadow-[0_18px_36px_-8px_rgba(0,0,0,0.18)] transition-all">
                       <div className="absolute inset-x-0 top-0 h-1 rounded-t-3xl bg-gradient-to-r from-emerald-400 to-teal-500" />
                       <div className="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-emerald-50 group-hover:bg-emerald-100 transition-colors" />
                       <div className="relative space-y-3">
@@ -2305,7 +2305,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                     </div>
 
                     {/* Card 3 – Năng lực đỉnh θ */}
-                    <div className="relative overflow-hidden rounded-3xl bg-white border border-amber-100 shadow-sm shadow-amber-100 p-5 group hover:shadow-md hover:shadow-amber-100 transition-all">
+                    <div className="relative overflow-hidden rounded-3xl bg-white border-[3px] border-amber-200/90 shadow-[0_14px_32px_-8px_rgba(0,0,0,0.14),0_4px_12px_-3px_rgba(0,0,0,0.07)] p-5 group hover:shadow-[0_18px_36px_-8px_rgba(0,0,0,0.18)] transition-all">
                       <div className="absolute inset-x-0 top-0 h-1 rounded-t-3xl bg-gradient-to-r from-amber-400 to-orange-500" />
                       <div className="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-amber-50 group-hover:bg-amber-100 transition-colors" />
                       <div className="relative space-y-3">
@@ -2327,7 +2327,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                     </div>
 
                     {/* Card 4 – Thời gian TB */}
-                    <div className="relative overflow-hidden rounded-3xl bg-white border border-violet-100 shadow-sm shadow-violet-100 p-5 group hover:shadow-md hover:shadow-violet-100 transition-all">
+                    <div className="relative overflow-hidden rounded-3xl bg-white border-[3px] border-violet-200/90 shadow-[0_14px_32px_-8px_rgba(0,0,0,0.14),0_4px_12px_-3px_rgba(0,0,0,0.07)] p-5 group hover:shadow-[0_18px_36px_-8px_rgba(0,0,0,0.18)] transition-all">
                       <div className="absolute inset-x-0 top-0 h-1 rounded-t-3xl bg-gradient-to-r from-violet-500 to-purple-600" />
                       <div className="absolute -right-6 -bottom-6 w-24 h-24 rounded-full bg-violet-50 group-hover:bg-violet-100 transition-colors" />
                       <div className="relative space-y-3">
@@ -2353,12 +2353,12 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
               })()}
 
               {historyLoading ? (
-                <div role="status" className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-5 text-sm font-medium text-slate-600 shadow-xs">
+                <div role="status" className="flex items-center gap-3 rounded-2xl border-[3px] border-slate-300/90 bg-white px-6 py-5 text-sm font-medium text-slate-600 shadow-[0_10px_24px_-6px_rgba(0,0,0,0.12)]">
                   <RefreshCw className="h-4 w-4 animate-spin text-blue-600" />
                   <span>Đang tải thông tin bài đánh giá...</span>
                 </div>
               ) : historyError ? (
-                <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50/70 px-6 py-5 text-sm text-rose-900">
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[3px] border-rose-300 bg-rose-50/70 px-6 py-5 text-sm text-rose-900 shadow-[0_10px_24px_-6px_rgba(0,0,0,0.12)]">
                   <span>Không tải được lịch sử: {historyError}</span>
                   <button
                     type="button"
@@ -2369,7 +2369,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
                   </button>
                 </div>
               ) : examHistory.length === 0 ? (
-                <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:flex-row sm:items-center">
+                <div className="flex flex-col justify-between gap-4 rounded-2xl border-[3px] border-slate-300/90 bg-white p-6 shadow-[0_12px_28px_-8px_rgba(0,0,0,0.14)] sm:flex-row sm:items-center">
                   <div className="space-y-1">
                     <h2 className="text-sm font-semibold text-slate-900">
                       {studentId
@@ -2406,7 +2406,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
               {historyOnly && <>
 
               {/* Performance Trend Area Chart Card */}
-              <div className="p-6 sm:p-7 bg-white border border-slate-200/90 rounded-3xl shadow-xl space-y-4 text-slate-900">
+              <div className="p-6 sm:p-7 bg-white border-[3px] border-slate-300/90 rounded-3xl shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-4 text-slate-900">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-2">
                     <TrendingUp className="w-5 h-5 text-blue-600" />
@@ -2444,7 +2444,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
               </div>
 
               {/* Detailed Exam Attempts History Table */}
-              <div className="bg-white rounded-[28px] border border-slate-200 shadow-sm overflow-hidden text-slate-900">
+              <div className="bg-white rounded-[28px] border-[3px] border-slate-300/90 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] overflow-hidden text-slate-900">
                 <div className="p-6 sm:p-8 border-b border-slate-100 flex flex-wrap gap-4 items-center justify-between">
                   <div className="flex items-center gap-2">
                     <FileText className="w-5 h-5 text-blue-600" />
@@ -2932,7 +2932,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 </DiagnosticReportPanel>
 <DiagnosticReportPanel id="answers" active={reportTab}>
 
-<div className="p-6 sm:p-8 bg-white border border-slate-200/90 rounded-3xl shadow-xl space-y-6 text-slate-900">
+<div className="p-6 sm:p-8 bg-white border-[3px] border-slate-300/90 rounded-3xl shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-6 text-slate-900">
 
             {/* Header & Filter Tabs */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">

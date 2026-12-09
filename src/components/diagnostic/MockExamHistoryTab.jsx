@@ -163,14 +163,14 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
         <button
           type="button"
           onClick={() => setSelected(null)}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-xl border-[3px] border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-[0_6px_14px_-4px_rgba(0,0,0,0.1)] transition-colors cursor-pointer"
         >
           <ArrowLeft className="h-4 w-4 text-slate-500" />
           <span>Quay lại danh sách Thi thử V-ACT</span>
         </button>
 
         {/* Dark Gradient Hero Summary Banner */}
-        <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 sm:p-6 shadow-xl border border-indigo-900/50 space-y-5">
+        <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 sm:p-6 shadow-[0_20px_44px_-10px_rgba(0,0,0,0.32),0_8px_18px_-4px_rgba(0,0,0,0.18)] border-[3px] border-slate-700/80 space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
@@ -242,14 +242,14 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
         </div>
 
         {/* Detailed Question Review */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs space-y-4">
+        <div className="rounded-3xl border-[3px] border-slate-300/90 bg-white p-4 sm:p-6 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
             <div>
               <h3 className="text-sm sm:text-base font-black text-slate-900">
                 Chi tiết đáp án &amp; lời giải ({cleanQuestions.length} câu)
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Lọc theo câu đúng/sai hoặc chọn nhanh từng cụm câu hỏi. Bạn có thể bấm "Hỏi Gia sư AI" ở từng câu.
+                Chọn phần, dạng bài hoặc số câu để xem đáp án và lời giải. Bạn có thể bấm "Hỏi Gia sư AI" ở từng câu.
               </p>
             </div>
             {loadingDetail && (
@@ -260,9 +260,16 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
             )}
           </div>
 
+          {cleanQuestions.some((q) => q.hasRecordedAnswer === false) && (
+            <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+              Đang hiển thị đầy đủ câu hỏi từ đề gốc. Có {cleanQuestions.filter((q) => q.hasRecordedAnswer === false).length} câu
+              không có dữ liệu trả lời trong lượt làm cũ. Điểm và số câu đúng vẫn giữ theo kết quả đã lưu, chưa chấm lại.
+            </p>
+          )}
+
           <AttemptAnswerReviewList
             questions={cleanQuestions}
-            chunkSize={7}
+            groupByDomain
             onAskAiTutor={onOpenAiTutorWithContext}
             allowAiTutor
           />
@@ -274,7 +281,7 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
   return (
     <div className="space-y-5 pb-16 min-w-0">
       {/* Summary Header Card */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-5">
+      <div className="rounded-3xl border-[3px] border-slate-300/90 bg-white p-5 sm:p-6 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
@@ -297,23 +304,23 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
 
         {/* 4 Summary Metrics */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+          <div className="rounded-2xl border-[3px] border-slate-300/90 bg-slate-50/75 p-3.5 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.11),0_3px_8px_-2px_rgba(0,0,0,0.06)]">
             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Số bài đã thi</div>
             <div className="mt-1 text-xl font-black text-slate-900 tabular-nums">{summaryStats.count}</div>
           </div>
-          <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/60 p-3.5">
+          <div className="rounded-2xl border-[3px] border-indigo-300/85 bg-indigo-50/60 p-3.5 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.11),0_3px_8px_-2px_rgba(0,0,0,0.06)]">
             <div className="text-[11px] font-bold text-indigo-700 uppercase tracking-wider">Điểm cao nhất</div>
             <div className="mt-1 text-xl font-black text-indigo-700 tabular-nums">
               {summaryStats.bestScore} <span className="text-xs font-semibold text-indigo-500">/ 1200</span>
             </div>
           </div>
-          <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-3.5">
+          <div className="rounded-2xl border-[3px] border-emerald-300/85 bg-emerald-50/60 p-3.5 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.11),0_3px_8px_-2px_rgba(0,0,0,0.06)]">
             <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Điểm trung bình</div>
             <div className="mt-1 text-xl font-black text-emerald-700 tabular-nums">
               {summaryStats.avgScore} <span className="text-xs font-semibold text-emerald-500">/ 1200</span>
             </div>
           </div>
-          <div className="rounded-2xl border border-amber-200/80 bg-amber-50/60 p-3.5">
+          <div className="rounded-2xl border-[3px] border-amber-300/85 bg-amber-50/60 p-3.5 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.11),0_3px_8px_-2px_rgba(0,0,0,0.06)]">
             <div className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">Chờ thẩm định</div>
             <div className="mt-1 text-xl font-black text-amber-800 tabular-nums">{summaryStats.reviewCount}</div>
           </div>
@@ -349,7 +356,7 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
 
       {/* Attempts List */}
       {loadingList && attempts.length === 0 ? (
-        <div className="rounded-3xl border border-slate-200 bg-white p-10 flex items-center justify-center gap-2 text-sm text-slate-500">
+        <div className="rounded-3xl border-[3px] border-slate-300/90 bg-white p-10 flex items-center justify-center gap-2 text-sm text-slate-500 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.12)]">
           <LoaderCircle className="h-5 w-5 animate-spin text-violet-600" />
           <span>Đang tải lịch sử thi thử V-ACT...</span>
         </div>
@@ -366,7 +373,7 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
             return (
               <div
                 key={item.id}
-                className="group rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 hover:border-violet-300 hover:shadow-md transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                className="group rounded-2xl border-[3px] border-slate-300/90 bg-white p-4 sm:p-5 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.13),0_4px_10px_-2px_rgba(0,0,0,0.06)] hover:border-slate-400 hover:shadow-[0_16px_34px_-6px_rgba(0,0,0,0.18)] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div className="flex items-start sm:items-center gap-4 min-w-0">
                   <div className="flex h-14 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-violet-50 to-indigo-50 border border-violet-200/80">
@@ -414,7 +421,7 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
           })}
         </div>
       ) : (
-        <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center space-y-2">
+        <div className="rounded-3xl border-[3px] border-dashed border-slate-300 bg-white p-10 text-center space-y-2 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.12)]">
           <FileCheck2 className="w-9 h-9 text-violet-500 mx-auto" />
           <p className="text-sm font-bold text-slate-800">
             {attempts.length === 0

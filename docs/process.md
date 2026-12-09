@@ -2425,3 +2425,86 @@ Architecture: domain summary cards open the shared result/history detail popup. 
 | Item | Status | Validation |
 | --- | --- | --- |
 | Merge develop fa08691 | Complete | Documentation reconciled; build and 191/191 tests passed |
+
+
+### [09/12/2026] - Tăng viền & đổ bóng tất cả các khối trong Lịch sử làm bài
+
+- Đồng bộ nâng cấp viền `1.5px` (`border-[1.5px]` / MUI `1.5px solid`) và đổ bóng nổi khối cho toàn bộ thẻ, biểu đồ, bảng và danh sách câu hỏi trong phân hệ Lịch sử làm bài (`StudentHistoryPage.jsx`, `DiagnosticAssessmentPage.jsx`, `DiagnosticResultSummary.jsx`, `DiagnosticReportTabs.jsx`, `DiagnosticSkillProfile.jsx`, `DiagnosticPacingCard.jsx`, `WeakSkills.jsx`, `DiagnosticSubjectMapCard.jsx`, `DiagnosticSkillOverviewCard.jsx`, `DiagnosticAnswerTree.jsx`, `MockExamHistoryTab.jsx`, `AttemptAnswerReviewList.jsx`, `SubmissionHistoryView.jsx`).
+- Kiểm thử: `npx oxlint` trên 11 component (0 errors, 0 warnings) và 2 file lớn (0 errors, 63 pre-existing warnings); `node --test tests/*.test.js` (191/191 pass); `npm run build` (`vite build`, 3.85s, 0 errors).
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Exam history cards border & shadow elevation | Complete | Targeted lint (0 errors), 191/191 unit tests, `vite build` (3.85s) passed |
+- [09/12/2026] Đã hoàn tác các thay đổi chia phần/dạng bài thi thử theo yêu cầu. Khôi phục màn hình kết quả, lịch sử và ánh xạ đáp án thi thử về trạng thái trước yêu cầu; giữ chỉnh sửa giao diện có sẵn và sửa hiển thị đủ bốn miền ở thi đầu vào. Build thành công; lint các component hoàn tác đạt.
+
+### [10/12/2026] - Mock exam history: four-part answer tree
+
+Architecture: Reused DiagnosticAnswerTree for mock exam history: Language, Math and Logic, Natural Sciences, Social Sciences. Questions are grouped by taxonomy and skill, retain original numbering, and support type/question navigation plus expand/collapse. Removed seven-question chunk navigation from this history view; other shared review consumers retain their current mode. Preserved domain/subject/skill metadata from API and legacy snapshots. Existing local UI changes were retained.
+
+| Item | Status | Progress | Validation |
+| --- | --- | --- | --- |
+| Mock exam history: four-part answer tree | Complete | 100% | FE production build passed using --configLoader runner; targeted lint passed; 20/20 Node tests passed. Chrome fixture with 120 questions passed four-part grouping, expand all, original question 120 visibility, mobile overflow and runtime error checks. Browser fixture is synthetic; authenticated live attempt was not inspected. |
+
+### [10/12/2026] - Full exam review for legacy partial submissions
+
+Read-only database inspection confirmed the 2024 exam contains 120 distinct questions, while legacy attempts store only 30 answer rows. The detail handler now combines the complete Content answer-key catalog with saved answers. Missing records carry HasRecordedAnswer=false; original saved score and correct count are preserved, with no database rewriting or invented choices. The FE shows a missing-data notice and a separate filter instead of labeling these records as unanswered.
+
+Validation: FE build and targeted lint passed; 20/20 FE tests and 88/88 backend tests passed, including a regression with 120 exam keys and 30 saved answers. API build passed with 0 warnings/errors. After restarting Practice, a real legacy attempt returned totalQuestions=120, answers=120, recordedAnswers=30, missingAnswers=90, totalCorrect=22 and totalScore=880 over HTTP.
+
+| Full exam review for legacy partial submissions | Complete | 100% | Live API: 120 questions, 30 recorded, 90 missing; original score preserved |
+
+
+### [10/12/2026] - Remove answer-tree toolbar actions
+
+Removed the type-picker button and expand-all button, along with their unused drawer/state, from shared DiagnosticAnswerTree. Applies to entrance-test reviews and mock-exam history. Four-part navigation, individual type expansion and question jumps remain available. FE production build (--configLoader runner) and targeted oxlint passed.
+
+| Remove shared review toolbar actions | Complete | 100% | FE build and targeted lint passed |
+
+### [10/12/2026] - Thu gọn mặc định & làm nổi bật 4 Phần trong DiagnosticAnswerTree
+
+Chuyển 4 thanh tiêu đề Phần (`Phần 1`..`Phần 4`) trong `DiagnosticAnswerTree.jsx` thành accordion thu gọn mặc định; bấm vào từng Phần hoặc bấm mục lục tương ứng mới xổ danh sách các dạng bài bên trong. Cân chỉnh kích thước 4 thanh tiêu đề nổi bật vừa mắt trên 1 hàng (`py-3 sm:py-3.5`, vạch nhấn trái `6px`, icon `36×36px`, nhãn `PHẦN 1..4`, badge tỷ lệ `%`, hộp mũi tên `32×32px` và đường dẫn phân cấp khi mở), đồng bộ `scroll-spy` theo các phần đang mở.
+
+| Collapsible four-part sections & header hierarchy in DiagnosticAnswerTree | Complete | 100% | `oxlint` (0 warnings, 0 errors), `tests/diagnosticDomains.test.js` + `tests/mockExam.test.js` (20/20 pass), `vite build` (3.28s) |
+
+
+### [10/12/2026] - Synchronize review outline with scrolling
+
+Fixed shared DiagnosticAnswerTree scroll tracking: include collapsed domain headers, determine active domain independently of expansion, use the actual sticky outline bottom, and recognize the final visible section at scroll end. Observe nested scrolling, resize and accordion layout changes; resolve the current scroll container after responsive layout changes. Individual expand/collapse and question navigation remain available.
+
+Validation: Chrome regression passed sequential sections 1-4 with 120 questions in both nested and document scrolling, plus the collapsed final section at the bottom. FE build and targeted lint passed.
+
+| Review outline scroll tracking | Complete | 100% | Chrome: all four parts, nested/document scrolling, collapsed final section; build/lint passed |
+
+
+### [10/12/2026] - Track expanded answer content only
+
+Corrected scroll tracking to inspect expanded answer content, preserving the current outline when all four sections are collapsed. Removed the end-of-page shortcut that could skip section 3 and select section 4 immediately. Prefer the expanded content at the sticky outline anchor, otherwise the largest visible expanded content area. Applies to both entrance and mock reviews.
+
+Validation: Chrome passed sequential parts 1/2/3/4 with nested and document scrolling, and verified that collapsing all sections then scrolling preserves the outline selection. Production build and targeted lint passed. This supersedes the earlier collapsed-final-section selection behavior.
+
+| Expanded content scroll tracking | Complete | 100% | Chrome sequential four parts and collapsed overview; build/lint passed |
+
+
+### [10/12/2026] - Select the predominant visible review part
+
+Removed priority for a previous section merely touching the top reading anchor. Outline selection now follows the expanded answer content with the largest visible height below the sticky bar. This fixes a viewport containing two trailing Math rows, five Natural Sciences types and three Social Sciences types incorrectly remaining on Math. Fully collapsed overview still preserves selection.
+
+Validation: Chrome passed nested/document sequential sections 1-4, a mixed viewport matching the reported layout selecting part 3, and stable selection after collapsing all parts. FE build and targeted lint passed.
+
+| Predominant visible review part | Complete | 100% | Chrome mixed-viewport regression, sequential sections, collapsed overview; build/lint passed |
+
+
+### [10/12/2026] - Keep answer-filter scroll position
+
+AttemptAnswerReviewList reserves only the remaining visible viewport height when switching filters and disables scroll anchoring inside the review. An empty unanswered result no longer shortens the page enough to clamp scrollTop and move the filter bar upward. Existing filtering and domain navigation remain unchanged.
+
+Validation: Chrome measured filter-bar position and scrollTop before/after selecting an empty unanswered filter; both stayed within 2px for nested and document scrolling. FE production build and targeted lint passed.
+
+| Stable answer-filter scrolling | Complete | 100% | Chrome nested/document empty-filter regression, build and lint passed |
+
+
+### [10/12/2026] - Per-question rapid-answer wording
+
+Removed the aggregate rapid-answer count/percentage line from AttemptAnswerReviewList. Rapid-answer clock indicators now visibly display the same suspected-guessing wording used by the entrance review; updated tooltip and accessible label accordingly. Timing and the under-five-second detection rule are unchanged. FE production build and targeted lint passed.
+
+| Rapid-answer wording | Complete | 100% | Build and targeted lint passed |

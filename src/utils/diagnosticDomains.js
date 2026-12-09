@@ -30,7 +30,14 @@ export function resolveDiagnosticDomain(skill) {
   if (/tu nhien|natural/.test(name)) return 'DOM_NAT_SCI';
   if (/xa hoi|social/.test(name)) return 'DOM_SOC_SCI';
   if (/toan|math|logic/.test(name)) return 'DOM_MATH';
-  return ids[normalize(skill.domain_id || skill.domainId)] || null;
+  const byId = ids[normalize(skill.domain_id || skill.domainId)];
+  if (byId) return byId;
+  // Older answer snapshots retain the subject only as a skill-name suffix.
+  const skillName = normalize(skill.skill_name || skill.skillName);
+  for (const [subjectName, domain] of subjectAliases) {
+    if (skillName === subjectName || skillName.endsWith(`(${subjectName})`)) return domain;
+  }
+  return null;
 }
 export function groupDiagnosticSkills(skills) {
   const groups = DIAGNOSTIC_DOMAINS.map(d => ({ ...d, skills: [] }));

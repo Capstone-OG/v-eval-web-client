@@ -6,8 +6,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  ChevronsDownUp,
-  ChevronsUpDown,
   FileText,
   Globe,
   Layers,
@@ -21,8 +19,14 @@ const DOMAIN_THEMES = {
     icon: BookOpen,
     shortName: 'Ngôn ngữ',
     header:
-      'border-blue-200/90 bg-gradient-to-r from-blue-50 to-indigo-50/60 border-l-4 border-l-blue-600 text-blue-950',
-    badge: 'bg-blue-600 text-white',
+      'border-blue-300/90 bg-gradient-to-r from-blue-100/85 via-blue-50/90 to-indigo-50/75 border-l-[6px] border-l-blue-600 text-blue-950 hover:from-blue-100 hover:to-indigo-100/80',
+    badge: 'bg-blue-600 text-white shadow-md shadow-blue-600/25',
+    partTag: 'bg-blue-600 text-white',
+    subtext: 'text-blue-900/70',
+    statPill: 'border-blue-200 text-blue-950',
+    pctPill: 'bg-blue-100 text-blue-700',
+    chevronBox: 'border-blue-200 bg-white/90 text-blue-700',
+    nestBorder: 'border-blue-300/70',
     dot: 'bg-blue-500',
     pillActive: 'bg-blue-600 text-white border-blue-600 shadow-xs',
     pillIdle: 'bg-white/80 text-slate-700 border-slate-200 hover:border-blue-300 hover:text-blue-700',
@@ -31,8 +35,14 @@ const DOMAIN_THEMES = {
     icon: Calculator,
     shortName: 'Toán & Logic',
     header:
-      'border-violet-200/90 bg-gradient-to-r from-violet-50 to-purple-50/60 border-l-4 border-l-violet-600 text-violet-950',
-    badge: 'bg-violet-600 text-white',
+      'border-violet-300/90 bg-gradient-to-r from-violet-100/85 via-violet-50/90 to-purple-50/75 border-l-[6px] border-l-violet-600 text-violet-950 hover:from-violet-100 hover:to-purple-100/80',
+    badge: 'bg-violet-600 text-white shadow-md shadow-violet-600/25',
+    partTag: 'bg-violet-600 text-white',
+    subtext: 'text-violet-900/70',
+    statPill: 'border-violet-200 text-violet-950',
+    pctPill: 'bg-violet-100 text-violet-700',
+    chevronBox: 'border-violet-200 bg-white/90 text-violet-700',
+    nestBorder: 'border-violet-300/70',
     dot: 'bg-violet-500',
     pillActive: 'bg-violet-600 text-white border-violet-600 shadow-xs',
     pillIdle: 'bg-white/80 text-slate-700 border-slate-200 hover:border-violet-300 hover:text-violet-700',
@@ -41,8 +51,14 @@ const DOMAIN_THEMES = {
     icon: Atom,
     shortName: 'KHTN',
     header:
-      'border-emerald-200/90 bg-gradient-to-r from-emerald-50 to-teal-50/60 border-l-4 border-l-emerald-600 text-emerald-950',
-    badge: 'bg-emerald-600 text-white',
+      'border-emerald-300/90 bg-gradient-to-r from-emerald-100/85 via-emerald-50/90 to-teal-50/75 border-l-[6px] border-l-emerald-600 text-emerald-950 hover:from-emerald-100 hover:to-teal-100/80',
+    badge: 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25',
+    partTag: 'bg-emerald-600 text-white',
+    subtext: 'text-emerald-900/70',
+    statPill: 'border-emerald-200 text-emerald-950',
+    pctPill: 'bg-emerald-100 text-emerald-700',
+    chevronBox: 'border-emerald-200 bg-white/90 text-emerald-700',
+    nestBorder: 'border-emerald-300/70',
     dot: 'bg-emerald-500',
     pillActive: 'bg-emerald-600 text-white border-emerald-600 shadow-xs',
     pillIdle: 'bg-white/80 text-slate-700 border-slate-200 hover:border-emerald-300 hover:text-emerald-700',
@@ -51,8 +67,14 @@ const DOMAIN_THEMES = {
     icon: Globe,
     shortName: 'KHXH',
     header:
-      'border-amber-200/90 bg-gradient-to-r from-amber-50 to-orange-50/60 border-l-4 border-l-amber-500 text-amber-950',
-    badge: 'bg-amber-500 text-white',
+      'border-amber-300/90 bg-gradient-to-r from-amber-100/85 via-amber-50/90 to-orange-50/75 border-l-[6px] border-l-amber-500 text-amber-950 hover:from-amber-100 hover:to-orange-100/80',
+    badge: 'bg-amber-500 text-white shadow-md shadow-amber-500/25',
+    partTag: 'bg-amber-500 text-white',
+    subtext: 'text-amber-900/75',
+    statPill: 'border-amber-200 text-amber-950',
+    pctPill: 'bg-amber-100 text-amber-800',
+    chevronBox: 'border-amber-200 bg-white/90 text-amber-700',
+    nestBorder: 'border-amber-300/70',
     dot: 'bg-amber-500',
     pillActive: 'bg-amber-500 text-white border-amber-500 shadow-xs',
     pillIdle: 'bg-white/80 text-slate-700 border-slate-200 hover:border-amber-300 hover:text-amber-700',
@@ -61,8 +83,14 @@ const DOMAIN_THEMES = {
     icon: Layers,
     shortName: 'Khác',
     header:
-      'border-slate-200 bg-slate-50 border-l-4 border-l-slate-500 text-slate-900',
-    badge: 'bg-slate-600 text-white',
+      'border-slate-300 bg-gradient-to-r from-slate-100 to-slate-50 border-l-[6px] border-l-slate-500 text-slate-900 hover:from-slate-200/70',
+    badge: 'bg-slate-600 text-white shadow-md shadow-slate-600/20',
+    partTag: 'bg-slate-600 text-white',
+    subtext: 'text-slate-600',
+    statPill: 'border-slate-200 text-slate-800',
+    pctPill: 'bg-slate-100 text-slate-700',
+    chevronBox: 'border-slate-200 bg-white/90 text-slate-600',
+    nestBorder: 'border-slate-300/80',
     dot: 'bg-slate-400',
     pillActive: 'bg-slate-700 text-white border-slate-700 shadow-xs',
     pillIdle: 'bg-white/80 text-slate-700 border-slate-200 hover:border-slate-400',
@@ -83,6 +111,7 @@ function findScrollContainer(element) {
 
 export default function DiagnosticAnswerTree({ questions = [], children }) {
   const rootRef = useRef(null);
+  const outlineRef = useRef(null);
   const targets = useRef(new Map());
   const pendingScrollKeyRef = useRef(null);
   const childList = React.Children.toArray(children);
@@ -94,7 +123,6 @@ export default function DiagnosticAnswerTree({ questions = [], children }) {
     }));
 
     return groupDiagnosticSkills(indexed)
-      .filter((group) => group.skills.length > 0)
       .map((group) => {
         const typesMap = new Map();
         for (const question of group.skills) {
@@ -131,13 +159,11 @@ export default function DiagnosticAnswerTree({ questions = [], children }) {
       });
   }, [questions]);
 
-  const firstDomainCode = groups[0]?.code || null;
-  const firstTypeAnchorId = groups[0]?.types[0]?.anchorId || null;
+  const firstDomainCode = groups.find((group) => group.skills.length > 0)?.code || groups[0]?.code || null;
   const isSmallSet = questions.length <= 6;
 
   const [activeKey, setActiveKey] = useState(null);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
-  const [drawerDomainCode, setDrawerDomainCode] = useState(null);
+  const [expandedDomains, setExpandedDomains] = useState({});
   const [bodyTypeOverrides, setBodyTypeOverrides] = useState({});
 
   const questionParentMap = useMemo(() => {
@@ -158,10 +184,13 @@ export default function DiagnosticAnswerTree({ questions = [], children }) {
   const activeParent = activeKey ? questionParentMap.get(activeKey) : null;
 
   const activeDomainCode = useMemo(() => {
-    if (activeParent?.groupCode) return activeParent.groupCode;
+    if (activeParent?.groupCode) {
+      return activeParent.groupCode;
+    }
     if (typeof activeKey === 'string') {
       const matched = groups.find(
-        (g) => activeKey === g.code || activeKey.startsWith(`${g.code}-type-`)
+        (g) =>
+          (activeKey === g.code || activeKey.startsWith(`${g.code}-type-`))
       );
       if (matched) return matched.code;
     }
@@ -170,7 +199,7 @@ export default function DiagnosticAnswerTree({ questions = [], children }) {
 
   const isBodyTypeExpanded = (anchorId) => {
     if (anchorId in bodyTypeOverrides) return bodyTypeOverrides[anchorId];
-    return isSmallSet || anchorId === firstTypeAnchorId;
+    return isSmallSet;
   };
 
   const register = (key) => (node) => {
@@ -216,32 +245,30 @@ export default function DiagnosticAnswerTree({ questions = [], children }) {
 
     const updateActiveFromScroll = () => {
       rafId = null;
-      const anchorTop = scrollContainer
-        ? scrollContainer.getBoundingClientRect().top + 150
-        : 150;
-
-      let currentCandidate = null;
-      let nearestFallback = null;
-      let nearestDist = Infinity;
-
-      for (const [key, node] of targets.current) {
-        const rect = node.getBoundingClientRect();
-        if (rect.height === 0) continue;
-        const dist = rect.top - anchorTop;
-        if (dist <= 28 && (!currentCandidate || dist > currentCandidate.dist)) {
-          currentCandidate = { key, dist };
-        }
-        const absDist = Math.abs(dist);
-        if (absDist < nearestDist) {
-          nearestDist = absDist;
-          nearestFallback = key;
+      const scrollContainer = findScrollContainer(rootRef.current);
+      const viewportTop = scrollContainer?.getBoundingClientRect().top || 0;
+      const viewportBottom = scrollContainer
+        ? Math.min(window.innerHeight, scrollContainer.getBoundingClientRect().bottom)
+        : window.innerHeight;
+      const anchorTop = Math.max(viewportTop, outlineRef.current?.getBoundingClientRect().bottom || viewportTop) + 12;
+      const sections = groups.filter(group => expandedDomains[group.code]).map(group => {
+        const section = targets.current.get(group.code);
+        // Only expanded answer content participates, not the compact section headers.
+        const content = section?.children[1];
+        return { key: group.code, rect: content?.getBoundingClientRect() };
+      }).filter(section => section.rect?.height > 0);
+      // Select the expanded content occupying most of the visible reading area.
+      // A few remaining rows above it must not pin the outline to the previous part.
+      let nextActive = null;
+      let largestVisible = 0;
+      for (const section of sections) {
+        const visible = Math.min(section.rect.bottom, viewportBottom) - Math.max(section.rect.top, anchorTop);
+        if (visible > largestVisible) {
+          largestVisible = visible;
+          nextActive = section.key;
         }
       }
-
-      const nextActive = currentCandidate?.key || nearestFallback;
-      if (nextActive) {
-        setActiveKey((prev) => (prev === nextActive ? prev : nextActive));
-      }
+      if (nextActive) setActiveKey(prev => prev === nextActive ? prev : nextActive);
     };
 
     const onScroll = () => {
@@ -251,14 +278,19 @@ export default function DiagnosticAnswerTree({ questions = [], children }) {
 
     updateActiveFromScroll();
     scrollContainer?.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('scroll', onScroll, { passive: true });
+    document.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    window.addEventListener('resize', onScroll);
+    const resizeObserver = new ResizeObserver(onScroll);
+    if (rootRef.current) resizeObserver.observe(rootRef.current);
 
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
       scrollContainer?.removeEventListener('scroll', onScroll);
-      window.removeEventListener('scroll', onScroll);
+      document.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onScroll);
+      resizeObserver.disconnect();
     };
-  }, [groups]);
+  }, [groups, expandedDomains]);
 
   const scheduleScroll = (key) => {
     pendingScrollKeyRef.current = key;
@@ -269,39 +301,26 @@ export default function DiagnosticAnswerTree({ questions = [], children }) {
     });
   };
 
-  const handleJumpDomain = (groupCode) => {
-    setDrawerDomainCode(groupCode);
-    scheduleScroll(groupCode);
+  const handleToggleDomain = (groupCode) => {
+    const nextExpanded = !expandedDomains[groupCode];
+    setExpandedDomains((prev) => ({ ...prev, [groupCode]: nextExpanded }));
+    if (nextExpanded) {
+      setActiveKey(groupCode);
+    }
   };
 
-  const handleJumpType = (typeAnchorId) => {
-    setBodyTypeOverrides((prev) => ({ ...prev, [typeAnchorId]: true }));
-    setIsDrawerOpen(false);
-    scheduleScroll(typeAnchorId);
+  const handleJumpDomain = (groupCode) => {
+    setExpandedDomains((prev) => (prev[groupCode] ? prev : { ...prev, [groupCode]: true }));
+    scheduleScroll(groupCode);
   };
 
   const handleJumpQuestion = (qKey) => {
     const parent = questionParentMap.get(qKey);
     if (parent) {
+      setExpandedDomains((prev) => ({ ...prev, [parent.groupCode]: true }));
       setBodyTypeOverrides((prev) => ({ ...prev, [parent.typeAnchorId]: true }));
     }
-    setIsDrawerOpen(false);
     scheduleScroll(qKey);
-  };
-
-  const expandedBodyCount = groups.reduce(
-    (sum, g) => sum + g.types.filter((t) => isBodyTypeExpanded(t.anchorId)).length,
-    0
-  );
-  const totalTypesCount = groups.reduce((sum, g) => sum + g.types.length, 0);
-  const allBodyExpanded = totalTypesCount > 0 && expandedBodyCount >= totalTypesCount;
-
-  const toggleAllBody = () => {
-    const next = {};
-    for (const g of groups) {
-      for (const t of g.types) next[t.anchorId] = !allBodyExpanded;
-    }
-    setBodyTypeOverrides(next);
   };
 
   if (!questions.length) {
@@ -312,15 +331,13 @@ export default function DiagnosticAnswerTree({ questions = [], children }) {
     );
   }
 
-  const activeDrawerGroup =
-    groups.find((g) => g.code === (drawerDomainCode || activeDomainCode)) || groups[0];
-
   return (
     <div ref={rootRef} className="space-y-4">
       {/* Top Sticky Outline Bar */}
       <nav
+        ref={outlineRef}
         aria-label="Mục lục bài làm"
-        className="sticky top-[68px] z-10 rounded-2xl border border-slate-200/90 bg-white/85 backdrop-blur-md px-3.5 py-2.5 shadow-sm space-y-2.5"
+        className="sticky top-[68px] z-10 rounded-2xl border-[3px] border-slate-300/90 bg-white/90 backdrop-blur-md px-3.5 py-2.5 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.14),0_4px_10px_-3px_rgba(0,0,0,0.08)] space-y-2.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           {/* 4-Domain Jump Pills */}
@@ -332,6 +349,7 @@ export default function DiagnosticAnswerTree({ questions = [], children }) {
 
             {groups.map((group, gIdx) => {
               const theme = DOMAIN_THEMES[group.code] || DOMAIN_THEMES.UNKNOWN;
+              const isDomainOpen = Boolean(expandedDomains[group.code]);
               const isActive = group.code === activeDomainCode;
               const label =
                 group.code === 'UNKNOWN' ? group.name : `Phần ${gIdx + 1}: ${theme.shortName}`;
@@ -340,6 +358,8 @@ export default function DiagnosticAnswerTree({ questions = [], children }) {
                 <button
                   key={group.code}
                   type="button"
+                  aria-expanded={isDomainOpen}
+                  aria-current={isActive ? 'location' : undefined}
                   onClick={() => handleJumpDomain(group.code)}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                     isActive ? theme.pillActive : theme.pillIdle
@@ -363,148 +383,20 @@ export default function DiagnosticAnswerTree({ questions = [], children }) {
             })}
           </div>
 
-          {/* Right Action Controls */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              aria-expanded={isDrawerOpen}
-              onClick={() => {
-                setDrawerDomainCode(activeDomainCode);
-                setIsDrawerOpen((prev) => !prev);
-              }}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
-                isDrawerOpen
-                  ? 'border-indigo-500 bg-indigo-50 text-indigo-700'
-                  : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:text-indigo-700'
-              }`}
-            >
-              <span>Dạng bài ({totalTypesCount})</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                  isDrawerOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-
-            <button
-              type="button"
-              onClick={toggleAllBody}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 transition-colors cursor-pointer"
-            >
-              {allBodyExpanded ? (
-                <>
-                  <ChevronsDownUp className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Thu gọn câu</span>
-                </>
-              ) : (
-                <>
-                  <ChevronsUpDown className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Mở hết ({questions.length} câu)</span>
-                </>
-              )}
-            </button>
-          </div>
         </div>
 
-        {/* Collapsible Top Skill Pattern Picker */}
-        {isDrawerOpen && activeDrawerGroup && (
-          <div className="pt-2.5 border-t border-slate-200/80 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1">
-                {groups.map((g, idx) => {
-                  const selected = g.code === activeDrawerGroup.code;
-                  return (
-                    <button
-                      key={g.code}
-                      type="button"
-                      onClick={() => setDrawerDomainCode(g.code)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
-                        selected
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                      }`}
-                    >
-                      {g.code === 'UNKNOWN' ? g.name : `Phần ${idx + 1}`} ({g.types.length} dạng)
-                    </button>
-                  );
-                })}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setIsDrawerOpen(false)}
-                className="text-[11px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer"
-              >
-                Đóng mục lục
-              </button>
-            </div>
-
-            <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3 max-h-56 overflow-y-auto pr-1">
-              {activeDrawerGroup.types.map((type) => {
-                const isTypeActive =
-                  activeKey === type.anchorId || activeParent?.typeAnchorId === type.anchorId;
-                return (
-                  <div
-                    key={type.anchorId}
-                    className={`rounded-xl border px-2.5 py-2 flex flex-col justify-between gap-1.5 transition-colors ${
-                      isTypeActive
-                        ? 'border-indigo-300 bg-indigo-50/70'
-                        : 'border-slate-200/85 bg-slate-50/50 hover:bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => handleJumpType(type.anchorId)}
-                      className="flex items-start justify-between gap-2 text-left cursor-pointer"
-                    >
-                      <span className="flex items-start gap-1.5 min-w-0">
-                        <FileText className="w-3.5 h-3.5 mt-0.5 text-indigo-500 shrink-0" />
-                        <span
-                          title={type.name}
-                          className="text-xs font-bold text-slate-800 leading-snug line-clamp-2"
-                        >
-                          {type.name}
-                        </span>
-                      </span>
-                      <span className="text-[10px] font-extrabold text-slate-500 shrink-0 tabular-nums">
-                        {type.correctCount}/{type.questions.length}
-                      </span>
-                    </button>
-
-                    <div className="flex flex-wrap gap-1">
-                      {type.questions.map((question) => {
-                        const qKey = `question-${question.reviewIndex}`;
-                        const pillTone = question.isCorrect
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:border-emerald-400'
-                          : question.studentChoice
-                            ? 'border-rose-200 bg-rose-50 text-rose-700 hover:border-rose-400'
-                            : 'border-slate-200 bg-white text-slate-600 hover:border-blue-400';
-
-                        return (
-                          <button
-                            key={qKey}
-                            type="button"
-                            onClick={() => handleJumpQuestion(qKey)}
-                            className={`rounded border px-1.5 py-0.5 text-[10px] font-bold tabular-nums cursor-pointer ${pillTone}`}
-                          >
-                            Câu {question.question_number}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </nav>
 
       {/* Full-Width Natural Flow Questions */}
-      <div className="space-y-5">
+      <div className="space-y-3">
         {groups.map((group, gIdx) => {
           const theme = DOMAIN_THEMES[group.code] || DOMAIN_THEMES.UNKNOWN;
           const Icon = theme.icon;
+          const isDomainOpen = Boolean(expandedDomains[group.code]);
+          const accuracyPct =
+            group.skills.length > 0
+              ? Math.round((group.correctCount / group.skills.length) * 100)
+              : 0;
 
           return (
             <section
@@ -512,113 +404,157 @@ export default function DiagnosticAnswerTree({ questions = [], children }) {
               ref={register(group.code)}
               className="space-y-2.5 scroll-mt-36"
             >
-              {/* Domain Header */}
-              <div
-                className={`rounded-2xl border px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs ${theme.header}`}
+              {/* Domain Header (Prominent Collapsible Trigger) */}
+              <button
+                type="button"
+                aria-expanded={isDomainOpen}
+                onClick={() => handleToggleDomain(group.code)}
+                className={`w-full text-left rounded-2xl border-[3px] px-4 sm:px-5 py-3 sm:py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-[0_10px_22px_-8px_rgba(15,23,42,0.13),0_3px_8px_-2px_rgba(15,23,42,0.06)] hover:shadow-[0_12px_26px_-8px_rgba(15,23,42,0.17)] transition-all cursor-pointer ${theme.header}`}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
                   <span
-                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${theme.badge}`}
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${theme.badge}`}
                   >
-                    <Icon className="w-4 h-4" />
+                    <Icon className="w-[18px] h-[18px]" />
                   </span>
-                  <h4 className="text-sm font-black truncate">
-                    {group.code === 'UNKNOWN' ? group.name : `Phần ${gIdx + 1} · ${group.name}`}
-                  </h4>
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    {group.code !== 'UNKNOWN' && (
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider shrink-0 ${theme.partTag}`}
+                      >
+                        Phần {gIdx + 1}
+                      </span>
+                    )}
+                    <h4 className="text-[15px] sm:text-base font-black tracking-tight leading-snug truncate">
+                      {group.name}
+                    </h4>
+                  </div>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full bg-white/90 border border-slate-200/80 text-xs font-extrabold text-slate-700 tabular-nums shrink-0">
-                  Đúng {group.correctCount}/{group.skills.length} câu · {group.types.length} dạng bài
-                </span>
-              </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <div
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white/95 border text-xs sm:text-[13px] font-extrabold tabular-nums shadow-2xs ${theme.statPill}`}
+                  >
+                    <span>
+                      Đúng {group.correctCount}/{group.skills.length} câu
+                    </span>
+                    <span className="opacity-45">·</span>
+                    <span className="font-bold opacity-80">{group.types.length} dạng bài</span>
+                    {group.skills.length > 0 && (
+                      <span
+                        className={`ml-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-black ${theme.pctPill}`}
+                      >
+                        {accuracyPct}%
+                      </span>
+                    )}
+                  </div>
+                  <span
+                    className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${theme.chevronBox}`}
+                  >
+                    {isDomainOpen ? (
+                      <ChevronDown className="w-4 h-4" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4" />
+                    )}
+                  </span>
+                </div>
+              </button>
 
               {/* Compact Collapsible Pattern Bars */}
-              <div className="space-y-2">
-                {group.types.map((type) => {
-                  const isExpanded = isBodyTypeExpanded(type.anchorId);
+              {isDomainOpen && (
+                <div className={`space-y-2 pl-2 sm:pl-3.5 border-l-[3px] ${theme.nestBorder}`}>
+                  {group.skills.length === 0 && (
+                    <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-500">
+                      Không có câu hỏi thuộc phần này trong dữ liệu hoặc bộ lọc hiện tại.
+                    </p>
+                  )}
+                  {group.types.map((type) => {
+                    const isExpanded = isBodyTypeExpanded(type.anchorId);
 
-                  return (
-                    <section
-                      key={type.anchorId}
-                      ref={register(type.anchorId)}
-                      className="rounded-xl border border-slate-200/90 bg-white overflow-hidden scroll-mt-36"
-                    >
-                      <div
-                        className={`px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 transition-colors ${
-                          isExpanded
-                            ? 'bg-slate-100/80 border-b border-slate-200/80'
-                            : 'bg-slate-50/45 hover:bg-slate-50'
-                        }`}
+                    return (
+                      <section
+                        key={type.anchorId}
+                        ref={register(type.anchorId)}
+                        className="rounded-2xl border-[3px] border-slate-300/90 bg-white shadow-[0_10px_24px_-6px_rgba(0,0,0,0.12),0_4px_10px_-2px_rgba(0,0,0,0.06)] overflow-hidden scroll-mt-36"
                       >
-                        <button
-                          type="button"
-                          aria-expanded={isExpanded}
-                          onClick={() =>
-                            setBodyTypeOverrides((prev) => ({
-                              ...prev,
-                              [type.anchorId]: !isExpanded,
-                            }))
-                          }
-                          className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                        <div
+                          className={`px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 transition-colors ${
+                            isExpanded
+                              ? 'bg-slate-100/80 border-b border-slate-200/80'
+                              : 'bg-slate-50/45 hover:bg-slate-50'
+                          }`}
                         >
-                          {isExpanded ? (
-                            <ChevronDown className="w-4 h-4 text-indigo-600 shrink-0" />
-                          ) : (
-                            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                          )}
-                          <FileText className="w-4 h-4 text-indigo-600 shrink-0" />
-                          <h5 className="text-[13px] font-bold text-slate-800 leading-snug line-clamp-1">
-                            {type.name}
-                          </h5>
-                        </button>
+                          <button
+                            type="button"
+                            aria-expanded={isExpanded}
+                            onClick={() =>
+                              setBodyTypeOverrides((prev) => ({
+                                ...prev,
+                                [type.anchorId]: !isExpanded,
+                              }))
+                            }
+                            className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                          >
+                            {isExpanded ? (
+                              <ChevronDown className="w-4 h-4 text-indigo-600 shrink-0" />
+                            ) : (
+                              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                            )}
+                            <FileText className="w-4 h-4 text-indigo-600 shrink-0" />
+                            <h5 className="text-[13px] font-bold text-slate-800 leading-snug line-clamp-1">
+                              {type.name}
+                            </h5>
+                          </button>
 
-                        <div className="flex items-center gap-1.5 flex-wrap shrink-0">
-                          {type.questions.map((question) => {
-                            const qKey = `question-${question.reviewIndex}`;
-                            const pillTone = question.isCorrect
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:border-emerald-400'
-                              : question.studentChoice
-                                ? 'bg-rose-50 text-rose-700 border-rose-200 hover:border-rose-400'
-                                : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400';
+                          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                            {type.questions.map((question) => {
+                              const qKey = `question-${question.reviewIndex}`;
+                              const pillTone = question.isCorrect
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:border-emerald-400'
+                                : question.studentChoice
+                                  ? 'bg-rose-50 text-rose-700 border-rose-200 hover:border-rose-400'
+                                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400';
 
-                            return (
-                              <button
-                                key={qKey}
-                                type="button"
-                                onClick={() => handleJumpQuestion(qKey)}
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold tabular-nums cursor-pointer transition-colors ${pillTone}`}
-                              >
-                                <span>Câu {question.question_number}</span>
-                                {question.isCorrect ? (
-                                  <Check className="w-3 h-3" />
-                                ) : question.studentChoice ? (
-                                  <X className="w-3 h-3" />
-                                ) : null}
-                              </button>
-                            );
-                          })}
+                              return (
+                                <button
+                                  key={qKey}
+                                  type="button"
+                                  onClick={() => handleJumpQuestion(qKey)}
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold tabular-nums cursor-pointer transition-colors ${pillTone}`}
+                                >
+                                  <span>Câu {question.question_number}</span>
+                                  {question.isCorrect ? (
+                                    <Check className="w-3 h-3" />
+                                  ) : question.studentChoice ? (
+                                    <X className="w-3 h-3" />
+                                  ) : null}
+                                </button>
+                              );
+                            })}
 
-                          <span className="ml-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-extrabold text-slate-600 tabular-nums">
-                            {type.correctCount}/{type.questions.length}
-                          </span>
+                            <span className="ml-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-extrabold text-slate-600 tabular-nums">
+                              {type.correctCount}/{type.questions.length}
+                            </span>
+                          </div>
                         </div>
-                      </div>
 
-                      {isExpanded && (
-                        <div className="p-3 sm:p-4 space-y-3 bg-white">
-                          {type.questions.map((question) => {
-                            const qKey = `question-${question.reviewIndex}`;
-                            return (
-                              <div key={qKey} ref={register(qKey)} className="scroll-mt-36">
-                                {childList[question.reviewIndex]}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </section>
-                  );
-                })}
-              </div>
+                        {isExpanded && (
+                          <div className="p-3 sm:p-4 space-y-3 bg-white">
+                            {type.questions.map((question) => {
+                              const qKey = `question-${question.reviewIndex}`;
+                              return (
+                                <div key={qKey} ref={register(qKey)} className="scroll-mt-36">
+                                  {childList[question.reviewIndex]}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
             </section>
           );
         })}
