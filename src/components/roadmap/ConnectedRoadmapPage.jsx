@@ -24,6 +24,20 @@ import { tokenStorage } from '../../services/apiClient';
 import { setTuitionPaid } from '../curriculum/curriculumAccess';
 import PlarNodeStudioPanel from './PlarNodeStudioPanel';
 import RoadmapDagSkillTree from './RoadmapDagSkillTree';
+import { renderKatexHtml } from '../common/MathText';
+
+function InlineMathText({ text = '' }) {
+  const str = String(text || '');
+  if (!str.includes('$') && !str.includes('\\(')) return str;
+  return str.split(/(\$[^$]+\$|\\\([^)]+\\\))/g).map((part, i) => {
+    if ((part.startsWith('$') && part.endsWith('$') && part.length > 2) || (part.startsWith('\\(') && part.endsWith('\\)'))) {
+      const expr = part.startsWith('$') ? part.slice(1, -1) : part.slice(2, -2);
+      const html = renderKatexHtml(expr, false);
+      if (html) return <span key={i} className="inline-block align-baseline" dangerouslySetInnerHTML={{ __html: html }} />;
+    }
+    return <span key={i}>{part}</span>;
+  });
+}
 
 const validateRoadmap = (value, studentId) => {
   if (!value?.roadmapId || value.studentId !== studentId || !Array.isArray(value.stages) || !Array.isArray(value.nodes)) {
@@ -82,112 +96,193 @@ const PLAR_BADGE_MAP = {
 const cleanDisplaySkillName = (name = '') =>
   String(name).replace(/^(Dạng|Pattern)\s*\d+\s*[:.\-•]\s*/i, '').trim() || name;
 
+const getSubjectAccent = (subject = '', domain = '') => {
+  const t = `${subject} ${domain}`.toLowerCase();
+  if (t.includes('ngữ văn') || t.includes('tiếng việt') || t.includes('tiếng anh') || t.includes('ngôn ngữ')) {
+    return { bar: 'bg-amber-500', pill: 'bg-amber-50 text-amber-800 border-amber-200', fill: '#D97706' };
+  }
+  if (t.includes('vật lý') || t.includes('hóa học') || t.includes('sinh học') || t.includes('tự nhiên')) {
+    return { bar: 'bg-teal-500', pill: 'bg-teal-50 text-teal-800 border-teal-200', fill: '#0D9488' };
+  }
+  if (t.includes('lịch sử') || t.includes('địa lý') || t.includes('kinh tế') || t.includes('pháp luật') || t.includes('xã hội')) {
+    return { bar: 'bg-violet-500', pill: 'bg-violet-50 text-violet-800 border-violet-200', fill: '#7C3AED' };
+  }
+  return { bar: 'bg-blue-600', pill: 'bg-blue-50 text-blue-800 border-blue-200', fill: '#2563EB' };
+};
+
+const PLAR_MINI_STEPS = [
+  { key: 'PREVIEW', label: 'Preview' },
+  { key: 'LEARN', label: 'Learn' },
+  { key: 'APPLY', label: 'Apply' },
+  { key: 'REFLECT', label: 'Reflect' }
+];
+
+const getPlarStepIdx = (fsm, step) => {
+  if (fsm === 'COMPLETED') return 4;
+  const u = String(step || '').toUpperCase();
+  if (u === 'COMPLETED') return 4;
+  if (u === 'REFLECT') return 3;
+  if (u === 'APPLY' || u === 'REMEDIAL') return 2;
+  if (u === 'LEARN') return 1;
+  if (u === 'PREVIEW') return 0;
+  return fsm === 'IN_PROGRESS' ? 0 : -1;
+};
+
 function RoadmapLessonRow({ node, isSelected, onSelect }) {
   const fsm = node._fsmStatus || 'LOCKED';
   const isCompleted = fsm === 'COMPLETED';
   const isInProgress = fsm === 'IN_PROGRESS';
   const isLocked = fsm === 'LOCKED';
   const isUnassessed = node._assessmentStatus === 'UNASSESSED';
-  const plarInfo = PLAR_BADGE_MAP[node.currentPlarStep] || null;
   const mastery = Math.round(Number(node.masteryPlt || 0) * 100);
+  const plarIdx = getPlarStepIdx(fsm, node.currentPlarStep);
 
   return (
-    <button
-      type="button"
-      disabled={isLocked}
-      onClick={() => !isLocked && onSelect(node.nodeId)}
-      title={
+    <div
+      className={`group px-4 py-3.5 transition-all border-t border-slate-100 first:border-t-0 ${
         isLocked
-          ? 'Chặng đã khóa — Hoàn thành đủ 4 bước P-L-A-R của chặng đang học để mở khóa chặng tiếp theo'
+          ? 'bg-slate-100/75'
           : isInProgress
-            ? 'Vào học 4 bước P-L-A-R cho chặng này'
-            : 'Xem lại chặng đã hoàn thành'
-      }
-      className={`group w-full flex items-center justify-between gap-3 px-4 py-3 text-left transition-colors border-t border-slate-100 first:border-t-0 ${
-        isLocked
-          ? 'bg-slate-50/70 opacity-65 cursor-not-allowed'
-          : isInProgress
-            ? 'bg-blue-50/70 hover:bg-blue-50 cursor-pointer ring-1 ring-inset ring-blue-200'
-            : isSelected
-              ? 'bg-emerald-50/40 hover:bg-emerald-50/70 cursor-pointer'
-              : 'bg-white hover:bg-slate-50 cursor-pointer'
-      }`}
+            ? 'bg-blue-50/55 ring-1 ring-inset ring-blue-200/80'
+            : isCompleted
+              ? 'bg-emerald-50/25 hover:bg-emerald-50/50'
+              : 'bg-white hover:bg-slate-50/80'
+      } ${isSelected && !isLocked ? 'ring-2 ring-inset ring-amber-300' : ''}`}
     >
-      <div className="flex items-center gap-3 min-w-0">
-        <span
-          className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black shrink-0 ${
-            isCompleted
-              ? 'bg-emerald-600 text-white'
-              : isInProgress
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-slate-200 text-slate-500'
-          }`}
-        >
-          {isCompleted ? <CheckCircle2 className="w-4 h-4" /> : isLocked ? <Lock className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 fill-white" />}
-        </span>
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        {/* Left: Status Badge + Step & Title */}
+        <div className="flex items-start gap-3 min-w-0 flex-1">
+          <span
+            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+              isCompleted
+                ? 'bg-emerald-600 text-white shadow-2xs'
+                : isInProgress
+                  ? 'bg-blue-600 text-white shadow-sm ring-4 ring-blue-100'
+                  : 'bg-slate-200 text-slate-500'
+            }`}
+          >
+            {isCompleted ? <CheckCircle2 className="w-4.5 h-4.5" /> : isLocked ? <Lock className="w-4 h-4" /> : <Play className="w-4 h-4 fill-white" />}
+          </span>
 
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className={`text-sm font-bold truncate ${isLocked ? 'text-slate-500' : 'text-slate-900'}`}>
-              Chặng #{node.stepOrder}: {cleanDisplaySkillName(node.skillName)}
-            </span>
-            {isInProgress && (
-              <span className="px-2 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-black shrink-0">
-                Đang học
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className={`text-[10px] font-black uppercase tracking-wide px-1.5 py-0.5 rounded-md ${
+                isCompleted
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : isInProgress
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-200/90 text-slate-600'
+              }`}>
+                Chặng #{node.stepOrder}
               </span>
-            )}
-            {isCompleted && (
-              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black shrink-0">
-                Hoàn thành
-              </span>
-            )}
-            {isLocked && (
-              <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-bold shrink-0">
-                Đã khóa
-              </span>
+              {isInProgress && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 text-blue-800 px-2 py-0.5 text-[10px] font-extrabold">
+                  Đã mở · Đang học
+                </span>
+              )}
+              {isCompleted && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-extrabold">
+                  ✓ Đã đạt
+                </span>
+              )}
+              {isLocked && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-slate-200 text-slate-600 px-2 py-0.5 text-[10px] font-bold">
+                  Đang khóa
+                </span>
+              )}
+              {node._assessmentStatus === 'WEAK' && !isCompleted && (
+                <span className="inline-flex items-center rounded-full bg-rose-50 border border-rose-200 text-rose-700 px-2 py-0.5 text-[10px] font-extrabold">
+                  Ưu tiên
+                </span>
+              )}
+            </div>
+
+            <div className={`text-sm font-extrabold leading-snug ${isLocked ? 'text-slate-500' : 'text-slate-900'}`}>
+              <InlineMathText text={cleanDisplaySkillName(node.skillName)} />
+            </div>
+
+            {node.lessonName && (
+              <div className="text-xs text-slate-500 truncate">
+                <InlineMathText text={node.lessonName} />
+              </div>
             )}
           </div>
-          {node.lessonName && (
-            <div className="text-xs text-slate-500 truncate mt-0.5">
-              {node.lessonName}
+        </div>
+
+        {/* Right: Mini PLAR 4-step dots + BKT Bar + Action CTA */}
+        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between md:justify-end gap-3.5 shrink-0 pl-12 md:pl-0">
+          {/* Mini 4-step Preview · Learn · Apply · Reflect strip */}
+          <div className="hidden sm:flex items-center gap-1" title="Tiến độ 4 bước: Preview · Learn · Apply · Reflect">
+            {PLAR_MINI_STEPS.map((st, idx) => {
+              const done = plarIdx > idx || isCompleted;
+              const curr = !isCompleted && plarIdx === idx;
+              return (
+                <span
+                  key={st.key}
+                  className={`px-1.5 h-6 rounded-md text-[10px] font-bold flex items-center justify-center border ${
+                    done
+                      ? 'bg-emerald-100 border-emerald-300 text-emerald-800'
+                      : curr
+                        ? 'bg-blue-600 border-blue-600 text-white'
+                        : 'bg-white border-slate-200 text-slate-400'
+                  }`}
+                >
+                  {st.label}
+                </span>
+              );
+            })}
+          </div>
+
+          {/* Mastery Mini Meter */}
+          <div className="w-24 space-y-1">
+            <div className="flex items-center justify-between text-[10px] font-bold">
+              <span className="text-slate-400">Thành thạo</span>
+              <span className={`tabular-nums font-black ${
+                isUnassessed ? 'text-slate-400' : mastery >= 85 ? 'text-emerald-700' : mastery >= 70 ? 'text-teal-700' : 'text-rose-600'
+              }`}>
+                {isUnassessed && !isCompleted ? '—' : `${mastery}%`}
+              </span>
             </div>
+            <div className="relative h-1.5 rounded-full bg-slate-200 overflow-hidden">
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${isCompleted ? Math.max(mastery, 85) : mastery}%`,
+                  backgroundColor: isCompleted || mastery >= 85 ? '#059669' : mastery >= 70 ? '#0D9488' : mastery > 0 ? '#E11D48' : '#94A3B8'
+                }}
+              />
+              <div className="absolute top-0 bottom-0 w-px bg-slate-700/60" style={{ left: '85%' }} />
+            </div>
+          </div>
+
+          {/* Action CTA */}
+          {isLocked ? (
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-slate-200/80 px-3 py-2 text-xs font-bold text-slate-500 min-w-[110px] justify-center cursor-not-allowed">
+              <Lock className="w-3.5 h-3.5" />
+              <span>Đang khóa</span>
+            </span>
+          ) : isInProgress ? (
+            <button
+              type="button"
+              onClick={() => onSelect(node.nodeId)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs transition-colors cursor-pointer min-w-[116px] justify-center"
+            >
+              <span>Vào học ngay</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onSelect(node.nodeId)}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white hover:bg-emerald-600 hover:text-white border border-emerald-300 px-3.5 py-2 text-xs font-extrabold text-emerald-700 transition-colors cursor-pointer min-w-[110px] justify-center"
+            >
+              <span>Xem lại</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           )}
         </div>
       </div>
-
-      <div className="flex items-center gap-2.5 shrink-0">
-        {plarInfo && isInProgress && (
-          <span className={`hidden sm:inline-block rounded-md px-2 py-0.5 text-[11px] font-bold ${plarInfo.cls}`}>
-            Pha: {plarInfo.label}
-          </span>
-        )}
-        <span className="text-xs font-bold tabular-nums w-12 text-right">
-          {isUnassessed ? (
-            <span className="text-slate-400">—</span>
-          ) : (
-            <span className={mastery >= 70 ? 'text-emerald-600' : 'text-rose-600'}>
-              {mastery}%
-            </span>
-          )}
-        </span>
-        {isLocked ? (
-          <span className="inline-flex items-center gap-1 rounded-lg bg-slate-200/80 px-2.5 py-1 text-xs font-bold text-slate-500">
-            <Lock className="w-3 h-3" />
-            <span>Khóa</span>
-          </span>
-        ) : isInProgress ? (
-          <span className="inline-flex items-center gap-1 rounded-lg bg-blue-600 group-hover:bg-blue-700 px-3 py-1.5 text-xs font-extrabold text-white shadow-xs transition-colors">
-            <span>Học chặng này</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 group-hover:bg-emerald-600 group-hover:text-white border border-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-700 transition-colors">
-            <span>Xem lại</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </span>
-        )}
-      </div>
-    </button>
+    </div>
   );
 }
 
@@ -213,11 +308,13 @@ export default function ConnectedRoadmapPage({
   const [isPaid, setIsPaid] = useState(false);
 
   const [workspaceMode, setWorkspaceMode] = useState(viewMode);
-  const [zoneFilter, setZoneFilter] = useState('WEAK'); // WEAK | UNASSESSED | MASTERED | COMPLETED | ALL
+  const [mainTab, setMainTab] = useState('DAG'); // 'DAG' (Chính - Sơ đồ DAG) | 'LIST' (Ưu tiên & Danh sách lọc)
+  const [zoneFilter, setZoneFilter] = useState('WEAK'); // WEAK | ALL | UNASSESSED | MASTERED | COMPLETED
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState('ALL');
   const [selectedGradeFilter, setSelectedGradeFilter] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedNodeId, setSelectedNodeId] = useState(initialNodeId);
+  const [quickStudySkill, setQuickStudySkill] = useState(null);
   const [showRegenerateForm, setShowRegenerateForm] = useState(false);
   const [expandedChapters, setExpandedChapters] = useState({});
   const [visibleChapterCount, setVisibleChapterCount] = useState(10);
@@ -517,7 +614,11 @@ export default function ConnectedRoadmapPage({
           n._assessmentStatus === 'COMPLETED' ||
           n._assessmentStatus === 'MASTERED';
         const hasOngoingPlar = !isDone && ACTIVE_PLAR_STEPS.has(String(n.currentPlarStep || '').toUpperCase());
-        const isCurrent = (firstActiveNode && n.nodeId === firstActiveNode.nodeId) || hasOngoingPlar;
+        const isExplicitOpen =
+          !isDone &&
+          (String(n.status || '').toUpperCase() === 'IN_PROGRESS' ||
+            String(n.status || '').toUpperCase() === 'UNLOCKED');
+        const isCurrent = (firstActiveNode && n.nodeId === firstActiveNode.nodeId) || hasOngoingPlar || isExplicitOpen;
         return {
           ...n,
           _fsmStatus: isDone ? 'COMPLETED' : isCurrent ? 'IN_PROGRESS' : 'LOCKED'
@@ -614,100 +715,48 @@ export default function ConnectedRoadmapPage({
   };
 
   return (
-    <div className="space-y-4 text-slate-900">
-      {/* SINGLE UNIFIED SLIM TOP BAR (No double headers, no redundant KPI walls) */}
-      {/* TOP HEADER BAR — PHÂN TÁCH RÕ CORE FLOW 2 (LỘ TRÌNH) & CORE FLOW 3 (LUYỆN TẬP P-L-A-R) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-2xs">
-        <div className="flex flex-wrap items-center gap-2.5">
-          {workspaceMode === 'map' ? (
-            <>
-              <div className="flex items-center gap-2">
-                <span className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
-                  <Compass className="w-4 h-4" />
-                </span>
-                <div>
-                  <h1 className="text-sm font-black text-slate-900">Lộ Trình Cá Nhân Hóa</h1>
-                </div>
-              </div>
-              {activeFsmNode && String(roadmap?.status || 'ACTIVE').toUpperCase() !== 'ARCHIVED' && (
-                <button
-                  type="button"
-                  onClick={() => handleOpenNodeStudio(activeFsmNode.nodeId)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-extrabold text-white shadow-xs cursor-pointer"
-                >
-                  <Play className="w-3.5 h-3.5 fill-white" />
-                  <span>Học ngay Chặng #{activeFsmNode.stepOrder}</span>
-                </button>
-              )}
-              {roadmap && (
-                roadmap.isTeacherApproved ? (
-                  <Chip
-                    label="Đã được Giáo viên xác nhận"
-                    color="success"
-                    size="small"
-                    sx={{ fontWeight: 700 }}
-                  />
-                ) : (
-                  <Chip
-                    label="Đang chờ Giáo viên xác nhận"
-                    color="warning"
-                    variant="outlined"
-                    size="small"
-                    sx={{ fontWeight: 700 }}
-                  />
-                )
-              )}
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => (onBackToRoadmap ? onBackToRoadmap() : setWorkspaceMode('map'))}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-extrabold text-slate-700 cursor-pointer"
-              >
-                <Compass className="w-3.5 h-3.5 text-blue-600" />
-                <span>← Lộ trình cá nhân hóa</span>
-              </button>
-              <span className="text-xs sm:text-sm font-black text-slate-900">
-                {selectedNode ? `Luyện tập P-L-A-R • Chặng #${selectedNode.stepOrder}` : 'Luyện tập Thích ứng (P-L-A-R)'}
-              </span>
-            </>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          {roadmap && (
-            <span className="hidden md:inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-600">
-              <span>Tiến độ: <strong className="text-emerald-600">{Math.round((zoneCounts.ok / Math.max(1, allNodes.length)) * 100)}%</strong> ({zoneCounts.ok}/{allNodes.length})</span>
-              {Number(roadmap.targetScore) > 0 && (
-                <>
-                  <span className="text-slate-300">•</span>
-                  <span>Mục tiêu: <strong className="text-indigo-700">{roadmap.targetScore}</strong></span>
-                </>
-              )}
-            </span>
-          )}
-          {!isPaid && onNavigateTuition && (
+    <div className="space-y-2.5 text-slate-900">
+      {/* Keep compact top bar ONLY for Study / Curriculum modes; Map mode merges everything into ONE ultra-slim bar above the DAG */}
+      {workspaceMode !== 'map' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={onNavigateTuition}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 px-3 py-1.5 text-xs font-extrabold text-white cursor-pointer"
+              onClick={() => (onBackToRoadmap ? onBackToRoadmap() : setWorkspaceMode('map'))}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-extrabold text-slate-700 cursor-pointer"
             >
-              <Award className="w-3.5 h-3.5" />
-              <span>Mở Khóa</span>
+              <Compass className="w-3.5 h-3.5 text-blue-600" />
+              <span>← Lộ trình cá nhân hóa</span>
             </button>
-          )}
-          <button
-            type="button"
-            onClick={load}
-            disabled={loading}
-            title="Làm mới dữ liệu"
-            className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-slate-50 p-1.5 text-slate-600 disabled:opacity-50 cursor-pointer"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+            <span className="text-xs sm:text-sm font-black text-slate-900">
+              {selectedNode ? `Luyện tập • Chặng #${selectedNode.stepOrder}` : 'Luyện tập theo lộ trình'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {roadmap && (
+              <span className="hidden md:inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-600">
+                <span>Tiến độ: <strong className="text-emerald-600">{Math.round((zoneCounts.ok / Math.max(1, allNodes.length)) * 100)}%</strong> ({zoneCounts.ok}/{allNodes.length})</span>
+                {Number(roadmap.targetScore) > 0 && (
+                  <>
+                    <span className="text-slate-300">•</span>
+                    <span>Mục tiêu: <strong className="text-indigo-700">{roadmap.targetScore}</strong></span>
+                  </>
+                )}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={load}
+              disabled={loading}
+              title="Làm mới dữ liệu"
+              className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-slate-50 p-1.5 text-slate-600 disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       {error && (
         <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs sm:text-sm font-semibold text-rose-700">
@@ -730,7 +779,7 @@ export default function ConnectedRoadmapPage({
                 Lộ trình cá nhân hóa của bạn đang trong quy trình kiểm duyệt học thuật
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">
-                Sau bài kiểm tra đầu vào 30 câu, hệ thống đã tự động sinh bản nháp lộ trình dựa trên năng lực của bạn. Giảng viên sẽ rà soát, thêm/bớt chặng phù hợp và trình Ban Giám đốc phê duyệt trước khi mở khóa học P-L-A-R.
+                Sau bài kiểm tra đầu vào 30 câu, hệ thống đã tự động sinh bản nháp lộ trình dựa trên năng lực của bạn. Giảng viên sẽ rà soát, thêm/bớt chặng phù hợp và trình Ban Giám đốc phê duyệt trước khi mở khóa lộ trình học.
               </p>
             </div>
           </div>
@@ -863,84 +912,115 @@ export default function ConnectedRoadmapPage({
         );
       })()}
 
-      {/* BANNER ĐỊNH HƯỚNG LỘ TRÌNH TỪ GIÁO VIÊN (CHỈ HIỆN KHI ĐÃ CÓ ĐỊNH HƯỚNG / XÁC NHẬN) */}
-      {workspaceMode === 'map' && !loading && roadmap && (roadmap.teacherKickoffNote || roadmap.isTeacherApproved) && (
-        <Paper
-          variant="outlined"
-          sx={{
-            px: 2.25,
-            py: 1.5,
-            borderRadius: 3,
-            borderColor: 'success.light',
-            bgcolor: 'rgba(16,185,129,0.05)',
+      {workspaceMode === 'map' && !loading && roadmap && quickStudySkill && (
+        <PlarNodeStudioPanel
+          node={{
+            nodeId: null,
+            skillId: quickStudySkill.skillId,
+            skillName: quickStudySkill.name,
+            subjectName: quickStudySkill.subjectName,
+            chapterName: quickStudySkill.chapterName,
+            lessonName: quickStudySkill.lessonName,
+            gradeLevel: quickStudySkill.gradeLevel || 0,
+            masteryPlt: Number(quickStudySkill.masteryPlt || 0),
+            status: quickStudySkill.status || 'IN_PROGRESS',
+            stepOrder: quickStudySkill.stepOrder || 0
           }}
-        >
-          <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={1}>
-            <Box>
-              <Typography variant="body2" sx={{ color: 'text.primary', fontWeight: 500, whiteSpace: 'pre-line' }}>
-                {roadmap.teacherKickoffNote ? (
-                  <><strong>Định hướng từ Giáo viên phụ trách:</strong> {roadmap.teacherKickoffNote}</>
-                ) : (
-                  'Giáo viên phụ trách đã rà soát và xác nhận lộ trình học tập cá nhân hóa này cho bạn.'
-                )}
-              </Typography>
-            </Box>
-            {roadmap.approvedAt && (
-              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, flexShrink: 0 }}>
-                Xác nhận: {new Date(roadmap.approvedAt).toLocaleString('vi-VN')}
-              </Typography>
-            )}
-          </Stack>
-        </Paper>
+          nextNode={null}
+          studentId={studentId}
+          isPaid={isPaid}
+          onBackToMap={() => setQuickStudySkill(null)}
+          onNavigateTuition={onNavigateTuition}
+          onOpenAiTutorWithContext={onOpenAiTutorWithContext}
+          onNodeCompleted={() => load({ silent: true })}
+          onNodeEvaluated={() => load({ silent: true })}
+        />
       )}
-      {workspaceMode === 'map' && !loading && roadmap && (
-        <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
-          {/* Single Compact Filter Bar */}
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
-            {/* Unified Segmented Status Tabs */}
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-slate-100/90 p-1 border border-slate-200/70">
-              {[
-                { key: 'WEAK', label: 'Ưu tiên', count: zoneCounts.weak, activeCls: 'bg-white text-rose-700 shadow-xs ring-1 ring-rose-200/80', badgeCls: 'bg-rose-50 text-rose-700' },
-                { key: 'UNASSESSED', label: 'Chưa đánh giá', count: zoneCounts.unassessed, activeCls: 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-300/80', badgeCls: 'bg-slate-200/80 text-slate-700' },
-                { key: 'MASTERED', label: 'Đã nắm vững', count: zoneCounts.ok, activeCls: 'bg-white text-teal-700 shadow-xs ring-1 ring-teal-200/80', badgeCls: 'bg-teal-50 text-teal-700' },
-                { key: 'COMPLETED', label: 'Đã hoàn thành', count: zoneCounts.completed, activeCls: 'bg-white text-emerald-700 shadow-xs ring-1 ring-emerald-200/80', badgeCls: 'bg-emerald-50 text-emerald-700' },
-                { key: 'ALL', label: 'Tất cả', count: zoneCounts.all, activeCls: 'bg-white text-blue-700 shadow-xs ring-1 ring-blue-200/80', badgeCls: 'bg-blue-50 text-blue-700' },
-                { key: 'DAG', label: 'Sơ đồ DAG', count: zoneCounts.all, isDag: true, activeCls: 'bg-white text-indigo-700 shadow-xs ring-1 ring-indigo-200/80', badgeCls: 'bg-indigo-50 text-indigo-700' },
-              ].map((tab) => {
-                const isActive = zoneFilter === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setZoneFilter(tab.key)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer transition-all whitespace-nowrap ${
-                      isActive
-                        ? tab.activeCls
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-                    }`}
-                  >
-                    {tab.isDag && <GitBranch className="w-3.5 h-3.5 shrink-0" />}
-                    <span>{tab.label}</span>
-                    <span
-                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold leading-none ${
-                        isActive ? tab.badgeCls : 'bg-slate-200/70 text-slate-600'
-                      }`}
-                    >
-                      {tab.count}
-                    </span>
-                  </button>
-                );
-              })}
+
+      {workspaceMode === 'map' && !loading && roadmap && !quickStudySkill && (
+        <div className="rounded-2xl border border-slate-200/90 bg-white p-3 sm:p-4 shadow-2xs space-y-2.5">
+          {/* ONE Ultra-Slim Unified Top Bar (Tabs + Quick Study CTA + Progress + Filters) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-1 rounded-xl bg-slate-100/90 p-0.5 border border-slate-200/70">
+                <button
+                  type="button"
+                  onClick={() => setMainTab('DAG')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold cursor-pointer transition-all whitespace-nowrap ${
+                    mainTab === 'DAG'
+                      ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <GitBranch className="w-3.5 h-3.5 shrink-0" />
+                  <span>Sơ đồ lộ trình</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMainTab('LIST')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold cursor-pointer transition-all whitespace-nowrap ${
+                    mainTab === 'LIST'
+                      ? 'bg-white text-rose-700 shadow-xs ring-1 ring-rose-200'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>Ưu tiên</span>
+                  <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold leading-none ${mainTab === 'LIST' ? 'bg-rose-50 text-rose-700' : 'bg-slate-200/70 text-slate-600'}`}>
+                    {zoneCounts.weak}
+                  </span>
+                </button>
+              </div>
+
+              {mainTab === 'LIST' && (
+                <select
+                  value={zoneFilter}
+                  onChange={(e) => setZoneFilter(e.target.value)}
+                  aria-label="Lọc trạng thái lộ trình"
+                  className="h-8 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-800 hover:border-slate-300 focus:border-blue-500 focus:outline-none cursor-pointer"
+                >
+                  <option value="WEAK">Chưa nắm vững / Ưu tiên ({zoneCounts.weak})</option>
+                  <option value="ALL">Toàn bộ ({zoneCounts.all})</option>
+                  <option value="UNASSESSED">Chưa đánh giá ({zoneCounts.unassessed})</option>
+                  <option value="MASTERED">Đã nắm vững ({zoneCounts.ok})</option>
+                  <option value="COMPLETED">Đã hoàn thành ({zoneCounts.completed})</option>
+                </select>
+              )}
+
+              {activeFsmNode && String(roadmap?.status || 'ACTIVE').toUpperCase() !== 'ARCHIVED' && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenNodeStudio(activeFsmNode.nodeId)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs cursor-pointer transition-colors"
+                >
+                  <Play className="w-3 h-3 fill-white" />
+                  <span>Học tiếp #{activeFsmNode.stepOrder}</span>
+                </button>
+              )}
             </div>
 
-            {/* Right Controls: Subject, Grade & Search */}
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
-              {zoneFilter !== 'DAG' && (
+            {/* Right Compact Controls: Progress Pill + Grade + Search + Refresh */}
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
+              <span
+                title={roadmap.teacherKickoffNote ? `Định hướng GV: ${roadmap.teacherKickoffNote}` : 'Tiến độ lộ trình cá nhân'}
+                className="hidden lg:inline-flex items-center gap-1.5 rounded-xl bg-slate-50 border border-slate-200/80 px-2.5 h-8 text-[11px] font-bold text-slate-600"
+              >
+                {roadmap.isTeacherApproved && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
+                <span><strong className="text-emerald-600">{Math.round((zoneCounts.ok / Math.max(1, allNodes.length)) * 100)}%</strong> ({zoneCounts.ok}/{allNodes.length})</span>
+                {Number(roadmap.targetScore) > 0 && (
+                  <>
+                    <span className="text-slate-300">·</span>
+                    <span>Đích <strong className="text-slate-900">{roadmap.targetScore}</strong></span>
+                  </>
+                )}
+              </span>
+
+              {mainTab !== 'DAG' && (
                 <select
                   value={selectedSubjectFilter}
                   onChange={(e) => setSelectedSubjectFilter(e.target.value)}
                   aria-label="Lọc theo môn học"
-                  className="h-8.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-700 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:outline-none cursor-pointer"
+                  className="h-8 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-700 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:outline-none cursor-pointer"
                 >
                   <option value="ALL">Tất cả môn</option>
                   {availableSubjects.map((s) => (
@@ -954,7 +1034,7 @@ export default function ConnectedRoadmapPage({
                   value={selectedGradeFilter}
                   onChange={(e) => setSelectedGradeFilter(Number(e.target.value))}
                   aria-label="Lọc theo khối lớp"
-                  className="h-8.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-700 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:outline-none cursor-pointer"
+                  className="h-8 rounded-xl border border-slate-200 bg-slate-50 px-2 text-xs font-bold text-slate-700 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:outline-none cursor-pointer"
                 >
                   <option value={0}>Lớp 10–12</option>
                   {availableGrades.map((g) => (
@@ -963,14 +1043,14 @@ export default function ConnectedRoadmapPage({
                 </select>
               )}
 
-              <div className="relative min-w-[170px] flex-1 sm:w-48 sm:flex-initial">
+              <div className="relative w-40 sm:w-44">
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tìm nhanh bài học..."
-                  className="h-8.5 w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-7 text-xs text-slate-800 placeholder:text-slate-400 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:outline-none"
+                  placeholder="Tìm nhanh..."
+                  className="h-8 w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-6 text-xs text-slate-800 placeholder:text-slate-400 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:outline-none"
                 />
                 {searchQuery && (
                   <button
@@ -983,15 +1063,41 @@ export default function ConnectedRoadmapPage({
                   </button>
                 )}
               </div>
+
+              {!isPaid && onNavigateTuition && (
+                <button
+                  type="button"
+                  onClick={onNavigateTuition}
+                  className="inline-flex items-center gap-1 rounded-xl bg-amber-500 hover:bg-amber-600 px-2.5 h-8 text-xs font-extrabold text-white cursor-pointer"
+                >
+                  <Award className="w-3.5 h-3.5" />
+                  <span>Mở Khóa</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={load}
+                disabled={loading}
+                title="Làm mới dữ liệu"
+                className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-slate-50 w-8 h-8 text-slate-500 disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              </button>
             </div>
           </div>
 
           {/* Visual DAG Skill Tree Tab OR Compact Chapter Accordions */}
-          {zoneFilter === 'DAG' ? (
+          {mainTab === 'DAG' ? (
             <RoadmapDagSkillTree
               nodes={allNodes}
+              studentId={roadmap?.studentId}
               selectedNodeId={selectedNode?.nodeId}
               onSelectNode={handleOpenNodeStudio}
+              onStudySkill={(sk) => {
+                setQuickStudySkill(sk);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               searchQuery={searchQuery}
               selectedGradeFilter={selectedGradeFilter}
             />
@@ -1013,33 +1119,55 @@ export default function ConnectedRoadmapPage({
               )}
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-3">
               {chapterGroups.slice(0, visibleChapterCount).map((group, idx) => {
                 const defaultOpen = idx < 2;
                 const isOpen = expandedChapters[group.key] !== undefined ? expandedChapters[group.key] : defaultOpen;
+                const doneCnt = group.nodes.filter((n) => n._fsmStatus === 'COMPLETED').length;
+                const openCnt = group.nodes.filter((n) => n._fsmStatus === 'IN_PROGRESS').length;
+                const pct = group.nodes.length > 0 ? Math.round((doneCnt * 100) / group.nodes.length) : 0;
+                const accent = getSubjectAccent(group.subject, group.nodes[0]?.domainName);
+
                 return (
-                  <div key={group.key} className="rounded-2xl border border-slate-200 overflow-hidden bg-white">
+                  <div key={group.key} className="rounded-2xl border border-slate-200/90 overflow-hidden bg-white shadow-2xs">
                     <button
                       type="button"
                       onClick={() => toggleChapter(group.key, defaultOpen)}
-                      className="w-full flex items-center justify-between gap-3 px-4 py-3 bg-slate-50/70 hover:bg-slate-100/70 text-left transition-colors cursor-pointer"
+                      className="w-full flex items-center justify-between gap-3 px-4 py-3.5 bg-slate-50/60 hover:bg-slate-100/70 text-left transition-colors cursor-pointer relative"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <span className={`absolute left-0 top-0 bottom-0 w-1 ${accent.bar}`} />
+                      <div className="flex items-center gap-2.5 min-w-0 pl-1">
                         {isOpen ? (
                           <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
                         ) : (
                           <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
                         )}
-                        <span className="rounded-md bg-blue-100 text-blue-800 px-2 py-0.5 text-[11px] font-extrabold shrink-0">
+                        <span className={`rounded-lg border px-2 py-0.5 text-[11px] font-extrabold shrink-0 ${accent.pill}`}>
                           {group.subject}{group.grade > 0 ? ` ${group.grade}` : ''}
                         </span>
                         <span className="text-sm font-extrabold text-slate-900 truncate">
                           {group.chapter}
                         </span>
                       </div>
-                      <span className="text-xs font-bold text-slate-500 shrink-0">
-                        {group.nodes.length} dạng bài
-                      </span>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        {openCnt > 0 && (
+                          <span className="hidden sm:inline-flex items-center rounded-full bg-blue-100 text-blue-800 px-2 py-0.5 text-[10px] font-black">
+                            {openCnt} đang mở
+                          </span>
+                        )}
+                        <div className="hidden sm:flex items-center gap-2">
+                          <div className="w-20 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                            <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: pct === 100 ? '#059669' : accent.fill }} />
+                          </div>
+                          <span className="text-[11px] font-extrabold text-slate-600 tabular-nums">
+                            {doneCnt}/{group.nodes.length}
+                          </span>
+                        </div>
+                        <span className="sm:hidden text-xs font-bold text-slate-500">
+                          {doneCnt}/{group.nodes.length}
+                        </span>
+                      </div>
                     </button>
 
                     {isOpen && (

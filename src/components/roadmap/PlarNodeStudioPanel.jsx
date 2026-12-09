@@ -305,6 +305,9 @@ export default function PlarNodeStudioPanel({
   const [applyBusy, setApplyBusy] = useState(false);
   const [applyFinishedMsg, setApplyFinishedMsg] = useState('');
   const questionStartRef = useRef(0);
+  const localPoolRef = useRef([]);
+  const localAnsweredIdsRef = useRef(new Set());
+  const isCurriculumSkillMode = !node?.nodeId && Boolean(node?.skillId);
 
   // BR-03 Remedial state
   const remedialPanelRef = useRef(null);
@@ -488,6 +491,21 @@ export default function PlarNodeStudioPanel({
     setSelectedOption('');
     setApplyFinishedMsg('');
     try {
+      if (isCurriculumSkillMode) {
+        const pool = localPoolRef.current || [];
+        const answered = localAnsweredIdsRef.current;
+        const nextLocal = pool.find((item) => !answered.has(String(item.questionId)));
+        if (!nextLocal) {
+          setCurrentQuestion(null);
+          setStage((prev) => (prev ? { ...prev, currentStep: 'REFLECT' } : prev));
+          setApplyFinishedMsg('Bạn đã hoàn thành toàn bộ câu hỏi luyện tập của kỹ năng này. Chuyển sang bước Tổng kết để ghi nhớ!');
+        } else {
+          setCurrentQuestion(nextLocal);
+          questionStartRef.current = Date.now();
+        }
+        return;
+      }
+
       const next = await practiceService.getNextStageQuestion(stageProgressId);
       setStage((prev) => prev ? {
         ...prev,
@@ -514,11 +532,11 @@ export default function PlarNodeStudioPanel({
     } finally {
       setApplyBusy(false);
     }
-  }, [loadRemedialPackage]);
+  }, [loadRemedialPackage, isCurriculumSkillMode]);
 
   // Boot node details + materials + PLAR StageProgress
   useEffect(() => {
-    if (!node?.nodeId || !studentId) return;
+    if ((!node?.nodeId && !node?.skillId) || !studentId) return;
     const reqId = ++requestSeqRef.current;
 
     setLoading(true);
@@ -542,6 +560,74 @@ export default function PlarNodeStudioPanel({
 
     (async () => {
       try {
+        if (isCurriculumSkillMode) {
+          const [matRes, qRes] = await Promise.all([
+            contentService.getMaterialsBySkill(node.skillId).catch(() => null),
+            contentService.getQuestionsBySkill(node.skillId).catch(() => null)
+          ]);
+          if (reqId !== requestSeqRef.current) return;
+
+          const matList = matRes?.materials || matRes?.data?.materials || (Array.isArray(matRes) ? matRes : []);
+          const rawQs = Array.isArray(qRes) ? qRes : (qRes?.questions || qRes?.data?.questions || []);
+          const normalizedPool = rawQs.map((item, idx) => {
+            const opts = Array.isArray(item.options) && item.options.length > 0
+              ? item.options.map((o, i) => ({
+                  optionId: String(o.key || o.optionId || ['A', 'B', 'C', 'D'][i]).toUpperCase(),
+                  content: o.content || o.text || ''
+                }))
+              : [
+                  { optionId: 'A', content: item.optionA || '' },
+                  { optionId: 'B', content: item.optionB || '' },
+                  { optionId: 'C', content: item.optionC || '' },
+                  { optionId: 'D', content: item.optionD || '' }
+                ].filter((o) => o.content);
+            return {
+              questionId: String(item.questionId || item.id || `q_${idx}`),
+              questionOrder: idx + 1,
+              content: item.contentLatex || item.content || '',
+              difficultyLevel: Number(item.difficultyLevel || 2),
+              options: opts,
+              _correctOption: String(item.correctOption || item.answer || '').trim().toUpperCase(),
+              _explanation: item.explanation || item.solutionLatex || ''
+            };
+          });
+
+          localPoolRef.current = normalizedPool.length > 3 ? normalizedPool.slice(3) : normalizedPool;
+          localAnsweredIdsRef.current = new Set();
+
+          const firstVideo = matList.find((m) => m.videoUrl)?.videoUrl || null;
+          setDetail({
+            skillName: node.skillName,
+            subjectName: node.subjectName,
+            chapterName: node.chapterName,
+            lessonName: node.lessonName,
+            domainName: node.domainName || node.subjectName,
+            videoUrl: firstVideo
+          });
+          setMaterials(matList);
+          setSelectedTab(null);
+          setLearnSubTab('theory');
+
+          if (!isPaid) {
+            setTuitionBlocked(true);
+            setLoading(false);
+            return;
+          }
+
+          setStage({
+            stageProgressId: `curriculum_${node.skillId}`,
+            currentStep: normalizedPool.length > 0 ? 'PREVIEW' : 'LEARN',
+            status: 'IN_PROGRESS',
+            bktMasteryPlt: Number(node.masteryPlt || 0),
+            consecutiveAdvancedCorrect: 0,
+            consecutiveIncorrect: 0,
+            resolvedVideoUrl: firstVideo,
+            previewQuestions: normalizedPool.slice(0, Math.min(3, normalizedPool.length))
+          });
+          previewStartTimeRef.current = Date.now();
+          return;
+        }
+
         const [detailRes, matRes] = await Promise.all([
           practiceService.getRoadmapNodeDetail(node.nodeId, studentId),
           contentService.getMaterialsBySkill(node.skillId).catch(() => null)
@@ -633,7 +719,7 @@ export default function PlarNodeStudioPanel({
         if (reqId === requestSeqRef.current) setLoading(false);
       }
     })();
-  }, [node?.nodeId, node?.skillId, studentId, isPaid, loadNextAdaptiveQuestion, loadRemedialPackage]);
+  }, [node?.nodeId, node?.skillId, studentId, isPaid, isCurriculumSkillMode, loadNextAdaptiveQuestion, loadRemedialPackage]);
 
   // Lưu tự động câu hỏi, đáp án & kết quả pha Khởi động (P) vào localStorage để F5/refresh không bị mất
   useEffect(() => {
@@ -670,7 +756,28 @@ export default function PlarNodeStudioPanel({
         timeSpentSeconds: perQSec
       }));
 
-      const res = await practiceService.submitRoadmapPreview(stage.stageProgressId, answers);
+      const res = isCurriculumSkillMode
+        ? (() => {
+            const feedbacks = previewQs.map((q) => {
+              const sel = String(previewAnswers[q.questionId] || '').trim().toUpperCase();
+              const cor = String(q._correctOption || '').trim().toUpperCase();
+              return {
+                questionId: q.questionId,
+                selectedOption: sel,
+                correctOption: cor,
+                isCorrect: Boolean(sel && cor && sel === cor),
+                explanation: q._explanation || ''
+              };
+            });
+            return {
+              totalQuestions: previewQs.length,
+              totalCorrect: feedbacks.filter((f) => f.isCorrect).length,
+              feedbacks,
+              currentStep: 'LEARN',
+              status: 'IN_PROGRESS'
+            };
+          })()
+        : await practiceService.submitRoadmapPreview(stage.stageProgressId, answers);
       setPreviewResult(res);
       setHoldPreviewReview(true);
       setSelectedTab('PREVIEW');
@@ -701,11 +808,18 @@ export default function PlarNodeStudioPanel({
     setLearnBusy(true);
     setError('');
     try {
-      const res = await practiceService.trackStageVideo(stage.stageProgressId, {
-        studentId,
-        watchedSeconds,
-        totalSeconds
-      });
+      const res = isCurriculumSkillMode
+        ? {
+            currentStep: 'APPLY',
+            videoWatchPercentage: 100,
+            isCompletedLearn: true,
+            message: 'Đã mở bước Luyện tập.'
+          }
+        : await practiceService.trackStageVideo(stage.stageProgressId, {
+            studentId,
+            watchedSeconds,
+            totalSeconds
+          });
       setLearnMessage(res.message || '');
       setStage((prev) => prev ? {
         ...prev,
@@ -742,13 +856,40 @@ export default function PlarNodeStudioPanel({
     setError('');
     try {
       const timeSpent = Math.max(1, Math.round((Date.now() - questionStartRef.current) / 1000));
-      const res = await practiceService.submitStageAnswer(stage.stageProgressId, {
-        studentId,
-        questionId: currentQuestion.questionId,
-        selectedOption,
-        timeSpentSeconds: timeSpent,
-        patternId: node?.skillName || 'STANDARD'
-      });
+      const res = isCurriculumSkillMode
+        ? (() => {
+            const cor = String(currentQuestion._correctOption || '').trim().toUpperCase();
+            const isCorrect = Boolean(cor && String(selectedOption).toUpperCase() === cor);
+            localAnsweredIdsRef.current.add(String(currentQuestion.questionId));
+            const curPlt = Number(stage.bktMasteryPlt || 0);
+            const nextPlt = isCorrect
+              ? Math.min(0.98, Number((curPlt + (1 - curPlt) * 0.35).toFixed(4)))
+              : Math.max(0.1, Number((curPlt * 0.85).toFixed(4)));
+            const nextAdv = isCorrect ? (stage.consecutiveAdvancedCorrect || 0) + 1 : 0;
+            const remaining = (localPoolRef.current || []).filter((q) => !localAnsweredIdsRef.current.has(String(q.questionId))).length;
+            const achieved = nextPlt >= 0.85 || remaining === 0;
+            return {
+              isCorrect,
+              correctOption: cor,
+              explanation: currentQuestion._explanation || '',
+              feedbackMessage: isCorrect ? 'Chính xác!' : `Đáp án đúng là ${cor}.`,
+              updatedBktMasteryPlt: nextPlt,
+              newBktMasteryPlt: nextPlt,
+              posteriorPlt: nextPlt,
+              consecutiveAdvancedCorrect: nextAdv,
+              consecutiveIncorrect: isCorrect ? 0 : (stage.consecutiveIncorrect || 0) + 1,
+              isMasteryAchieved: achieved,
+              currentStep: achieved ? 'REFLECT' : 'APPLY',
+              status: 'IN_PROGRESS'
+            };
+          })()
+        : await practiceService.submitStageAnswer(stage.stageProgressId, {
+            studentId,
+            questionId: currentQuestion.questionId,
+            selectedOption,
+            timeSpentSeconds: timeSpent,
+            patternId: node?.skillName || 'STANDARD'
+          });
 
       setAnswerFeedback(res);
 
@@ -852,12 +993,17 @@ export default function PlarNodeStudioPanel({
     setReflectBusy(true);
     setError('');
     try {
-      const res = await practiceService.reflectCompleteStage(stage.stageProgressId, {
-        studentId,
-        confidenceRating,
-        learnedSummary: learnedSummary.trim() || `Đã hoàn thành chuyên đề ${detail?.skillName || node.skillName}`,
-        mistakeNotes: mistakeNotes.trim()
-      });
+      const res = isCurriculumSkillMode
+        ? {
+            status: 'COMPLETED',
+            message: 'Đã hoàn thành ghi nhớ & tổng kết kỹ năng.'
+          }
+        : await practiceService.reflectCompleteStage(stage.stageProgressId, {
+            studentId,
+            confidenceRating,
+            learnedSummary: learnedSummary.trim() || `Đã hoàn thành chuyên đề ${detail?.skillName || node.skillName}`,
+            mistakeNotes: mistakeNotes.trim()
+          });
       setReflectResult(res);
       setStage((prev) => prev ? {
         ...prev,
@@ -903,65 +1049,102 @@ export default function PlarNodeStudioPanel({
   const primaryVideoUrl = stage?.resolvedVideoUrl || detail?.videoUrl || materials.find((m) => m.videoUrl)?.videoUrl || '';
   const hasAnyVideo = Boolean(primaryVideoUrl);
 
-  return (
-    <section className="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-      {/* Studio Top Bar (Dedicated Full-Page Mode) */}
-      {onBackToMap && (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6 py-3.5 bg-slate-50 border-b border-slate-200">
-          <button
-            type="button"
-            onClick={onBackToMap}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-3.5 py-2 text-xs font-extrabold text-slate-800 shadow-2xs transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4 text-blue-600" />
-            <span>Quay lại Bản Đồ Kiến Thức</span>
-          </button>
-        </div>
-      )}
+  const rawSkillTitle = cleanPatternTitle(detail?.skillName || node.skillName || '');
+  const activeLessonName = detail?.lessonName || node.lessonName || '';
+  const activeChapterName = detail?.chapterName || node.chapterName || '';
+  const activeSubjectName = detail?.subjectName || node.subjectName || '';
+  const activeDomainName = detail?.domainName || node.domainName || '';
+  const displaySkillTitle = (() => {
+    let s = rawSkillTitle;
+    if (activeLessonName) {
+      const core = String(activeLessonName).replace(/^(Bài|Chủ đề|Tiết)\s*\d+\s*[:.\-•]\s*/i, '').trim();
+      if (core.length >= 8) {
+        const esc = core.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        s = s
+          .replace(new RegExp(`\\s*\\(${esc}[^)]*\\)\\s*$`, 'i'), '')
+          .replace(new RegExp(`\\s*[:\\-–—]\\s*${esc}.*$`, 'i'), '')
+          .trim();
+      }
+    }
+    return s || rawSkillTitle;
+  })();
+  const showDomainSuffix = Boolean(
+    activeDomainName &&
+    activeSubjectName &&
+    activeDomainName.trim().toLowerCase() !== activeSubjectName.trim().toLowerCase()
+  );
+  const previewAnsweredCount = (stage?.previewQuestions || []).filter((q) => Boolean(previewAnswers[q.questionId])).length;
 
-      {/* Clean, Modern Light Studio Header */}
-      <div className="bg-white border-b border-slate-200/80 p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1.5 min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="px-2.5 py-0.5 rounded-lg bg-blue-600 text-white font-black">
-                Chặng #{node.stepOrder}
+  return (
+    <section className="rounded-2xl border border-slate-200/90 bg-white shadow-2xs overflow-hidden">
+      {/* Unified Compact Editorial Studio Header (Back + Metadata + Inline Mastery + Tools) */}
+      <div className="bg-white border-b border-slate-200/80 px-4 sm:px-5 pt-3 pb-3.5 space-y-2.5">
+        {/* Row 1: Slim Utility Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0 text-[11px]">
+            {onBackToMap && (
+              <button
+                type="button"
+                onClick={onBackToMap}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50/80 hover:bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 transition-colors cursor-pointer mr-1"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 text-slate-500" />
+                <span>Sơ đồ</span>
+              </button>
+            )}
+            <span className="px-2 py-0.5 rounded-md bg-slate-900 text-white font-bold text-[10.5px]">
+              {node.stepOrder > 0 ? `Chặng #${node.stepOrder}` : 'Khung chuẩn'}
+            </span>
+            {activeSubjectName && (
+              <span className="font-bold text-slate-700">
+                {activeSubjectName}{Number(node.gradeLevel) > 0 ? ` · Lớp ${node.gradeLevel}` : ''}
               </span>
-              {Number(node.gradeLevel) > 0 && (
-                <span className="px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-bold">
-                  Lớp {node.gradeLevel}
-                </span>
-              )}
-              {(detail?.subjectName || node.subjectName) && (
-                <span className="px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">
-                  {detail?.subjectName || node.subjectName}
-                </span>
-              )}
-              {ASSESSMENT_BADGES[node.assessmentStatus] && (
-                <span className={`px-2.5 py-0.5 rounded-lg border font-bold ${ASSESSMENT_BADGES[node.assessmentStatus].cls}`}>
-                  {ASSESSMENT_BADGES[node.assessmentStatus].label}
-                </span>
-              )}
-              <span className="text-slate-400 font-medium">
-                {detail?.domainName || node.domainName}
+            )}
+            {showDomainSuffix && (
+              <span className="hidden md:inline text-slate-400">· {activeDomainName}</span>
+            )}
+            {ASSESSMENT_BADGES[node.assessmentStatus] && (
+              <span className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${ASSESSMENT_BADGES[node.assessmentStatus].cls}`}>
+                {ASSESSMENT_BADGES[node.assessmentStatus].label}
               </span>
-            </div>
-            <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight leading-snug">
-              {cleanPatternTitle(detail?.skillName || node.skillName)}
-            </h2>
-            {(detail?.chapterName || node.chapterName) && (
-              <p className="text-xs sm:text-sm text-slate-500 font-medium">
-                {detail?.chapterName || node.chapterName}
-                {(detail?.lessonName || node.lessonName) ? ` › ${detail?.lessonName || node.lessonName}` : ''}
-              </p>
             )}
           </div>
 
+          {/* Right: Inline Mastery Gauge + Scratchpad + AI Tutor */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {stage && (
+              <div
+                className="hidden sm:flex items-center gap-2 rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1"
+                title={`Độ thành thạo ${masteryPct}% / Mục tiêu 85% · Vận dụng đúng liên tiếp: ${stage.consecutiveAdvancedCorrect || 0}/2`}
+              >
+                <span className="text-[10.5px] font-semibold text-slate-500">Thành thạo</span>
+                <span className={`text-[11px] font-black tabular-nums ${masteryPct >= 85 ? 'text-emerald-600' : 'text-blue-700'}`}>
+                  {masteryPct}%
+                </span>
+                <div className="relative w-16 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      masteryPct >= 85 ? 'bg-emerald-500' : masteryPct >= 50 ? 'bg-blue-600' : 'bg-amber-500'
+                    }`}
+                    style={{ width: `${Math.max(4, Math.min(100, masteryPct))}%` }}
+                  />
+                  <div className="absolute top-0 bottom-0 left-[85%] w-px bg-slate-600/70" />
+                </div>
+                <span className="text-[10px] font-bold text-slate-400 tabular-nums border-l border-slate-200 pl-2">
+                  {stage.consecutiveAdvancedCorrect || 0}/2
+                </span>
+                {(stage.consecutiveIncorrect || 0) > 0 && (
+                  <span className="text-[10px] font-bold text-rose-600 tabular-nums">
+                    Sai {stage.consecutiveIncorrect}/3
+                  </span>
+                )}
+              </div>
+            )}
+
             <MathScratchpadButton
               text={`${detail?.skillName || node.skillName || ''} ${detail?.lessonName || ''} ${currentQuestion?.content || ''}`}
-              subjectHint={detail?.subjectName || node.subjectName || ''}
-              className="py-2"
+              subjectHint={activeSubjectName}
+              className="py-1 text-[11px]"
             />
             {onOpenAiTutorWithContext && (
               <button
@@ -969,55 +1152,52 @@ export default function PlarNodeStudioPanel({
                 onClick={() => onOpenAiTutorWithContext({
                   questionId: currentQuestion?.questionId || stage?.previewQuestions?.[0]?.questionId || null,
                   skill: detail?.skillName || node.skillName,
-                  subject: detail?.subjectName || node.subjectName || detail?.domainName,
+                  subject: activeSubjectName || activeDomainName,
                   question: currentQuestion?.content || stage?.previewQuestions?.[0]?.content || `Giải thích phương pháp giải dạng bài: ${detail?.skillName || node.skillName}`,
                   options: (currentQuestion?.options || stage?.previewQuestions?.[0]?.options || []).map((o) => `${o.optionId}. ${o.content}`),
                   selectedWrong: answerFeedback && !answerFeedback.isCorrect ? selectedOption : undefined,
                   correctOption: answerFeedback?.correctOption || undefined
                 })}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 border border-violet-200 px-3.5 py-2 text-xs font-bold text-violet-800 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 border border-violet-200/80 px-2.5 py-1 text-[11px] font-bold text-violet-700 transition-colors cursor-pointer"
               >
-                <Bot className="w-4 h-4 text-violet-600" />
-                <span>Hỏi Gia Sư AI</span>
+                <Bot className="w-3.5 h-3.5 text-violet-600" />
+                <span>Gia sư AI</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Sleek Light BKT Mastery Meter */}
+        {/* Row 2: Crisp De-duplicated Title + Concise Path */}
+        <div className="space-y-0.5">
+          <h2 className="text-[15.5px] sm:text-[17px] font-extrabold text-slate-900 tracking-tight leading-snug">
+            <MathText text={displaySkillTitle} />
+          </h2>
+          {(activeChapterName || activeLessonName) && (
+            <p className="text-[11.5px] text-slate-500 truncate">
+              {activeChapterName}
+              {activeLessonName ? ` › ${activeLessonName}` : ''}
+            </p>
+          )}
+        </div>
+
+        {/* Mobile-only compact mastery strip */}
         {stage && (
-          <div className="rounded-2xl bg-slate-50 border border-slate-200/80 px-4 py-3 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 font-bold text-slate-700">
-                <Target className="w-4 h-4 text-blue-600" />
-                <span>
-                  Độ thành thạo: <strong className={masteryPct >= 85 ? 'text-emerald-600' : 'text-blue-700'}>{masteryPct}%</strong>
-                  <span className="text-slate-400 font-medium"> / Mục tiêu 85%</span>
-                </span>
-              </div>
-              <div className="flex items-center gap-3 text-[11px] text-slate-500 font-semibold">
-                <span>Vận dụng đúng liên tiếp: <strong className="text-slate-800">{stage.consecutiveAdvancedCorrect || 0}/2</strong></span>
-                {(stage.consecutiveIncorrect || 0) > 0 && (
-                  <span className="text-rose-600 font-bold">Sai liên tiếp: {stage.consecutiveIncorrect}/3</span>
-                )}
-              </div>
-            </div>
-            <div className="relative h-2 rounded-full bg-slate-200 overflow-hidden">
+          <div className="flex sm:hidden items-center gap-2 pt-0.5">
+            <span className="text-[10.5px] font-bold text-slate-600 tabular-nums">Thành thạo {masteryPct}%/85%</span>
+            <div className="relative flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  masteryPct >= 85 ? 'bg-emerald-500' : masteryPct >= 50 ? 'bg-blue-600' : 'bg-amber-500'
-                }`}
+                className={`h-full rounded-full ${masteryPct >= 85 ? 'bg-emerald-500' : 'bg-blue-600'}`}
                 style={{ width: `${Math.max(4, Math.min(100, masteryPct))}%` }}
               />
-              <div className="absolute top-0 bottom-0 left-[85%] w-0.5 bg-slate-400" title="Ngưỡng đạt chuẩn: 85%" />
+              <div className="absolute top-0 bottom-0 left-[85%] w-px bg-slate-600/70" />
             </div>
           </div>
         )}
       </div>
 
-      {/* Interactive 4-Phase PLAR Horizontal Studio Tabs (like Textbook Studio) */}
-      <div className="bg-slate-50/90 border-b border-slate-200 px-4 sm:px-6 py-3">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      {/* Sleek Architectural 4-Step Underline Stepper (No Bulky Cards!) */}
+      <div className="bg-slate-50/70 border-b border-slate-200/80 px-2 sm:px-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-slate-200/60">
           {PLAR_STEPS.map((step, idx) => {
             const isDone = stage?.status === 'COMPLETED' || idx < activeStepIndex;
             const isUnlocked = (!remedialRequired || idx <= 1) && (stage?.status === 'COMPLETED' || idx <= activeStepIndex);
@@ -1028,36 +1208,36 @@ export default function PlarNodeStudioPanel({
                 type="button"
                 disabled={!isUnlocked}
                 onClick={() => isUnlocked && setSelectedTab(step.key)}
-                title={isUnlocked ? `Mở tab ${step.label}` : `Hoàn thành pha trước để mở khóa ${step.label}`}
-                className={`rounded-2xl px-4 py-3 border text-left transition-all flex items-center gap-3 ${
+                title={isUnlocked ? `Mở bước ${step.label}` : `Hoàn thành bước trước để mở khóa ${step.label}`}
+                className={`relative px-3 py-2.5 text-left transition-colors flex items-center gap-2.5 ${
                   isViewing
-                    ? 'bg-white border-blue-600 ring-2 ring-blue-500/20 shadow-sm cursor-pointer'
+                    ? 'bg-white cursor-pointer'
                     : isUnlocked
-                    ? 'bg-white/70 border-slate-200 hover:border-blue-300 hover:bg-white cursor-pointer'
-                    : 'bg-slate-100/70 border-slate-200/70 text-slate-400 opacity-70 cursor-not-allowed'
+                      ? 'hover:bg-white/70 cursor-pointer'
+                      : 'opacity-55 cursor-not-allowed'
                 }`}
               >
-                <span className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${
-                  isDone
-                    ? 'bg-emerald-600 text-white'
-                    : isViewing
-                    ? 'bg-blue-600 text-white'
-                    : isUnlocked
-                    ? 'bg-slate-200 text-slate-700'
-                    : 'bg-slate-200 text-slate-400'
-                }`}>
-                  {isDone ? <CheckCircle2 className="w-4 h-4" /> : !isUnlocked ? <Lock className="w-3.5 h-3.5" /> : step.code}
+                {isViewing && (
+                  <span className="absolute left-0 right-0 bottom-0 h-0.5 bg-blue-600" />
+                )}
+                <span
+                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
+                    isDone
+                      ? 'bg-emerald-500 text-white'
+                      : isViewing
+                        ? 'bg-blue-600 text-white'
+                        : isUnlocked
+                          ? 'bg-slate-200 text-slate-700'
+                          : 'bg-slate-200/80 text-slate-400'
+                  }`}
+                >
+                  {isDone ? <CheckCircle2 className="w-3.5 h-3.5" /> : !isUnlocked ? <Lock className="w-2.5 h-2.5" /> : idx + 1}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className={`text-xs sm:text-sm font-black truncate ${isViewing ? 'text-blue-950' : isUnlocked ? 'text-slate-800' : 'text-slate-400'}`}>
-                      {idx + 1}. {step.label}
-                    </span>
-                    {isViewing && (
-                      <span className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />
-                    )}
+                  <div className={`text-xs font-bold truncate ${isViewing ? 'text-blue-700' : isUnlocked ? 'text-slate-800' : 'text-slate-400'}`}>
+                    {step.label}
                   </div>
-                  <div className={`text-[11px] truncate ${isViewing ? 'text-blue-700 font-semibold' : 'text-slate-500'}`}>
+                  <div className="text-[10px] text-slate-400 truncate hidden sm:block">
                     {step.subtitle}
                   </div>
                 </div>
@@ -1144,16 +1324,16 @@ export default function PlarNodeStudioPanel({
         {/* PHASE P: PREVIEW (3 QUICK CHECK QUESTIONS)                       */}
         {/* =============================================================== */}
         {!loading && !tuitionBlocked && stage && visibleTab === 'PREVIEW' && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-indigo-50 border border-indigo-100 p-4">
-              <div>
-                <h3 className="text-sm font-black text-indigo-950">Khởi Động Nhanh (3 Câu Làm Quen)</h3>
-                <p className="text-xs text-indigo-700 mt-0.5">
-                  Kiểm tra nhanh kiến thức nền ban đầu (không ảnh hưởng điểm tiến độ) trước khi vào phần Lý thuyết trọng tâm.
-                </p>
+          <div className="space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <h3 className="text-[13px] font-extrabold text-slate-900">Khởi động nhanh</h3>
+                <span className="text-[11.5px] text-slate-500">
+                  Kiểm tra kiến thức nền (không tính điểm tiến độ) trước khi vào Lý thuyết
+                </span>
               </div>
-              <span className="px-3 py-1 rounded-full bg-white text-indigo-700 text-xs font-extrabold border border-indigo-200">
-                {(stage.previewQuestions || []).length} câu hỏi
+              <span className="text-[11px] font-bold text-slate-500 tabular-nums bg-slate-100 px-2.5 py-0.5 rounded-full">
+                {previewAnsweredCount}/{(stage.previewQuestions || []).length} câu
               </span>
             </div>
 
@@ -1195,12 +1375,12 @@ export default function PlarNodeStudioPanel({
                       selectedWrong: fb && !fb.isCorrect ? chosenPreview : undefined,
                       correctOption: fb?.correctOption || undefined,
                     })}
-                    className={`rounded-2xl border p-4 space-y-3 cursor-grab active:cursor-grabbing ${
+                    className={`rounded-2xl border p-4 space-y-3 cursor-grab active:cursor-grabbing transition-colors ${
                       showReview
                         ? fb.isCorrect
-                          ? 'border-emerald-300 bg-emerald-50/35'
-                          : 'border-rose-300 bg-rose-50/35'
-                        : 'border-slate-200 bg-slate-50/60'
+                          ? 'border-emerald-300/90 bg-emerald-50/25'
+                          : 'border-rose-300/90 bg-rose-50/25'
+                        : 'border-slate-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]'
                     }`}
                   >
                     <PassageContextBox
@@ -1208,36 +1388,37 @@ export default function PlarNodeStudioPanel({
                       content={q.passageContent}
                       imageUrl={q.passageImageUrl}
                     />
-                    <div className="flex items-start justify-between gap-2">
-                      <legend className="text-sm font-bold text-slate-900 leading-relaxed">
-                        <span className="inline-block mr-1.5 text-indigo-700">Câu {q.questionOrder}.</span>
+                    <div className="flex items-start justify-between gap-3">
+                      <legend className="text-[13.5px] font-semibold text-slate-900 leading-relaxed">
+                        <span className="inline-block mr-2 rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-extrabold text-slate-700">
+                          Câu {q.questionOrder}
+                        </span>
                         <MathText text={q.content} />
                       </legend>
                       <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
                         {showReview && (
                           <span
-                            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[10px] font-extrabold ${
+                            className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold ${
                               fb.isCorrect
-                                ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
-                                : 'border-rose-300 bg-rose-50 text-rose-700'
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : 'bg-rose-100 text-rose-700'
                             }`}
                           >
                             {fb.isCorrect ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                            <span>{fb.isCorrect ? 'Trả lời đúng' : 'Trả lời sai'}</span>
+                            <span>{fb.isCorrect ? 'Đúng' : 'Sai'}</span>
                           </span>
                         )}
+                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                          {BLOOM_LABELS[q.difficultyLevel] || 'Thông hiểu'}
+                        </span>
                         <button
                           type="button"
                           onClick={() => setFlagTarget({ mode: 'preview', question: q })}
-                          title="Báo lỗi câu hỏi sai miền / sai đáp án & đổi câu mới"
-                          className="rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 text-[10px] font-bold text-rose-700 inline-flex items-center gap-1 cursor-pointer"
+                          title="Báo lỗi câu hỏi & đổi câu mới"
+                          className="rounded-md p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                         >
-                          <Flag className="w-3 h-3" />
-                          <span>Báo lỗi</span>
+                          <Flag className="w-3.5 h-3.5" />
                         </button>
-                        <span className="rounded-lg bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                          {BLOOM_LABELS[q.difficultyLevel] || 'Thông hiểu'}
-                        </span>
                       </div>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1253,16 +1434,16 @@ export default function PlarNodeStudioPanel({
                         return (
                           <label
                             key={opt.optionId}
-                            className={`flex items-start gap-2.5 rounded-xl border p-3 text-sm transition-all ${
+                            className={`flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-[13px] transition-all ${
                               showReview ? 'cursor-default' : 'cursor-pointer'
                             } ${
                               isRightOpt
-                                ? 'border-emerald-500 bg-emerald-50 font-semibold text-emerald-950'
+                                ? 'border-emerald-500 bg-emerald-50/80 font-semibold text-emerald-950'
                                 : isWrongSelected
-                                  ? 'border-rose-500 bg-rose-50 font-semibold text-rose-950'
+                                  ? 'border-rose-400 bg-rose-50/80 font-semibold text-rose-950'
                                   : isActivePick
-                                    ? 'border-indigo-500 bg-indigo-50/80 font-semibold text-indigo-950'
-                                    : 'border-slate-200 bg-white hover:border-indigo-300 text-slate-700'
+                                    ? 'border-blue-500 bg-blue-50/60 font-semibold text-slate-900'
+                                    : 'border-slate-200/90 bg-slate-50/40 hover:bg-white hover:border-slate-300 text-slate-700'
                             }`}
                           >
                             <input
@@ -1272,18 +1453,28 @@ export default function PlarNodeStudioPanel({
                               checked={checked}
                               disabled={Boolean(previewResult)}
                               onChange={() => setPreviewAnswers((prev) => ({ ...prev, [q.questionId]: opt.optionId }))}
-                              className={`mt-1 ${
-                                isRightOpt ? 'accent-emerald-600' : isWrongSelected ? 'accent-rose-600' : 'accent-indigo-600'
-                              }`}
+                              className="sr-only"
                             />
-                            <span className="flex-1 min-w-0 leading-relaxed">
-                              <strong className="mr-1.5">{opt.optionId}.</strong>
+                            <span
+                              className={`w-6 h-6 rounded-lg flex items-center justify-center text-[11px] font-black shrink-0 mt-0.5 ${
+                                isRightOpt
+                                  ? 'bg-emerald-600 text-white'
+                                  : isWrongSelected
+                                    ? 'bg-rose-600 text-white'
+                                    : isActivePick
+                                      ? 'bg-blue-600 text-white'
+                                      : 'bg-white border border-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {opt.optionId}
+                            </span>
+                            <span className="flex-1 min-w-0 leading-relaxed pt-0.5">
                               <MathText text={opt.content} />
                               {isRightOpt && (
-                                <span className="ml-1.5 text-xs font-extrabold text-emerald-700">(Đáp án đúng)</span>
+                                <span className="ml-1.5 text-[11px] font-bold text-emerald-700">✓ Đúng</span>
                               )}
                               {isWrongSelected && (
-                                <span className="ml-1.5 text-xs font-extrabold text-rose-700">(Bạn đã chọn)</span>
+                                <span className="ml-1.5 text-[11px] font-bold text-rose-600">✗ Đã chọn</span>
                               )}
                             </span>
                           </label>
@@ -1371,13 +1562,15 @@ export default function PlarNodeStudioPanel({
         {!loading && !tuitionBlocked && stage && visibleTab === 'LEARN' && (
           <div className="space-y-5">
 
-            <div className="rounded-2xl bg-blue-50 border border-blue-100 p-4">
-              <h3 className="text-sm font-black text-blue-950">Pha L — Learn: Lý Thuyết Trọng Tâm SGK &amp; Phương Pháp Giải</h3>
-              {hasAnyVideo && (
-                <p className="text-xs text-blue-700 mt-0.5">
-                  Bạn có thể tham khảo video, lý thuyết và bấm Sang Luyện Tập bất cứ lúc nào.
-                </p>
-              )}
+            <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2 border-b border-slate-100">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <h3 className="text-[13px] font-extrabold text-slate-900">Lý thuyết trọng tâm &amp; Phương pháp giải</h3>
+                {hasAnyVideo && (
+                  <span className="text-[11.5px] text-slate-500">
+                    Xem bài giảng hoặc chuyển sang Luyện tập bất cứ lúc nào
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Video Player if real videoUrl exists */}
@@ -1755,27 +1948,26 @@ export default function PlarNodeStudioPanel({
         {/* =============================================================== */}
         {!loading && !tuitionBlocked && stage && visibleTab === 'APPLY' && stage.status !== 'REMEDIAL_REQUIRED' && (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-cyan-50 border border-cyan-100 p-4">
-              <div>
-                <h3 className="text-sm font-black text-cyan-950">Luyện Tập Thích Ứng</h3>
-                <p className="text-xs text-cyan-800 mt-0.5">
-                  Đạt mức độ nắm vững <strong>85%</strong> để hoàn thành luyện tập và chuyển sang bước tổng kết.
-                </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <h3 className="text-[13px] font-extrabold text-slate-900">Luyện tập thích ứng</h3>
+                <span className="text-[11.5px] text-slate-500">
+                  Đạt thành thạo <strong className="text-slate-700">85%</strong> để hoàn thành và chuyển sang Tổng kết
+                </span>
               </div>
               {currentQuestion && (
-                <div className="flex items-center gap-2 flex-wrap text-[11px] font-bold">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold">
+                  <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-semibold text-[10.5px]">
+                    {BLOOM_LABELS[currentQuestion.difficultyLevel] || 'Thông hiểu'}
+                  </span>
                   <button
                     type="button"
                     onClick={() => setFlagTarget({ mode: 'apply', question: currentQuestion })}
-                    title="Báo lỗi câu hỏi sai miền / sai đáp án & đổi câu mới"
-                    className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 inline-flex items-center gap-1 cursor-pointer"
+                    title="Báo lỗi câu hỏi & đổi câu mới"
+                    className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                   >
                     <Flag className="w-3.5 h-3.5" />
-                    <span>Báo lỗi</span>
                   </button>
-                  <span className="px-2.5 py-1 rounded-lg bg-white border border-cyan-200 text-indigo-700">
-                    {BLOOM_LABELS[currentQuestion.difficultyLevel] || 'Thông hiểu'}
-                  </span>
                 </div>
               )}
             </div>

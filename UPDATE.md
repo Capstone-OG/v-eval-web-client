@@ -1,10 +1,11 @@
 # CẬP NHẬT TIẾN ĐỘ (UPDATE) - V-EVAL WEB CLIENT
 
-## [09/12/2026] - Tab Đồ Thị DAG Tương Tác (Skill Tree + Node Inspector) Chia Theo 4 Khối Môn Trong Lộ Trình Cá Nhân Hóa
+## [09/12/2026] - Sơ Đồ DAG Toàn Màn Hình, Overlay Nhánh Ưu Tiên ±1, KaTeX & Tinh Gọn Màn Học 4 Bước
 
-- **Component mới [RoadmapDagSkillTree.jsx](./src/components/roadmap/RoadmapDagSkillTree.jsx)**:
-  - Chia trực quan theo 4 khối môn ĐGNL (**Toán & Tư duy Logic**, **Sử dụng Ngôn ngữ**, **Khoa học Tự nhiên**, **Khoa học Xã hội**) kèm tiến độ `%`.
-  - Đồ thị DAG phân nhánh theo tầng Topological (trái → phải) với cạnh cong Bezier có hướng, kéo thả tự do (`drag-to-pan`), Zoom `50–140%`, `Fit-to-View`, và highlight chuỗi tiên quyết (ancestors/descendants) khi bấm/hover node.
-  - Bảng **Node Detail Inspector** bên phải hiển thị độ thành thạo BKT (kèm mốc `85%`), lý do đạt được / lý do đang khóa, chi tiết nội dung học + 4 bước P-L-A-R, danh sách node tiên quyết & node mở khóa kế tiếp và nút vào học ngay.
-- **Tích hợp vào [ConnectedRoadmapPage.jsx](./src/components/roadmap/ConnectedRoadmapPage.jsx)**:
-  - Thêm tab **`Sơ đồ DAG`** ngay cạnh tab **`Tất cả`**; `npm run build` sạch (**1.75s**, `0` lỗi).
+- **Sơ đồ lộ trình DAG & Floating Inspector ([RoadmapDagSkillTree.jsx](./src/components/roadmap/RoadmapDagSkillTree.jsx), [ConnectedRoadmapPage.jsx](./src/components/roadmap/ConnectedRoadmapPage.jsx), [App.jsx](./src/App.jsx))**:
+  - Đưa `Sơ đồ lộ trình` thành tab mặc định, tự đóng Sidebar trái, zoom theo con trỏ + kéo chuột phải + chọn chuột trái; gỡ toàn bộ thuật ngữ `BKT`/`PLAR`/`ZPD`.
+  - Hiển thị nhãn **`Ưu tiên`** (chỉ cho kỹ năng chưa hoàn thành `< 85%`), **`Đã đạt`**, **`Nền tảng trước`**, **`Kế tiếp sau`**, dòng lý do mở khóa thực tế (bao gồm *Mở đặc cách* theo đánh giá), chặn vòng DFS ở cả tầng Chương & Kỹ năng và render KaTeX inline (`InlineMathLabel`).
+- **Tái thiết kế tinh gọn màn học 4 bước ([PlarNodeStudioPanel.jsx](./src/components/roadmap/PlarNodeStudioPanel.jsx))**:
+  - Gộp 5 dải header/banner thừa thành **1 thanh tiêu đề gọn** (tích hợp nút `← Sơ đồ`, breadcrumb không lặp môn, thanh `Thành thạo % / 85%` + chuỗi `0/2` inline, `Bảng nháp`, `Gia sư AI`, khử lặp tên bài học trong tiêu đề và hỗ trợ KaTeX).
+  - Thay 4 hộp bước cồng kềnh bằng **stepper gạch chân 4 cột mảnh (`1. Khởi động · 2. Lý thuyết · 3. Luyện tập · 4. Tổng kết`)**, bỏ banner hộp màu thừa ở từng pha, nâng cấp thẻ câu hỏi & đáp án `A/B/C/D` dạng badge vuông tinh tế và hỗ trợ học trực tiếp mọi kỹ năng đã mở trên khung chuẩn bằng chính giao diện gốc.
+  - Kiểm thử `npm run build` sạch (**1.76s**, `0` lỗi).

@@ -234,13 +234,14 @@ export default function App() {
     return defaultTab;
   });
 
-  // Tự động thu gọn sidebar khi vào Kho Đề / Phân Tích Đề / Studio để tối đa không gian làm việc
+  // Tự động thu gọn sidebar khi vào Kho Đề / Phân Tích Đề / Studio / Sơ đồ Lộ trình DAG để tối đa không gian làm việc
   useEffect(() => {
     if (
       activeTab === 'exam-bank' ||
       activeTab === 'exam-ingest' ||
       activeTab === 'exam-studio' ||
-      activeTab === 'textbook-studio'
+      activeTab === 'textbook-studio' ||
+      activeTab === 'roadmap'
     ) {
       setIsSidebarCollapsed(true);
     }
