@@ -4452,6 +4452,40 @@ Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalen
   - Compacted modal chrome (`max-w-6xl`, adaptive `1/2/3`-column grid, deduplicated verbose card headers), synchronized each student's breakdown cells and `TB XX%` calculation with the expandable `+N chuyên đề khác ▾` toggle (`includeAllWeak`), turned multi-skill student `TB XX%` badges into collapsible `TB XX% ▾`/`▲` buttons (`expandedStudentBreakdownKeys`, collapsed by default so rows stay 1 line), widened the move-group control (`w-11`) so `⇄` renders without clipping, and gave math formula chips `leading-normal` clearance.
 - **Post-Merge Verification**: Merged cleanly with `origin/develop` (`8e30513`); post-merge `node --test tests/*.test.js` passed **187/187** (`0` failed, `0` skipped), targeted `npx oxlint src/components/modals/ClassMicroGroupsModal.jsx` reported **0 errors** (7 pre-existing warnings), and `npx vite build` succeeded in **1.85s**.
 
+---
+
+## [07/12/2026] - Socratic Tutor Fallback Report Guard (`LOG-02`)
+- **Truthful Interaction ID Assignment (`AISocraticTutorModal.jsx`, `practiceService.js`, `aiSessionManager.js`)**:
+  - Removed client-side UUID assignment on `aiMsgPlaceholder.interactionId` (initializing it to `null` and keeping temporary UUID generation strictly scoped to `fallbackQuestionId`), validated incoming SSE `interaction_id` values with `ensureGuid`, consolidated last-message session updates via `updateTargetLastAiMessage(targetSessionId, ...)`, and forced `interactionId: null` on stream error fallbacks.
+  - Added `isReportableAiMessage(message)` in `aiSessionManager.js` and disabled the `Góp ý` (report) button while streaming or when an AI message lacks a persisted server UUID (greeting/offline fallback), eliminating false `404` report submissions.
+- **Verification**: Added unit coverage in [`aiSessionManager.test.js`](../tests/aiSessionManager.test.js); `node --test tests/*.test.js` passed **188/188** (`0` failed, `0` skipped), `npx oxlint` reported **0 errors** (18 pre-existing warnings), and `npx vite build` succeeded in **3.45s**.
+
+---
+
+## [07/12/2026] - Knowledge Graph Mutation RBAC Routing Alignment (`LOG-03`)
+- **Practice Service RBAC Proxy Routing (`practiceService.js`, `AiTutorModerationView.jsx`)**:
+  - Migrated `overrideTutorExemplar` and `addTutorNovelTrap` from direct unguarded `/api/v1/socratic/interactions/...` FastAPI routes to RBAC-enforced `/api/practice/ai-tutor/interactions/...` endpoints, validated `archetypePatternId` via `ensureGuid(..., null)`, and fixed `AiTutorModerationView.jsx` to pass `selectedItem.archetype_pattern_id || selectedItem.archetypePatternId || null` instead of falling back to the interaction log ID.
+- **Verification**: Added regression test in [`assignedWorksheet.test.js`](../tests/assignedWorksheet.test.js); `node --test tests/*.test.js` passed **189/189** (`0` failed, `0` skipped), `npx oxlint` reported **0 errors** (12 pre-existing warnings), and `npx vite build` succeeded in **1.86s**.
+
+---
+
+## [09/12/2026] - AI Tutor Moderation Transcript (`NONE`/`query`) & Report Reason Normalization
+- **Shared Formatting & Payload Sanitization (`src/utils/aiSessionManager.js`, `src/components/dashboard/AiTutorModerationView.jsx`)**:
+  - Exported shared `normalizeTutorOptionLetter`, `formatAiTranscriptMessage`, and `formatReportReason` helpers so both student session hydration and the Teacher/Manager moderation inspector treat `'NONE'` / placeholder strings as unset instead of rendering `Em chọn phương án NONE:`.
+  - Updated `formatAiTranscriptMessage` to prioritize `msg.query` alongside any real selected option (`A`–`D`), restoring student follow-up questions in the moderation transcript.
+  - Localized `report_reason` enum prefixes (`revealed_direct_answer`, `hallucination`, `confusing_guidance`, `other`), trimmed dangling colons when detail notes are omitted, mapped `archetype_pattern_id` onto moderation items, and prevented placeholder strings (`'NONE'`, `'Chưa xác định'`) from leaking into Teacher/Manager Knowledge Graph mutation payloads.
+- **Verification**: Added unit coverage in [`src/utils/aiSessionManager.test.js`](../src/utils/aiSessionManager.test.js); full `node --test` suite across `src/` and `tests/` passed **234/234** (`0` failed, `0` skipped), targeted `npx oxlint --quiet` on the touched files reported **0 errors**, and `npm run build` (`vite build`) succeeded in **2.80s**.
+
+---
+
+## [09/12/2026] - Director & Review UI Controls for Per-Item IRT Discrimination (`0.65 / 1.20 / 1.55 / 1.85`, `[0.35, 2.50]`)
+- **Shared Psychometric Authoring Helpers & Control ([`examParserUtils.js`](../src/utils/examParserUtils.js), [`examOrganizerUtils.js`](../src/utils/examOrganizerUtils.js), [`contentService.js`](../src/services/contentService.js), [`DiscriminationControl.jsx`](../src/components/curriculum/DiscriminationControl.jsx))**:
+  - Defined `DISCRIMINATION_TIERS` (`0.65` LOW / `1.20` STANDARD / `1.55` HIGH / `1.85` VERY_HIGH), `DISCRIMINATION_BOUNDS` (`[0.35, 2.50]`), `normalizeDiscriminationA`, `resolveDiscriminationTier`, and `getDiscriminationTierMeta`, threading `itemDiscriminationA`, `discriminationTier`, and `discriminationReason` through exam parsing, AI draft conversion, and Content `importExam`.
+  - Built reusable `<DiscriminationControl />` combining 4 one-click tier presets, manual `[0.35, 2.50]` numeric override, and editable reason metadata.
+- **UI Coverage Across Exam Studio, Curriculum Bank & Flagged Review ([`ExamItemCards.jsx`](../src/components/curriculum/ExamItemCards.jsx), [`ExamQuestionStudioTab.jsx`](../src/components/curriculum/ExamQuestionStudioTab.jsx), [`ExamBloomAiGeneratorTab.jsx`](../src/components/curriculum/ExamBloomAiGeneratorTab.jsx), [`CurriculumStudioEditor.jsx`](../src/components/curriculum/CurriculumStudioEditor.jsx), [`ExamStudioView.jsx`](../src/components/curriculum/ExamStudioView.jsx), [`ExamSharedModals.jsx`](../src/components/curriculum/ExamSharedModals.jsx), [`FlaggedQuestionsReviewPanel.jsx`](../src/components/dashboard/FlaggedQuestionsReviewPanel.jsx))**:
+  - Surfaced `a = X.XX` pills with tooltip reasons and integrated `<DiscriminationControl />` across all authoring/moderation editors, including wiring `buildExamStudioPattern` / `applyExamStudioQuestionUpdate` into `ExamStudioView.jsx` and `ExamSharedModals.jsx` plus surfacing `<DiscriminationControl />` in both the `Câu hỏi mẫu` block and `Cài đặt` tab of `CurriculumStudioEditor.jsx` (`mode="exam"`).
+- **Verification**: Added unit coverage in [`src/utils/examParserUtils.test.js`](../src/utils/examParserUtils.test.js); full `node --test` suite across `src/` and `tests/` passed **236/236** (`0` failed, `0` skipped), targeted `npx oxlint --quiet` reported **0 errors**, and `npm run build` (`vite build`) succeeded in **1.93s**.
+
 ## [06/12/2026] Merge develop 4fd39f8 into TNhan/branch
 
 - Resolved documentation-only conflicts by preserving both branches updates. Retained read-only linked parent details and shared child selection; accepted incoming micro-group persistence, schedule and teacher dashboard updates.

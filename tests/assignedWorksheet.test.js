@@ -220,3 +220,45 @@ test('practiceService exposes moveMicroGroupMember and remedial schedule APIs an
     apiClient.post = origPost;
   }
 });
+
+test('practiceService routes overrideTutorExemplar and addTutorNovelTrap through RBAC-protected practice endpoints', async () => {
+  const origPost = apiClient.post;
+  const calls = [];
+  apiClient.post = async (url, body) => {
+    calls.push({ url, body });
+    return { data: { message: 'OK' } };
+  };
+
+  try {
+    await practiceService.overrideTutorExemplar({
+      interactionId: '11111111-1111-4111-8111-111111111111',
+      archetypePatternId: '22222222-2222-4222-8222-222222222222',
+      questionLatex: '$x^2 = 1$',
+      goldenSolution: 'Bước 1: Giải phương trình $x = \\pm 1$',
+      correctOption: 'A',
+      explanationSteps: ['Bước 1']
+    });
+    await practiceService.addTutorNovelTrap({
+      interactionId: '11111111-1111-4111-8111-111111111111',
+      archetypePatternId: null,
+      trapCode: 'TRAP_SIGN',
+      trapName: 'Nhầm dấu',
+      wrongOption: 'B',
+      misconceptionExplanation: 'Quên nghiệm âm',
+      socraticHint: 'Thử lại giá trị $x = -1$ xem sao?'
+    });
+
+    assert.equal(
+      calls[0].url,
+      '/api/practice/ai-tutor/interactions/11111111-1111-4111-8111-111111111111/override-exemplar'
+    );
+    assert.equal(calls[0].body.archetypePatternId, '22222222-2222-4222-8222-222222222222');
+    assert.equal(
+      calls[1].url,
+      '/api/practice/ai-tutor/interactions/11111111-1111-4111-8111-111111111111/add-trap'
+    );
+    assert.equal(calls[1].body.archetypePatternId, null);
+  } finally {
+    apiClient.post = origPost;
+  }
+});

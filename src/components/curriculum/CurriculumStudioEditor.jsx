@@ -58,6 +58,8 @@ import InteractiveFormulaBuilderModal from './InteractiveFormulaBuilderModal';
 import InteractiveMathWorkbenchModal from './InteractiveMathWorkbenchModal';
 import WordStyleFormulaCanvas from './WordStyleFormulaCanvas';
 import HierarchicalMathPalette from './HierarchicalMathPalette';
+import DiscriminationControl from './DiscriminationControl';
+import { getDiscriminationTierMeta, normalizeDiscriminationA, resolveDiscriminationTier } from '../../utils/examParserUtils';
 import {
   isValidGuid,
   saveStudioPatternToTextbookStorage,
@@ -1378,6 +1380,26 @@ export default function CurriculumStudioEditor({
 
   const parsedInitial = parseSolutionMethodSections(pattern?.solutionMethod || '');
 
+  const buildSampleQuestionForm = (sq) => {
+    const normA = normalizeDiscriminationA(sq?.itemDiscriminationA, sq?.discriminationTier);
+    return {
+      questionId: sq?.questionId || null,
+      difficultyLevel: Number(sq?.difficultyLevel) || 2,
+      itemDiscriminationA: normA,
+      discriminationTier: resolveDiscriminationTier(normA, sq?.discriminationTier),
+      discriminationReason: sq?.discriminationReason || '',
+      contentLatex: cleanOptionOrText(sq?.content || sq?.contentLatex || ''),
+      optionA: cleanOptionOrText(sq?.optionA || sq?.options?.[0]?.replace(/^A\.\s*/, '') || ''),
+      optionB: cleanOptionOrText(sq?.optionB || sq?.options?.[1]?.replace(/^B\.\s*/, '') || ''),
+      optionC: cleanOptionOrText(sq?.optionC || sq?.options?.[2]?.replace(/^C\.\s*/, '') || ''),
+      optionD: cleanOptionOrText(sq?.optionD || sq?.options?.[3]?.replace(/^D\.\s*/, '') || ''),
+      correctOption:
+        sq?.correctOption ||
+        (sq?.correct !== undefined ? String.fromCharCode(65 + Number(sq.correct || 0)) : 'A'),
+      explanation: cleanOptionOrText(sq?.explanation || '')
+    };
+  };
+
   const [form, setForm] = useState({
     patternId: pattern?.patternId || '',
     name: cleanOptionOrText(pattern?.name || pattern?.patternName || ''),
@@ -1395,20 +1417,7 @@ export default function CurriculumStudioEditor({
       { time: '03:15', title: 'Quy trình giải chi tiết từng bước' },
       { time: '07:30', title: 'Ví dụ minh họa & Phân tích bẫy đề thi' }
     ],
-    sampleQuestion: {
-      questionId: pattern?.sampleQuestion?.questionId || null,
-      difficultyLevel: 2,
-      contentLatex: cleanOptionOrText(pattern?.sampleQuestion?.content || ''),
-      optionA: cleanOptionOrText(pattern?.sampleQuestion?.options?.[0]?.replace(/^A\.\s*/, '') || ''),
-      optionB: cleanOptionOrText(pattern?.sampleQuestion?.options?.[1]?.replace(/^B\.\s*/, '') || ''),
-      optionC: cleanOptionOrText(pattern?.sampleQuestion?.options?.[2]?.replace(/^C\.\s*/, '') || ''),
-      optionD: cleanOptionOrText(pattern?.sampleQuestion?.options?.[3]?.replace(/^D\.\s*/, '') || ''),
-      correctOption:
-        pattern?.sampleQuestion?.correct !== undefined
-          ? String.fromCharCode(65 + pattern.sampleQuestion.correct)
-          : 'A',
-      explanation: cleanOptionOrText(pattern?.sampleQuestion?.explanation || '')
-    }
+    sampleQuestion: buildSampleQuestionForm(pattern?.sampleQuestion)
   });
 
   // Gracefully sync async pattern updates (e.g. when TextbookStudioView loads chunks/saved data after mount)
@@ -1420,19 +1429,6 @@ export default function CurriculumStudioEditor({
     if (!pattern) return;
 
     const parsed = parseSolutionMethodSections(pattern?.solutionMethod || '');
-    const buildSampleQ = (sq) => ({
-      questionId: sq?.questionId || null,
-      difficultyLevel: Number(sq?.difficultyLevel) || 2,
-      contentLatex: cleanOptionOrText(sq?.content || sq?.contentLatex || ''),
-      optionA: cleanOptionOrText(sq?.optionA || sq?.options?.[0]?.replace(/^A\.\s*/, '') || ''),
-      optionB: cleanOptionOrText(sq?.optionB || sq?.options?.[1]?.replace(/^B\.\s*/, '') || ''),
-      optionC: cleanOptionOrText(sq?.optionC || sq?.options?.[2]?.replace(/^C\.\s*/, '') || ''),
-      optionD: cleanOptionOrText(sq?.optionD || sq?.options?.[3]?.replace(/^D\.\s*/, '') || ''),
-      correctOption:
-        sq?.correctOption ||
-        (sq?.correct !== undefined ? String.fromCharCode(65 + Number(sq.correct || 0)) : 'A'),
-      explanation: cleanOptionOrText(sq?.explanation || '')
-    });
 
     if (pattern.patternId && pattern.patternId !== form.patternId) {
       setForm(prev => ({
@@ -1446,7 +1442,7 @@ export default function CurriculumStudioEditor({
         sampleProblem: unescapeLiteralNewlines(parsed.sampleProblem || ''),
         examTraps: cleanOptionOrText(pattern.examTraps || parsed.traps || ''),
         casioTricks: cleanOptionOrText(pattern.casioTricks || parsed.casio || ''),
-        sampleQuestion: pattern.sampleQuestion ? buildSampleQ(pattern.sampleQuestion) : prev.sampleQuestion
+        sampleQuestion: pattern.sampleQuestion ? buildSampleQuestionForm(pattern.sampleQuestion) : prev.sampleQuestion
       }));
       lastPatternKeyRef.current = nextKey;
     } else if (lastPatternKeyRef.current !== nextKey) {
@@ -1460,12 +1456,19 @@ export default function CurriculumStudioEditor({
         casioTricks: prev.casioTricks || cleanOptionOrText(pattern.casioTricks || parsed.casio || ''),
         sampleQuestion:
           !prev.sampleQuestion?.contentLatex && pattern.sampleQuestion
-            ? buildSampleQ(pattern.sampleQuestion)
+            ? buildSampleQuestionForm(pattern.sampleQuestion)
             : prev.sampleQuestion
       }));
       lastPatternKeyRef.current = nextKey;
     }
   }, [pattern?.patternId, pattern?.theoryRecap, pattern?.solutionMethod, pattern?.sampleQuestion]);
+
+  const handleSampleDiscriminationChange = (next) => {
+    setForm(prev => ({
+      ...prev,
+      sampleQuestion: { ...prev.sampleQuestion, ...next }
+    }));
+  };
 
   // Canvas imperative refs
   const theoryCanvasRef = useRef(null);
@@ -2045,6 +2048,11 @@ export default function CurriculumStudioEditor({
           ? {
               questionId: validSampleQId,
               difficultyLevel: parseInt(form.sampleQuestion.difficultyLevel, 10) || bloomLevelNum,
+              itemDiscriminationA: normalizeDiscriminationA(
+                form.sampleQuestion.itemDiscriminationA,
+                form.sampleQuestion.discriminationTier
+              ),
+              discriminationReason: form.sampleQuestion.discriminationReason?.trim() || null,
               contentLatex: form.sampleQuestion.contentLatex.trim(),
               optionA: form.sampleQuestion.optionA || '',
               optionB: form.sampleQuestion.optionB || '',
@@ -2394,6 +2402,24 @@ export default function CurriculumStudioEditor({
           <span className="px-2 py-0.5 rounded-md bg-[#FAF9F6] border border-[#ECEAE4] text-slate-600 font-medium">
             {form.level}
           </span>
+          {mode === 'exam' && (() => {
+            const dMeta = getDiscriminationTierMeta(
+              form.sampleQuestion?.itemDiscriminationA,
+              form.sampleQuestion?.discriminationTier
+            );
+            const discVal = normalizeDiscriminationA(
+              form.sampleQuestion?.itemDiscriminationA,
+              form.sampleQuestion?.discriminationTier
+            );
+            return (
+              <span
+                title={form.sampleQuestion?.discriminationReason || dMeta.desc}
+                className={`px-2 py-0.5 rounded-md border font-semibold ${dMeta.badgeClass}`}
+              >
+                a = {discVal.toFixed(2)} · {dMeta.tier === 'VERY_HIGH' ? 'Rất cao' : dMeta.tier === 'HIGH' ? 'Cao' : dMeta.tier === 'LOW' ? 'Thấp' : 'Chuẩn'}
+              </span>
+            );
+          })()}
           <span>Trọng số {form.weight}%</span>
         </div>
       </nav>
@@ -2672,6 +2698,15 @@ export default function CurriculumStudioEditor({
                       />
                     </div>
                   </div>
+
+                  {mode === 'exam' && (
+                    <DiscriminationControl
+                      value={form.sampleQuestion?.itemDiscriminationA}
+                      tier={form.sampleQuestion?.discriminationTier}
+                      reason={form.sampleQuestion?.discriminationReason || ''}
+                      onChange={handleSampleDiscriminationChange}
+                    />
+                  )}
                 </div>
               )}
 
@@ -2808,6 +2843,15 @@ export default function CurriculumStudioEditor({
                       ))}
                     </div>
                   </div>
+
+                  {mode === 'exam' && (
+                    <DiscriminationControl
+                      value={form.sampleQuestion?.itemDiscriminationA}
+                      tier={form.sampleQuestion?.discriminationTier}
+                      reason={form.sampleQuestion?.discriminationReason || ''}
+                      onChange={handleSampleDiscriminationChange}
+                    />
+                  )}
                 </div>
               )}
 
@@ -2932,6 +2976,14 @@ export default function CurriculumStudioEditor({
                       })}
                     </div>
 
+                    <DiscriminationControl
+                      compact
+                      value={form.sampleQuestion?.itemDiscriminationA}
+                      tier={form.sampleQuestion?.discriminationTier}
+                      reason={form.sampleQuestion?.discriminationReason || ''}
+                      onChange={handleSampleDiscriminationChange}
+                    />
+
                     <div className="space-y-1.5">
                       <label className="text-xs font-medium text-slate-600 block">Lời giải chi tiết</label>
                       <div
@@ -3015,6 +3067,17 @@ export default function CurriculumStudioEditor({
                                   <span className="px-2 py-0.5 rounded-md bg-[#F4F3EE] text-slate-600 text-[10.5px] font-medium">
                                     L{q.difficultyLevel || 2}
                                   </span>
+                                  {(() => {
+                                    const dMeta = getDiscriminationTierMeta(q.itemDiscriminationA, q.discriminationTier);
+                                    return (
+                                      <span
+                                        title={q.discriminationReason || dMeta.desc}
+                                        className={`px-2 py-0.5 rounded-md border text-[10.5px] font-semibold ${dMeta.badgeClass}`}
+                                      >
+                                        a={(Number(q.itemDiscriminationA) || dMeta.value).toFixed(2)}
+                                      </span>
+                                    );
+                                  })()}
                                   <span className="px-2 py-0.5 rounded-md bg-[#F2F9F5] text-[#1E6B47] border border-[#C7E3D2] text-[10.5px] font-semibold">
                                     Đáp án {q.correctOption || 'A'}
                                   </span>
@@ -3228,6 +3291,15 @@ export default function CurriculumStudioEditor({
                       })}
                     </div>
                   </div>
+
+                  {mode === 'exam' && (
+                    <DiscriminationControl
+                      value={form.sampleQuestion?.itemDiscriminationA}
+                      tier={form.sampleQuestion?.discriminationTier}
+                      reason={form.sampleQuestion?.discriminationReason || ''}
+                      onChange={handleSampleDiscriminationChange}
+                    />
+                  )}
                 </div>
               )}
             </div>
@@ -3558,6 +3630,13 @@ function NewQuestionDialog({ skillId, patternInfo, draftOnly = false, initialQue
   const [optionD, setOptionD] = useState(initialQuestion?.optionD || initialQuestion?.options?.[3] || '');
   const [correctOption, setCorrectOption] = useState(initialQuestion?.correctOption || 'A');
   const [difficultyLevel, setDifficultyLevel] = useState(initialQuestion?.difficultyLevel || patternInfo?.difficultyLevel || 2);
+  const [itemDiscriminationA, setItemDiscriminationA] = useState(
+    normalizeDiscriminationA(initialQuestion?.itemDiscriminationA, initialQuestion?.discriminationTier)
+  );
+  const [discriminationTier, setDiscriminationTier] = useState(
+    resolveDiscriminationTier(initialQuestion?.itemDiscriminationA, initialQuestion?.discriminationTier)
+  );
+  const [discriminationReason, setDiscriminationReason] = useState(initialQuestion?.discriminationReason || '');
   const [explanation, setExplanation] = useState(initialQuestion?.explanation || initialQuestion?.solution || '');
   const [saving, setSaving] = useState(false);
   const [aiGenerating, setAiGenerating] = useState(false);
@@ -3588,6 +3667,10 @@ function NewQuestionDialog({ skillId, patternInfo, draftOnly = false, initialQue
         setOptionD(q.optionD || '');
         setCorrectOption(q.correctOption || 'A');
         setDifficultyLevel(q.difficultyLevel || patternInfo.difficultyLevel || 2);
+        const nextA = normalizeDiscriminationA(q.itemDiscriminationA, q.discriminationTier);
+        setItemDiscriminationA(nextA);
+        setDiscriminationTier(resolveDiscriminationTier(nextA, q.discriminationTier));
+        setDiscriminationReason(q.discriminationReason || '');
         setExplanation(q.explanation || '');
         toast.success('AI đã tự động soạn câu hỏi bám sát dạng bài.');
       } else {
@@ -3611,6 +3694,9 @@ function NewQuestionDialog({ skillId, patternInfo, draftOnly = false, initialQue
       const payload = {
         skillId,
         difficultyLevel: parseInt(difficultyLevel, 10) || 2,
+        itemDiscriminationA: normalizeDiscriminationA(itemDiscriminationA, discriminationTier),
+        discriminationTier: resolveDiscriminationTier(itemDiscriminationA, discriminationTier),
+        discriminationReason: discriminationReason.trim() || null,
         contentLatex: contentLatex.trim(),
         optionA: optionA.trim(),
         optionB: optionB.trim(),
@@ -3758,6 +3844,18 @@ function NewQuestionDialog({ skillId, patternInfo, draftOnly = false, initialQue
             </div>
           </div>
 
+          <DiscriminationControl
+            compact
+            value={itemDiscriminationA}
+            tier={discriminationTier}
+            reason={discriminationReason}
+            onChange={(next) => {
+              setItemDiscriminationA(next.itemDiscriminationA);
+              setDiscriminationTier(next.discriminationTier);
+              setDiscriminationReason(next.discriminationReason || '');
+            }}
+          />
+
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-slate-700">Lời giải</label>
             <div className="rounded-xl border border-[#E5E3DC] bg-white p-3">
@@ -3826,7 +3924,10 @@ function AiQuestionGeneratorModal({ skillId, patternInfo, draftOnly = false, onC
       } else {
         const mapped = questions.map(q => ({
           ...q,
-          difficultyLevel: q.difficultyLevel || level
+          difficultyLevel: q.difficultyLevel || level,
+          itemDiscriminationA: normalizeDiscriminationA(q.itemDiscriminationA, q.discriminationTier),
+          discriminationTier: resolveDiscriminationTier(q.itemDiscriminationA, q.discriminationTier),
+          discriminationReason: q.discriminationReason || ''
         }));
         setGeneratedQuestions(mapped);
         setSelectedIndices(mapped.map((_, idx) => idx));
@@ -3868,6 +3969,9 @@ function AiQuestionGeneratorModal({ skillId, patternInfo, draftOnly = false, onC
         const payload = {
           skillId,
           difficultyLevel: parseInt(q.difficultyLevel, 10) || 2,
+          itemDiscriminationA: normalizeDiscriminationA(q.itemDiscriminationA, q.discriminationTier),
+          discriminationTier: resolveDiscriminationTier(q.itemDiscriminationA, q.discriminationTier),
+          discriminationReason: q.discriminationReason || null,
           contentLatex: q.contentLatex,
           optionA: q.optionA,
           optionB: q.optionB,
@@ -4022,6 +4126,17 @@ function AiQuestionGeneratorModal({ skillId, patternInfo, draftOnly = false, onC
                           <span className="px-2 py-0.5 rounded bg-[#F4F3EE] text-slate-600 text-[10px] font-medium">
                             L{q.difficultyLevel || level}
                           </span>
+                          {(() => {
+                            const dMeta = getDiscriminationTierMeta(q.itemDiscriminationA, q.discriminationTier);
+                            return (
+                              <span
+                                title={q.discriminationReason || dMeta.desc}
+                                className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${dMeta.badgeClass}`}
+                              >
+                                a={(Number(q.itemDiscriminationA) || dMeta.value).toFixed(2)}
+                              </span>
+                            );
+                          })()}
                           <span className="px-2 py-0.5 rounded bg-[#F2F9F5] text-[#1E6B47] border border-[#C7E3D2] text-[10px] font-semibold">
                             Đáp án {q.correctOption}
                           </span>

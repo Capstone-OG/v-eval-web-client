@@ -28,6 +28,7 @@ import FlaggedQuestionsReviewPanel from './FlaggedQuestionsReviewPanel';
 import { getPendingFlagCount } from '../../utils/questionFlagStore';
 import { practiceService } from '../../services/practiceService';
 import { scopeInteractions } from '../../utils/aiTutorScoping';
+import { formatAiTranscriptMessage, formatReportReason, normalizeTutorOptionLetter } from '../../utils/aiSessionManager';
 import { toast } from '../../context/ToastContext';
 
 const buildProposalFromServer = (item) => {
@@ -52,7 +53,7 @@ const buildProposalFromServer = (item) => {
     socraticSteps: Array.isArray(rawProp?.socratic_steps) ? rawProp.socratic_steps.join('\n') : (rawProp?.socratic_steps || ''),
     trapCode: rawProp?.trap_code || '',
     trapName: rawProp?.trap_name || '',
-    trapOption: rawProp?.trap_option || item.student_selected_option || 'B',
+    trapOption: normalizeTutorOptionLetter(rawProp?.trap_option || item.student_selected_option, 'B'),
     trapExplanation: rawProp?.trap_explanation || '',
     trapSocraticHint: rawProp?.trap_socratic_hint || '',
     proposedAt: item.teacher_handled_at || item.teacherHandledAt || item.created_at || new Date().toISOString(),
@@ -148,8 +149,9 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
             item.questionLatex ||
             (qid ? `Câu hỏi khảo thí #${qid}` : 'Nội dung câu hỏi khảo thí'),
           options: item.options || null,
-          student_selected_option: item.student_selected_option || item.studentSelectedOption || 'Chưa chọn',
-          correct_option: item.correct_option || item.correctOption || 'Chưa xác định',
+          student_selected_option: normalizeTutorOptionLetter(item.student_selected_option || item.studentSelectedOption) || 'Chưa chọn',
+          correct_option: normalizeTutorOptionLetter(item.correct_option || item.correctOption) || 'Chưa xác định',
+          archetype_pattern_id: item.archetype_pattern_id || item.archetypePatternId || null,
           pattern_code: item.pattern_code || item.patternCode || 'AI_TUTOR',
           pattern_name: item.pattern_name || item.patternName || 'Chuyên đề ôn tập',
           matched_trap_id: item.matched_trap_id || item.matchedTrapId || null,
@@ -158,11 +160,10 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
           misconception_explanation: item.misconception_explanation || item.misconceptionExplanation || '',
           ai_guidance_transcript: Array.isArray(item.ai_guidance_transcript) ? item.ai_guidance_transcript : [],
           student_reported: Boolean(item.student_reported ?? item.studentReported),
-          report_reason:
-            item.report_reason ||
-            item.reportReason ||
-            item.reason ||
-            (item.student_reported ? 'Học sinh báo cáo câu trả lời của trợ lý AI cần thẩm duyệt sư phạm' : ''),
+          report_reason: formatReportReason(
+            item.report_reason || item.reportReason || item.reason,
+            item.student_reported ? 'Học sinh báo cáo câu trả lời của trợ lý AI cần thẩm duyệt sư phạm' : ''
+          ),
           reported_at: item.reported_at || item.reportedAt || null,
           validation_status: item.validation_status || item.validationStatus || 'PASSED',
           mentor_resolution: item.mentor_resolution || item.mentorResolution || null,
@@ -423,7 +424,7 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
       } else {
         setTrapCode(selectedItem.trap_code ? `${selectedItem.trap_code}_REVISED` : (selectedItem.pattern_code ? `TRAP_${selectedItem.pattern_code}` : ''));
         setTrapName(selectedItem.trap_name || '');
-        setTrapOption(selectedItem.student_selected_option || 'B');
+        setTrapOption(normalizeTutorOptionLetter(selectedItem.student_selected_option, 'B'));
         setTrapExplanation(selectedItem.misconception_explanation || '');
         setTrapSocraticHint('');
       }
@@ -474,7 +475,7 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
         teacherName: currentUser?.fullName || currentUser?.name || 'Giảng viên phụ trách',
         goldenSolution: goldenSolutionVal,
         socraticSteps: socraticStepsArr,
-        correctOption: selectedItem.correct_option,
+        correctOption: normalizeTutorOptionLetter(selectedItem.correct_option) || null,
         trapCode: trapCodeVal,
         trapName: trapNameVal,
         trapOption: trapOptionVal,
@@ -582,10 +583,10 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
       const stepsList = socraticSteps.split('\n').filter((s) => s.trim().length > 0);
       await practiceService.overrideTutorExemplar({
         interactionId: selectedItem.id,
-        archetypePatternId: selectedItem.matched_trap_id || selectedItem.id,
+        archetypePatternId: selectedItem.archetype_pattern_id || selectedItem.archetypePatternId || null,
         questionLatex: selectedItem.question_latex,
         goldenSolution: goldenSolution.trim(),
-        correctOption: selectedItem.correct_option,
+        correctOption: normalizeTutorOptionLetter(selectedItem.correct_option) || null,
         explanationSteps: stepsList
       });
 
@@ -607,10 +608,10 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
       setIsSubmitting(true);
       await practiceService.addTutorNovelTrap({
         interactionId: selectedItem.id,
-        archetypePatternId: selectedItem.matched_trap_id || selectedItem.id,
+        archetypePatternId: selectedItem.archetype_pattern_id || selectedItem.archetypePatternId || null,
         trapCode: trapCode.trim(),
         trapName: trapName.trim(),
-        wrongOption: trapOption,
+        wrongOption: normalizeTutorOptionLetter(trapOption, 'B'),
         misconceptionExplanation: trapExplanation.trim(),
         socraticHint: trapSocraticHint.trim()
       });
@@ -1716,12 +1717,12 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
                                 <Bot className="w-4 h-4" />
                               </div>
                             )}
-                            <div className={`p-3.5 rounded-2xl text-xs sm:text-sm font-medium max-w-[85%] leading-relaxed ${
+                            <div className={`p-3.5 rounded-2xl text-xs sm:text-sm font-medium max-w-[85%] leading-relaxed whitespace-pre-line ${
                               isAI
                                 ? 'bg-white text-slate-800 border border-slate-200 rounded-tl-none shadow-2xs'
                                 : 'bg-gradient-to-r from-blue-700 to-indigo-700 text-white rounded-tr-none shadow-2xs'
                             }`}>
-                              <MathText text={msg.text || (msg.option ? `Em chọn phương án ${msg.option}: ${msg.option_text || ''}` : '')} />
+                              <MathText text={formatAiTranscriptMessage(msg) || (isAI ? 'Gia sư AI đã phản hồi.' : 'Học sinh đã gửi yêu cầu hỗ trợ.')} />
                             </div>
                           </div>
                         );

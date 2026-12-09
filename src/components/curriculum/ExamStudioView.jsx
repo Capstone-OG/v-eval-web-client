@@ -19,9 +19,9 @@ import ExamWorkspaceHeader, { ExamPageFlowBar } from './ExamWorkspaceHeader';
 import ExamSharedModals from './ExamSharedModals';
 import { useExamWorkspaceController } from './useExamWorkspaceController';
 import {
-  extractLeadingMarkdownImage,
+  applyExamStudioQuestionUpdate,
+  buildExamStudioPattern,
   formatSubjectLabel,
-  normalizeOptionLetter,
   resolveExamMediaUrl
 } from '../../utils/examParserUtils';
 import apiClient from '../../services/apiClient';
@@ -310,28 +310,7 @@ export default function ExamStudioView({ onNavigateTab }) {
                   key={activeQuestion.localId}
                   mode="exam"
                   embedded
-                  pattern={{
-                    patternId: `EXAM_Q${activeQuestion.questionNumber}`,
-                    name: `Câu ${activeQuestion.questionNumber} · ${
-                      activeQuestion.suggestedSkillName || formatSubjectLabel(currentExam.subjectCode)
-                    }`,
-                    theoryRecap: activeQuestionStudioContent,
-                    solutionMethod: activeQuestion.explanation || '',
-                    level: `L${activeQuestion.difficultyLevel || 2}`,
-                    sampleQuestion: {
-                      questionId: activeQuestion.questionId,
-                      difficultyLevel: activeQuestion.difficultyLevel || 2,
-                      content: activeQuestionStudioContent,
-                      options: [
-                        `A. ${activeQuestion.options?.A || ''}`,
-                        `B. ${activeQuestion.options?.B || ''}`,
-                        `C. ${activeQuestion.options?.C || ''}`,
-                        `D. ${activeQuestion.options?.D || ''}`
-                      ],
-                      correct: Math.max(0, ['A', 'B', 'C', 'D'].indexOf(activeQuestion.correctOption || 'A')),
-                      explanation: activeQuestion.explanation || ''
-                    }
-                  }}
+                  pattern={buildExamStudioPattern(activeQuestion, currentExam, activeQuestionStudioContent)}
                   domain={{
                     name: formatSubjectLabel(currentExam.subjectCode),
                     code: currentExam.subjectCode || 'MATH'
@@ -344,40 +323,10 @@ export default function ExamStudioView({ onNavigateTab }) {
                   }}
                   onSaveSuccess={(updated) => {
                     if (!updated) return;
-                    const sq = updated.sampleQuestion;
-                    const bloomFromLevel = (() => {
-                      const m = String(updated.level || '').match(/L([1-6])/i);
-                      return m ? Number(m[1]) : null;
-                    })();
                     handleUpdateQuestion(
                       activeQuestion.localId,
                       activeQuestion.parentPassageLocalId || null,
-                      (q) => {
-                        const savedRaw = updated.theoryRecap !== undefined ? updated.theoryRecap : q.content;
-                        const extracted = extractLeadingMarkdownImage(savedRaw);
-                        const hasInlineImg = /!\[[^\]]*\]\([^)]+\)/.test(extracted.cleanContent);
-                        return {
-                          ...q,
-                          content: extracted.cleanContent,
-                          imageUrl: extracted.imageUrl || (hasInlineImg ? null : q.imageUrl),
-                          images: hasInlineImg ? [] : q.images,
-                          explanation: updated.solutionMethod !== undefined ? updated.solutionMethod : q.explanation,
-                          difficultyLevel: bloomFromLevel || Number(sq?.difficultyLevel) || q.difficultyLevel,
-                          ...(sq
-                            ? {
-                                options: {
-                                  A: sq.optionA !== undefined ? sq.optionA : q.options?.A || '',
-                                  B: sq.optionB !== undefined ? sq.optionB : q.options?.B || '',
-                                  C: sq.optionC !== undefined ? sq.optionC : q.options?.C || '',
-                                  D: sq.optionD !== undefined ? sq.optionD : q.options?.D || ''
-                                },
-                                correctOption: sq.correctOption
-                                  ? normalizeOptionLetter(sq.correctOption)
-                                  : q.correctOption
-                              }
-                            : {})
-                        };
-                      }
+                      (q) => applyExamStudioQuestionUpdate(q, updated, { extractMarkdownImage: true })
                     );
                   }}
                 />

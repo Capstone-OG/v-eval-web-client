@@ -39,6 +39,82 @@ export const BLOOM_LEVELS = [
   { level: 6, label: 'L6 · Sáng tạo', short: 'L6', badgeClass: 'bg-purple-50 text-purple-700 border-purple-200' }
 ];
 
+export const DISCRIMINATION_BOUNDS = {
+  min: 0.35,
+  max: 2.50,
+  defaultValue: 1.20
+};
+
+export const DISCRIMINATION_TIERS = [
+  {
+    tier: 'LOW',
+    value: 0.65,
+    label: 'Thấp (0.65)',
+    shortLabel: 'a = 0.65 · Thấp',
+    desc: 'Câu nhận biết cơ bản, ít bẫy tư duy, dễ loại trừ đáp án nhiễu.',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200'
+  },
+  {
+    tier: 'STANDARD',
+    value: 1.20,
+    label: 'Chuẩn (1.20)',
+    shortLabel: 'a = 1.20 · Chuẩn',
+    desc: 'Câu thông hiểu / vận dụng tiêu chuẩn, nhiễu vừa phải.',
+    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200'
+  },
+  {
+    tier: 'HIGH',
+    value: 1.55,
+    label: 'Cao (1.55)',
+    shortLabel: 'a = 1.55 · Cao',
+    desc: 'Câu có bẫy khái niệm hoặc phương án nhiễu tinh vi phân tách Khá/Giỏi.',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200'
+  },
+  {
+    tier: 'VERY_HIGH',
+    value: 1.85,
+    label: 'Rất cao (1.85)',
+    shortLabel: 'a = 1.85 · Rất cao',
+    desc: 'Câu phân hóa xuất sắc, chống đoán mò/Casio, đòi hỏi tư duy bản chất.',
+    badgeClass: 'bg-violet-50 text-violet-700 border-violet-200'
+  }
+];
+
+export function normalizeDiscriminationA(rawValue, rawTier) {
+  const tierMap = { LOW: 0.65, STANDARD: 1.20, HIGH: 1.55, VERY_HIGH: 1.85 };
+  const cleanTier = (rawTier || '').toString().trim().toUpperCase();
+  const num = Number(rawValue);
+  if (rawValue !== null && rawValue !== undefined && rawValue !== '' && Number.isFinite(num) && num > 0) {
+    if (Math.abs(num - 1.20) < 0.001 && cleanTier && tierMap[cleanTier] && cleanTier !== 'STANDARD') {
+      return tierMap[cleanTier];
+    }
+    const clamped = Math.max(DISCRIMINATION_BOUNDS.min, Math.min(DISCRIMINATION_BOUNDS.max, num));
+    return Math.round(clamped * 100) / 100;
+  }
+  return tierMap[cleanTier] || DISCRIMINATION_BOUNDS.defaultValue;
+}
+
+export function resolveDiscriminationTier(rawValue, rawTier) {
+  const num = Number(rawValue);
+  if (rawValue !== null && rawValue !== undefined && rawValue !== '' && Number.isFinite(num) && num > 0) {
+    const cleanTier = (rawTier || '').toString().trim().toUpperCase();
+    if (Math.abs(num - 1.20) < 0.001 && (cleanTier === 'LOW' || cleanTier === 'HIGH' || cleanTier === 'VERY_HIGH')) {
+      return cleanTier;
+    }
+    if (num < 0.90) return 'LOW';
+    if (num < 1.38) return 'STANDARD';
+    if (num < 1.70) return 'HIGH';
+    return 'VERY_HIGH';
+  }
+  const clean = (rawTier || '').toString().trim().toUpperCase();
+  return clean === 'LOW' || clean === 'HIGH' || clean === 'VERY_HIGH' ? clean : 'STANDARD';
+}
+
+export function getDiscriminationTierMeta(rawValue, rawTier) {
+  const tier = resolveDiscriminationTier(rawValue, rawTier);
+  return DISCRIMINATION_TIERS.find((t) => t.tier === tier) || DISCRIMINATION_TIERS[1];
+}
+
 export const KATEX_QUICK_SNIPPETS = [
   { label: 'Phân số', code: '$\\frac{a}{b}$' },
   { label: 'Lũy thừa', code: '$x^2$' },
@@ -778,6 +854,15 @@ function normalizeQuestionItem(q, fallbackNum = 1) {
     correctOption: normalizeOptionLetter(q?.correct_option ?? q?.correctOption ?? q?.correctIndex ?? 'A'),
     explanation: sanitizeExamMathAndLatex((q?.explanation ?? q?.solution ?? '').toString()),
     difficultyLevel: Number(q?.difficulty_level ?? q?.difficultyLevel ?? q?.bloomLevel ?? 2) || 2,
+    itemDiscriminationA: normalizeDiscriminationA(
+      q?.item_discrimination_a ?? q?.itemDiscriminationA,
+      q?.discrimination_tier ?? q?.discriminationTier
+    ),
+    discriminationTier: resolveDiscriminationTier(
+      q?.item_discrimination_a ?? q?.itemDiscriminationA,
+      q?.discrimination_tier ?? q?.discriminationTier
+    ),
+    discriminationReason: (q?.discrimination_reason ?? q?.discriminationReason ?? '').toString().trim(),
     suggestedSkillName: (q?.suggested_skill_name ?? q?.suggestedSkillName ?? 'Trắc nghiệm tổng hợp').toString(),
     imageUrl: explicitImg || extracted.imageUrl || null,
     imageUserAttached: Boolean(q?.imageUserAttached),
@@ -1003,6 +1088,9 @@ export function createBlankExam() {
           correctOption: 'A',
           explanation: "Ta có $y' = 3x^2 - 3 = 0 \\Leftrightarrow x = \\pm 1$. Tại $x = -1$, hàm số đạt cực đại $y_{CĐ} = 3$.",
           difficultyLevel: 2,
+          itemDiscriminationA: 1.20,
+          discriminationTier: 'STANDARD',
+          discriminationReason: 'Câu hỏi mẫu thông hiểu chuẩn.',
           suggestedSkillName: 'Cực trị hàm số'
         }
       ]
@@ -1038,6 +1126,9 @@ export function buildImportExamPayload(exam) {
       correctOption: normalizeOptionLetter(q.correctOption),
       explanation: q.explanation || '',
       difficultyLevel: Number(q.difficultyLevel) || 2,
+      itemDiscriminationA: normalizeDiscriminationA(q.itemDiscriminationA, q.discriminationTier),
+      discriminationTier: resolveDiscriminationTier(q.itemDiscriminationA, q.discriminationTier),
+      discriminationReason: (q.discriminationReason || '').trim() || null,
       suggestedSkillName: node?.patternName || q.suggestedSkillName || defaultSkill,
       imageUrl: q.imageUrl || null,
       skillId: isGuid(node?.skillId) ? node.skillId.trim() : null,
@@ -1129,5 +1220,109 @@ export function buildOrderedExamView(exam) {
     },
     questionMap,
     passageQuestionNumbers
+  };
+}
+
+/**
+ * Chuẩn hóa đối tượng `pattern` để truyền vào `CurriculumStudioEditor` (mode="exam"),
+ * đảm bảo mang theo đầy đủ Bloom và tham số phân biệt IRT (a, tier, reason).
+ */
+export function buildExamStudioPattern(question, exam = {}, contentOverride = null) {
+  if (!question) return null;
+  const content = contentOverride !== null && contentOverride !== undefined
+    ? contentOverride
+    : (question.content || '');
+  const difficulty = Number(question.difficultyLevel) || 2;
+  const normA = normalizeDiscriminationA(question.itemDiscriminationA, question.discriminationTier);
+  const tier = resolveDiscriminationTier(normA, question.discriminationTier);
+
+  return {
+    patternId: `EXAM_Q${question.questionNumber}`,
+    name: `Câu ${question.questionNumber} · ${
+      question.suggestedSkillName || formatSubjectLabel(exam?.subjectCode)
+    }`,
+    theoryRecap: content,
+    solutionMethod: question.explanation || '',
+    level: `L${difficulty}`,
+    sampleQuestion: {
+      questionId: question.questionId,
+      difficultyLevel: difficulty,
+      itemDiscriminationA: normA,
+      discriminationTier: tier,
+      discriminationReason: question.discriminationReason || '',
+      content,
+      options: [
+        `A. ${question.options?.A || ''}`,
+        `B. ${question.options?.B || ''}`,
+        `C. ${question.options?.C || ''}`,
+        `D. ${question.options?.D || ''}`
+      ],
+      correct: Math.max(0, ['A', 'B', 'C', 'D'].indexOf(question.correctOption || 'A')),
+      explanation: question.explanation || ''
+    }
+  };
+}
+
+/**
+ * Gộp dữ liệu trả về từ `CurriculumStudioEditor.onSaveSuccess` vào câu hỏi đề thi,
+ * giữ đồng bộ Bloom, đáp án, lời giải và hệ số phân biệt IRT (a, tier, reason).
+ */
+export function applyExamStudioQuestionUpdate(question, updated, options = {}) {
+  if (!updated) return question;
+  const sq = updated.sampleQuestion;
+  const matchBloom = String(updated.level || '').match(/L([1-6])/i);
+  const bloomFromLevel = matchBloom ? Number(matchBloom[1]) : null;
+
+  let nextContent = updated.theoryRecap !== undefined ? updated.theoryRecap : question.content;
+  let imagePatch = {};
+  if (options.extractMarkdownImage) {
+    const extracted = extractLeadingMarkdownImage(nextContent);
+    const hasInlineImg = /!\[[^\]]*\]\([^)]+\)/.test(extracted.cleanContent);
+    nextContent = extracted.cleanContent;
+    imagePatch = {
+      imageUrl: extracted.imageUrl || (hasInlineImg ? null : question.imageUrl),
+      images: hasInlineImg ? [] : question.images
+    };
+  }
+
+  let samplePatch = {};
+  if (sq) {
+    const hasA = sq.itemDiscriminationA !== undefined && sq.itemDiscriminationA !== null;
+    const nextA = hasA
+      ? normalizeDiscriminationA(sq.itemDiscriminationA, sq.discriminationTier)
+      : question.itemDiscriminationA;
+    const nextTier = hasA
+      ? resolveDiscriminationTier(nextA, sq.discriminationTier)
+      : question.discriminationTier;
+    samplePatch = {
+      options: {
+        A: sq.optionA !== undefined ? sq.optionA : question.options?.A || '',
+        B: sq.optionB !== undefined ? sq.optionB : question.options?.B || '',
+        C: sq.optionC !== undefined ? sq.optionC : question.options?.C || '',
+        D: sq.optionD !== undefined ? sq.optionD : question.options?.D || ''
+      },
+      correctOption: sq.correctOption
+        ? normalizeOptionLetter(sq.correctOption)
+        : question.correctOption,
+      ...(hasA
+        ? {
+            itemDiscriminationA: nextA,
+            discriminationTier: nextTier,
+            discriminationReason:
+              sq.discriminationReason !== undefined
+                ? (String(sq.discriminationReason || '').trim() || null)
+                : question.discriminationReason
+          }
+        : {})
+    };
+  }
+
+  return {
+    ...question,
+    content: nextContent,
+    ...imagePatch,
+    explanation: updated.solutionMethod !== undefined ? updated.solutionMethod : question.explanation,
+    difficultyLevel: bloomFromLevel || Number(sq?.difficultyLevel) || question.difficultyLevel,
+    ...samplePatch
   };
 }

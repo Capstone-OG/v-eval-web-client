@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import MathText from '../common/MathText';
 import CurriculumStudioEditor from '../curriculum/CurriculumStudioEditor';
+import DiscriminationControl from '../curriculum/DiscriminationControl';
 import apiClient from '../../services/apiClient';
 import contentService from '../../services/contentService';
 import {
@@ -173,6 +174,9 @@ export default function FlaggedQuestionsReviewPanel({ currentUser, onPendingCoun
         ? String(flag.correctOption).toUpperCase()
         : 'A',
       difficultyLevel: Number(flag.difficultyLevel || 2),
+      itemDiscriminationA: Number(flag.itemDiscriminationA || 1.20),
+      discriminationTier: flag.discriminationTier || 'STANDARD',
+      discriminationReason: flag.discriminationReason || '',
       explanation: flag.explanation || ''
     });
   };
@@ -205,6 +209,9 @@ export default function FlaggedQuestionsReviewPanel({ currentUser, onPendingCoun
         skillId: targetSkillId,
         passageId: null,
         difficultyLevel: bloomFromLevel || Number(sq.difficultyLevel || fullStudioFlag.difficultyLevel || 2),
+        itemDiscriminationA: Number(sq.itemDiscriminationA ?? fullStudioFlag.itemDiscriminationA ?? 1.20),
+        discriminationTier: sq.discriminationTier || fullStudioFlag.discriminationTier || null,
+        discriminationReason: sq.discriminationReason ?? fullStudioFlag.discriminationReason ?? null,
         contentLatex: nextContent,
         optionA: nextOptionA,
         optionB: nextOptionB,
@@ -238,6 +245,9 @@ export default function FlaggedQuestionsReviewPanel({ currentUser, onPendingCoun
       options: [studioForm.optionA, studioForm.optionB, studioForm.optionC, studioForm.optionD],
       correctOption: studioForm.correctOption,
       difficultyLevel: studioForm.difficultyLevel,
+      itemDiscriminationA: studioForm.itemDiscriminationA,
+      discriminationTier: studioForm.discriminationTier,
+      discriminationReason: studioForm.discriminationReason,
       explanation: studioForm.explanation
     };
     setStudioFlag(null);
@@ -257,6 +267,9 @@ export default function FlaggedQuestionsReviewPanel({ currentUser, onPendingCoun
         skillId: targetSkillId,
         passageId: null,
         difficultyLevel: Number(studioForm.difficultyLevel || 2),
+        itemDiscriminationA: Number(studioForm.itemDiscriminationA || 1.20),
+        discriminationTier: studioForm.discriminationTier || 'STANDARD',
+        discriminationReason: studioForm.discriminationReason || null,
         contentLatex: studioForm.contentLatex.trim(),
         optionA: studioForm.optionA.trim(),
         optionB: studioForm.optionB.trim(),
@@ -686,6 +699,13 @@ export default function FlaggedQuestionsReviewPanel({ currentUser, onPendingCoun
                   <MenuItem value={4}>Vận dụng cao</MenuItem>
                 </TextField>
               </Stack>
+              <DiscriminationControl
+                compact
+                value={studioForm.itemDiscriminationA}
+                tier={studioForm.discriminationTier}
+                reason={studioForm.discriminationReason}
+                onChange={(next) => setStudioForm((p) => ({ ...p, ...next }))}
+              />
               <TextField
                 label="Lời giải chi tiết"
                 multiline

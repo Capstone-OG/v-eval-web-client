@@ -2294,6 +2294,15 @@ Refined the compact summary strip, filter bar, and calendar header in [`WeeklySc
 | --- | --- | --- |
 | KaTeX (`MathText`), Mẫu 1 (`max-w-6xl`, `+N chuyên đề khác ▾`, nút `TB XX% ▾`/`▲` mặc định thu gọn 1 dòng), persistence đổi bàn & lịch phụ đạo (`ClassMicroGroupsModal.jsx`, `TeacherScheduleView.jsx`, `StudentScheduleView.jsx`), Top 8 Heatmap (`TeacherDashboardView.jsx`) | Implemented (merged `origin/develop`) | `node --test tests/*.test.js` **187/187 pass** (`0` fail, `0` skipped); `oxlint` **0 errors** (7 pre-existing warnings); `vite build` **1.85s**. |
 
+### Chặn Báo Cáo `interactionId` Giả Trên Tin Nhắn Fallback AI Socratic (`LOG-02`) & Hệ Số Phân Biệt IRT - 07–09/12/2026
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Bỏ UUID giả ở placeholder `AISocraticTutorModal.jsx`, lọc `ensureGuid` ở `practiceService.askAiTutorStream`, thêm `isReportableAiMessage` trong `aiSessionManager.js` & disable nút `Góp ý` khi chưa có UUID server | Implemented | `node --test tests/*.test.js` **188/188 pass** (`0` fail, `0` skipped); `oxlint` **0 errors**; `vite build` **3.45s**. |
+| Route `overrideTutorExemplar` & `addTutorNovelTrap` qua `/api/practice/ai-tutor/...` RBAC (`practiceService.js`, `AiTutorModerationView.jsx`) (`LOG-03`) | Implemented | `node --test tests/*.test.js` **189/189 pass** (`0` fail, `0` skipped); `oxlint` **0 errors** (12 warnings); `vite build` **1.86s**. |
+| Chuẩn hóa transcript `NONE`/`msg.query`, Việt hóa `report_reason` & mapping `archetype_pattern_id` (`aiSessionManager.js`, `AiTutorModerationView.jsx`, `src/utils/aiSessionManager.test.js`) - 09/12/2026 | Implemented | `node --test` (`src` + `tests`) **234/234 pass** (`0` fail); targeted `oxlint --quiet` **0 errors**; `vite build` **2.80s**. |
+| Hệ số phân biệt IRT 4 mốc (`0.65 / 1.20 / 1.55 / 1.85`) + chỉnh tay `[0.35, 2.50]` trên UI Giám đốc & Kiểm duyệt (gồm cả `Studio Sửa Từng Câu` tab `Cài đặt` & `Câu hỏi (1)`) (`DiscriminationControl.jsx`, `examParserUtils.js`, `examOrganizerUtils.js`, `contentService.js`, `ExamItemCards.jsx`, `ExamQuestionStudioTab.jsx`, `ExamBloomAiGeneratorTab.jsx`, `CurriculumStudioEditor.jsx`, `ExamStudioView.jsx`, `ExamSharedModals.jsx`, `FlaggedQuestionsReviewPanel.jsx`) - 09/12/2026 | Implemented | `node --test` (`src` + `tests`) **236/236 pass** (`0` fail); targeted `oxlint --quiet` **0 errors**; `vite build` **1.93s**. |
+
 ## [06/12/2026] Merge develop 4fd39f8 into TNhan/branch
 
 - Resolved documentation-only conflicts by preserving both branches updates. Retained read-only linked parent details and shared child selection; accepted incoming micro-group persistence, schedule and teacher dashboard updates.

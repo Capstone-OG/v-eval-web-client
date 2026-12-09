@@ -9,7 +9,12 @@ import {
   normalizeExamData,
   buildImportExamPayload,
   buildOrderedExamView,
-  formatTimerSeconds
+  formatTimerSeconds,
+  DISCRIMINATION_TIERS,
+  normalizeDiscriminationA,
+  resolveDiscriminationTier,
+  buildExamStudioPattern,
+  applyExamStudioQuestionUpdate
 } from './examParserUtils.js';
 
 test('sanitizeExamMathAndLatex recovers ASCII escapes, Delta, STEM units and bare math symbols', () => {
@@ -184,4 +189,95 @@ test('splitExamContentBlocks parses HTML rowspan/colspan tables and preserves [V
   assert.equal(htmlTableBlock.table.rows[0].cells[0].rowSpan, 2);
   assert.equal(htmlTableBlock.table.rows[0].cells[1].colSpan, 2);
   assert.equal(htmlTableBlock.table.rows[2].cells[2].content, '150');
+});
+
+test('discrimination helpers enforce 4 anchors and [0.35, 2.50] manual bounds across normalize and payload build', () => {
+  assert.deepEqual(
+    DISCRIMINATION_TIERS.map((t) => t.value),
+    [0.65, 1.2, 1.55, 1.85]
+  );
+  assert.equal(normalizeDiscriminationA(null, 'HIGH'), 1.55);
+  assert.equal(normalizeDiscriminationA(1.2, 'VERY_HIGH'), 1.85);
+  assert.equal(normalizeDiscriminationA(0.1, null), 0.35);
+  assert.equal(normalizeDiscriminationA(4.2, null), 2.5);
+  assert.equal(resolveDiscriminationTier(1.42, null), 'HIGH');
+  assert.equal(resolveDiscriminationTier(0.65, null), 'LOW');
+
+  const normalized = normalizeExamData(
+    {
+      file_name: 'IRT_Sample.pdf',
+      single_questions: [
+        {
+          question_number: 1,
+          content: 'Tìm đạo hàm',
+          options: { A: '1', B: '2', C: '3', D: '4' },
+          correct_option: 'A',
+          discrimination_tier: 'VERY_HIGH',
+          item_discrimination_a: 1.85,
+          discrimination_reason: 'Bẫy điều kiện biên và chống Casio'
+        }
+      ]
+    },
+    { source: 'ai' }
+  );
+
+  assert.equal(normalized.singleQuestions[0].itemDiscriminationA, 1.85);
+  assert.equal(normalized.singleQuestions[0].discriminationTier, 'VERY_HIGH');
+  assert.equal(normalized.singleQuestions[0].discriminationReason, 'Bẫy điều kiện biên và chống Casio');
+
+  const payload = buildImportExamPayload(normalized);
+  assert.equal(payload.singleQuestions[0].itemDiscriminationA, 1.85);
+  assert.equal(payload.singleQuestions[0].discriminationTier, 'VERY_HIGH');
+  assert.equal(payload.singleQuestions[0].discriminationReason, 'Bẫy điều kiện biên và chống Casio');
+});
+
+test('buildExamStudioPattern & applyExamStudioQuestionUpdate round-trip IRT discrimination', () => {
+  const question = {
+    questionId: 'q-27',
+    questionNumber: 27,
+    difficultyLevel: 2,
+    itemDiscriminationA: 1.55,
+    discriminationTier: 'HIGH',
+    discriminationReason: 'Bẫy thực nghiệm khí phổ biến',
+    content: 'Trong phòng thí nghiệm...',
+    options: { A: 'Al', B: 'NH4Cl', C: 'C2H5NH3Cl', D: 'Cu' },
+    correctOption: 'A',
+    explanation: 'Giải thích chuẩn'
+  };
+
+  const pattern = buildExamStudioPattern(question, { subjectCode: 'CHEM' });
+  assert.equal(pattern.level, 'L2');
+  assert.equal(pattern.sampleQuestion.itemDiscriminationA, 1.55);
+  assert.equal(pattern.sampleQuestion.discriminationTier, 'HIGH');
+  assert.equal(pattern.sampleQuestion.discriminationReason, 'Bẫy thực nghiệm khí phổ biến');
+
+  const updated = applyExamStudioQuestionUpdate(
+    question,
+    {
+      level: 'Vận dụng cao (L4)',
+      theoryRecap: '![Hình minh họa](https://cdn.example/fig.png)\n\nNội dung đã sửa',
+      solutionMethod: 'Lời giải mới',
+      sampleQuestion: {
+        difficultyLevel: 3,
+        optionA: 'Al mới',
+        optionB: 'NH4Cl',
+        optionC: 'C2H5NH3Cl',
+        optionD: 'Cu',
+        correctOption: 'B',
+        itemDiscriminationA: 1.85,
+        discriminationTier: 'VERY_HIGH',
+        discriminationReason: 'Phân hóa cực cao'
+      }
+    },
+    { extractMarkdownImage: true }
+  );
+
+  assert.equal(updated.difficultyLevel, 4);
+  assert.equal(updated.content, 'Nội dung đã sửa');
+  assert.equal(updated.imageUrl, 'https://cdn.example/fig.png');
+  assert.equal(updated.correctOption, 'B');
+  assert.equal(updated.options.A, 'Al mới');
+  assert.equal(updated.itemDiscriminationA, 1.85);
+  assert.equal(updated.discriminationTier, 'VERY_HIGH');
+  assert.equal(updated.discriminationReason, 'Phân hóa cực cao');
 });

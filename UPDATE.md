@@ -1,6 +1,12 @@
-## [09/12/2026]
+# CẬP NHẬT TIẾN ĐỘ - V-EVAL WEB CLIENT
 
-- Merged origin/develop fa08691 into TNhan/branch, preserving local diagnostic report, skill profile, pacing, popup and answer outline improvements.
-- Included incoming interactive roadmap DAG skill tree, diagnostic/mock-exam teacher-history separation and escalation dashboard reload fix.
-- Resolved documentation conflicts by retaining both branches in daily and architecture logs; this UPDATE contains only today's progress.
-- Post-merge production build and 191/191 tests passed. Existing build warnings remain; browser validation pending.
+## [09/12/2026] - Giao Diện Giám Đốc & Kiểm Duyệt Gán Hệ Số Phân Biệt IRT (`0.65 / 1.20 / 1.55 / 1.85`, `[0.35, 2.50]`) & Đồng Bộ `origin/develop`
+
+- **Chuẩn Hóa Utils & Component Dùng Chung ([`examParserUtils.js`](./src/utils/examParserUtils.js), [`examOrganizerUtils.js`](./src/utils/examOrganizerUtils.js), [`contentService.js`](./src/services/contentService.js), [`DiscriminationControl.jsx`](./src/components/curriculum/DiscriminationControl.jsx))**:
+  - Bổ sung `DISCRIMINATION_TIERS` (`0.65 / 1.20 / 1.55 / 1.85`), `normalizeDiscriminationA`, `resolveDiscriminationTier` và `getDiscriminationTierMeta`, đồng bộ truyền `itemDiscriminationA`, `discriminationTier`, `discriminationReason` qua `normalizeQuestionItem`, `convertDraftToExamQuestion`, `buildImportExamPayload` và `contentService.importExam`.
+  - Tạo component `DiscriminationControl` dùng chung cho phép chọn nhanh 4 mốc Baker, nhập tay số tự do trong `[0.35, 2.50]` và sửa lý do phân hóa.
+- **Tích Hợp Toàn Bộ Màn Hình Soạn Đề & Duyệt Câu Hỏi ([`ExamItemCards.jsx`](./src/components/curriculum/ExamItemCards.jsx), [`ExamQuestionStudioTab.jsx`](./src/components/curriculum/ExamQuestionStudioTab.jsx), [`ExamBloomAiGeneratorTab.jsx`](./src/components/curriculum/ExamBloomAiGeneratorTab.jsx), [`CurriculumStudioEditor.jsx`](./src/components/curriculum/CurriculumStudioEditor.jsx), [`ExamStudioView.jsx`](./src/components/curriculum/ExamStudioView.jsx), [`ExamSharedModals.jsx`](./src/components/curriculum/ExamSharedModals.jsx), [`FlaggedQuestionsReviewPanel.jsx`](./src/components/dashboard/FlaggedQuestionsReviewPanel.jsx))**:
+  - Hiển thị huy hiệu `a = X.XX` (kèm tooltip `discriminationReason`) và nhúng `<DiscriminationControl />` vào chế độ chỉnh sửa của các màn hình, bao gồm cả **Studio Sửa Từng Câu** (`CurriculumStudioEditor` tab `Cài đặt` & khối `Câu hỏi mẫu` trong `Câu hỏi (1)` kèm badge trên thanh tiêu đề) thông qua `buildExamStudioPattern` / `applyExamStudioQuestionUpdate`.
+- **Hợp Nhất `origin/develop` (`fd55eae`)**:
+  - Giữ trọn bộ đồ thị DAG Lộ trình (`RoadmapDagSkillTree.jsx`), cải tiến báo cáo chẩn đoán 4 miền/cây đáp án dính trên (`DiagnosticAnswerTree.jsx`, `DiagnosticSkillOverviewCard.jsx`, `DiagnosticPacingCard.jsx`), tách tab Thi thử (`TeacherSubmissionHistoryView.jsx`) và sửa reload chuyển cấp (`EarlyWarningsMentorPanel.jsx`).
+- **Kiểm Thử**: Hợp nhất sạch, sẽ xác minh lại toàn bộ `node --test`, `oxlint` và `vite build` sau khi hoàn tất merge.

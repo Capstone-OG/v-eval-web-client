@@ -1,5 +1,49 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [09/12/2026] - Giao Diện Giám Đốc & Kiểm Duyệt Gán Hệ Số Phân Biệt IRT (`0.65 / 1.20 / 1.55 / 1.85`, `[0.35, 2.50]`)
+
+- **Tiện Ích Chuẩn Hóa & Component `DiscriminationControl` ([`examParserUtils.js`](../src/utils/examParserUtils.js), [`examOrganizerUtils.js`](../src/utils/examOrganizerUtils.js), [`contentService.js`](../src/services/contentService.js), [`DiscriminationControl.jsx`](../src/components/curriculum/DiscriminationControl.jsx))**:
+  - Export `DISCRIMINATION_TIERS` (`0.65` Thấp / `1.20` Chuẩn / `1.55` Cao / `1.85` Rất cao), `DISCRIMINATION_BOUNDS` (`0.35..2.50`), `normalizeDiscriminationA`, `resolveDiscriminationTier`, `getDiscriminationTierMeta`.
+  - Bảo toàn `itemDiscriminationA`, `discriminationTier` và `discriminationReason` qua `normalizeQuestionItem`, `createBlankExam`, `buildImportExamPayload`, `normalizeGeneratedExerciseToDraft`, `convertDraftToExamQuestion` và `contentService.importExam`.
+- **Tích Hợp Màn Hình Biên Tập, Studio Sửa Từng Câu & Kiểm Duyệt ([`ExamItemCards.jsx`](../src/components/curriculum/ExamItemCards.jsx), [`ExamQuestionStudioTab.jsx`](../src/components/curriculum/ExamQuestionStudioTab.jsx), [`ExamBloomAiGeneratorTab.jsx`](../src/components/curriculum/ExamBloomAiGeneratorTab.jsx), [`CurriculumStudioEditor.jsx`](../src/components/curriculum/CurriculumStudioEditor.jsx), [`ExamStudioView.jsx`](../src/components/curriculum/ExamStudioView.jsx), [`ExamSharedModals.jsx`](../src/components/curriculum/ExamSharedModals.jsx), [`FlaggedQuestionsReviewPanel.jsx`](../src/components/dashboard/FlaggedQuestionsReviewPanel.jsx))**:
+  - Bổ sung badge `a = X.XX` (hover xem `discriminationReason`) và bộ điều khiển `<DiscriminationControl />` (4 nút mốc mặc định + ô nhập số tay `[0.35, 2.50]` + ô lý do).
+  - Nối đầy đủ vòng truyền/nhận `itemDiscriminationA`, `discriminationTier`, `discriminationReason` vào **`Studio Sửa Từng Câu`** (`buildExamStudioPattern` / `applyExamStudioQuestionUpdate` ở `ExamStudioView.jsx` và `ExamSharedModals.jsx`), đồng thời gắn badge `a = X.XX` trên thanh tab bar và `<DiscriminationControl />` vào cả tab **`Câu hỏi (1)` -> `Câu hỏi mẫu`** lẫn tab **`Cài đặt`** của `CurriculumStudioEditor.jsx` (`mode="exam"`).
+- **Kiểm Thử ([`examParserUtils.test.js`](../src/utils/examParserUtils.test.js))**:
+  - Bổ sung unit test cho `DISCRIMINATION_TIERS`, kẹp `[0.35, 2.50]`, payload `buildImportExamPayload` và round-trip `buildExamStudioPattern` / `applyExamStudioQuestionUpdate`; `node --test` (`src` & `tests`) đạt **236/236 pass** (`0` fail, `0` skipped); `npx oxlint --quiet` trên các file chỉnh sửa đạt **0 errors**; `npm run build` (`vite build`) hoàn tất trong **1.93s**.
+
+---
+
+## [09/12/2026] - Chuẩn Hóa Hiển Thị `NONE`, Câu Hỏi Học Sinh (`query`) & Lý Do Báo Cáo Trên Kiểm Duyệt Gia Sư AI
+
+- **Định Dạng Transcript, Tùy Chọn & Lý Do Báo Cáo Thống Nhất ([`aiSessionManager.js`](../src/utils/aiSessionManager.js), [`AiTutorModerationView.jsx`](../src/components/dashboard/AiTutorModerationView.jsx))**:
+  - Bổ sung 3 helper dùng chung `normalizeTutorOptionLetter`, `formatAiTranscriptMessage` và `formatReportReason` trong `aiSessionManager.js` (dùng chung cho cả đồng bộ chat học sinh lẫn giao diện Kiểm duyệt Giáo viên/Manager).
+  - Loại bỏ hiển thị thô `"Em chọn phương án NONE:"` khi học sinh chưa chọn đáp án; đọc đúng `msg.query` để hiển thị trọn vẹn câu hỏi thật của học sinh (ví dụ `"vậy chỉ em hướng đi đi"`), chuyển `student_selected_option`/`correct_option` dạng `'NONE'` thành `'Chưa chọn'`/`'Chưa xác định'` và tránh truyền `'NONE'` hoặc `'Chưa xác định'` lên API `override-exemplar` / `add-trap` / `teacher-handle`.
+  - Việt hóa mã lý do báo cáo (`confusing_guidance`, `revealed_direct_answer`, `hallucination`, `other`) và cắt dấu hai chấm thừa khi học sinh bỏ trống ghi chú bổ sung.
+  - Bổ sung truyền `archetype_pattern_id` vào model item trong `AiTutorModerationView.jsx`.
+- **Kiểm Thử ([`aiSessionManager.test.js`](../src/utils/aiSessionManager.test.js))**:
+  - `node --test` trên toàn bộ file `*.test.js` (`src` & `tests`) đạt **234/234 pass** (`0` fail, `0` skipped); `npx oxlint --quiet` trên 3 file sửa đạt **0 errors** (0 new warnings); `npm run build` (`vite build`) hoàn tất trong **2.80s**.
+
+---
+
+## [07/12/2026] - Chuyển Route `overrideTutorExemplar` & `addTutorNovelTrap` Qua Practice Service RBAC (`LOG-03`)
+
+- **Chuẩn Hóa Endpoint Qua Lớp RBAC ([`practiceService.js`](../src/services/practiceService.js), [`AiTutorModerationView.jsx`](../src/components/dashboard/AiTutorModerationView.jsx))**:
+  - Chuyển `overrideTutorExemplar` và `addTutorNovelTrap` từ đường gọi thẳng `/api/v1/socratic/interactions/...` sang `/api/practice/ai-tutor/interactions/...` qua `Practice_Service` (có kiểm tra `HasElevatedRole`), dùng `ensureGuid` cho `archetypePatternId` và sửa `AiTutorModerationView` truyền đúng `selectedItem.archetype_pattern_id || null` thay vì fallback sang `selectedItem.id`.
+- **Kiểm Thử ([`assignedWorksheet.test.js`](../tests/assignedWorksheet.test.js))**:
+  - Bổ sung test kiểm chứng đường route `/api/practice/ai-tutor/interactions/.../override-exemplar` & `/add-trap`; `node --test tests/*.test.js` đạt **189/189 pass** (`0` fail, `0` skipped); `npx oxlint` **0 errors** (12 cảnh báo có sẵn); `npx vite build` hoàn tất trong **1.86s**.
+
+---
+
+## [07/12/2026] - Chặn Báo Cáo `interactionId` Giả Trên Tin Nhắn Fallback / Chưa Đồng Bộ (`LOG-02`)
+
+- **Loại Bỏ UUID Giả & Khóa Nút Góp Ý Khi Thiếu Mã Phiên Server ([`AISocraticTutorModal.jsx`](../src/components/modals/AISocraticTutorModal.jsx), [`aiSessionManager.js`](../src/utils/aiSessionManager.js), [`practiceService.js`](../src/services/practiceService.js))**:
+  - Khởi tạo `aiMsgPlaceholder.interactionId = null` (chỉ tách UUID tạm thành `fallbackQuestionId` cho trường `questionId` khi cần), đồng thời gộp helper `updateTargetLastAiMessage(targetSessionId, ...)` để chỉ gán `interactionId` khi nhận UUID thật qua SSE `onInteractionId` và reset `interactionId: null` khi stream rơi vào nhánh `onError`/fallback.
+  - Bổ sung helper `isReportableAiMessage(message)` kiểm tra đúng tin nhắn `sender === 'ai'` có `interactionId` UUID hợp lệ; dùng `ensureGuid` lọc `interaction_id` trong `practiceService.askAiTutorStream`, và khóa nút **Góp ý** trên tin nhắn mở đầu, tin đang stream hoặc phản hồi dự phòng offline để triệt tiêu lỗi `404` khi báo cáo.
+- **Kiểm Thử ([`aiSessionManager.test.js`](../tests/aiSessionManager.test.js))**:
+  - Bổ sung test `isReportableAiMessage rejects placeholder/fallback without server UUID`; `node --test tests/*.test.js` đạt **188/188 pass** (`0` fail, `0` skipped); `npx oxlint` **0 errors** (18 cảnh báo có sẵn); `npx vite build` hoàn tất trong **3.45s**.
+
+---
+
 ## [09/12/2026] - Tối Ưu Mục Lục Bài Làm Trên Đầu Trang (`DiagnosticAnswerTree`) & Tinh Chỉnh Header/Summary/Tabs Báo Cáo
 
 - **Mục Lục Dạng Bài Dính Phía Trên & Cuộn Trang Tự Nhiên ([`DiagnosticAnswerTree.jsx`](../src/components/diagnostic/DiagnosticAnswerTree.jsx))**:
