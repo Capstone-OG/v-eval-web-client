@@ -7,6 +7,52 @@
 
 const STORAGE_PREFIX = 'veval_socratic_sessions_';
 
+const AI_REPORT_REASON_LABELS = {
+  revealed_direct_answer: 'AI vô tình tiết lộ đáp án trực tiếp (Mất tính gợi mở)',
+  hallucination: 'AI cung cấp thông tin sai lệch / Ảo giác kiến thức',
+  confusing_guidance: 'Gợi ý khó hiểu hoặc không bám sát đề bài',
+  other: 'Lý do khác'
+};
+
+export function normalizeTutorOptionLetter(option, fallback = '') {
+  const cleaned = String(option ?? '').trim().toUpperCase();
+  if (!cleaned || cleaned === 'NONE' || cleaned === 'CHƯA CHỌN' || cleaned === 'CHƯA XÁC ĐỊNH') {
+    return fallback;
+  }
+  return cleaned;
+}
+
+export function formatAiTranscriptMessage(msg) {
+  if (!msg || typeof msg !== 'object') return '';
+  const directText = typeof msg.text === 'string' ? msg.text.trim() : '';
+  if (directText) return directText;
+
+  const opt = normalizeTutorOptionLetter(msg.option);
+  const optionText = String(msg.option_text ?? msg.optionText ?? '').trim();
+  const queryText = String(msg.query ?? '').trim();
+
+  const optionPart = opt ? `Em chọn phương án ${opt}${optionText ? `: ${optionText}` : ''}` : '';
+  if (optionPart && queryText) return `${optionPart}\n${queryText}`;
+  if (queryText) return queryText;
+  if (optionPart) return optionPart;
+  return '';
+}
+
+export function formatReportReason(rawReason, fallbackText = '') {
+  const trimmed = String(rawReason ?? '').trim();
+  if (!trimmed) return fallbackText;
+
+  const colonIdx = trimmed.indexOf(':');
+  const rawCode = (colonIdx >= 0 ? trimmed.slice(0, colonIdx) : trimmed).trim().toLowerCase();
+  const detail = colonIdx >= 0 ? trimmed.slice(colonIdx + 1).trim() : '';
+  const mappedLabel = AI_REPORT_REASON_LABELS[rawCode];
+
+  if (!mappedLabel) {
+    return trimmed.endsWith(':') && !detail ? trimmed.slice(0, -1).trim() : trimmed;
+  }
+  return detail ? `${mappedLabel}: ${detail}` : mappedLabel;
+}
+
 /**
  * Lấy storage key tương ứng với từng định danh học sinh
  */
@@ -67,6 +113,18 @@ export function generateSessionTitle(questionText, skillName) {
     return `Ôn tập: ${skillName.trim()}`;
   }
   return 'Phiên hỏi đáp Socratic';
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Chỉ cho phép báo cáo những tin nhắn AI thực sự có interactionId UUID hợp lệ từ máy chủ AI
+ * (chặn tin nhắn mở đầu, placeholder đang stream và phản hồi dự phòng offline).
+ */
+export function isReportableAiMessage(message) {
+  if (!message || message.sender !== 'ai') return false;
+  const id = String(message.interactionId || '').trim();
+  return UUID_RE.test(id);
 }
 
 /**
@@ -344,17 +402,18 @@ export function mergeCloudInteractions(userId, cloudInteractions = []) {
       : [];
 
     const messages = rawTranscript.map((t, idx) => ({
-      sender: t.role === 'user' ? 'user' : 'ai',
-      text: t.text || (t.option ? `Em chọn phương án: ${t.option}` : ''),
+      sender: t.role === 'user' || t.role === 'student' ? 'user' : 'ai',
+      text: formatAiTranscriptMessage(t),
       timestamp: formatSessionTime(item.created_at || new Date()),
       topicLabel: item.pattern_name || null,
       interactionId: interactionId
     }));
 
-    if (messages.length === 0 && item.student_selected_option) {
+    const validSelectedOpt = normalizeTutorOptionLetter(item.student_selected_option);
+    if (messages.length === 0 && validSelectedOpt) {
       messages.push({
         sender: 'user',
-        text: `Em làm bài tập câu ${questionId || ''} và chọn phương án ${item.student_selected_option}.`,
+        text: `Em làm bài tập câu ${questionId || ''} và chọn phương án ${validSelectedOpt}.`,
         timestamp: formatSessionTime(item.created_at || new Date()),
         interactionId: interactionId
       });
@@ -414,7 +473,8 @@ export const aiSessionManager = {
   deleteSession,
   clearAllSessions,
   mergeCloudInteractions,
-  cleanDoubledWords
+  cleanDoubledWords,
+  isReportableAiMessage
 };
 
 export default aiSessionManager;

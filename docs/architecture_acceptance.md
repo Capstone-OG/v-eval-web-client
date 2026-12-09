@@ -4452,10 +4452,65 @@ Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalen
   - Compacted modal chrome (`max-w-6xl`, adaptive `1/2/3`-column grid, deduplicated verbose card headers), synchronized each student's breakdown cells and `TB XX%` calculation with the expandable `+N chuyên đề khác ▾` toggle (`includeAllWeak`), turned multi-skill student `TB XX%` badges into collapsible `TB XX% ▾`/`▲` buttons (`expandedStudentBreakdownKeys`, collapsed by default so rows stay 1 line), widened the move-group control (`w-11`) so `⇄` renders without clipping, and gave math formula chips `leading-normal` clearance.
 - **Post-Merge Verification**: Merged cleanly with `origin/develop` (`8e30513`); post-merge `node --test tests/*.test.js` passed **187/187** (`0` failed, `0` skipped), targeted `npx oxlint src/components/modals/ClassMicroGroupsModal.jsx` reported **0 errors** (7 pre-existing warnings), and `npx vite build` succeeded in **1.85s**.
 
+---
+
+## [07/12/2026] - Socratic Tutor Fallback Report Guard (`LOG-02`)
+- **Truthful Interaction ID Assignment (`AISocraticTutorModal.jsx`, `practiceService.js`, `aiSessionManager.js`)**:
+  - Removed client-side UUID assignment on `aiMsgPlaceholder.interactionId` (initializing it to `null` and keeping temporary UUID generation strictly scoped to `fallbackQuestionId`), validated incoming SSE `interaction_id` values with `ensureGuid`, consolidated last-message session updates via `updateTargetLastAiMessage(targetSessionId, ...)`, and forced `interactionId: null` on stream error fallbacks.
+  - Added `isReportableAiMessage(message)` in `aiSessionManager.js` and disabled the `Góp ý` (report) button while streaming or when an AI message lacks a persisted server UUID (greeting/offline fallback), eliminating false `404` report submissions.
+- **Verification**: Added unit coverage in [`aiSessionManager.test.js`](../tests/aiSessionManager.test.js); `node --test tests/*.test.js` passed **188/188** (`0` failed, `0` skipped), `npx oxlint` reported **0 errors** (18 pre-existing warnings), and `npx vite build` succeeded in **3.45s**.
+
+---
+
+## [07/12/2026] - Knowledge Graph Mutation RBAC Routing Alignment (`LOG-03`)
+- **Practice Service RBAC Proxy Routing (`practiceService.js`, `AiTutorModerationView.jsx`)**:
+  - Migrated `overrideTutorExemplar` and `addTutorNovelTrap` from direct unguarded `/api/v1/socratic/interactions/...` FastAPI routes to RBAC-enforced `/api/practice/ai-tutor/interactions/...` endpoints, validated `archetypePatternId` via `ensureGuid(..., null)`, and fixed `AiTutorModerationView.jsx` to pass `selectedItem.archetype_pattern_id || selectedItem.archetypePatternId || null` instead of falling back to the interaction log ID.
+- **Verification**: Added regression test in [`assignedWorksheet.test.js`](../tests/assignedWorksheet.test.js); `node --test tests/*.test.js` passed **189/189** (`0` failed, `0` skipped), `npx oxlint` reported **0 errors** (12 pre-existing warnings), and `npx vite build` succeeded in **1.86s**.
+
+---
+
+## [09/12/2026] - AI Tutor Moderation Transcript (`NONE`/`query`) & Report Reason Normalization
+- **Shared Formatting & Payload Sanitization (`src/utils/aiSessionManager.js`, `src/components/dashboard/AiTutorModerationView.jsx`)**:
+  - Exported shared `normalizeTutorOptionLetter`, `formatAiTranscriptMessage`, and `formatReportReason` helpers so both student session hydration and the Teacher/Manager moderation inspector treat `'NONE'` / placeholder strings as unset instead of rendering `Em chọn phương án NONE:`.
+  - Updated `formatAiTranscriptMessage` to prioritize `msg.query` alongside any real selected option (`A`–`D`), restoring student follow-up questions in the moderation transcript.
+  - Localized `report_reason` enum prefixes (`revealed_direct_answer`, `hallucination`, `confusing_guidance`, `other`), trimmed dangling colons when detail notes are omitted, mapped `archetype_pattern_id` onto moderation items, and prevented placeholder strings (`'NONE'`, `'Chưa xác định'`) from leaking into Teacher/Manager Knowledge Graph mutation payloads.
+- **Verification**: Added unit coverage in [`src/utils/aiSessionManager.test.js`](../src/utils/aiSessionManager.test.js); full `node --test` suite across `src/` and `tests/` passed **234/234** (`0` failed, `0` skipped), targeted `npx oxlint --quiet` on the touched files reported **0 errors**, and `npm run build` (`vite build`) succeeded in **2.80s**.
+
+---
+
+## [09/12/2026] - Director & Review UI Controls for Per-Item IRT Discrimination (`0.65 / 1.20 / 1.55 / 1.85`, `[0.35, 2.50]`)
+- **Shared Psychometric Authoring Helpers & Control ([`examParserUtils.js`](../src/utils/examParserUtils.js), [`examOrganizerUtils.js`](../src/utils/examOrganizerUtils.js), [`contentService.js`](../src/services/contentService.js), [`DiscriminationControl.jsx`](../src/components/curriculum/DiscriminationControl.jsx))**:
+  - Defined `DISCRIMINATION_TIERS` (`0.65` LOW / `1.20` STANDARD / `1.55` HIGH / `1.85` VERY_HIGH), `DISCRIMINATION_BOUNDS` (`[0.35, 2.50]`), `normalizeDiscriminationA`, `resolveDiscriminationTier`, and `getDiscriminationTierMeta`, threading `itemDiscriminationA`, `discriminationTier`, and `discriminationReason` through exam parsing, AI draft conversion, and Content `importExam`.
+  - Built reusable `<DiscriminationControl />` combining 4 one-click tier presets, manual `[0.35, 2.50]` numeric override, and editable reason metadata.
+- **UI Coverage Across Exam Studio, Curriculum Bank & Flagged Review ([`ExamItemCards.jsx`](../src/components/curriculum/ExamItemCards.jsx), [`ExamQuestionStudioTab.jsx`](../src/components/curriculum/ExamQuestionStudioTab.jsx), [`ExamBloomAiGeneratorTab.jsx`](../src/components/curriculum/ExamBloomAiGeneratorTab.jsx), [`CurriculumStudioEditor.jsx`](../src/components/curriculum/CurriculumStudioEditor.jsx), [`ExamStudioView.jsx`](../src/components/curriculum/ExamStudioView.jsx), [`ExamSharedModals.jsx`](../src/components/curriculum/ExamSharedModals.jsx), [`FlaggedQuestionsReviewPanel.jsx`](../src/components/dashboard/FlaggedQuestionsReviewPanel.jsx))**:
+  - Surfaced `a = X.XX` pills with tooltip reasons and integrated `<DiscriminationControl />` across all authoring/moderation editors, including wiring `buildExamStudioPattern` / `applyExamStudioQuestionUpdate` into `ExamStudioView.jsx` and `ExamSharedModals.jsx` plus surfacing `<DiscriminationControl />` in both the `Câu hỏi mẫu` block and `Cài đặt` tab of `CurriculumStudioEditor.jsx` (`mode="exam"`).
+- **Verification**: Added unit coverage in [`src/utils/examParserUtils.test.js`](../src/utils/examParserUtils.test.js); full `node --test` suite across `src/` and `tests/` passed **236/236** (`0` failed, `0` skipped), targeted `npx oxlint --quiet` reported **0 errors**, and `npm run build` (`vite build`) succeeded in **1.93s**.
+
 ## [06/12/2026] Merge develop 4fd39f8 into TNhan/branch
 
 - Resolved documentation-only conflicts by preserving both branches updates. Retained read-only linked parent details and shared child selection; accepted incoming micro-group persistence, schedule and teacher dashboard updates.
 - Validation: production build and 231/231 tests passed; no conflict markers remain. Browser verification pending. No backend changes or push.
+
+
+## [08/12/2026] - Diagnostic domain grouping & 4-domain UI redesign acceptance
+
+The shared diagnostic result/history skill component (`DiagnosticSkillOverviewCard.jsx`) now groups measured skills into the four domains defined by Content's subject taxonomy and presents them through a structured, low-clutter master-detail layout:
+- **Top 4-Domain Summary Strip**: Displays all four domains side-by-side (`DOM_LANG`, `DOM_MATH`, `DOM_NAT_SCI`, `DOM_SOC_SCI`) with domain icons, accuracy percentage, thin progress bars, question counts, and priority-review badges (`N cần ôn`), keeping zero-skill domains compact instead of rendering empty expanded boxes.
+- **Interactive Domain Focus & Mastery Filters**: Clicking any populated domain card filters the skill breakdown to that domain (with a one-click `Xem tất cả 4 phần` reset), paired with mastery status filters (`Tất cả`, `Cần ôn ưu tiên`, `Khá ổn`, `Vững kiến thức`).
+- **Subject-Grouped, Weakest-First Compact Rows**: Inside each domain panel, skills are grouped by subject (eliminating repeated subject labels) and sorted weakest-first into a 2-column compact row layout with slim left status indicators, mini progress bars, and soft borderless badges.
+- **Validation**: `npx oxlint src/components/diagnostic/DiagnosticSkillOverviewCard.jsx` passed with 0 errors and 0 warnings; `node --test tests/diagnosticDomains.test.js tests/diagnosticDisplay.test.js` passed 4/4 tests; `npm run build` (`vite build`) succeeded in 3.04s. Live API payload and browser presentation were not validated.
+
+
+## [08/12/2026] - FE rapid-response suspicion label acceptance
+
+The diagnostic result and history review compute a display-only suspicion flag using the existing isRapidClickAnswer helper on raw API questions. This avoids treating missing timing as zero. Only selected answers below five recorded seconds receive the suspicion label; correctness is irrelevant. Backend code and API schema are unchanged. Production build and 18/18 relevant tests passed; browser validation remains pending.
+
+
+### [09/12/2026] - Commit diagnostic presentation checkpoint
+
+- Diagnostic UI: consolidate pacing panels into DiagnosticPacingCard, expand skill profile presentation, simplify weak-skill controls, refine domain/subject card styling and adjust MUI theme presentation. Both report paths use the shared pacing component.
+- Validation: production build and all 191 tests passed. Targeted lint completed without errors; existing warnings remain. Browser validation pending.
+- Read-only backend audit: all five backend working trees are clean. Differences since last recorded pull are already committed. AI and Content include merged upstream functionality; Gateway includes local routing configuration; Identity has documentation changes; Practice includes previously merged business changes and local configuration. Practice HEAD versus cached origin/develop: 2 local commits and 8 remote-only commits. No fetch, pull or backend mutation performed.
 
 ---
 
@@ -4472,3 +4527,10 @@ Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalen
 - **Escalation Reload Callback (`EarlyWarningsMentorPanel.jsx`)**:
   - Replaced the undefined `await loadDashboard();` call in `handleConfirmEscalate` with `await loadAlertsDashboard(true);` so escalating a Tier-3 alert to the Campus Manager refreshes the alert dashboard silently without throwing a `ReferenceError` toast.
 - **Verification**: `npm run build` (`vite build`) succeeded in **4.76s** (`0` errors).
+
+
+### [09/12/2026] - Merge Web Client develop fa08691
+
+- Completed the pending origin/develop merge into TNhan/branch. Resolved UPDATE, daily and architecture documentation conflicts; preserved both branches in historical logs and retained a single current-date UPDATE section.
+- Preserved local diagnostic UI changes and incoming roadmap DAG, teacher diagnostic/mock-exam submission separation and escalation reload fix.
+- Validation: post-merge production build and 191/191 tests passed. Existing build warnings remain. No browser validation or push.

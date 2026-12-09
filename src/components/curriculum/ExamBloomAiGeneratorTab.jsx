@@ -19,8 +19,9 @@ import {
 } from 'lucide-react';
 import aiService from '../../services/aiService';
 import ExamRichContent from './ExamRichContent';
+import DiscriminationControl from './DiscriminationControl';
 import { useToast } from '../../context/ToastContext';
-import { formatSubjectLabel } from '../../utils/examParserUtils';
+import { formatSubjectLabel, getDiscriminationTierMeta } from '../../utils/examParserUtils';
 import { extractGradeFromName } from '../../utils/examCurriculumMatcher';
 import {
   BLOOM_LEVEL_DETAILS,
@@ -605,6 +606,17 @@ export default function ExamBloomAiGeneratorTab({
                       <span className={`px-2 py-0.5 rounded-lg border text-xs font-extrabold ${bloom.chipClass}`}>
                         {bloom.code} · {bloom.name}
                       </span>
+                      {(() => {
+                        const dMeta = getDiscriminationTierMeta(draft.itemDiscriminationA, draft.discriminationTier);
+                        return (
+                          <span
+                            title={draft.discriminationReason || dMeta.desc}
+                            className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold ${dMeta.badgeClass}`}
+                          >
+                            a = {(Number(draft.itemDiscriminationA) || dMeta.value).toFixed(2)}
+                          </span>
+                        );
+                      })()}
 
                       {draft.status === 'approved' ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10.5px] font-bold">
@@ -729,6 +741,14 @@ export default function ExamBloomAiGeneratorTab({
                             updateDraft(draft.draftId, (d) => ({ ...d, content: e.target.value }))
                           }
                           className="w-full p-2.5 rounded-xl border border-[#DCD9D0] bg-[#FAF9F6] focus:bg-white text-xs font-mono"
+                        />
+
+                        <DiscriminationControl
+                          compact
+                          value={draft.itemDiscriminationA}
+                          tier={draft.discriminationTier}
+                          reason={draft.discriminationReason}
+                          onChange={(next) => updateDraft(draft.draftId, (d) => ({ ...d, ...next }))}
                         />
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

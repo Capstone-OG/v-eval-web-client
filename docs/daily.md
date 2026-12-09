@@ -13,6 +13,98 @@
 
 ---
 
+## [09/12/2026] - Giao Diện Giám Đốc & Kiểm Duyệt Gán Hệ Số Phân Biệt IRT (`0.65 / 1.20 / 1.55 / 1.85`, `[0.35, 2.50]`)
+
+- **Tiện Ích Chuẩn Hóa & Component `DiscriminationControl` ([`examParserUtils.js`](../src/utils/examParserUtils.js), [`examOrganizerUtils.js`](../src/utils/examOrganizerUtils.js), [`contentService.js`](../src/services/contentService.js), [`DiscriminationControl.jsx`](../src/components/curriculum/DiscriminationControl.jsx))**:
+  - Export `DISCRIMINATION_TIERS` (`0.65` Thấp / `1.20` Chuẩn / `1.55` Cao / `1.85` Rất cao), `DISCRIMINATION_BOUNDS` (`0.35..2.50`), `normalizeDiscriminationA`, `resolveDiscriminationTier`, `getDiscriminationTierMeta`.
+  - Bảo toàn `itemDiscriminationA`, `discriminationTier` và `discriminationReason` qua `normalizeQuestionItem`, `createBlankExam`, `buildImportExamPayload`, `normalizeGeneratedExerciseToDraft`, `convertDraftToExamQuestion` và `contentService.importExam`.
+- **Tích Hợp Màn Hình Biên Tập, Studio Sửa Từng Câu & Kiểm Duyệt ([`ExamItemCards.jsx`](../src/components/curriculum/ExamItemCards.jsx), [`ExamQuestionStudioTab.jsx`](../src/components/curriculum/ExamQuestionStudioTab.jsx), [`ExamBloomAiGeneratorTab.jsx`](../src/components/curriculum/ExamBloomAiGeneratorTab.jsx), [`CurriculumStudioEditor.jsx`](../src/components/curriculum/CurriculumStudioEditor.jsx), [`ExamStudioView.jsx`](../src/components/curriculum/ExamStudioView.jsx), [`ExamSharedModals.jsx`](../src/components/curriculum/ExamSharedModals.jsx), [`FlaggedQuestionsReviewPanel.jsx`](../src/components/dashboard/FlaggedQuestionsReviewPanel.jsx))**:
+  - Bổ sung badge `a = X.XX` (hover xem `discriminationReason`) và bộ điều khiển `<DiscriminationControl />` (4 nút mốc mặc định + ô nhập số tay `[0.35, 2.50]` + ô lý do).
+  - Nối đầy đủ vòng truyền/nhận `itemDiscriminationA`, `discriminationTier`, `discriminationReason` vào **`Studio Sửa Từng Câu`** (`buildExamStudioPattern` / `applyExamStudioQuestionUpdate` ở `ExamStudioView.jsx` và `ExamSharedModals.jsx`), đồng thời gắn badge `a = X.XX` trên thanh tab bar và `<DiscriminationControl />` vào cả tab **`Câu hỏi (1)` -> `Câu hỏi mẫu`** lẫn tab **`Cài đặt`** của `CurriculumStudioEditor.jsx` (`mode="exam"`).
+- **Kiểm Thử ([`examParserUtils.test.js`](../src/utils/examParserUtils.test.js))**:
+  - Bổ sung unit test cho `DISCRIMINATION_TIERS`, kẹp `[0.35, 2.50]`, payload `buildImportExamPayload` và round-trip `buildExamStudioPattern` / `applyExamStudioQuestionUpdate`; `node --test` (`src` & `tests`) đạt **236/236 pass** (`0` fail, `0` skipped); `npx oxlint --quiet` trên các file chỉnh sửa đạt **0 errors**; `npm run build` (`vite build`) hoàn tất trong **1.93s**.
+
+---
+
+## [09/12/2026] - Chuẩn Hóa Hiển Thị `NONE`, Câu Hỏi Học Sinh (`query`) & Lý Do Báo Cáo Trên Kiểm Duyệt Gia Sư AI
+
+- **Định Dạng Transcript, Tùy Chọn & Lý Do Báo Cáo Thống Nhất ([`aiSessionManager.js`](../src/utils/aiSessionManager.js), [`AiTutorModerationView.jsx`](../src/components/dashboard/AiTutorModerationView.jsx))**:
+  - Bổ sung 3 helper dùng chung `normalizeTutorOptionLetter`, `formatAiTranscriptMessage` và `formatReportReason` trong `aiSessionManager.js` (dùng chung cho cả đồng bộ chat học sinh lẫn giao diện Kiểm duyệt Giáo viên/Manager).
+  - Loại bỏ hiển thị thô `"Em chọn phương án NONE:"` khi học sinh chưa chọn đáp án; đọc đúng `msg.query` để hiển thị trọn vẹn câu hỏi thật của học sinh (ví dụ `"vậy chỉ em hướng đi đi"`), chuyển `student_selected_option`/`correct_option` dạng `'NONE'` thành `'Chưa chọn'`/`'Chưa xác định'` và tránh truyền `'NONE'` hoặc `'Chưa xác định'` lên API `override-exemplar` / `add-trap` / `teacher-handle`.
+  - Việt hóa mã lý do báo cáo (`confusing_guidance`, `revealed_direct_answer`, `hallucination`, `other`) và cắt dấu hai chấm thừa khi học sinh bỏ trống ghi chú bổ sung.
+  - Bổ sung truyền `archetype_pattern_id` vào model item trong `AiTutorModerationView.jsx`.
+- **Kiểm Thử ([`aiSessionManager.test.js`](../src/utils/aiSessionManager.test.js))**:
+  - `node --test` trên toàn bộ file `*.test.js` (`src` & `tests`) đạt **234/234 pass** (`0` fail, `0` skipped); `npx oxlint --quiet` trên 3 file sửa đạt **0 errors** (0 new warnings); `npm run build` (`vite build`) hoàn tất trong **2.80s**.
+
+---
+
+## [07/12/2026] - Chuyển Route `overrideTutorExemplar` & `addTutorNovelTrap` Qua Practice Service RBAC (`LOG-03`)
+
+- **Chuẩn Hóa Endpoint Qua Lớp RBAC ([`practiceService.js`](../src/services/practiceService.js), [`AiTutorModerationView.jsx`](../src/components/dashboard/AiTutorModerationView.jsx))**:
+  - Chuyển `overrideTutorExemplar` và `addTutorNovelTrap` từ đường gọi thẳng `/api/v1/socratic/interactions/...` sang `/api/practice/ai-tutor/interactions/...` qua `Practice_Service` (có kiểm tra `HasElevatedRole`), dùng `ensureGuid` cho `archetypePatternId` và sửa `AiTutorModerationView` truyền đúng `selectedItem.archetype_pattern_id || null` thay vì fallback sang `selectedItem.id`.
+- **Kiểm Thử ([`assignedWorksheet.test.js`](../tests/assignedWorksheet.test.js))**:
+  - Bổ sung test kiểm chứng đường route `/api/practice/ai-tutor/interactions/.../override-exemplar` & `/add-trap`; `node --test tests/*.test.js` đạt **189/189 pass** (`0` fail, `0` skipped); `npx oxlint` **0 errors** (12 cảnh báo có sẵn); `npx vite build` hoàn tất trong **1.86s**.
+
+---
+
+## [07/12/2026] - Chặn Báo Cáo `interactionId` Giả Trên Tin Nhắn Fallback / Chưa Đồng Bộ (`LOG-02`)
+
+- **Loại Bỏ UUID Giả & Khóa Nút Góp Ý Khi Thiếu Mã Phiên Server ([`AISocraticTutorModal.jsx`](../src/components/modals/AISocraticTutorModal.jsx), [`aiSessionManager.js`](../src/utils/aiSessionManager.js), [`practiceService.js`](../src/services/practiceService.js))**:
+  - Khởi tạo `aiMsgPlaceholder.interactionId = null` (chỉ tách UUID tạm thành `fallbackQuestionId` cho trường `questionId` khi cần), đồng thời gộp helper `updateTargetLastAiMessage(targetSessionId, ...)` để chỉ gán `interactionId` khi nhận UUID thật qua SSE `onInteractionId` và reset `interactionId: null` khi stream rơi vào nhánh `onError`/fallback.
+  - Bổ sung helper `isReportableAiMessage(message)` kiểm tra đúng tin nhắn `sender === 'ai'` có `interactionId` UUID hợp lệ; dùng `ensureGuid` lọc `interaction_id` trong `practiceService.askAiTutorStream`, và khóa nút **Góp ý** trên tin nhắn mở đầu, tin đang stream hoặc phản hồi dự phòng offline để triệt tiêu lỗi `404` khi báo cáo.
+- **Kiểm Thử ([`aiSessionManager.test.js`](../tests/aiSessionManager.test.js))**:
+  - Bổ sung test `isReportableAiMessage rejects placeholder/fallback without server UUID`; `node --test tests/*.test.js` đạt **188/188 pass** (`0` fail, `0` skipped); `npx oxlint` **0 errors** (18 cảnh báo có sẵn); `npx vite build` hoàn tất trong **3.45s**.
+
+---
+
+## [09/12/2026] - Tối Ưu Mục Lục Bài Làm Trên Đầu Trang (`DiagnosticAnswerTree`) & Tinh Chỉnh Header/Summary/Tabs Báo Cáo
+
+- **Mục Lục Dạng Bài Dính Phía Trên & Cuộn Trang Tự Nhiên ([`DiagnosticAnswerTree.jsx`](../src/components/diagnostic/DiagnosticAnswerTree.jsx))**:
+  - Chuyển mục lục thành thanh dính phía trên (`sticky top-[68px]`) gồm dải nút 4 Phần tự động chạy theo vị trí lướt (`scroll-spy` gắn trên container cuộn của `App.jsx` và `window`), nút **`Dạng bài (N) ▾`** mở bảng chọn dạng bài + `Câu X`, và nút **`Mở hết` / `Thu gọn câu`**.
+  - Gỡ bỏ khung cuộn lồng bên trái (`h-[70dvh]`) để tránh kẹt cuộn và mặc định thu gọn từng dạng bài thành thanh 1 dòng (chỉ bung khi bấm dạng bài hoặc `Câu X`, riêng bấm nút `Phần 1..4` chỉ nhảy tới tiêu đề phần mà không tự mở bài đầu; tự mở hết nếu bộ lọc còn `<= 6` câu).
+- **Tinh Chỉnh Header, 3 Thẻ Tóm Tắt & Thanh 3 Tab ([`DiagnosticAssessmentPage.jsx`](../src/components/diagnostic/DiagnosticAssessmentPage.jsx), [`DiagnosticResultSummary.jsx`](../src/components/diagnostic/DiagnosticResultSummary.jsx), [`DiagnosticReportTabs.jsx`](../src/components/diagnostic/DiagnosticReportTabs.jsx))**:
+  - Cân đối header lịch sử (pill `Chi tiết lần thi`, nút `Quay lại`, pill `Đã hoàn thành · N câu` ở góc phải khi `historyOnly`).
+  - Khắc phục lỗi CSS làm mờ viền màu trên cùng của 3 thẻ `compact` trong `DiagnosticResultSummary.jsx`, thêm pill trạng thái và đổ bóng đồng bộ.
+  - Thu gọn thanh 3 tab `DiagnosticReportTabs.jsx` thành dock nổi căn giữa (`max-w-3xl`) với hộp icon màu riêng cho từng tab và trạng thái active nổi bật.
+- **Kiểm Thử**:
+  - `npx oxlint src/components/diagnostic/DiagnosticAnswerTree.jsx src/components/diagnostic/DiagnosticResultSummary.jsx src/components/diagnostic/DiagnosticReportTabs.jsx`: **0 warnings, 0 errors**.
+  - `node --test tests/*.test.js`: **191/191 pass** (`0` fail, `0` skipped).
+  - `npm run build` (`vite build`): thành công trong **2.57s** (`0` lỗi). Giao diện trình duyệt chưa được kiểm chứng trực tiếp trong phiên này.
+
+---
+
+## [09/12/2026] - Tối Ưu Giao Diện Báo Cáo Kết Quả Chẩn Đoán: Popup 4 Miền, Tab Kỹ Năng Yếu & Bản Đồ Môn Học
+
+- **Popup Chi Tiết Dạng Bài Theo 4 Miền ([`DiagnosticSkillOverviewCard.jsx`](../src/components/diagnostic/DiagnosticSkillOverviewCard.jsx))**:
+  - Giữ màn hình chính chỉ hiển thị dải 4 thẻ miền năng lực rộng thoáng (`PHẦN 1`..`PHẦN 4` kèm icon, tỷ lệ `%`, thanh tiến độ, số câu đúng, số dạng cần ôn và gợi ý `Xem N dạng bài`), khi bấm vào từng phần mới mở popup (`DomainDetailModal`) chứa bộ lọc trạng thái (`Tất cả`, `Cần ôn ưu tiên`, `Khá ổn`, `Vững kiến thức`) và danh sách 2 cột nhóm theo môn học, xếp dạng yếu lên đầu.
+- **Tối Ưu Khối Kỹ Năng Cần Củng Cố ([`WeakSkills.jsx`](../src/components/diagnostic/WeakSkills.jsx))**:
+  - Gom theo 4 tab miền năng lực nổi bật (`PHẦN 1`..`PHẦN 4`) với nền gradient khi đang chọn, nền tint + icon màu cho các tab còn lại; chuyển danh sách kỹ năng thành các hàng 2 cột gọn nhẹ với khoảng cách `mt-7 mb-3`, `gap-4`, padding `px-4 py-4`, mặc định hiển thị tối đa 6 kỹ năng kèm nút mở rộng/thu gọn.
+- **Tách & Chuẩn Hóa Bản Đồ Năng Lực Theo Môn Học ([`DiagnosticSubjectMapCard.jsx`](../src/components/diagnostic/DiagnosticSubjectMapCard.jsx), [`DiagnosticAssessmentPage.jsx`](../src/components/diagnostic/DiagnosticAssessmentPage.jsx))**:
+  - Chuyển sang bố cục hàng ngang thẳng cột để so sánh trực quan giữa các môn (sắp xếp môn cần chú ý lên đầu) kèm badge miền năng lực chuẩn GDPT 2018.
+- **Đồng Bộ Tiêu Đề & Đổ Bóng Nổi Khối**:
+  - Phóng to dải tiêu đề đầu mục (`22px` đậm, icon `48x48px`, nền chuyển sắc và vạch nhấn trái `5px`) và thêm đổ bóng nổi khối cho viền ngoài cả 3 khối báo cáo.
+- **Kiểm Thử**:
+  - `npx oxlint` trên 4 file chỉnh sửa đạt **0 warnings, 0 errors**.
+  - `node --test tests/*.test.js` đạt **191/191 pass** (`0` fail, `0` skipped).
+  - `npm run build` (`vite build`) hoàn tất thành công (**2.64s**, `0` lỗi). Giao diện trình duyệt chưa được kiểm chứng trực tiếp trong phiên này.
+
+---
+
+## [08/12/2026] - Thiết Kế Lại Giao Diện Đánh Giá 4 Miền Năng Lực & Dạng Bài Chẩn Đoán (`DiagnosticSkillOverviewCard`)
+
+- **Tái Cấu Trúc Bố Cục 4 Miền Gọn Đẹp & Nổi Bật Tiêu Đề Từng Phần ([`DiagnosticSkillOverviewCard.jsx`](../src/components/diagnostic/DiagnosticSkillOverviewCard.jsx))**:
+  - Giữ **đầy đủ cả 4 phần miền năng lực** (`Sử dụng ngôn ngữ`, `Toán học, tư duy logic & phân tích số liệu`, `Khoa học tự nhiên`, `Khoa học xã hội`) hiển thị cả trên dải 4 thẻ tóm tắt trên cùng lẫn 4 khối chi tiết bên dưới (miền chưa có câu hỏi trong đề vẫn hiển thị thành phần thứ 4 gọn nhẹ 1 dòng).
+  - Làm nổi bật rõ rệt tiêu đề từng phần (`DomainSkillSection`): thanh nhấn màu `5px` bên trái, nền header chuyển sắc theo màu từng miền (xanh dương / tím / xanh ngọc / hổ phách), icon đặc, nhãn **`PHẦN 1`..`PHẦN 4`**, badge số dạng bài và hộp điểm `X/Y câu đúng · Z%` nổi bật trên nền trắng.
+  - Bổ sung thanh lọc nhanh theo mức nắm vững (`Tất cả`, `Cần ôn ưu tiên`, `Khá ổn`, `Vững kiến thức`) và bấm trực tiếp vào từng thẻ miền để lọc riêng hoặc bấm `Xem tất cả 4 phần` để xem toàn bộ.
+  - Chuyển từng thẻ dạng bài sang **hàng gọn 2 cột (`SkillRow`)** nhóm theo môn học và **sắp xếp dạng cần ôn (`%` thấp) lên trước**.
+- **Kiểm Thử**:
+  - `npx oxlint src/components/diagnostic/DiagnosticSkillOverviewCard.jsx` đạt **0 warnings, 0 errors**.
+  - `node --test tests/diagnosticDomains.test.js tests/diagnosticDisplay.test.js` đạt **4/4 pass**.
+  - `npm run build` (`vite build`) hoàn tất thành công (`3.77s`, `0` lỗi).
+
+## [09/12/2026] - Xây Dựng Tab Đồ Thị DAG Tương Tác (Skill Tree + Node Inspector) Chia Theo 4 Khối Môn Trong Lộ Trình Cá Nhân Hóa
+>>>>>>> origin/develop
+
 ## [07/12/2026] - Sửa Lỗi Reload Sau Khi Chuyển Cấp Cảnh Báo Lên Quản Lý Cơ Sở (`EarlyWarningsMentorPanel`)
 
 - **Sửa Callback Reload ([`EarlyWarningsMentorPanel.jsx`](../src/components/dashboard/EarlyWarningsMentorPanel.jsx))**:
@@ -3071,3 +3163,75 @@
 
 - Resolved documentation-only conflicts by preserving both branches updates. Retained read-only linked parent details and shared child selection; accepted incoming micro-group persistence, schedule and teacher dashboard updates.
 - Validation: production build and 231/231 tests passed; no conflict markers remain. Browser verification pending. No backend changes or push.
+
+
+## [08/12/2026] - Group diagnostic skill assessment into four domains
+
+- Group shared diagnostic results/history skill cards using returned subjectName first, then domain code/name/ID. Preserve domainCode through result normalization.
+- Language: Vietnamese Literature/Vietnamese and English; Math: Mathematics and Logic/Data; Natural Sciences: Physics, Chemistry, Biology; Social Sciences: History, Geography, Economic and Legal Education.
+- Show returned subjects, question-weighted accuracy and collapsible skill lists; empty domains have no score; unresolved metadata stays unclassified. Skills with distinct IDs/subjects are not merged by name.
+- Verification: production build passed; focused taxonomy and aggregation tests 2/2 passed; changed helper/card lint passed. Browser and live submission payload not verified.
+
+
+## [08/12/2026] - FE rapid-response suspicion label
+
+- Diagnostic immediate results and history review reuse isRapidClickAnswer against raw API question data. An answered question with recorded time below 5 seconds shows Nghi ngờ đánh lụi beside its timing badge.
+- Exactly 5 seconds, unanswered questions and missing timing are not flagged. Backend remains unchanged; no API boolean is required.
+- Verification: 18/18 existing helper and domain tests passed; Vite production build passed. Browser validation pending.
+
+
+### [08/12/2026] - Diagnostic suspicion badge presentation
+
+Separated the suspected-guess label into its own orange bordered badge beside the time badge in both result and history review. Removed the lightning symbol from the Fast label. Badge rows can wrap on narrow screens. Vite production build passed; timing rules and backend remain unchanged.
+
+
+## [09/12/2026] - Diagnostic popup navigation
+
+- Removed the Part 1-4 button strip inside DiagnosticSkillOverviewCard's detail popup and its unused switching callback. Domain summary cards still open their respective detail popups.
+- Validation: targeted oxlint and Vite production build passed. Build reports chunk-size and third-party JSXGraph eval warnings. Browser validation pending.
+
+
+### [09/12/2026] - Stable diagnostic popup height
+
+- Architecture: the detail popup uses a viewport-based fixed height with a 32px outer margin; header and filter bar retain their size while the content scrolls independently.
+- Status: complete. Targeted oxlint and production build passed; existing chunk-size and JSXGraph eval warnings remain. Browser validation pending.
+
+
+### [09/12/2026] - Group weak skills by diagnostic domain
+
+- WeakSkills now shares groupDiagnosticSkills with the overview, displaying four ordered domain sections with colored headers and counts. Each section sorts weakest first and independently expands beyond four skills. Empty sections show a notice; unknown metadata is retained in a separate group.
+- Validation: production build, targeted oxlint and domain tests (2/2) passed. Existing build warnings remain; browser validation pending.
+
+
+### [09/12/2026] - Repair weak-skill Vietnamese labels
+
+- Restored UTF-8 labels in WeakSkills domain headings, skill counts, empty notices and expand/collapse controls after shell encoding replaced accented characters with question marks.
+- Architecture unchanged: shared four-domain grouping. Status: complete. Verified source labels contain no known corruption patterns; production build and targeted oxlint passed. Browser validation pending.
+
+
+### [09/12/2026] - Scrollable answer review tree
+
+- Added shared DiagnosticAnswerTree to both result and history answer panels. Questions are grouped by diagnostic domain and skill type, preserving original question numbering and existing answer cards.
+- A right-side collapsible domain/type/question index scrolls to the selected content within a fixed-height review viewport. Scrolling highlights the nearest question. The index moves above the content on smaller screens; status filters apply to both content and index.
+- Validation: production build passed; targeted lint has no errors with existing hook warnings in DiagnosticAssessmentPage. Domain tests passed (2/2). Existing build warnings remain. Browser interaction validation pending.
+
+
+### [09/12/2026] - Open history report at the header
+
+- Fixed inherited history-list scroll position when opening a report. A report ref and layout effect reset scrollable ancestors and window before paint, ensuring the top navigation and report header are visible on entry.
+- Architecture: the dashboard scrolls inside an overflow container, so window-only scrolling is insufficient. No API changes.
+- Validation: production build passed; targeted lint has existing warnings, no errors. Browser reproduction verification pending.
+
+
+### [09/12/2026] - Commit diagnostic presentation checkpoint
+
+- Diagnostic UI: consolidate pacing panels into DiagnosticPacingCard, expand skill profile presentation, simplify weak-skill controls, refine domain/subject card styling and adjust MUI theme presentation. Both report paths use the shared pacing component.
+- Validation: production build and all 191 tests passed. Targeted lint completed without errors; existing warnings remain. Browser validation pending.
+- Read-only backend audit: all five backend working trees are clean. Differences since last recorded pull are already committed. AI and Content include merged upstream functionality; Gateway includes local routing configuration; Identity has documentation changes; Practice includes previously merged business changes and local configuration. Practice HEAD versus cached origin/develop: 2 local commits and 8 remote-only commits. No fetch, pull or backend mutation performed.
+
+
+### [09/12/2026] - Merge Web Client develop fa08691
+
+- Completed the pending origin/develop merge into TNhan/branch. Resolved UPDATE, daily and architecture documentation conflicts; preserved both branches in historical logs and retained a single current-date UPDATE section.
+- Preserved local diagnostic UI changes and incoming roadmap DAG, teacher diagnostic/mock-exam submission separation and escalation reload fix.
+- Validation: post-merge production build and 191/191 tests passed. Existing build warnings remain. No browser validation or push.

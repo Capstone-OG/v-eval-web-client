@@ -40,7 +40,7 @@ export const vevalMuiTheme = createTheme({
     divider: '#cbd5e1',
   },
   typography: {
-    fontFamily: '"Inter", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif',
+    fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif',
     button: {
       textTransform: 'none',
       fontWeight: 600,

@@ -25,7 +25,8 @@ import { practiceService } from '../../services/practiceService';
 import { tokenStorage } from '../../services/apiClient';
 import {
   aiSessionManager,
-  formatSessionTime
+  formatSessionTime,
+  isReportableAiMessage
 } from '../../utils/aiSessionManager';
 import MathText from '../common/MathText';
 
@@ -228,20 +229,38 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
     setInputText('');
     setIsTyping(true);
 
-    const newInteractionId = (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : '98e1f0fd-aed6-45f6-beac-be24686b573c');
+    const fallbackQuestionId = (typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : '11111111-1111-1111-1111-111111111111');
+    const targetSessionId = activeSession.id;
 
     const aiMsgPlaceholder = {
       sender: 'ai',
       text: '',
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       topicLabel: activeSession.skill || null,
-      interactionId: newInteractionId
+      // Chỉ gắn interactionId khi nhận đúng UUID thật từ server (tránh 404 khi fallback)
+      interactionId: null
     };
 
     const updatedWithPlaceholder = [...updatedWithUser, aiMsgPlaceholder];
-    aiSessionManager.updateSessionMessages(currentUserId, activeSession.id, updatedWithPlaceholder);
+    aiSessionManager.updateSessionMessages(currentUserId, targetSessionId, updatedWithPlaceholder);
     setSessions(aiSessionManager.getSessions(currentUserId));
     streamedTextRef.current = '';
+
+    const updateTargetLastAiMessage = (transformMsg, { persist = false, touchUpdatedAt = false } = {}) => {
+      setSessions((prev) => {
+        const next = prev.map((s) => {
+          if (s.id !== targetSessionId) return s;
+          const msgs = s.messages.map((m, idx) =>
+            idx === s.messages.length - 1 && m.sender === 'ai' ? transformMsg(m) : m
+          );
+          return touchUpdatedAt ? { ...s, messages: msgs, updatedAt: new Date().toISOString() } : { ...s, messages: msgs };
+        });
+        if (persist) aiSessionManager.saveSessions(currentUserId, next);
+        return next;
+      });
+    };
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -260,43 +279,19 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
         questionLatex: isQuestionMode ? activeSession.questionLatex : query,
         studentQuery: query,
         conversationHistory,
-        questionId: activeSession.questionId || newInteractionId,
+        questionId: activeSession.questionId || fallbackQuestionId,
         options: isQuestionMode ? activeSession.options : null,
         studentWrongOption: isQuestionMode ? (activeSession.selectedWrong || null) : null,
         correctOption: isQuestionMode ? (activeSession.correctOption || null) : null,
         skillId: isQuestionMode ? (activeSession.skillId || null) : null,
         signal: controller.signal,
         onInteractionId: (id) => {
-          setSessions(prev => {
-            const next = prev.map(s => {
-              if (s.id !== activeSession.id) return s;
-              const msgs = s.messages.map((m, idx) => {
-                if (idx === s.messages.length - 1 && m.sender === 'ai') {
-                  return { ...m, interactionId: id };
-                }
-                return m;
-              });
-              return { ...s, messages: msgs };
-            });
-            aiSessionManager.saveSessions(currentUserId, next);
-            return next;
-          });
+          updateTargetLastAiMessage((m) => ({ ...m, interactionId: id }), { persist: true });
         },
         onToken: (token) => {
           streamedTextRef.current += token;
           const currentText = streamedTextRef.current;
-          setSessions(prev =>
-            prev.map(s => {
-              if (s.id !== activeSession.id) return s;
-              const msgs = s.messages.map((m, idx) => {
-                if (idx === s.messages.length - 1 && m.sender === 'ai') {
-                  return { ...m, text: currentText };
-                }
-                return m;
-              });
-              return { ...s, messages: msgs };
-            })
-          );
+          updateTargetLastAiMessage((m) => ({ ...m, text: currentText }));
         },
         onError: (err) => {
           setIsTyping(false);
@@ -310,20 +305,10 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
           }
 
           if (fallbackErrorText) {
-            setSessions(prev => {
-              const next = prev.map(s => {
-                if (s.id !== activeSession.id) return s;
-                const msgs = s.messages.map((m, idx) => {
-                  if (idx === s.messages.length - 1 && m.sender === 'ai' && !m.text) {
-                    return { ...m, text: fallbackErrorText };
-                  }
-                  return m;
-                });
-                return { ...s, messages: msgs };
-              });
-              aiSessionManager.saveSessions(currentUserId, next);
-              return next;
-            });
+            updateTargetLastAiMessage(
+              (m) => (!m.text ? { ...m, text: fallbackErrorText, interactionId: null } : m),
+              { persist: true }
+            );
           }
         },
         onComplete: (completedFullText) => {
@@ -332,20 +317,10 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
           const finalText = (completedFullText || streamedTextRef.current || '').trim() ||
             'Chào em! Thầy đang lắng nghe thắc mắc của em. Em hãy chia sẻ cụ thể hơn về bài tập hoặc hướng suy luận em muốn thầy gợi mở nhé!';
 
-          setSessions(prev => {
-            const next = prev.map(s => {
-              if (s.id !== activeSession.id) return s;
-              const msgs = s.messages.map((m, idx) => {
-                if (idx === s.messages.length - 1 && m.sender === 'ai') {
-                  return { ...m, text: finalText };
-                }
-                return m;
-              });
-              return { ...s, messages: msgs, updatedAt: new Date().toISOString() };
-            });
-            aiSessionManager.saveSessions(currentUserId, next);
-            return next;
-          });
+          updateTargetLastAiMessage(
+            (m) => ({ ...m, text: finalText }),
+            { persist: true, touchUpdatedAt: true }
+          );
         }
       });
     } catch {
@@ -729,21 +704,42 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
                                 </span>
                               )}
 
-                              <button
-                                onClick={() => {
-                                  setReportError('');
-                                  setReportSuccess(false);
-                                  setReportingInteraction(m);
-                                }}
-                                disabled={Boolean(m.isReported)}
-                                className={`flex items-center gap-1 transition-colors cursor-pointer ${
-                                  m.isReported ? 'text-rose-600 font-bold' : 'text-slate-400 hover:text-rose-600'
-                                }`}
-                                title={m.isReported ? 'Đã gửi báo cáo cho Giáo viên phụ trách' : 'Góp ý nếu câu trả lời của AI chưa chính xác hoặc khó hiểu'}
-                              >
-                                <Flag className="w-3 h-3" />
-                                <span>{m.isReported ? 'Đã báo cáo' : 'Góp ý'}</span>
-                              </button>
+                              {(() => {
+                                const isStreamingCurrentMsg = isTyping && idx === messages.length - 1;
+                                const canReport = isReportableAiMessage(m) && !isStreamingCurrentMsg;
+                                const isDisabled = Boolean(m.isReported) || !canReport;
+                                const reportTitle = m.isReported
+                                  ? 'Đã gửi báo cáo cho Giáo viên phụ trách'
+                                  : isStreamingCurrentMsg
+                                    ? 'Đang nhận phản hồi từ máy chủ AI...'
+                                    : canReport
+                                      ? 'Góp ý nếu câu trả lời của AI chưa chính xác hoặc khó hiểu'
+                                      : 'Tin nhắn mở đầu hoặc phản hồi dự phòng chưa có mã phiên máy chủ AI';
+
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (isDisabled) return;
+                                      setReportError('');
+                                      setReportSuccess(false);
+                                      setReportingInteraction(m);
+                                    }}
+                                    disabled={isDisabled}
+                                    className={`flex items-center gap-1 transition-colors ${
+                                      m.isReported
+                                        ? 'text-rose-600 font-bold cursor-default'
+                                        : canReport
+                                          ? 'text-slate-400 hover:text-rose-600 cursor-pointer'
+                                          : 'text-slate-300 cursor-not-allowed opacity-70'
+                                    }`}
+                                    title={reportTitle}
+                                  >
+                                    <Flag className="w-3 h-3" />
+                                    <span>{m.isReported ? 'Đã báo cáo' : 'Góp ý'}</span>
+                                  </button>
+                                );
+                              })()}
                             </div>
                           </div>
                         ) : (

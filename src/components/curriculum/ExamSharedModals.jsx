@@ -6,7 +6,11 @@ import { ExamImageLightbox } from './ExamMediaLightbox';
 import ExamNodePickerModal from './ExamNodePickerModal';
 import ExamBlueprintDrawer from './ExamBlueprintDrawer';
 import { useToast } from '../../context/ToastContext';
-import { formatSubjectLabel, normalizeOptionLetter } from '../../utils/examParserUtils';
+import {
+  applyExamStudioQuestionUpdate,
+  buildExamStudioPattern,
+  formatSubjectLabel
+} from '../../utils/examParserUtils';
 
 /**
  * ExamSharedModals — Renders the common modals/overlays across all 3 Exam pages
@@ -210,28 +214,7 @@ export default function ExamSharedModals({
         <div className="fixed inset-0 z-50 bg-white overflow-y-auto">
           <CurriculumStudioEditor
             mode="exam"
-            pattern={{
-              patternId: `EXAM_Q${fullStudioTarget.question.questionNumber}`,
-              name: `Câu ${fullStudioTarget.question.questionNumber} · ${
-                fullStudioTarget.question.suggestedSkillName || formatSubjectLabel(currentExam.subjectCode)
-              }`,
-              theoryRecap: fullStudioTarget.question.content,
-              solutionMethod: fullStudioTarget.question.explanation,
-              level: `L${fullStudioTarget.question.difficultyLevel || 2}`,
-              sampleQuestion: {
-                questionId: fullStudioTarget.question.questionId,
-                difficultyLevel: fullStudioTarget.question.difficultyLevel || 2,
-                content: fullStudioTarget.question.content,
-                options: [
-                  `A. ${fullStudioTarget.question.options?.A || ''}`,
-                  `B. ${fullStudioTarget.question.options?.B || ''}`,
-                  `C. ${fullStudioTarget.question.options?.C || ''}`,
-                  `D. ${fullStudioTarget.question.options?.D || ''}`
-                ],
-                correct: Math.max(0, ['A', 'B', 'C', 'D'].indexOf(fullStudioTarget.question.correctOption || 'A')),
-                explanation: fullStudioTarget.question.explanation
-              }
-            }}
+            pattern={buildExamStudioPattern(fullStudioTarget.question, currentExam)}
             domain={{
               name: formatSubjectLabel(currentExam.subjectCode),
               code: currentExam.subjectCode || 'MATH'
@@ -241,34 +224,10 @@ export default function ExamSharedModals({
             onClose={() => setFullStudioTarget(null)}
             onSaveSuccess={(updated) => {
               if (updated) {
-                const sq = updated.sampleQuestion;
-                const bloomFromLevel = (() => {
-                  const m = String(updated.level || '').match(/L([1-6])/i);
-                  return m ? Number(m[1]) : null;
-                })();
-
                 handleUpdateQuestion(
                   fullStudioTarget.question.localId,
                   fullStudioTarget.parentPassageLocalId,
-                  (q) => ({
-                    ...q,
-                    content: updated.theoryRecap !== undefined ? updated.theoryRecap : q.content,
-                    explanation: updated.solutionMethod !== undefined ? updated.solutionMethod : q.explanation,
-                    difficultyLevel: bloomFromLevel || Number(sq?.difficultyLevel) || q.difficultyLevel,
-                    ...(sq
-                      ? {
-                          options: {
-                            A: sq.optionA !== undefined ? sq.optionA : q.options?.A || '',
-                            B: sq.optionB !== undefined ? sq.optionB : q.options?.B || '',
-                            C: sq.optionC !== undefined ? sq.optionC : q.options?.C || '',
-                            D: sq.optionD !== undefined ? sq.optionD : q.options?.D || ''
-                          },
-                          correctOption: sq.correctOption
-                            ? normalizeOptionLetter(sq.correctOption)
-                            : q.correctOption
-                        }
-                      : {})
-                  })
+                  (q) => applyExamStudioQuestionUpdate(q, updated)
                 );
               }
               setFullStudioTarget(null);
