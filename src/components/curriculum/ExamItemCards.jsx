@@ -19,8 +19,13 @@ import {
   ChevronRight
 } from 'lucide-react';
 import ExamRichContent from './ExamRichContent';
+import DiscriminationControl from './DiscriminationControl';
 import { ExamFigureBox } from './ExamMediaLightbox';
-import { BLOOM_LEVELS, KATEX_QUICK_SNIPPETS } from '../../utils/examParserUtils';
+import {
+  BLOOM_LEVELS,
+  KATEX_QUICK_SNIPPETS,
+  getDiscriminationTierMeta
+} from '../../utils/examParserUtils';
 
 const OPTION_KEYS = ['A', 'B', 'C', 'D'];
 
@@ -258,6 +263,7 @@ export function ExamQuestionCard({
   const [localExpOpen, setLocalExpOpen] = useState(false);
 
   const bloom = BLOOM_LEVELS.find((b) => b.level === Number(question.difficultyLevel)) || BLOOM_LEVELS[1];
+  const discMeta = getDiscriminationTierMeta(question.itemDiscriminationA, question.discriminationTier);
   const hasExplanation = Boolean(question.explanation && question.explanation.trim());
   const isExpExpanded = showExplanationGlobal || localExpOpen;
 
@@ -310,6 +316,13 @@ export function ExamQuestionCard({
 
           <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${bloom.badgeClass}`}>
             {bloom.label}
+          </span>
+
+          <span
+            title={question.discriminationReason || discMeta.desc}
+            className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${discMeta.badgeClass}`}
+          >
+            a = {(Number(question.itemDiscriminationA) || discMeta.value).toFixed(2)}
           </span>
 
           {question.pageNumber > 0 && (
@@ -508,6 +521,20 @@ export function ExamQuestionCard({
                 />
               </label>
             </div>
+
+            <DiscriminationControl
+              compact
+              value={question.itemDiscriminationA}
+              tier={question.discriminationTier}
+              reason={question.discriminationReason}
+              disabled={isLocked}
+              onChange={(next) =>
+                onUpdateQuestion(question.localId, parentPassageLocalId, (q) => ({
+                  ...q,
+                  ...next
+                }))
+              }
+            />
 
             {/* KaTeX Snippets */}
             <div className="flex flex-wrap items-center gap-1">

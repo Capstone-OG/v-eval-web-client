@@ -391,6 +391,9 @@ export function normalizeGeneratedExerciseToDraft(raw, { bloomLevel = 2, curricu
     correctOption: normalizeOptionLetter(raw?.correctIndex ?? raw?.correctOption ?? raw?.correct_option ?? 0),
     explanation: (raw?.solution ?? raw?.explanation ?? '').toString().trim(),
     difficultyLevel: resolvedBloom,
+    itemDiscriminationA: Number(raw?.itemDiscriminationA ?? raw?.item_discrimination_a) || (resolvedBloom >= 5 ? 1.55 : resolvedBloom <= 1 ? 0.65 : 1.20),
+    discriminationTier: (raw?.discriminationTier ?? raw?.discrimination_tier ?? (resolvedBloom >= 5 ? 'HIGH' : resolvedBloom <= 1 ? 'LOW' : 'STANDARD')).toString().trim().toUpperCase(),
+    discriminationReason: (raw?.discriminationReason ?? raw?.discrimination_reason ?? '').toString().trim(),
     suggestedSkillName: curriculumNode?.patternName || curriculumNode?.lessonName || 'Trắc nghiệm tổng hợp',
     curriculumNode: curriculumNode
       ? {
@@ -423,6 +426,9 @@ export function convertDraftToExamQuestion(draft, questionNumber) {
     correctOption: normalizeOptionLetter(draft.correctOption),
     explanation: draft.explanation || '',
     difficultyLevel: Number(draft.difficultyLevel) || 2,
+    itemDiscriminationA: Number(draft.itemDiscriminationA) || 1.20,
+    discriminationTier: draft.discriminationTier || 'STANDARD',
+    discriminationReason: draft.discriminationReason || '',
     suggestedSkillName: draft.suggestedSkillName || draft.curriculumNode?.patternName || 'Trắc nghiệm tổng hợp',
     imageUrl: null,
     imageUserAttached: false,

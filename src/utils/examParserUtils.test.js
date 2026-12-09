@@ -9,7 +9,10 @@ import {
   normalizeExamData,
   buildImportExamPayload,
   buildOrderedExamView,
-  formatTimerSeconds
+  formatTimerSeconds,
+  DISCRIMINATION_TIERS,
+  normalizeDiscriminationA,
+  resolveDiscriminationTier
 } from './examParserUtils.js';
 
 test('sanitizeExamMathAndLatex recovers ASCII escapes, Delta, STEM units and bare math symbols', () => {
@@ -184,4 +187,44 @@ test('splitExamContentBlocks parses HTML rowspan/colspan tables and preserves [V
   assert.equal(htmlTableBlock.table.rows[0].cells[0].rowSpan, 2);
   assert.equal(htmlTableBlock.table.rows[0].cells[1].colSpan, 2);
   assert.equal(htmlTableBlock.table.rows[2].cells[2].content, '150');
+});
+
+test('discrimination helpers enforce 4 anchors and [0.35, 2.50] manual bounds across normalize and payload build', () => {
+  assert.deepEqual(
+    DISCRIMINATION_TIERS.map((t) => t.value),
+    [0.65, 1.2, 1.55, 1.85]
+  );
+  assert.equal(normalizeDiscriminationA(null, 'HIGH'), 1.55);
+  assert.equal(normalizeDiscriminationA(1.2, 'VERY_HIGH'), 1.85);
+  assert.equal(normalizeDiscriminationA(0.1, null), 0.35);
+  assert.equal(normalizeDiscriminationA(4.2, null), 2.5);
+  assert.equal(resolveDiscriminationTier(1.42, null), 'HIGH');
+  assert.equal(resolveDiscriminationTier(0.65, null), 'LOW');
+
+  const normalized = normalizeExamData(
+    {
+      file_name: 'IRT_Sample.pdf',
+      single_questions: [
+        {
+          question_number: 1,
+          content: 'Tìm đạo hàm',
+          options: { A: '1', B: '2', C: '3', D: '4' },
+          correct_option: 'A',
+          discrimination_tier: 'VERY_HIGH',
+          item_discrimination_a: 1.85,
+          discrimination_reason: 'Bẫy điều kiện biên và chống Casio'
+        }
+      ]
+    },
+    { source: 'ai' }
+  );
+
+  assert.equal(normalized.singleQuestions[0].itemDiscriminationA, 1.85);
+  assert.equal(normalized.singleQuestions[0].discriminationTier, 'VERY_HIGH');
+  assert.equal(normalized.singleQuestions[0].discriminationReason, 'Bẫy điều kiện biên và chống Casio');
+
+  const payload = buildImportExamPayload(normalized);
+  assert.equal(payload.singleQuestions[0].itemDiscriminationA, 1.85);
+  assert.equal(payload.singleQuestions[0].discriminationTier, 'VERY_HIGH');
+  assert.equal(payload.singleQuestions[0].discriminationReason, 'Bẫy điều kiện biên và chống Casio');
 });

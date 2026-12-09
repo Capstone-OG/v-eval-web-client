@@ -58,6 +58,8 @@ import InteractiveFormulaBuilderModal from './InteractiveFormulaBuilderModal';
 import InteractiveMathWorkbenchModal from './InteractiveMathWorkbenchModal';
 import WordStyleFormulaCanvas from './WordStyleFormulaCanvas';
 import HierarchicalMathPalette from './HierarchicalMathPalette';
+import DiscriminationControl from './DiscriminationControl';
+import { getDiscriminationTierMeta, normalizeDiscriminationA, resolveDiscriminationTier } from '../../utils/examParserUtils';
 import {
   isValidGuid,
   saveStudioPatternToTextbookStorage,
@@ -3015,6 +3017,17 @@ export default function CurriculumStudioEditor({
                                   <span className="px-2 py-0.5 rounded-md bg-[#F4F3EE] text-slate-600 text-[10.5px] font-medium">
                                     L{q.difficultyLevel || 2}
                                   </span>
+                                  {(() => {
+                                    const dMeta = getDiscriminationTierMeta(q.itemDiscriminationA, q.discriminationTier);
+                                    return (
+                                      <span
+                                        title={q.discriminationReason || dMeta.desc}
+                                        className={`px-2 py-0.5 rounded-md border text-[10.5px] font-semibold ${dMeta.badgeClass}`}
+                                      >
+                                        a={(Number(q.itemDiscriminationA) || dMeta.value).toFixed(2)}
+                                      </span>
+                                    );
+                                  })()}
                                   <span className="px-2 py-0.5 rounded-md bg-[#F2F9F5] text-[#1E6B47] border border-[#C7E3D2] text-[10.5px] font-semibold">
                                     Đáp án {q.correctOption || 'A'}
                                   </span>
@@ -3558,6 +3571,13 @@ function NewQuestionDialog({ skillId, patternInfo, draftOnly = false, initialQue
   const [optionD, setOptionD] = useState(initialQuestion?.optionD || initialQuestion?.options?.[3] || '');
   const [correctOption, setCorrectOption] = useState(initialQuestion?.correctOption || 'A');
   const [difficultyLevel, setDifficultyLevel] = useState(initialQuestion?.difficultyLevel || patternInfo?.difficultyLevel || 2);
+  const [itemDiscriminationA, setItemDiscriminationA] = useState(
+    normalizeDiscriminationA(initialQuestion?.itemDiscriminationA, initialQuestion?.discriminationTier)
+  );
+  const [discriminationTier, setDiscriminationTier] = useState(
+    resolveDiscriminationTier(initialQuestion?.itemDiscriminationA, initialQuestion?.discriminationTier)
+  );
+  const [discriminationReason, setDiscriminationReason] = useState(initialQuestion?.discriminationReason || '');
   const [explanation, setExplanation] = useState(initialQuestion?.explanation || initialQuestion?.solution || '');
   const [saving, setSaving] = useState(false);
   const [aiGenerating, setAiGenerating] = useState(false);
@@ -3588,6 +3608,10 @@ function NewQuestionDialog({ skillId, patternInfo, draftOnly = false, initialQue
         setOptionD(q.optionD || '');
         setCorrectOption(q.correctOption || 'A');
         setDifficultyLevel(q.difficultyLevel || patternInfo.difficultyLevel || 2);
+        const nextA = normalizeDiscriminationA(q.itemDiscriminationA, q.discriminationTier);
+        setItemDiscriminationA(nextA);
+        setDiscriminationTier(resolveDiscriminationTier(nextA, q.discriminationTier));
+        setDiscriminationReason(q.discriminationReason || '');
         setExplanation(q.explanation || '');
         toast.success('AI đã tự động soạn câu hỏi bám sát dạng bài.');
       } else {
@@ -3611,6 +3635,9 @@ function NewQuestionDialog({ skillId, patternInfo, draftOnly = false, initialQue
       const payload = {
         skillId,
         difficultyLevel: parseInt(difficultyLevel, 10) || 2,
+        itemDiscriminationA: normalizeDiscriminationA(itemDiscriminationA, discriminationTier),
+        discriminationTier: resolveDiscriminationTier(itemDiscriminationA, discriminationTier),
+        discriminationReason: discriminationReason.trim() || null,
         contentLatex: contentLatex.trim(),
         optionA: optionA.trim(),
         optionB: optionB.trim(),
@@ -3758,6 +3785,18 @@ function NewQuestionDialog({ skillId, patternInfo, draftOnly = false, initialQue
             </div>
           </div>
 
+          <DiscriminationControl
+            compact
+            value={itemDiscriminationA}
+            tier={discriminationTier}
+            reason={discriminationReason}
+            onChange={(next) => {
+              setItemDiscriminationA(next.itemDiscriminationA);
+              setDiscriminationTier(next.discriminationTier);
+              setDiscriminationReason(next.discriminationReason || '');
+            }}
+          />
+
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-slate-700">Lời giải</label>
             <div className="rounded-xl border border-[#E5E3DC] bg-white p-3">
@@ -3826,7 +3865,10 @@ function AiQuestionGeneratorModal({ skillId, patternInfo, draftOnly = false, onC
       } else {
         const mapped = questions.map(q => ({
           ...q,
-          difficultyLevel: q.difficultyLevel || level
+          difficultyLevel: q.difficultyLevel || level,
+          itemDiscriminationA: normalizeDiscriminationA(q.itemDiscriminationA, q.discriminationTier),
+          discriminationTier: resolveDiscriminationTier(q.itemDiscriminationA, q.discriminationTier),
+          discriminationReason: q.discriminationReason || ''
         }));
         setGeneratedQuestions(mapped);
         setSelectedIndices(mapped.map((_, idx) => idx));
@@ -3868,6 +3910,9 @@ function AiQuestionGeneratorModal({ skillId, patternInfo, draftOnly = false, onC
         const payload = {
           skillId,
           difficultyLevel: parseInt(q.difficultyLevel, 10) || 2,
+          itemDiscriminationA: normalizeDiscriminationA(q.itemDiscriminationA, q.discriminationTier),
+          discriminationTier: resolveDiscriminationTier(q.itemDiscriminationA, q.discriminationTier),
+          discriminationReason: q.discriminationReason || null,
           contentLatex: q.contentLatex,
           optionA: q.optionA,
           optionB: q.optionB,
@@ -4022,6 +4067,17 @@ function AiQuestionGeneratorModal({ skillId, patternInfo, draftOnly = false, onC
                           <span className="px-2 py-0.5 rounded bg-[#F4F3EE] text-slate-600 text-[10px] font-medium">
                             L{q.difficultyLevel || level}
                           </span>
+                          {(() => {
+                            const dMeta = getDiscriminationTierMeta(q.itemDiscriminationA, q.discriminationTier);
+                            return (
+                              <span
+                                title={q.discriminationReason || dMeta.desc}
+                                className={`px-2 py-0.5 rounded border text-[10px] font-semibold ${dMeta.badgeClass}`}
+                              >
+                                a={(Number(q.itemDiscriminationA) || dMeta.value).toFixed(2)}
+                              </span>
+                            );
+                          })()}
                           <span className="px-2 py-0.5 rounded bg-[#F2F9F5] text-[#1E6B47] border border-[#C7E3D2] text-[10px] font-semibold">
                             Đáp án {q.correctOption}
                           </span>

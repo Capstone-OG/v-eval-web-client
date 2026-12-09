@@ -1,5 +1,17 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [09/12/2026] - Giao Diện Giám Đốc & Kiểm Duyệt Gán Hệ Số Phân Biệt IRT (`0.65 / 1.20 / 1.55 / 1.85`, `[0.35, 2.50]`)
+
+- **Tiện Ích Chuẩn Hóa & Component `DiscriminationControl` ([`examParserUtils.js`](../src/utils/examParserUtils.js), [`examOrganizerUtils.js`](../src/utils/examOrganizerUtils.js), [`contentService.js`](../src/services/contentService.js), [`DiscriminationControl.jsx`](../src/components/curriculum/DiscriminationControl.jsx))**:
+  - Export `DISCRIMINATION_TIERS` (`0.65` Thấp / `1.20` Chuẩn / `1.55` Cao / `1.85` Rất cao), `DISCRIMINATION_BOUNDS` (`0.35..2.50`), `normalizeDiscriminationA`, `resolveDiscriminationTier`, `getDiscriminationTierMeta`.
+  - Bảo toàn `itemDiscriminationA`, `discriminationTier` và `discriminationReason` qua `normalizeQuestionItem`, `createBlankExam`, `buildImportExamPayload`, `normalizeGeneratedExerciseToDraft`, `convertDraftToExamQuestion` và `contentService.importExam`.
+- **Tích Hợp 5 Màn Hình Biên Tập & Kiểm Duyệt ([`ExamItemCards.jsx`](../src/components/curriculum/ExamItemCards.jsx), [`ExamQuestionStudioTab.jsx`](../src/components/curriculum/ExamQuestionStudioTab.jsx), [`ExamBloomAiGeneratorTab.jsx`](../src/components/curriculum/ExamBloomAiGeneratorTab.jsx), [`CurriculumStudioEditor.jsx`](../src/components/curriculum/CurriculumStudioEditor.jsx), [`FlaggedQuestionsReviewPanel.jsx`](../src/components/dashboard/FlaggedQuestionsReviewPanel.jsx))**:
+  - Bổ sung badge `a = X.XX` (hover xem `discriminationReason`) và bộ điều khiển `<DiscriminationControl />` (4 nút mốc mặc định + ô nhập số tay `[0.35, 2.50]` + ô lý do).
+- **Kiểm Thử ([`examParserUtils.test.js`](../src/utils/examParserUtils.test.js))**:
+  - Bổ sung unit test cho `DISCRIMINATION_TIERS`, kẹp `[0.35, 2.50]` và payload `buildImportExamPayload`; `node --test` (`src` & `tests`) đạt **235/235 pass** (`0` fail, `0` skipped); `npx oxlint --quiet` trên các file chỉnh sửa đạt **0 errors**; `npm run build` (`vite build`) hoàn tất trong **1.63s**.
+
+---
+
 ## [09/12/2026] - Chuẩn Hóa Hiển Thị `NONE`, Câu Hỏi Học Sinh (`query`) & Lý Do Báo Cáo Trên Kiểm Duyệt Gia Sư AI
 
 - **Định Dạng Transcript, Tùy Chọn & Lý Do Báo Cáo Thống Nhất ([`aiSessionManager.js`](../src/utils/aiSessionManager.js), [`AiTutorModerationView.jsx`](../src/components/dashboard/AiTutorModerationView.jsx))**:
