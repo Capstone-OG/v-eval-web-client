@@ -5,7 +5,22 @@
 - **Thay đổi UI (không đụng Backend)**:
   - Thêm `resolveProfileSkillMetrics(skill, prior)` và `resolveProfileGroupAveragePct(group)` trong [diagnosticDisplay.js](../src/utils/diagnosticDisplay.js), ưu tiên `accuracyPercentage` thực đo khi câu đã thi và dùng `group.accuracy` cho tiêu đề phần (`18/24 = 75%`), fallback về `prior.pL0` cho kỹ năng chưa đo.
   - Cập nhật [DiagnosticSkillProfile.jsx](../src/components/diagnostic/DiagnosticSkillProfile.jsx) dùng helper mới cho từng dòng kỹ năng, bộ đếm kỹ năng ưu tiên (`<= 50%`), trung bình phần và thanh tiến độ (`0%` hiển thị `0%` thay vì kẹp tối thiểu `4%`).
-- **Kiểm thử**: Bổ sung unit test trong [diagnosticDisplay.test.js](../tests/diagnosticDisplay.test.js); `node --test` (`src` + `tests`) **241/241 pass**, `npx oxlint --quiet` **0 errors**, `vite build` **3.12s**.
+- **Kiểm thử**: Bổ sung unit test trong [diagnosticDisplay.test.js](../tests/diagnosticDisplay.test.js); `node --test` (`src` + `tests`) **241/241 pass**, `npx oxlint --quiet` **0 errors**, `vite build` **1.58s**.
+
+---
+
+## [09/12/2026] - Nâng Cấp Sơ Đồ DAG Toàn Màn Hình Kết Nối Backend, Overlay Nhánh Ưu Tiên ±1, KaTeX & Tinh Gọn Màn Học 4 Bước
+
+- **Sơ Đồ DAG Toàn Màn Hình & Inspector Tối Giản ([`RoadmapDagSkillTree.jsx`](../src/components/roadmap/RoadmapDagSkillTree.jsx), [`ConnectedRoadmapPage.jsx`](../src/components/roadmap/ConnectedRoadmapPage.jsx), [`App.jsx`](../src/App.jsx), [`practiceService.js`](../src/services/practiceService.js))**:
+  - Nối trực tiếp endpoint `GET /api/practice/roadmaps/my-roadmap/dag` (kèm cache client `60s`), đặt mặc định miền **`Toán học (MATH)`** và tỷ lệ thu phóng **`100%`**, đưa `Sơ đồ lộ trình` thành tab chính cạnh `Ưu tiên`, tự động thu gọn Sidebar trái và đóng Inspector mặc định.
+  - Chuẩn hóa tương tác: cuộn chuột zoom theo tâm con trỏ, kéo chuột phải để pan, chọn chuột trái; phân biệt rõ 3 trạng thái (`Đã xong`, `Đã mở`, `Khóa`, `Đang chọn`), hiển thị nhãn **`Ưu tiên`**, **`Đã đạt`**, **`Nền tảng trước`**, **`Kế tiếp sau`**, dòng lý do mở khóa thực tế (bao gồm *Mở đặc cách*), chặn vòng DFS 2 tầng và render công thức KaTeX inline (`InlineMathLabel`).
+  - Gỡ toàn bộ thuật ngữ kỹ thuật (`BKT`, `PLAR`, `ZPD`) khỏi UI học sinh, chỉ hiển thị `Thành thạo` và 4 bước `Preview · Learn · Apply · Reflect`.
+- **Tái Thiết Kế Tinh Gọn Màn Học 4 Bước ([`PlarNodeStudioPanel.jsx`](../src/components/roadmap/PlarNodeStudioPanel.jsx))**:
+  - Gộp các dải header/banner thừa thành **1 thanh tiêu đề duy nhất** (tích hợp `← Sơ đồ`, breadcrumb không lặp môn, thanh `Thành thạo % / 85%` + chuỗi `0/2` inline, `Bảng nháp`, `Gia sư AI`, khử lặp tên bài học và hỗ trợ KaTeX).
+  - Chuyển 4 hộp bước thành **stepper gạch chân 4 cột mảnh**, bỏ banner màu cồng kềnh ở từng pha, nâng cấp thẻ câu hỏi & ô đáp án vuông `A/B/C/D`, đồng thời hỗ trợ học trực tiếp mọi kỹ năng đã mở trên khung chuẩn bằng chính giao diện gốc (không cần sửa `RoadmapNodes`).
+- **Kiểm Thử**: `npm run build` hoàn tất trong **1.74s** (`0` lỗi).
+
+---
 
 ## [09/12/2026] - Giao Diện Giám Đốc & Kiểm Duyệt Gán Hệ Số Phân Biệt IRT (`0.65 / 1.20 / 1.55 / 1.85`, `[0.35, 2.50]`)
 
@@ -97,14 +112,8 @@
   - `npm run build` (`vite build`) hoàn tất thành công (`3.77s`, `0` lỗi).
 
 ## [09/12/2026] - Xây Dựng Tab Đồ Thị DAG Tương Tác (Skill Tree + Node Inspector) Chia Theo 4 Khối Môn Trong Lộ Trình Cá Nhân Hóa
+>>>>>>> origin/develop
 
-- **Component đồ thị DAG mới ([RoadmapDagSkillTree.jsx](../src/components/roadmap/RoadmapDagSkillTree.jsx))**:
-  - Phân tách trực quan theo 4 khối môn ĐGNL (**Toán & Tư duy Logic**, **Sử dụng Ngôn ngữ**, **Khoa học Tự nhiên**, **Khoa học Xã hội**) kèm tỷ lệ hoàn thành & thanh tiến độ `%`.
-  - Đồ thị DAG phân nhánh theo tầng Topological (trái → phải) từ Node gốc khối môn, vẽ cạnh cong Bezier có mũi tên định hướng, hỗ trợ **kéo thả (drag-to-pan)**, **zoom `50%–140%`**, **Fit-to-View**, và **highlight chuỗi tiên quyết (ancestors / descendants)** khi bấm/hover từng node.
-  - Bảng **Node Detail Inspector** bên phải hiển thị: thanh đo **độ thành thạo BKT** (kèm mốc `85%`), **lý do đạt được / lý do bị khóa**, chi tiết môn/chương/bài học + **tiến trình 4 bước P-L-A-R**, danh sách điều kiện tiên quyết & chặng mở khóa kế tiếp (clickable) và nút vào học thẳng PLAR.
-- **Tích hợp vào [ConnectedRoadmapPage.jsx](../src/components/roadmap/ConnectedRoadmapPage.jsx)**:
-  - Thêm tab **`Sơ đồ DAG`** ngay cạnh tab **`Tất cả`** trong thanh lọc Lộ trình cá nhân hóa.
-- **Kiểm Thử**: `npm run build` hoàn tất trong **1.75s** (`0` lỗi).
 ## [07/12/2026] - Sửa Lỗi Reload Sau Khi Chuyển Cấp Cảnh Báo Lên Quản Lý Cơ Sở (`EarlyWarningsMentorPanel`)
 
 - **Sửa Callback Reload ([`EarlyWarningsMentorPanel.jsx`](../src/components/dashboard/EarlyWarningsMentorPanel.jsx))**:
