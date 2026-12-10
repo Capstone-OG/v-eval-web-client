@@ -1,12 +1,9 @@
 # CẬP NHẬT TIẾN ĐỘ - V-EVAL WEB CLIENT
 
-## [09/12/2026] - Giao Diện Giám Đốc & Kiểm Duyệt Gán Hệ Số Phân Biệt IRT (`0.65 / 1.20 / 1.55 / 1.85`, `[0.35, 2.50]`) & Đồng Bộ `origin/develop`
-
-- **Chuẩn Hóa Utils & Component Dùng Chung ([`examParserUtils.js`](./src/utils/examParserUtils.js), [`examOrganizerUtils.js`](./src/utils/examOrganizerUtils.js), [`contentService.js`](./src/services/contentService.js), [`DiscriminationControl.jsx`](./src/components/curriculum/DiscriminationControl.jsx))**:
-  - Bổ sung `DISCRIMINATION_TIERS` (`0.65 / 1.20 / 1.55 / 1.85`), `normalizeDiscriminationA`, `resolveDiscriminationTier` và `getDiscriminationTierMeta`, đồng bộ truyền `itemDiscriminationA`, `discriminationTier`, `discriminationReason` qua `normalizeQuestionItem`, `convertDraftToExamQuestion`, `buildImportExamPayload` và `contentService.importExam`.
-  - Tạo component `DiscriminationControl` dùng chung cho phép chọn nhanh 4 mốc Baker, nhập tay số tự do trong `[0.35, 2.50]` và sửa lý do phân hóa.
-- **Tích Hợp Toàn Bộ Màn Hình Soạn Đề & Duyệt Câu Hỏi ([`ExamItemCards.jsx`](./src/components/curriculum/ExamItemCards.jsx), [`ExamQuestionStudioTab.jsx`](./src/components/curriculum/ExamQuestionStudioTab.jsx), [`ExamBloomAiGeneratorTab.jsx`](./src/components/curriculum/ExamBloomAiGeneratorTab.jsx), [`CurriculumStudioEditor.jsx`](./src/components/curriculum/CurriculumStudioEditor.jsx), [`ExamStudioView.jsx`](./src/components/curriculum/ExamStudioView.jsx), [`ExamSharedModals.jsx`](./src/components/curriculum/ExamSharedModals.jsx), [`FlaggedQuestionsReviewPanel.jsx`](./src/components/dashboard/FlaggedQuestionsReviewPanel.jsx))**:
-  - Hiển thị huy hiệu `a = X.XX` (kèm tooltip `discriminationReason`) và nhúng `<DiscriminationControl />` vào chế độ chỉnh sửa của các màn hình, bao gồm cả **Studio Sửa Từng Câu** (`CurriculumStudioEditor` tab `Cài đặt` & khối `Câu hỏi mẫu` trong `Câu hỏi (1)` kèm badge trên thanh tiêu đề) thông qua `buildExamStudioPattern` / `applyExamStudioQuestionUpdate`.
-- **Hợp Nhất `origin/develop` (`fd55eae`)**:
-  - Giữ trọn bộ đồ thị DAG Lộ trình (`RoadmapDagSkillTree.jsx`), cải tiến báo cáo chẩn đoán 4 miền/cây đáp án dính trên (`DiagnosticAnswerTree.jsx`, `DiagnosticSkillOverviewCard.jsx`, `DiagnosticPacingCard.jsx`), tách tab Thi thử (`TeacherSubmissionHistoryView.jsx`) và sửa reload chuyển cấp (`EarlyWarningsMentorPanel.jsx`).
-- **Kiểm Thử**: Hợp nhất sạch, sẽ xác minh lại toàn bộ `node --test`, `oxlint` và `vite build` sau khi hoàn tất merge.
+## [10/12/2026] - Đồng Bộ Phần Trăm Hiển Thị Tab `Phân tích năng lực` Khớp Với Tab `Tổng quan`
+- **Thay đổi giao diện thuần FE** (không sửa Backend `pL0`):
+  - Bổ sung `resolveProfileSkillMetrics` và `resolveProfileGroupAveragePct` trong [diagnosticDisplay.js](./src/utils/diagnosticDisplay.js) để tính % từng kỹ năng đo từ đề theo `accuracyPercentage` (`correctCount / totalQuestions`, hiển thị `0%` / `100%` thay vì giá trị BKT bị kẹp `[5%, 98%]`) và tính trung bình nhóm kỹ năng theo tỷ lệ đúng tổng thể (`18/24 = 75%` thay vì trung bình cộng đều 21 kỹ năng `74%`).
+  - Cập nhật [DiagnosticSkillProfile.jsx](./src/components/diagnostic/DiagnosticSkillProfile.jsx) (`SkillEstimateRow`, sắp xếp kỹ năng cần ôn, `avgMastery`, `focusCount`, thanh tiến độ `0%` không vẽ vạch tối thiểu 4%).
+- **Kiểm thử & Build**:
+  - Thêm regression test case kịch bản `18/24 = 75%` trong [diagnosticDisplay.test.js](./tests/diagnosticDisplay.test.js).
+  - `node --test`: **241/241 pass** (`0` fail, `0` skipped); `npx oxlint --quiet` trên 3 file chỉnh sửa: **0 errors**; `npm run build` (`vite build`): **thành công trong 3.12s**.

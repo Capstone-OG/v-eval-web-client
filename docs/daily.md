@@ -1,5 +1,12 @@
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [10/12/2026] - Đồng Bộ Phần Trăm Hiển Thị Tab `Phân tích năng lực` Khớp Với Tab `Tổng quan`
+- **Nguyên nhân chênh lệch cũ**: Tab `Tổng quan` (`DiagnosticSkillOverviewCard.jsx`) hiển thị tỷ lệ đúng thực tế `correctCount / totalQuestions` (`0%` / `100%`, tổng phần `18/24 = 75%`), trong khi tab `Phân tích năng lực` (`DiagnosticSkillProfile.jsx`) lấy trực tiếp `prior.pL0 * 100` từ Backend đã kẹp biên `[0.05, 0.98]` (`5%` / `98%`) và tính trung bình cộng đều qua 21 kỹ năng (`74%`).
+- **Thay đổi UI (không đụng Backend)**:
+  - Thêm `resolveProfileSkillMetrics(skill, prior)` và `resolveProfileGroupAveragePct(group)` trong [diagnosticDisplay.js](../src/utils/diagnosticDisplay.js), ưu tiên `accuracyPercentage` thực đo khi câu đã thi và dùng `group.accuracy` cho tiêu đề phần (`18/24 = 75%`), fallback về `prior.pL0` cho kỹ năng chưa đo.
+  - Cập nhật [DiagnosticSkillProfile.jsx](../src/components/diagnostic/DiagnosticSkillProfile.jsx) dùng helper mới cho từng dòng kỹ năng, bộ đếm kỹ năng ưu tiên (`<= 50%`), trung bình phần và thanh tiến độ (`0%` hiển thị `0%` thay vì kẹp tối thiểu `4%`).
+- **Kiểm thử**: Bổ sung unit test trong [diagnosticDisplay.test.js](../tests/diagnosticDisplay.test.js); `node --test` (`src` + `tests`) **241/241 pass**, `npx oxlint --quiet` **0 errors**, `vite build` **3.12s**.
+
 ## [09/12/2026] - Giao Diện Giám Đốc & Kiểm Duyệt Gán Hệ Số Phân Biệt IRT (`0.65 / 1.20 / 1.55 / 1.85`, `[0.35, 2.50]`)
 
 - **Tiện Ích Chuẩn Hóa & Component `DiscriminationControl` ([`examParserUtils.js`](../src/utils/examParserUtils.js), [`examOrganizerUtils.js`](../src/utils/examOrganizerUtils.js), [`contentService.js`](../src/services/contentService.js), [`DiscriminationControl.jsx`](../src/components/curriculum/DiscriminationControl.jsx))**:

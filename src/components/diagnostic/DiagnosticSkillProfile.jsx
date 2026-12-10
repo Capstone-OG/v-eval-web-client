@@ -1,6 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Brain, ChevronDown, Compass, Info } from 'lucide-react';
 import { groupDiagnosticSkills } from '../../utils/diagnosticDomains.js';
+import {
+  resolveProfileSkillMetrics,
+  resolveProfileGroupAveragePct,
+} from '../../utils/diagnosticDisplay.js';
 
 const validPrior = (skill) =>
   typeof skill?.pL0 === 'number' &&
@@ -15,8 +19,9 @@ function getMasteryLabel(percent) {
 }
 
 function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
-  const hasPrior = validPrior(prior);
-  const percent = hasPrior ? Math.round(prior.pL0 * 100) : null;
+  const metrics = resolveProfileSkillMetrics(skill, prior);
+  const hasDisplayPct = metrics.pct !== null;
+  const percent = metrics.pct;
   const isPriority = percent !== null && percent < 55;
   const hasExamCounts =
     hasQuestions && Number.isFinite(skill.totalQuestions) && skill.totalQuestions > 0;
@@ -45,7 +50,7 @@ function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
           )}
         </div>
 
-        {hasPrior && (
+        {hasDisplayPct && (
           <div className="text-right shrink-0">
             <div
               className={`text-base font-black tabular-nums leading-none ${
@@ -67,7 +72,7 @@ function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
         )}
       </div>
 
-      {hasPrior ? (
+      {hasDisplayPct ? (
         <div
           role="meter"
           aria-label={`Mức thành thạo ${skill.skillName || 'kỹ năng'}`}
@@ -78,7 +83,7 @@ function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
         >
           <div
             className={`h-full rounded-full ${isPriority ? 'bg-indigo-600' : 'bg-slate-700'}`}
-            style={{ width: `${Math.max(4, percent)}%` }}
+            style={{ width: percent === 0 ? '0%' : `${Math.max(4, percent)}%` }}
           />
         </div>
       ) : (
@@ -114,18 +119,17 @@ export default function DiagnosticSkillProfile({ result }) {
 
     const grouped = groupDiagnosticSkills(combinedAssessed).map((group) => {
       const sortedSkills = [...group.skills].sort((a, b) => {
-        const pA = validPrior(a.prior) ? a.prior.pL0 : 1;
-        const pB = validPrior(b.prior) ? b.prior.pL0 : 1;
+        const mA = resolveProfileSkillMetrics(a, a.prior);
+        const mB = resolveProfileSkillMetrics(b, b.prior);
+        const pA = mA.pct !== null ? mA.pct : 101;
+        const pB = mB.pct !== null ? mB.pct : 101;
         return pA - pB;
       });
-      const validPriors = sortedSkills.map((s) => s.prior).filter(validPrior);
-      const avgMastery =
-        validPriors.length > 0
-          ? Math.round(
-              (validPriors.reduce((sum, p) => sum + p.pL0, 0) / validPriors.length) * 100
-            )
-          : null;
-      const focusCount = validPriors.filter((p) => Math.round(p.pL0 * 100) < 55).length;
+      const avgMastery = resolveProfileGroupAveragePct(group);
+      const focusCount = sortedSkills.filter((s) => {
+        const pct = resolveProfileSkillMetrics(s, s.prior).pct;
+        return pct !== null && pct < 55;
+      }).length;
       return {
         ...group,
         skills: sortedSkills,
