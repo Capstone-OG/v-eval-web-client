@@ -4641,3 +4641,11 @@ Validation: `npx oxlint` passed with 0 warnings/errors on diagnostic skill files
 - **Mock Exam History List Pagination (`src/components/diagnostic/MockExamHistoryTab.jsx`)**: Added pagination (`ATTEMPTS_PER_PAGE = 6`) to the filtered mock exam attempts list with automatic page reset on status filter switches.
 
 Validation: `npx oxlint src/components/diagnostic/DiagnosticAnswerTree.jsx src/components/diagnostic/MockExamHistoryTab.jsx` passed with 0 warnings and 0 errors; `node --test tests/diagnosticDomains.test.js tests/mockExam.test.js` passed 20/20; `npm run build` (`vite build`) succeeded in 2.54s.
+
+
+### [10/12/2026] - Two-Color Pass/Fail Skill Cards, Default ALL View & All-Skills Pagination
+
+- **Two-Color Semantics (`src/components/diagnostic/DiagnosticSkillProfile.jsx`, `src/components/diagnostic/DiagnosticAllSkillsPage.jsx`)**: Standardized `SkillEstimateRow`, header badges, section summaries, and mastery filters to a strict two-color system: **Đạt (`≥ 55%`)** in green (`emerald`) and **Chưa đạt (`< 55%`)** in red (`rose`).
+- **Default `ALL` Parts & Per-Section Pagination (`src/components/diagnostic/DiagnosticAllSkillsPage.jsx`)**: Changed initial domain tab selection to always default to `Tất cả các phần` (`ALL`) and added per-section pagination (`SKILLS_PER_PAGE = 9`, 3×3 grid) with automatic page reset when switching filters, sort order, or search query.
+
+Validation: `npx oxlint src/components/diagnostic/DiagnosticSkillProfile.jsx src/components/diagnostic/DiagnosticAllSkillsPage.jsx` passed with 0 warnings and 0 errors; `node --test src/components/diagnostic/diagnosticSkillProfileUtils.test.js` passed 2/2; `npm run build` (`vite build`) succeeded in 2.46s.

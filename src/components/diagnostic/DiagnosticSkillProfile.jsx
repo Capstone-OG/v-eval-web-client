@@ -3,21 +3,24 @@ import { ArrowRight, Brain, ChevronDown, Compass, Info } from 'lucide-react';
 import {
   INLINE_SKILL_PREVIEW_LIMIT,
   buildDiagnosticSkillProfileData,
-  getMasteryLabel,
   validPrior,
 } from './diagnosticSkillProfileUtils';
 
 export function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
   const hasPrior = validPrior(prior);
   const percent = hasPrior ? Math.round(prior.pL0 * 100) : null;
-  const isPriority = percent !== null && percent < 55;
+  const isPassed = percent !== null && percent >= 55;
   const hasExamCounts =
     hasQuestions && Number.isFinite(skill.totalQuestions) && skill.totalQuestions > 0;
 
   return (
     <div
-      className={`rounded-2xl border-[3px] px-4 py-4 transition-all shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_12px_-2px_rgba(0,0,0,0.07)] hover:shadow-[0_16px_34px_-5px_rgba(0,0,0,0.18),0_6px_14px_-2px_rgba(0,0,0,0.09)] hover:border-slate-400/90 flex flex-col justify-between gap-3 ${
-        isPriority ? 'border-slate-300 bg-slate-50/75' : 'border-slate-300/90 bg-white'
+      className={`rounded-2xl border-[3px] px-4 py-4 transition-all shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_12px_-2px_rgba(0,0,0,0.07)] hover:shadow-[0_16px_34px_-5px_rgba(0,0,0,0.18),0_6px_14px_-2px_rgba(0,0,0,0.09)] flex flex-col justify-between gap-3 ${
+        !hasPrior
+          ? 'border-slate-300/90 bg-white hover:border-slate-400/90'
+          : isPassed
+            ? 'border-emerald-200/95 bg-white hover:border-emerald-400/90'
+            : 'border-rose-200/95 bg-rose-50/35 hover:border-rose-400/90'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -42,19 +45,19 @@ export function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
           <div className="text-right shrink-0">
             <div
               className={`text-base font-black tabular-nums leading-none ${
-                isPriority ? 'text-indigo-700' : 'text-slate-900'
+                isPassed ? 'text-emerald-600' : 'text-rose-600'
               }`}
             >
               {percent}%
             </div>
             <span
-              className={`mt-1 inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                isPriority
-                  ? 'bg-indigo-50 text-indigo-700'
-                  : 'bg-slate-100 text-slate-600'
+              className={`mt-1 inline-block px-2 py-0.5 rounded-md border text-[10px] font-bold ${
+                isPassed
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                  : 'bg-rose-50 text-rose-700 border-rose-200/80'
               }`}
             >
-              {getMasteryLabel(percent)}
+              {isPassed ? 'Đạt' : 'Chưa đạt'}
             </span>
           </div>
         )}
@@ -67,10 +70,12 @@ export function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent}
-          className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
+          className={`h-1.5 w-full overflow-hidden rounded-full ${
+            isPassed ? 'bg-emerald-100/80' : 'bg-rose-100/80'
+          }`}
         >
           <div
-            className={`h-full rounded-full ${isPriority ? 'bg-indigo-600' : 'bg-slate-700'}`}
+            className={`h-full rounded-full ${isPassed ? 'bg-emerald-500' : 'bg-rose-500'}`}
             style={{ width: `${Math.max(4, percent)}%` }}
           />
         </div>
@@ -179,21 +184,19 @@ export default function DiagnosticSkillProfile({ result, onViewAllSkills }) {
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => setSelectedCode(group.code)}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-                        isSelected
-                          ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm shadow-slate-900/15'
-                          : count > 0
-                            ? 'border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-white hover:border-slate-300 hover:text-slate-950'
-                            : 'border-slate-200/70 bg-slate-50 text-slate-400 hover:bg-slate-100/70'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${isSelected
+                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm shadow-slate-900/15'
+                        : count > 0
+                          ? 'border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-white hover:border-slate-300 hover:text-slate-950'
+                          : 'border-slate-200/70 bg-slate-50 text-slate-400 hover:bg-slate-100/70'
+                        }`}
                     >
                       <span className="truncate max-w-[210px] sm:max-w-none">{partLabel}</span>
                       <span
-                        className={`px-1.5 py-0.2 rounded-full text-[11px] font-extrabold tabular-nums ${
-                          isSelected
-                            ? 'bg-white/20 text-white'
-                            : 'bg-white text-slate-600 border border-slate-200/70'
-                        }`}
+                        className={`px-1.5 py-0.2 rounded-full text-[11px] font-extrabold tabular-nums ${isSelected
+                          ? 'bg-white/20 text-white'
+                          : 'bg-white text-slate-600 border border-slate-200/70'
+                          }`}
                       >
                         {count}
                       </span>
@@ -254,9 +257,8 @@ export default function DiagnosticSkillProfile({ result, onViewAllSkills }) {
                             : `Xem thêm ${activeGroup.skills.length - INLINE_SKILL_PREVIEW_LIMIT} kỹ năng khác (${activeGroup.skills.length})`}
                         </span>
                         <ChevronDown
-                          className={`w-4 h-4 transition-transform duration-200 ${
-                            isGroupExpanded ? 'rotate-180' : ''
-                          }`}
+                          className={`w-4 h-4 transition-transform duration-200 ${isGroupExpanded ? 'rotate-180' : ''
+                            }`}
                         />
                       </button>
                     )}
@@ -287,9 +289,8 @@ export default function DiagnosticSkillProfile({ result, onViewAllSkills }) {
                 <span>Kỹ năng ước lượng gián tiếp ({inferred.length})</span>
               </span>
               <ChevronDown
-                className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${
-                  showInferred ? 'rotate-180' : ''
-                }`}
+                className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${showInferred ? 'rotate-180' : ''
+                  }`}
               />
             </button>
 
@@ -325,9 +326,8 @@ export default function DiagnosticSkillProfile({ result, onViewAllSkills }) {
                 Ước lượng chưa xác định nguồn ({unknown.length})
               </span>
               <ChevronDown
-                className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${
-                  showUnknown ? 'rotate-180' : ''
-                }`}
+                className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${showUnknown ? 'rotate-180' : ''
+                  }`}
               />
             </button>
 

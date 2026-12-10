@@ -30,6 +30,10 @@
   - Phân trang danh sách các dạng bài bên trong từng phần (`8 dạng bài / trang`) trong `DiagnosticAnswerTree.jsx` — dùng chung cho cả **Bài làm của tôi (Đầu vào)** và **Chi tiết đáp án Thi thử V-ACT (120 câu)**; tự chuyển đúng trang khi bấm nhảy câu hỏi (`handleJumpQuestion`) và tự chuẩn hóa trang khi đổi bộ lọc `Tất cả / Đúng / Sai`.
   - Phân trang danh sách các đợt thi thử (`6 bài thi / trang`) trong `MockExamHistoryTab.jsx`, tự đưa về trang 1 khi đổi bộ lọc trạng thái.
   - Kiểm thử: `npx oxlint src/components/diagnostic/DiagnosticAnswerTree.jsx src/components/diagnostic/MockExamHistoryTab.jsx` đạt **0 warnings, 0 errors**; `node --test tests/diagnosticDomains.test.js tests/mockExam.test.js` đạt **20/20 pass**; `npm run build` (`vite build`) thành công trong **2.54s**.
+- **Chuẩn hóa 2 màu Đạt/Chưa đạt, mặc định `Tất cả các phần` & Phân trang trang Toàn bộ kỹ năng ([`DiagnosticSkillProfile.jsx`](../src/components/diagnostic/DiagnosticSkillProfile.jsx), [`DiagnosticAllSkillsPage.jsx`](../src/components/diagnostic/DiagnosticAllSkillsPage.jsx))**:
+  - Đồng bộ toàn bộ thẻ kỹ năng theo đúng **2 màu**: **Đạt (`≥ 55%`) → xanh lá cây (`emerald`)** và **Chưa đạt (`< 55%`) → đỏ (`rose`)** cho viền thẻ, chỉ số `%`, nhãn `Đạt`/`Chưa đạt`, thanh tiến độ, nút lọc và thống kê tổng hợp.
+  - Mặc định khi vào `DiagnosticAllSkillsPage.jsx` hiển thị ngay **`Tất cả các phần`** (`ALL`) và bổ sung phân trang theo từng phần (`9 kỹ năng / trang`, lưới 3×3) tự reset về trang 1 khi đổi bộ lọc hoặc từ khóa tìm kiếm.
+  - Kiểm thử: `npx oxlint src/components/diagnostic/DiagnosticSkillProfile.jsx src/components/diagnostic/DiagnosticAllSkillsPage.jsx` đạt **0 warnings, 0 errors**; `node --test src/components/diagnostic/diagnosticSkillProfileUtils.test.js` đạt **2/2 pass**; `npm run build` (`vite build`) thành công trong **2.46s**.
 
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 

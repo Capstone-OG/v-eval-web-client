@@ -2578,3 +2578,11 @@ Removed the requested due-schedule heading and its two explanatory paragraphs fr
 - **Lịch sử Thi thử V-ACT (`MockExamHistoryTab.jsx`)**: Bổ sung phân trang danh sách các lượt thi thử (`6 bài thi / trang`) kèm reset về trang 1 khi đổi bộ lọc trạng thái.
 
 | Paginated 4-part answer review tree & mock exam history attempts | Complete | 100% | `oxlint` (0 warnings/errors), 20/20 Node tests, `vite build` (2.54s) passed |
+
+
+### [10/12/2026] - Chuẩn hóa 2 màu Đạt/Chưa đạt, mặc định `Tất cả các phần` & Phân trang trang Toàn bộ kỹ năng
+
+- **Chuẩn hóa 2 màu xanh lá / đỏ (`DiagnosticSkillProfile.jsx`, `DiagnosticAllSkillsPage.jsx`)**: Toàn bộ thẻ kỹ năng, nút lọc và thống kê sử dụng 2 màu rõ ràng: **Đạt (`≥ 55%`)** màu xanh lá (`emerald`) và **Chưa đạt (`< 55%`)** màu đỏ (`rose`).
+- **Mặc định `Tất cả các phần` & Phân trang (`DiagnosticAllSkillsPage.jsx`)**: Mở trang tất cả kỹ năng mặc định ở chế độ `Tất cả các phần` (`ALL`) và phân trang `9 kỹ năng / trang` cho từng phần.
+
+| 2-color pass/fail skill cards, ALL-parts default & All-Skills pagination | Complete | 100% | `oxlint` (0 warnings/errors), 2/2 tests, `vite build` (2.46s) passed |

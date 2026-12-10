@@ -6,6 +6,7 @@ import {
   Calculator,
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
   Compass,
   FlaskConical,
   Globe2,
@@ -17,7 +18,6 @@ import {
 import { SkillEstimateRow } from './DiagnosticSkillProfile';
 import {
   buildDiagnosticSkillProfileData,
-  getMasteryBand,
   validPrior,
 } from './diagnosticSkillProfileUtils';
 
@@ -29,11 +29,24 @@ const normalizeSearch = (value) =>
     .replace(/đ/g, 'd')
     .trim();
 
+const SKILLS_PER_PAGE = 9;
+
+function getPaginationTokens(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, idx) => idx + 1);
+  const pages = new Set([1, total, current, current - 1, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const tokens = [];
+  for (let i = 0; i < sorted.length; i += 1) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) tokens.push(`ellipsis-${i}`);
+    tokens.push(sorted[i]);
+  }
+  return tokens;
+}
+
 const MASTERY_FILTERS = [
-  { id: 'all', label: 'Tất cả mức' },
-  { id: 'priority', label: 'Ưu tiên ôn (<55%)' },
-  { id: 'progressing', label: 'Đang tiến bộ (55–74%)' },
-  { id: 'solid', label: 'Vững (≥75%)' },
+  { id: 'all', label: 'Tất cả' },
+  { id: 'passed', label: 'Đạt (≥55%)' },
+  { id: 'failed', label: 'Chưa đạt (<55%)' },
 ];
 
 const DOMAIN_THEMES = {
@@ -88,7 +101,6 @@ export default function DiagnosticAllSkillsPage({
   result,
   examTitle = '',
   completedAt = null,
-  initialDomainCode = 'ALL',
   onBack,
 }) {
   const containerRef = useRef(null);
@@ -103,18 +115,11 @@ export default function DiagnosticAllSkillsPage({
     unknown,
   } = useMemo(() => buildDiagnosticSkillProfileData(result), [result]);
 
-  const resolvedInitialCode = useMemo(() => {
-    if (initialDomainCode === 'ALL') return 'ALL';
-    if (initialDomainCode && assessedGroups.some((g) => g.code === initialDomainCode)) {
-      return initialDomainCode;
-    }
-    return 'ALL';
-  }, [initialDomainCode, assessedGroups]);
-
-  const [selectedCode, setSelectedCode] = useState(resolvedInitialCode);
+  const [selectedCode, setSelectedCode] = useState('ALL');
   const [masteryFilter, setMasteryFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState('priority_first'); // 'priority_first' | 'mastery_desc'
+  const [pageBySection, setPageBySection] = useState({});
   const [showInferred, setShowInferred] = useState(false);
   const [showUnknown, setShowUnknown] = useState(false);
 
@@ -155,7 +160,10 @@ export default function DiagnosticAllSkillsPage({
       const matched = group.skills.filter((skill) => {
         const hasPrior = validPrior(skill.prior);
         const percent = hasPrior ? Math.round(skill.prior.pL0 * 100) : null;
-        if (masteryFilter !== 'all' && getMasteryBand(percent) !== masteryFilter) {
+        if (masteryFilter === 'passed' && (percent === null || percent < 55)) {
+          return false;
+        }
+        if (masteryFilter === 'failed' && (percent === null || percent >= 55)) {
           return false;
         }
         if (normalizedQuery) {
@@ -232,8 +240,11 @@ export default function DiagnosticAllSkillsPage({
               <span>TB thành thạo: {overallAvgMastery}%</span>
             </span>
           )}
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/30 text-xs font-bold text-amber-200 tabular-nums">
-            <span>Ưu tiên ôn: {totalFocusCount} kỹ năng</span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-xs font-bold text-emerald-200 tabular-nums">
+            <span>Đạt: {Math.max(0, totalAssessed - totalFocusCount)}</span>
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/35 text-xs font-bold text-rose-200 tabular-nums">
+            <span>Chưa đạt: {totalFocusCount}</span>
           </span>
         </div>
       </div>
@@ -247,7 +258,10 @@ export default function DiagnosticAllSkillsPage({
             <button
               type="button"
               aria-pressed={activeCode === 'ALL'}
-              onClick={() => setSelectedCode('ALL')}
+              onClick={() => {
+                setSelectedCode('ALL');
+                setPageBySection({});
+              }}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                 activeCode === 'ALL'
                   ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm shadow-slate-900/15'
@@ -277,7 +291,10 @@ export default function DiagnosticAllSkillsPage({
                   key={group.code}
                   type="button"
                   aria-pressed={isSelected}
-                  onClick={() => setSelectedCode(group.code)}
+                  onClick={() => {
+                    setSelectedCode(group.code);
+                    setPageBySection({});
+                  }}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                     isSelected
                       ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm shadow-slate-900/15'
@@ -308,7 +325,10 @@ export default function DiagnosticAllSkillsPage({
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setPageBySection({});
+                }}
                 placeholder="Tìm kiếm theo tên kỹ năng..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-9 py-2 text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all"
               />
@@ -328,15 +348,24 @@ export default function DiagnosticAllSkillsPage({
               <div className="flex flex-wrap items-center gap-1.5">
                 {MASTERY_FILTERS.map((f) => {
                   const isActive = masteryFilter === f.id;
+                  const activeCls =
+                    f.id === 'passed'
+                      ? 'border-emerald-600 bg-emerald-600 text-white'
+                      : f.id === 'failed'
+                        ? 'border-rose-600 bg-rose-600 text-white'
+                        : 'border-slate-900 bg-slate-900 text-white';
                   return (
                     <button
                       key={f.id}
                       type="button"
                       aria-pressed={isActive}
-                      onClick={() => setMasteryFilter(f.id)}
+                      onClick={() => {
+                        setMasteryFilter(f.id);
+                        setPageBySection({});
+                      }}
                       className={`rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                         isActive
-                          ? 'border-slate-900 bg-slate-900 text-white'
+                          ? activeCls
                           : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                       }`}
                     >
@@ -348,11 +377,12 @@ export default function DiagnosticAllSkillsPage({
 
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
                   setSortOrder((prev) =>
                     prev === 'priority_first' ? 'mastery_desc' : 'priority_first'
-                  )
-                }
+                  );
+                  setPageBySection({});
+                }}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors cursor-pointer"
                 title="Đổi thứ tự sắp xếp kỹ năng"
               >
@@ -456,29 +486,116 @@ export default function DiagnosticAllSkillsPage({
                           </span>
                         )}
                         <span className="text-slate-300 hidden sm:inline">|</span>
-                        <span className="text-indigo-700">
-                          Ưu tiên ôn: <strong>{section.focusCount}</strong>
-                        </span>
-                        <span>
-                          Đang tiến bộ: <strong className="text-slate-800">{section.progressingCount}</strong>
-                        </span>
                         <span className="text-emerald-700">
-                          Vững: <strong>{section.solidCount}</strong>
+                          Đạt: <strong>{section.progressingCount + section.solidCount}</strong>
+                        </span>
+                        <span className="text-rose-600">
+                          Chưa đạt: <strong>{section.focusCount}</strong>
                         </span>
                       </div>
                     </div>
 
-                    {/* Full Un-truncated Grid of All Skills */}
-                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                      {section.filteredSkills.map((skill, idx) => (
-                        <SkillEstimateRow
-                          key={skill.skillId || `${section.code}-${skill.skillName || 'skill'}-${idx}`}
-                          skill={skill}
-                          prior={skill.prior}
-                          hasQuestions
-                        />
-                      ))}
-                    </div>
+                    {/* Paginated Grid of Skills */}
+                    {(() => {
+                      const totalPages = Math.max(
+                        1,
+                        Math.ceil(section.filteredSkills.length / SKILLS_PER_PAGE)
+                      );
+                      const currentPage = Math.min(
+                        Math.max(1, pageBySection[section.code] || 1),
+                        totalPages
+                      );
+                      const startIdx = (currentPage - 1) * SKILLS_PER_PAGE;
+                      const endIdx = Math.min(
+                        startIdx + SKILLS_PER_PAGE,
+                        section.filteredSkills.length
+                      );
+                      const pagedSkills = section.filteredSkills.slice(startIdx, endIdx);
+                      const setSectionPage = (nextPage) => {
+                        const clamped = Math.min(Math.max(1, nextPage), totalPages);
+                        setPageBySection((prev) => ({ ...prev, [section.code]: clamped }));
+                      };
+
+                      return (
+                        <div className="space-y-4">
+                          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                            {pagedSkills.map((skill, idx) => (
+                              <SkillEstimateRow
+                                key={
+                                  skill.skillId ||
+                                  `${section.code}-${skill.skillName || 'skill'}-${startIdx + idx}`
+                                }
+                                skill={skill}
+                                prior={skill.prior}
+                                hasQuestions
+                              />
+                            ))}
+                          </div>
+
+                          {totalPages > 1 && (
+                            <nav
+                              aria-label={`Phân trang kỹ năng ${section.partLabel}`}
+                              className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3"
+                            >
+                              <span className="text-xs text-slate-500 tabular-nums">
+                                Hiển thị{' '}
+                                <strong className="font-semibold text-slate-800">
+                                  {startIdx + 1}–{endIdx}
+                                </strong>{' '}
+                                / {section.filteredSkills.length} kỹ năng
+                              </span>
+
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={currentPage <= 1}
+                                  onClick={() => setSectionPage(currentPage - 1)}
+                                  aria-label="Trang trước"
+                                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                >
+                                  <ChevronLeft className="w-4 h-4" />
+                                </button>
+
+                                {getPaginationTokens(currentPage, totalPages).map((token) =>
+                                  typeof token === 'string' ? (
+                                    <span
+                                      key={token}
+                                      className="w-7 text-center text-xs text-slate-400 select-none"
+                                    >
+                                      …
+                                    </span>
+                                  ) : (
+                                    <button
+                                      key={token}
+                                      type="button"
+                                      aria-current={token === currentPage ? 'page' : undefined}
+                                      onClick={() => setSectionPage(token)}
+                                      className={`inline-flex items-center justify-center min-w-8 h-8 px-2 rounded-lg border text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
+                                        token === currentPage
+                                          ? 'border-slate-900 bg-slate-900 text-white shadow-2xs'
+                                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                                      }`}
+                                    >
+                                      {token}
+                                    </button>
+                                  )
+                                )}
+
+                                <button
+                                  type="button"
+                                  disabled={currentPage >= totalPages}
+                                  onClick={() => setSectionPage(currentPage + 1)}
+                                  aria-label="Trang sau"
+                                  className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                                >
+                                  <ChevronRight className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </nav>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })}
