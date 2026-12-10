@@ -239,6 +239,12 @@ const normalizePrescriptionItem = (item, idx = 0) => {
   );
   const priorityRank = Number(item?.priorityRank ?? item?.priority_rank ?? idx + 1);
   const isRemedied = Boolean(item?.isRemedied ?? item?.is_remedied ?? false);
+  const roadmapNodeId = item?.roadmapNodeId || item?.roadmap_node_id || null;
+  const prescriptionStatus = String(
+    item?.prescriptionStatus || item?.prescription_status || (isRemedied ? 'RESOLVED' : 'RECOMMENDED')
+  ).toUpperCase();
+  const isInRoadmap = Boolean(item?.isInRoadmap ?? item?.is_in_roadmap ?? Boolean(roadmapNodeId));
+  const isReopened = Boolean(item?.isReopened ?? item?.is_reopened ?? false);
 
   return {
     patternId,
@@ -249,6 +255,10 @@ const normalizePrescriptionItem = (item, idx = 0) => {
     roiScore,
     priorityRank,
     isRemedied,
+    roadmapNodeId,
+    prescriptionStatus,
+    isInRoadmap,
+    isReopened,
     pattern_id: patternId,
     pattern_name: patternName,
     skill_id: skillId,
@@ -256,7 +266,11 @@ const normalizePrescriptionItem = (item, idx = 0) => {
     study_hours_needed: studyHoursNeeded,
     roi_score: roiScore,
     priority_rank: priorityRank,
-    is_remedied: isRemedied
+    is_remedied: isRemedied,
+    roadmap_node_id: roadmapNodeId,
+    prescription_status: prescriptionStatus,
+    is_in_roadmap: isInRoadmap,
+    is_reopened: isReopened
   };
 };
 
@@ -2742,6 +2756,53 @@ export const practiceService = {
         _source: 'seed_fallback'
       };
     }
+  },
+
+  async startPrescriptionStage({
+    skillId,
+    patternId = null,
+    studentId = null,
+    unlockPrerequisites = true
+  } = {}) {
+    const currentUser = tokenStorage.getUser();
+    const resolvedStudentId = ensureGuid(
+      studentId || currentUser?.id || currentUser?.userId,
+      FLOW6_DEFAULTS.STUDENT_ID
+    );
+    const headers = { 'X-User-Id': resolvedStudentId };
+    const payload = {
+      skill_id: skillId,
+      pattern_id: patternId,
+      student_id: resolvedStudentId,
+      unlock_prerequisites: Boolean(unlockPrerequisites)
+    };
+    const res = await apiClient.post(
+      '/api/practice/predictions/prescriptions/start-stage',
+      payload,
+      { headers }
+    );
+    const raw = res.data?.data ?? res.data;
+    emitFlow6Updated({ type: 'prescription_stage_started', skillId, roadmapNodeId: raw?.roadmap_node_id || raw?.roadmapNodeId });
+    return {
+      roadmapId: raw?.roadmap_id || raw?.roadmapId,
+      roadmapNodeId: raw?.roadmap_node_id || raw?.roadmapNodeId,
+      stageProgressId: raw?.stage_progress_id || raw?.stageProgressId || null,
+      skillId: raw?.skill_id || raw?.skillId || skillId,
+      action: raw?.action || 'BOOSTED_EXISTING',
+      sourceType: raw?.source_type || raw?.sourceType || 'PRESCRIPTION',
+      isPrescriptionBoost: Boolean(raw?.is_prescription_boost ?? raw?.isPrescriptionBoost ?? true),
+      reopenedCount: Number(raw?.reopened_count ?? raw?.reopenedCount ?? 0),
+      attemptNo: Number(raw?.attempt_no ?? raw?.attemptNo ?? 1),
+      isTeacherApproved: Boolean(raw?.is_teacher_approved ?? raw?.isTeacherApproved ?? false),
+      unmasteredPrerequisites: (raw?.unmastered_prerequisites || raw?.unmasteredPrerequisites || []).map((p) => ({
+        skillId: p?.skill_id || p?.skillId,
+        skillName: p?.skill_name || p?.skillName || 'Kiến thức nền',
+        currentMastery: Number(p?.current_mastery ?? p?.currentMastery ?? 0),
+        roadmapNodeId: p?.roadmap_node_id || p?.roadmapNodeId || null,
+        unlockedForStudy: Boolean(p?.unlocked_for_study ?? p?.unlockedForStudy ?? false)
+      })),
+      message: raw?.message || 'Đã đưa chuyên đề vào nhóm ưu tiên Toa bù điểm trên lộ trình.'
+    };
   },
 
   async recalculatePrediction({

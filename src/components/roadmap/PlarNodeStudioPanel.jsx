@@ -1014,6 +1014,9 @@ export default function PlarNodeStudioPanel({
         mistakeNotes: mistakeNotes.trim()
       } : prev);
       confetti({ particleCount: 90, spread: 70, origin: { y: 0.65 } });
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('veval:flow6-updated', { detail: { type: 'stage_reflected', nodeId: node.nodeId } }));
+      }
       onNodeCompleted?.(res);
     } catch (err) {
       setError(err?.data?.detail || err?.message || 'Không thể hoàn tất phản tư chặng học.');
@@ -1106,6 +1109,11 @@ export default function PlarNodeStudioPanel({
             {ASSESSMENT_BADGES[node.assessmentStatus] && (
               <span className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${ASSESSMENT_BADGES[node.assessmentStatus].cls}`}>
                 {ASSESSMENT_BADGES[node.assessmentStatus].label}
+              </span>
+            )}
+            {(node.isPrescriptionBoost || String(node.sourceType || '').toUpperCase() === 'PRESCRIPTION') && (
+              <span className="px-2 py-0.5 rounded-md border border-amber-300 bg-amber-50 text-amber-800 text-[10px] font-extrabold">
+                Chặng bổ sung từ Toa bù điểm{Number(node.reopenedCount || 0) > 0 ? ` · Lượt ôn #${Number(node.reopenedCount) + 1}` : ''}
               </span>
             )}
           </div>
