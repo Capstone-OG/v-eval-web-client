@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { SkillEstimateRow } from './DiagnosticSkillProfile';
+import { resolveProfileSkillMetrics } from '../../utils/diagnosticDisplay.js';
 import {
   buildDiagnosticSkillProfileData,
   validPrior,
@@ -158,8 +159,7 @@ export default function DiagnosticAllSkillsPage({
         group.code === 'UNKNOWN' ? group.name : `Phần ${groupIndex + 1}: ${group.name}`;
 
       const matched = group.skills.filter((skill) => {
-        const hasPrior = validPrior(skill.prior);
-        const percent = hasPrior ? Math.round(skill.prior.pL0 * 100) : null;
+        const percent = resolveProfileSkillMetrics(skill, skill.prior).pct;
         if (masteryFilter === 'passed' && (percent === null || percent < 55)) {
           return false;
         }
@@ -176,8 +176,8 @@ export default function DiagnosticAllSkillsPage({
       });
 
       const sorted = [...matched].sort((a, b) => {
-        const pA = validPrior(a.prior) ? a.prior.pL0 : sortOrder === 'priority_first' ? 1 : -1;
-        const pB = validPrior(b.prior) ? b.prior.pL0 : sortOrder === 'priority_first' ? 1 : -1;
+        const pA = resolveProfileSkillMetrics(a, a.prior).pct ?? (sortOrder === 'priority_first' ? 101 : -1);
+        const pB = resolveProfileSkillMetrics(b, b.prior).pct ?? (sortOrder === 'priority_first' ? 101 : -1);
         return sortOrder === 'priority_first' ? pA - pB : pB - pA;
       });
 

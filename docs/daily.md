@@ -37,6 +37,70 @@
 
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 
+## [10/12/2026] - Đồng Bộ Phần Trăm Hiển Thị Tab `Phân tích năng lực` Khớp Với Tab `Tổng quan`
+- **Nguyên nhân chênh lệch cũ**: Tab `Tổng quan` (`DiagnosticSkillOverviewCard.jsx`) hiển thị tỷ lệ đúng thực tế `correctCount / totalQuestions` (`0%` / `100%`, tổng phần `18/24 = 75%`), trong khi tab `Phân tích năng lực` (`DiagnosticSkillProfile.jsx`) lấy trực tiếp `prior.pL0 * 100` từ Backend đã kẹp biên `[0.05, 0.98]` (`5%` / `98%`) và tính trung bình cộng đều qua 21 kỹ năng (`74%`).
+- **Thay đổi UI (không đụng Backend)**:
+  - Thêm `resolveProfileSkillMetrics(skill, prior)` và `resolveProfileGroupAveragePct(group)` trong [diagnosticDisplay.js](../src/utils/diagnosticDisplay.js), ưu tiên `accuracyPercentage` thực đo khi câu đã thi và dùng `group.accuracy` cho tiêu đề phần (`18/24 = 75%`), fallback về `prior.pL0` cho kỹ năng chưa đo.
+  - Cập nhật [DiagnosticSkillProfile.jsx](../src/components/diagnostic/DiagnosticSkillProfile.jsx) dùng helper mới cho từng dòng kỹ năng, bộ đếm kỹ năng ưu tiên (`<= 50%`), trung bình phần và thanh tiến độ (`0%` hiển thị `0%` thay vì kẹp tối thiểu `4%`).
+- **Kiểm thử**: Bổ sung unit test trong [diagnosticDisplay.test.js](../tests/diagnosticDisplay.test.js); `node --test` (`src` + `tests`) **241/241 pass**, `npx oxlint --quiet` **0 errors**, `vite build` **1.58s**.
+
+---
+
+## [09/12/2026] - Nâng Cấp Sơ Đồ DAG Toàn Màn Hình Kết Nối Backend, Overlay Nhánh Ưu Tiên ±1, KaTeX & Tinh Gọn Màn Học 4 Bước
+
+- **Sơ Đồ DAG Toàn Màn Hình & Inspector Tối Giản ([`RoadmapDagSkillTree.jsx`](../src/components/roadmap/RoadmapDagSkillTree.jsx), [`ConnectedRoadmapPage.jsx`](../src/components/roadmap/ConnectedRoadmapPage.jsx), [`App.jsx`](../src/App.jsx), [`practiceService.js`](../src/services/practiceService.js))**:
+  - Nối trực tiếp endpoint `GET /api/practice/roadmaps/my-roadmap/dag` (kèm cache client `60s`), đặt mặc định miền **`Toán học (MATH)`** và tỷ lệ thu phóng **`100%`**, đưa `Sơ đồ lộ trình` thành tab chính cạnh `Ưu tiên`, tự động thu gọn Sidebar trái và đóng Inspector mặc định.
+  - Chuẩn hóa tương tác: cuộn chuột zoom theo tâm con trỏ, kéo chuột phải để pan, chọn chuột trái; phân biệt rõ 3 trạng thái (`Đã xong`, `Đã mở`, `Khóa`, `Đang chọn`), hiển thị nhãn **`Ưu tiên`**, **`Đã đạt`**, **`Nền tảng trước`**, **`Kế tiếp sau`**, dòng lý do mở khóa thực tế (bao gồm *Mở đặc cách*), chặn vòng DFS 2 tầng và render công thức KaTeX inline (`InlineMathLabel`).
+  - Gỡ toàn bộ thuật ngữ kỹ thuật (`BKT`, `PLAR`, `ZPD`) khỏi UI học sinh, chỉ hiển thị `Thành thạo` và 4 bước `Preview · Learn · Apply · Reflect`.
+- **Tái Thiết Kế Tinh Gọn Màn Học 4 Bước ([`PlarNodeStudioPanel.jsx`](../src/components/roadmap/PlarNodeStudioPanel.jsx))**:
+  - Gộp các dải header/banner thừa thành **1 thanh tiêu đề duy nhất** (tích hợp `← Sơ đồ`, breadcrumb không lặp môn, thanh `Thành thạo % / 85%` + chuỗi `0/2` inline, `Bảng nháp`, `Gia sư AI`, khử lặp tên bài học và hỗ trợ KaTeX).
+  - Chuyển 4 hộp bước thành **stepper gạch chân 4 cột mảnh**, bỏ banner màu cồng kềnh ở từng pha, nâng cấp thẻ câu hỏi & ô đáp án vuông `A/B/C/D`, đồng thời hỗ trợ học trực tiếp mọi kỹ năng đã mở trên khung chuẩn bằng chính giao diện gốc (không cần sửa `RoadmapNodes`).
+- **Kiểm Thử**: `npm run build` hoàn tất trong **1.74s** (`0` lỗi).
+
+---
+
+## [09/12/2026] - Giao Diện Giám Đốc & Kiểm Duyệt Gán Hệ Số Phân Biệt IRT (`0.65 / 1.20 / 1.55 / 1.85`, `[0.35, 2.50]`)
+
+- **Tiện Ích Chuẩn Hóa & Component `DiscriminationControl` ([`examParserUtils.js`](../src/utils/examParserUtils.js), [`examOrganizerUtils.js`](../src/utils/examOrganizerUtils.js), [`contentService.js`](../src/services/contentService.js), [`DiscriminationControl.jsx`](../src/components/curriculum/DiscriminationControl.jsx))**:
+  - Export `DISCRIMINATION_TIERS` (`0.65` Thấp / `1.20` Chuẩn / `1.55` Cao / `1.85` Rất cao), `DISCRIMINATION_BOUNDS` (`0.35..2.50`), `normalizeDiscriminationA`, `resolveDiscriminationTier`, `getDiscriminationTierMeta`.
+  - Bảo toàn `itemDiscriminationA`, `discriminationTier` và `discriminationReason` qua `normalizeQuestionItem`, `createBlankExam`, `buildImportExamPayload`, `normalizeGeneratedExerciseToDraft`, `convertDraftToExamQuestion` và `contentService.importExam`.
+- **Tích Hợp Màn Hình Biên Tập, Studio Sửa Từng Câu & Kiểm Duyệt ([`ExamItemCards.jsx`](../src/components/curriculum/ExamItemCards.jsx), [`ExamQuestionStudioTab.jsx`](../src/components/curriculum/ExamQuestionStudioTab.jsx), [`ExamBloomAiGeneratorTab.jsx`](../src/components/curriculum/ExamBloomAiGeneratorTab.jsx), [`CurriculumStudioEditor.jsx`](../src/components/curriculum/CurriculumStudioEditor.jsx), [`ExamStudioView.jsx`](../src/components/curriculum/ExamStudioView.jsx), [`ExamSharedModals.jsx`](../src/components/curriculum/ExamSharedModals.jsx), [`FlaggedQuestionsReviewPanel.jsx`](../src/components/dashboard/FlaggedQuestionsReviewPanel.jsx))**:
+  - Bổ sung badge `a = X.XX` (hover xem `discriminationReason`) và bộ điều khiển `<DiscriminationControl />` (4 nút mốc mặc định + ô nhập số tay `[0.35, 2.50]` + ô lý do).
+  - Nối đầy đủ vòng truyền/nhận `itemDiscriminationA`, `discriminationTier`, `discriminationReason` vào **`Studio Sửa Từng Câu`** (`buildExamStudioPattern` / `applyExamStudioQuestionUpdate` ở `ExamStudioView.jsx` và `ExamSharedModals.jsx`), đồng thời gắn badge `a = X.XX` trên thanh tab bar và `<DiscriminationControl />` vào cả tab **`Câu hỏi (1)` -> `Câu hỏi mẫu`** lẫn tab **`Cài đặt`** của `CurriculumStudioEditor.jsx` (`mode="exam"`).
+- **Kiểm Thử ([`examParserUtils.test.js`](../src/utils/examParserUtils.test.js))**:
+  - Bổ sung unit test cho `DISCRIMINATION_TIERS`, kẹp `[0.35, 2.50]`, payload `buildImportExamPayload` và round-trip `buildExamStudioPattern` / `applyExamStudioQuestionUpdate`; `node --test` (`src` & `tests`) đạt **236/236 pass** (`0` fail, `0` skipped); `npx oxlint --quiet` trên các file chỉnh sửa đạt **0 errors**; `npm run build` (`vite build`) hoàn tất trong **1.93s**.
+
+---
+
+## [09/12/2026] - Chuẩn Hóa Hiển Thị `NONE`, Câu Hỏi Học Sinh (`query`) & Lý Do Báo Cáo Trên Kiểm Duyệt Gia Sư AI
+
+- **Định Dạng Transcript, Tùy Chọn & Lý Do Báo Cáo Thống Nhất ([`aiSessionManager.js`](../src/utils/aiSessionManager.js), [`AiTutorModerationView.jsx`](../src/components/dashboard/AiTutorModerationView.jsx))**:
+  - Bổ sung 3 helper dùng chung `normalizeTutorOptionLetter`, `formatAiTranscriptMessage` và `formatReportReason` trong `aiSessionManager.js` (dùng chung cho cả đồng bộ chat học sinh lẫn giao diện Kiểm duyệt Giáo viên/Manager).
+  - Loại bỏ hiển thị thô `"Em chọn phương án NONE:"` khi học sinh chưa chọn đáp án; đọc đúng `msg.query` để hiển thị trọn vẹn câu hỏi thật của học sinh (ví dụ `"vậy chỉ em hướng đi đi"`), chuyển `student_selected_option`/`correct_option` dạng `'NONE'` thành `'Chưa chọn'`/`'Chưa xác định'` và tránh truyền `'NONE'` hoặc `'Chưa xác định'` lên API `override-exemplar` / `add-trap` / `teacher-handle`.
+  - Việt hóa mã lý do báo cáo (`confusing_guidance`, `revealed_direct_answer`, `hallucination`, `other`) và cắt dấu hai chấm thừa khi học sinh bỏ trống ghi chú bổ sung.
+  - Bổ sung truyền `archetype_pattern_id` vào model item trong `AiTutorModerationView.jsx`.
+- **Kiểm Thử ([`aiSessionManager.test.js`](../src/utils/aiSessionManager.test.js))**:
+  - `node --test` trên toàn bộ file `*.test.js` (`src` & `tests`) đạt **234/234 pass** (`0` fail, `0` skipped); `npx oxlint --quiet` trên 3 file sửa đạt **0 errors** (0 new warnings); `npm run build` (`vite build`) hoàn tất trong **2.80s**.
+
+---
+
+## [07/12/2026] - Chuyển Route `overrideTutorExemplar` & `addTutorNovelTrap` Qua Practice Service RBAC (`LOG-03`)
+
+- **Chuẩn Hóa Endpoint Qua Lớp RBAC ([`practiceService.js`](../src/services/practiceService.js), [`AiTutorModerationView.jsx`](../src/components/dashboard/AiTutorModerationView.jsx))**:
+  - Chuyển `overrideTutorExemplar` và `addTutorNovelTrap` từ đường gọi thẳng `/api/v1/socratic/interactions/...` sang `/api/practice/ai-tutor/interactions/...` qua `Practice_Service` (có kiểm tra `HasElevatedRole`), dùng `ensureGuid` cho `archetypePatternId` và sửa `AiTutorModerationView` truyền đúng `selectedItem.archetype_pattern_id || null` thay vì fallback sang `selectedItem.id`.
+- **Kiểm Thử ([`assignedWorksheet.test.js`](../tests/assignedWorksheet.test.js))**:
+  - Bổ sung test kiểm chứng đường route `/api/practice/ai-tutor/interactions/.../override-exemplar` & `/add-trap`; `node --test tests/*.test.js` đạt **189/189 pass** (`0` fail, `0` skipped); `npx oxlint` **0 errors** (12 cảnh báo có sẵn); `npx vite build` hoàn tất trong **1.86s**.
+
+---
+
+## [07/12/2026] - Chặn Báo Cáo `interactionId` Giả Trên Tin Nhắn Fallback / Chưa Đồng Bộ (`LOG-02`)
+
+- **Loại Bỏ UUID Giả & Khóa Nút Góp Ý Khi Thiếu Mã Phiên Server ([`AISocraticTutorModal.jsx`](../src/components/modals/AISocraticTutorModal.jsx), [`aiSessionManager.js`](../src/utils/aiSessionManager.js), [`practiceService.js`](../src/services/practiceService.js))**:
+  - Khởi tạo `aiMsgPlaceholder.interactionId = null` (chỉ tách UUID tạm thành `fallbackQuestionId` cho trường `questionId` khi cần), đồng thời gộp helper `updateTargetLastAiMessage(targetSessionId, ...)` để chỉ gán `interactionId` khi nhận UUID thật qua SSE `onInteractionId` và reset `interactionId: null` khi stream rơi vào nhánh `onError`/fallback.
+  - Bổ sung helper `isReportableAiMessage(message)` kiểm tra đúng tin nhắn `sender === 'ai'` có `interactionId` UUID hợp lệ; dùng `ensureGuid` lọc `interaction_id` trong `practiceService.askAiTutorStream`, và khóa nút **Góp ý** trên tin nhắn mở đầu, tin đang stream hoặc phản hồi dự phòng offline để triệt tiêu lỗi `404` khi báo cáo.
+- **Kiểm Thử ([`aiSessionManager.test.js`](../tests/aiSessionManager.test.js))**:
+  - Bổ sung test `isReportableAiMessage rejects placeholder/fallback without server UUID`; `node --test tests/*.test.js` đạt **188/188 pass** (`0` fail, `0` skipped); `npx oxlint` **0 errors** (18 cảnh báo có sẵn); `npx vite build` hoàn tất trong **3.45s**.
+
 ## [09/12/2026] - Tăng Viền & Đổ Bóng Toàn Bộ Các Khối Trong Lịch Sử Làm Bài
 
 - **Đồng Bộ Viền `1.5px` & Đổ Bóng Nổi Khối Cho Toàn Bộ Giao Diện Lịch Sử Làm Bài**:
@@ -49,6 +113,7 @@
   - `npx oxlint` trên `DiagnosticAssessmentPage.jsx` và `SubmissionHistoryView.jsx`: **0 errors** (63 cảnh báo pre-existing).
   - `node --test tests/*.test.js`: **191/191 pass** (`0` fail, `0` skipped); `node --test src/components/diagnostic/*.test.js`: **15/15 pass**.
   - `npm run build` (`vite build`): thành công trong **3.85s** (`0` lỗi). Giao diện trình duyệt chưa được kiểm chứng trực tiếp trong phiên này.
+
 
 ---
 
@@ -99,13 +164,6 @@
 
 ## [09/12/2026] - Xây Dựng Tab Đồ Thị DAG Tương Tác (Skill Tree + Node Inspector) Chia Theo 4 Khối Môn Trong Lộ Trình Cá Nhân Hóa
 
-- **Component đồ thị DAG mới ([RoadmapDagSkillTree.jsx](../src/components/roadmap/RoadmapDagSkillTree.jsx))**:
-  - Phân tách trực quan theo 4 khối môn ĐGNL (**Toán & Tư duy Logic**, **Sử dụng Ngôn ngữ**, **Khoa học Tự nhiên**, **Khoa học Xã hội**) kèm tỷ lệ hoàn thành & thanh tiến độ `%`.
-  - Đồ thị DAG phân nhánh theo tầng Topological (trái → phải) từ Node gốc khối môn, vẽ cạnh cong Bezier có mũi tên định hướng, hỗ trợ **kéo thả (drag-to-pan)**, **zoom `50%–140%`**, **Fit-to-View**, và **highlight chuỗi tiên quyết (ancestors / descendants)** khi bấm/hover từng node.
-  - Bảng **Node Detail Inspector** bên phải hiển thị: thanh đo **độ thành thạo BKT** (kèm mốc `85%`), **lý do đạt được / lý do bị khóa**, chi tiết môn/chương/bài học + **tiến trình 4 bước P-L-A-R**, danh sách điều kiện tiên quyết & chặng mở khóa kế tiếp (clickable) và nút vào học thẳng PLAR.
-- **Tích hợp vào [ConnectedRoadmapPage.jsx](../src/components/roadmap/ConnectedRoadmapPage.jsx)**:
-  - Thêm tab **`Sơ đồ DAG`** ngay cạnh tab **`Tất cả`** trong thanh lọc Lộ trình cá nhân hóa.
-- **Kiểm Thử**: `npm run build` hoàn tất trong **1.75s** (`0` lỗi).
 ## [07/12/2026] - Sửa Lỗi Reload Sau Khi Chuyển Cấp Cảnh Báo Lên Quản Lý Cơ Sở (`EarlyWarningsMentorPanel`)
 
 - **Sửa Callback Reload ([`EarlyWarningsMentorPanel.jsx`](../src/components/dashboard/EarlyWarningsMentorPanel.jsx))**:
@@ -3306,3 +3364,10 @@ Validation: 8/8 notebook tests passed, including source-entry preservation. Chro
 ### [10/12/2026] - Remove due-review explanatory panel
 
 Removed the requested due-schedule heading and its two explanatory paragraphs from the notebook toolbar. Due practice and the complete notebook remain intact. Validation: production build passed; targeted lint 0 errors (existing component warnings remain).
+
+
+### [10/12/2026] - Merge origin/develop 107b467 into TNhan/branch
+
+Resolved UPDATE.md, daily log and DiagnosticSkillProfile conflicts. Retained both documentation histories (original conflict snapshots backed up in .local_logs/web-merge-107b467-backup), local two-color pass/fail cards, four-card preview, full all-skills page and its pagination, answer-tree pagination, mock-history list pagination, and two-tab mistake notebook. Integrated incoming measured-accuracy percentages into the compact profile and full-page filters/sorting via shared helpers. Domain average is weighted by actual questions, zero-percent progress has zero width, and prior values remain fallback for skills without measured data. Incoming DAG, IRT/editor, AI tutor and service changes remain part of the merge. No BE files changed in this merge.
+
+Validation: Vite production build (--configLoader runner) passed; 247/247 FE tests passed; targeted lint passed without warnings/errors for six merged diagnostic files. Chrome synthetic regression passed four-card preview, actual 0%/100% despite opposite priors, zero-width progress and navigation to the six-card all-skills page. No conflict markers remain in src/docs/UPDATE.

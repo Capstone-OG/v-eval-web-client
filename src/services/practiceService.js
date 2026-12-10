@@ -1832,6 +1832,51 @@ export const practiceService = {
     return promise;
   },
 
+  async getMyRoadmapDag({ studentId = null, domain = null, chapterKey = null, mode = 'curriculum', forceRefresh = false } = {}) {
+    const resolvedStudentId =
+      studentId ||
+      tokenStorage.getUser()?.userId ||
+      tokenStorage.getUser()?.id ||
+      tokenStorage.getUser()?.studentId;
+    const cacheKey = `dag::${resolvedStudentId || 'self'}::${mode || 'curriculum'}::${domain || 'auto'}::${chapterKey || 'overview'}`;
+    const now = Date.now();
+    const entry = roadmapReadCache.get(cacheKey);
+    if (!forceRefresh && entry) {
+      if (entry.data !== undefined && entry.expiresAt > now) {
+        return entry.data;
+      }
+      if (entry.promise) {
+        return entry.promise;
+      }
+    }
+
+    const params = new URLSearchParams();
+    if (resolvedStudentId) params.set('studentId', resolvedStudentId);
+    if (domain) params.set('domain', domain);
+    if (chapterKey) params.set('chapterKey', chapterKey);
+    if (mode) params.set('mode', mode);
+
+    const headers = resolvedStudentId ? { 'X-User-Id': resolvedStudentId } : {};
+    const qs = params.toString();
+    const promise = apiClient
+      .get(`/api/practice/roadmaps/my-roadmap/dag${qs ? `?${qs}` : ''}`, { headers })
+      .then((res) => {
+        roadmapReadCache.set(cacheKey, {
+          data: res.data,
+          expiresAt: Date.now() + 60_000, // Cache 60s on FE for instant 0ms switching between domains/chapters
+          promise: null
+        });
+        return res.data;
+      })
+      .catch((err) => {
+        roadmapReadCache.delete(cacheKey);
+        throw err;
+      });
+
+    roadmapReadCache.set(cacheKey, { data: undefined, expiresAt: 0, promise });
+    return promise;
+  },
+
   async getRoadmapNodeDetail(nodeId, studentId = null) {
     const resolvedStudentId =
       studentId ||
@@ -2236,8 +2281,8 @@ export const practiceService = {
           }
 
           if (parsed?.interaction_id || parsed?.interactionId) {
-            const id = parsed.interaction_id || parsed.interactionId;
-            if (onInteractionId) onInteractionId(id);
+            const validId = ensureGuid(parsed.interaction_id || parsed.interactionId, null);
+            if (validId && onInteractionId) onInteractionId(validId);
           }
 
           if (parsed?.token) {
@@ -2309,25 +2354,25 @@ export const practiceService = {
 
   async overrideTutorExemplar({ interactionId, archetypePatternId, questionLatex, goldenSolution, correctOption, explanationSteps }) {
     return (
-      await apiClient.post(`/api/v1/socratic/interactions/${interactionId}/override-exemplar`, {
-        archetype_pattern_id: archetypePatternId,
-        question_latex: questionLatex,
-        golden_solution: goldenSolution,
-        correct_option: correctOption,
-        explanation_steps: explanationSteps || []
+      await apiClient.post(`/api/practice/ai-tutor/interactions/${interactionId}/override-exemplar`, {
+        archetypePatternId: ensureGuid(archetypePatternId, null),
+        questionLatex,
+        goldenSolution,
+        correctOption,
+        explanationSteps: explanationSteps || []
       })
     ).data;
   },
 
   async addTutorNovelTrap({ interactionId, archetypePatternId, trapCode, trapName, wrongOption, misconceptionExplanation, socraticHint }) {
     return (
-      await apiClient.post(`/api/v1/socratic/interactions/${interactionId}/add-trap`, {
-        archetype_pattern_id: archetypePatternId,
-        trap_code: trapCode,
-        trap_name: trapName,
-        wrong_option: wrongOption,
-        misconception_explanation: misconceptionExplanation,
-        socratic_hint: socraticHint
+      await apiClient.post(`/api/practice/ai-tutor/interactions/${interactionId}/add-trap`, {
+        archetypePatternId: ensureGuid(archetypePatternId, null),
+        trapCode,
+        trapName,
+        wrongOption,
+        misconceptionExplanation,
+        socraticHint
       })
     ).data;
   },

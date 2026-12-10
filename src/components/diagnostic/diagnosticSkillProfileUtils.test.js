@@ -46,3 +46,23 @@ test('buildDiagnosticSkillProfileData groups, sorts priority-first, and counts m
   assert.equal(getMasteryLabel(67), 'Đang tiến bộ');
   assert.equal(getMasteryLabel(92), 'Vững');
 });
+
+
+test('merged skill profile uses measured accuracy for sorting, pass counts and weighted group percentage', () => {
+  const data = buildDiagnosticSkillProfileData({
+    skillBreakdowns: [
+      { skillId: 'a', domainCode: 'DOM_LANG', correctCount: 17, totalQuestions: 20, accuracyPercentage: 85 },
+      { skillId: 'b', domainCode: 'DOM_LANG', correctCount: 1, totalQuestions: 4, accuracyPercentage: 25 },
+    ],
+    skillPriors: [
+      { skillId: 'a', pL0: 0.2, source: 'measured' },
+      { skillId: 'b', pL0: 0.9, source: 'measured' },
+    ],
+  });
+  const language = data.assessedGroups.find(group => group.code === 'DOM_LANG');
+  assert.deepEqual(language.skills.map(skill => skill.skillId), ['b', 'a']);
+  assert.equal(language.avgMastery, 75);
+  assert.equal(language.focusCount, 1);
+  assert.equal(data.overallAvgMastery, 75);
+  assert.equal(data.totalFocusCount, 1);
+});

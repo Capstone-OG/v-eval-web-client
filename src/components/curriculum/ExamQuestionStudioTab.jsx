@@ -18,8 +18,10 @@ import {
   Lock
 } from 'lucide-react';
 import ExamRichContent from './ExamRichContent';
+import DiscriminationControl from './DiscriminationControl';
 import MathText from '../common/MathText';
 import { ExamFigureBox } from './ExamMediaLightbox';
+import { getDiscriminationTierMeta } from '../../utils/examParserUtils';
 import { BLOOM_LEVEL_DETAILS, shuffleOptionsForQuestion } from '../../utils/examOrganizerUtils';
 
 const OPTION_KEYS = ['A', 'B', 'C', 'D'];
@@ -209,6 +211,7 @@ export default function ExamQuestionStudioTab({
               const bloom =
                 BLOOM_LEVEL_DETAILS.find((b) => b.level === Number(q.difficultyLevel)) ||
                 BLOOM_LEVEL_DETAILS[1];
+              const qDiscMeta = getDiscriminationTierMeta(q.itemDiscriminationA, q.discriminationTier);
               return (
                 <button
                   key={q.localId}
@@ -252,8 +255,8 @@ export default function ExamQuestionStudioTab({
                     <span className={`truncate ${isSelected ? 'text-cyan-200' : 'text-indigo-700 font-medium'}`}>
                       {q.curriculumNode?.chapterName || q.suggestedSkillName || 'Chưa gắn Node'}
                     </span>
-                    <span className={`shrink-0 font-bold ${isSelected ? 'text-emerald-300' : 'text-emerald-700'}`}>
-                      ĐA: {q.correctOption}
+                    <span className={`shrink-0 font-bold ${isSelected ? 'text-indigo-200' : 'text-slate-600'}`}>
+                      a={(Number(q.itemDiscriminationA) || qDiscMeta.value).toFixed(2)} · ĐA: {q.correctOption}
                     </span>
                   </div>
                 </button>
@@ -470,6 +473,14 @@ export default function ExamQuestionStudioTab({
                   </div>
                 </div>
               </div>
+
+              <DiscriminationControl
+                value={activeQuestion.itemDiscriminationA}
+                tier={activeQuestion.discriminationTier}
+                reason={activeQuestion.discriminationReason}
+                disabled={isLocked}
+                onChange={(next) => updateActive((q) => ({ ...q, ...next }))}
+              />
 
               {/* Row 2: Question Stem — Hiển thị thuần công thức, bấm để vào thẳng Full Studio */}
               <div className="space-y-2">

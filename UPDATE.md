@@ -1,4 +1,6 @@
-## [10/12/2026] - Mock exam history: four-part answer tree
+## [10/12/2026]
+
+### Local features retained
 
 - Reused DiagnosticAnswerTree for mock exam history: Language, Math and Logic, Natural Sciences, Social Sciences. Questions are grouped by taxonomy and skill, retain original numbering, and support type/question navigation plus expand/collapse. Removed seven-question chunk navigation from this history view; other shared review consumers retain their current mode. Preserved domain/subject/skill metadata from API and legacy snapshots. Existing local UI changes were retained.
 - FE production build passed using --configLoader runner; targeted lint passed; 20/20 Node tests passed. Chrome fixture with 120 questions passed four-part grouping, expand all, original question 120 visibility, mobile overflow and runtime error checks. Browser fixture is synthetic; authenticated live attempt was not inspected.
@@ -39,3 +41,19 @@
 - [10/12/2026] Added clean pagination to `DiagnosticAnswerTree.jsx` (8 patterns/page per part, shared across entrance-test and 120-question mock exam answer reviews with automatic page switching on question jumps) and `MockExamHistoryTab.jsx` (6 mock attempts/page). Targeted `oxlint` (0 warnings/errors), 20/20 Node tests, and Vite build (2.54s) passed.
 
 - [10/12/2026] Standardized skill cards and filters in `DiagnosticSkillProfile.jsx` and `DiagnosticAllSkillsPage.jsx` to 2 colors (**Đạt ≥ 55%** green / **Chưa đạt < 55%** red), defaulted `DiagnosticAllSkillsPage.jsx` to `Tất cả các phần` (`ALL`), and added per-part pagination (9 skills/page). Targeted `oxlint` (0 warnings/errors), 2/2 unit tests, and Vite build (2.46s) passed.
+
+### Incoming develop fixes retained
+
+- **Thay đổi giao diện thuần FE** (không sửa Backend `pL0`):
+  - Bổ sung `resolveProfileSkillMetrics` và `resolveProfileGroupAveragePct` trong [diagnosticDisplay.js](./src/utils/diagnosticDisplay.js) để tính % từng kỹ năng đo từ đề theo `accuracyPercentage` (`correctCount / totalQuestions`, hiển thị `0%` / `100%` thay vì giá trị BKT bị kẹp `[5%, 98%]`) và tính trung bình nhóm kỹ năng theo tỷ lệ đúng tổng thể (`18/24 = 75%` thay vì trung bình cộng đều 21 kỹ năng `74%`).
+  - Cập nhật [DiagnosticSkillProfile.jsx](./src/components/diagnostic/DiagnosticSkillProfile.jsx) (`SkillEstimateRow`, sắp xếp kỹ năng cần ôn, `avgMastery`, `focusCount`, thanh tiến độ `0%` không vẽ vạch tối thiểu 4%).
+- **Kiểm thử & Build**:
+  - Thêm regression test case kịch bản `18/24 = 75%` trong [diagnosticDisplay.test.js](./tests/diagnosticDisplay.test.js).
+  - `node --test`: **241/241 pass** (`0` fail, `0` skipped); `npx oxlint --quiet` trên 3 file chỉnh sửa: **0 errors**; `npm run build` (`vite build`): **thành công**.
+
+
+### [10/12/2026] - Merge origin/develop 107b467 into TNhan/branch
+
+Resolved UPDATE.md, daily log and DiagnosticSkillProfile conflicts. Retained both documentation histories (original conflict snapshots backed up in .local_logs/web-merge-107b467-backup), local two-color pass/fail cards, four-card preview, full all-skills page and its pagination, answer-tree pagination, mock-history list pagination, and two-tab mistake notebook. Integrated incoming measured-accuracy percentages into the compact profile and full-page filters/sorting via shared helpers. Domain average is weighted by actual questions, zero-percent progress has zero width, and prior values remain fallback for skills without measured data. Incoming DAG, IRT/editor, AI tutor and service changes remain part of the merge. No BE files changed in this merge.
+
+Validation: Vite production build (--configLoader runner) passed; 247/247 FE tests passed; targeted lint passed without warnings/errors for six merged diagnostic files. Chrome synthetic regression passed four-card preview, actual 0%/100% despite opposite priors, zero-width progress and navigation to the six-card all-skills page. No conflict markers remain in src/docs/UPDATE.

@@ -1,4 +1,5 @@
 import { groupDiagnosticSkills } from '../../utils/diagnosticDomains.js';
+import { resolveProfileSkillMetrics, resolveProfileGroupAveragePct } from '../../utils/diagnosticDisplay.js';
 
 export const INLINE_SKILL_PREVIEW_LIMIT = 4;
 
@@ -40,23 +41,16 @@ export function buildDiagnosticSkillProfileData(result) {
 
   const grouped = groupDiagnosticSkills(combinedAssessed).map((group) => {
     const sortedSkills = [...group.skills].sort((a, b) => {
-      const pA = validPrior(a.prior) ? a.prior.pL0 : 1;
-      const pB = validPrior(b.prior) ? b.prior.pL0 : 1;
+      const pA = resolveProfileSkillMetrics(a, a.prior).pct ?? 101;
+      const pB = resolveProfileSkillMetrics(b, b.prior).pct ?? 101;
       return pA - pB;
     });
-    const validPriors = sortedSkills.map((s) => s.prior).filter(validPrior);
-    const avgMastery =
-      validPriors.length > 0
-        ? Math.round(
-            (validPriors.reduce((sum, p) => sum + p.pL0, 0) / validPriors.length) * 100
-          )
-        : null;
-    const focusCount = validPriors.filter((p) => Math.round(p.pL0 * 100) < 55).length;
-    const progressingCount = validPriors.filter((p) => {
-      const pct = Math.round(p.pL0 * 100);
-      return pct >= 55 && pct < 75;
-    }).length;
-    const solidCount = validPriors.filter((p) => Math.round(p.pL0 * 100) >= 75).length;
+    const percentages = sortedSkills.map(skill => resolveProfileSkillMetrics(skill, skill.prior).pct)
+      .filter(pct => pct !== null);
+    const avgMastery = resolveProfileGroupAveragePct(group);
+    const focusCount = percentages.filter(pct => pct < 55).length;
+    const progressingCount = percentages.filter(pct => pct >= 55 && pct < 75).length;
+    const solidCount = percentages.filter(pct => pct >= 75).length;
 
     return {
       ...group,
@@ -68,14 +62,13 @@ export function buildDiagnosticSkillProfileData(result) {
     };
   });
 
-  const allValidPriors = combinedAssessed.map((s) => s.prior).filter(validPrior);
-  const overallAvgMastery =
-    allValidPriors.length > 0
-      ? Math.round(
-          (allValidPriors.reduce((sum, p) => sum + p.pL0, 0) / allValidPriors.length) * 100
-        )
-      : null;
-  const totalFocusCount = allValidPriors.filter((p) => Math.round(p.pL0 * 100) < 55).length;
+  const allMetrics = combinedAssessed.map(skill => resolveProfileSkillMetrics(skill, skill.prior));
+  const percentages = allMetrics.map(metric => metric.pct).filter(pct => pct !== null);
+  const measuredTotal = allMetrics.reduce((sum, metric) => sum + metric.totalQuestions, 0);
+  const measuredCorrect = allMetrics.reduce((sum, metric) => sum + metric.correctCount, 0);
+  const overallAvgMastery = measuredTotal > 0 ? Math.round(measuredCorrect / measuredTotal * 100)
+    : percentages.length ? Math.round(percentages.reduce((sum, pct) => sum + pct, 0) / percentages.length) : null;
+  const totalFocusCount = percentages.filter(pct => pct < 55).length;
 
   return {
     priors: rawPriors,

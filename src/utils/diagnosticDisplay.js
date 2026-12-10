@@ -84,3 +84,50 @@ export function resolveSkillDisplayMetrics(sp = {}) {
     isMeasured
   };
 }
+
+/**
+ * Merges a diagnostic skill breakdown with its BKT prior so DiagnosticSkillProfile
+ * displays the same actual exam accuracy (0%–100%) as DiagnosticSkillOverviewCard,
+ * falling back to P(L0) only when no exam questions exist for that skill.
+ */
+export function resolveProfileSkillMetrics(skill = {}, prior = null) {
+  const hasCounts =
+    Number.isFinite(Number(skill?.totalQuestions ?? skill?.total_questions)) &&
+    Number(skill?.totalQuestions ?? skill?.total_questions) > 0;
+  const hasAcc =
+    (skill?.accuracyPercentage ?? skill?.accuracy_pct) != null &&
+    Number.isFinite(Number(skill?.accuracyPercentage ?? skill?.accuracy_pct));
+  const priorPL0 = prior?.pL0 ?? prior?.p_l0 ?? skill?.pL0 ?? skill?.p_l0;
+  const hasPrior =
+    typeof priorPL0 === 'number' &&
+    Number.isFinite(priorPL0) &&
+    priorPL0 >= 0 &&
+    priorPL0 <= 1;
+
+  if (!hasCounts && !hasAcc && !hasPrior) {
+    return { pct: null, hasCounts: false, totalQuestions: 0, correctCount: 0, isMeasured: false };
+  }
+
+  return resolveSkillDisplayMetrics({
+    ...(prior || {}),
+    ...skill,
+    pL0: priorPL0,
+    p_l0: priorPL0
+  });
+}
+
+/**
+ * Computes the domain percentage for DiagnosticSkillProfile matching Overview:
+ * weighted by total questions (correctCount / totalQuestions) when available,
+ * otherwise averaging per-skill display percentages.
+ */
+export function resolveProfileGroupAveragePct(group = {}) {
+  if (typeof group.accuracy === 'number' && Number.isFinite(group.accuracy)) {
+    return group.accuracy;
+  }
+  const pcts = (group.skills || [])
+    .map((s) => resolveProfileSkillMetrics(s, s.prior).pct)
+    .filter((pct) => typeof pct === 'number' && Number.isFinite(pct));
+  if (pcts.length === 0) return null;
+  return Math.round(pcts.reduce((sum, val) => sum + val, 0) / pcts.length);
+}

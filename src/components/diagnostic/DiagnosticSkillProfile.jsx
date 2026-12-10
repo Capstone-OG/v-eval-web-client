@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { resolveProfileSkillMetrics } from '../../utils/diagnosticDisplay.js';
 import { ArrowRight, Brain, ChevronDown, Compass, Info } from 'lucide-react';
 import {
   INLINE_SKILL_PREVIEW_LIMIT,
@@ -7,8 +8,8 @@ import {
 } from './diagnosticSkillProfileUtils';
 
 export function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
-  const hasPrior = validPrior(prior);
-  const percent = hasPrior ? Math.round(prior.pL0 * 100) : null;
+  const percent = resolveProfileSkillMetrics(skill, prior).pct;
+  const hasDisplayPct = percent !== null;
   const isPassed = percent !== null && percent >= 55;
   const hasExamCounts =
     hasQuestions && Number.isFinite(skill.totalQuestions) && skill.totalQuestions > 0;
@@ -16,7 +17,7 @@ export function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
   return (
     <div
       className={`rounded-2xl border-[3px] px-4 py-4 transition-all shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_12px_-2px_rgba(0,0,0,0.07)] hover:shadow-[0_16px_34px_-5px_rgba(0,0,0,0.18),0_6px_14px_-2px_rgba(0,0,0,0.09)] flex flex-col justify-between gap-3 ${
-        !hasPrior
+        !hasDisplayPct
           ? 'border-slate-300/90 bg-white hover:border-slate-400/90'
           : isPassed
             ? 'border-emerald-200/95 bg-white hover:border-emerald-400/90'
@@ -41,7 +42,7 @@ export function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
           )}
         </div>
 
-        {hasPrior && (
+        {hasDisplayPct && (
           <div className="text-right shrink-0">
             <div
               className={`text-base font-black tabular-nums leading-none ${
@@ -63,7 +64,7 @@ export function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
         )}
       </div>
 
-      {hasPrior ? (
+      {hasDisplayPct ? (
         <div
           role="meter"
           aria-label={`Mức thành thạo ${skill.skillName || 'kỹ năng'}`}
@@ -76,7 +77,7 @@ export function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
         >
           <div
             className={`h-full rounded-full ${isPassed ? 'bg-emerald-500' : 'bg-rose-500'}`}
-            style={{ width: `${Math.max(4, percent)}%` }}
+            style={{ width: percent === 0 ? '0%' : `${Math.max(4, percent)}%` }}
           />
         </div>
       ) : (

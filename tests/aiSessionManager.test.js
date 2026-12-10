@@ -12,7 +12,8 @@ import {
   findSessionByQuestionId,
   mergeCloudInteractions,
   clearAllSessions,
-  cleanDoubledWords
+  cleanDoubledWords,
+  isReportableAiMessage
 } from '../src/utils/aiSessionManager.js';
 
 // Polyfill global localStorage for NodeJS test runner
@@ -184,5 +185,14 @@ test('aiSessionManager - cleanDoubledWords eliminates consecutive doubled tokens
   // Normal text with intentional natural reduplication should NOT be harmed
   const normalVietnamese = 'Ta thong thả bước đi chầm chậm từng bước một';
   assert.equal(cleanDoubledWords(normalVietnamese), normalVietnamese);
+});
+
+test('aiSessionManager - isReportableAiMessage rejects placeholder/fallback without server UUID', () => {
+  assert.equal(isReportableAiMessage(null), false);
+  assert.equal(isReportableAiMessage({ sender: 'user', interactionId: 'a1111111-2222-3333-4444-555555555555' }), false);
+  assert.equal(isReportableAiMessage({ sender: 'ai', interactionId: null }), false);
+  assert.equal(isReportableAiMessage({ sender: 'ai', interactionId: '' }), false);
+  assert.equal(isReportableAiMessage({ sender: 'ai', interactionId: 'local-fallback' }), false);
+  assert.equal(isReportableAiMessage({ sender: 'ai', interactionId: 'a1111111-2222-3333-4444-555555555555' }), true);
 });
 
