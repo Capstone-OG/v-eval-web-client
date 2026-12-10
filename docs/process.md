@@ -2570,3 +2570,11 @@ Removed the requested due-schedule heading and its two explanatory paragraphs fr
 - **Sổ tay lỗi sai (`MistakeNotebookSM2View.jsx`)**: Tách màn hình thành 2 tab xanh dương (`Ôn tập đến hạn` / `Sổ tay lỗi sai`), nhóm phần `Ôn tập đến hạn` theo 4 Phần ĐGNL đóng gọn mặc định, giữ nguyên thanh tiêu đề `PHẦN 1..4` khi chọn riêng từng phần ở cả 2 tab, và thay nút `Xem thêm` bằng thanh phân trang đồng bộ (8 dạng/trang cho Ôn tập đến hạn & danh sách dạng Sổ tay, 6 câu/trang cho câu sai trong từng dạng).
 
 | Highlighted domain banners & Mistake Notebook 2-tab blue switcher + 4-part due practice + unified pagination | Complete | 100% | `oxlint` (0 errors), 10/10 Node tests, `vite build` (2.51s) passed |
+
+
+### [10/12/2026] - Phân trang Chi tiết đáp án 4 Phần & Danh sách Kết quả Thi thử V-ACT
+
+- **Cây đáp án 4 Phần dùng chung (`DiagnosticAnswerTree.jsx`)**: Bổ sung phân trang danh sách dạng bài theo từng phần (`8 dạng bài / trang`) áp dụng đồng bộ cho cả tab **Bài làm của tôi (Đánh giá đầu vào)** và **Chi tiết đáp án Thi thử V-ACT (120 câu)**; đồng bộ chuyển trang khi nhảy trực tiếp tới câu hỏi (`handleJumpQuestion`) và tự kẹp chỉ số trang khi đổi bộ lọc.
+- **Lịch sử Thi thử V-ACT (`MockExamHistoryTab.jsx`)**: Bổ sung phân trang danh sách các lượt thi thử (`6 bài thi / trang`) kèm reset về trang 1 khi đổi bộ lọc trạng thái.
+
+| Paginated 4-part answer review tree & mock exam history attempts | Complete | 100% | `oxlint` (0 warnings/errors), 20/20 Node tests, `vite build` (2.54s) passed |

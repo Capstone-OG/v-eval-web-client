@@ -5,6 +5,7 @@ import {
   Calculator,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   FileText,
   Globe,
@@ -97,6 +98,20 @@ const DOMAIN_THEMES = {
   },
 };
 
+const TYPES_PER_PAGE = 8;
+
+function getPaginationTokens(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, idx) => idx + 1);
+  const pages = new Set([1, total, current, current - 1, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const tokens = [];
+  for (let i = 0; i < sorted.length; i += 1) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) tokens.push(`ellipsis-${i}`);
+    tokens.push(sorted[i]);
+  }
+  return tokens;
+}
+
 function findScrollContainer(element) {
   let current = element?.parentElement || null;
   while (current && current !== document.body) {
@@ -165,18 +180,20 @@ export default function DiagnosticAnswerTree({ questions = [], children }) {
   const [activeKey, setActiveKey] = useState(null);
   const [expandedDomains, setExpandedDomains] = useState({});
   const [bodyTypeOverrides, setBodyTypeOverrides] = useState({});
+  const [typePageByDomain, setTypePageByDomain] = useState({});
 
   const questionParentMap = useMemo(() => {
     const map = new Map();
     for (const group of groups) {
-      for (const type of group.types) {
+      group.types.forEach((type, typeIdx) => {
         for (const q of type.questions) {
           map.set(`question-${q.reviewIndex}`, {
             groupCode: group.code,
             typeAnchorId: type.anchorId,
+            typePage: Math.floor(typeIdx / TYPES_PER_PAGE) + 1,
           });
         }
-      }
+      });
     }
     return map;
   }, [groups]);
@@ -318,6 +335,7 @@ export default function DiagnosticAnswerTree({ questions = [], children }) {
     const parent = questionParentMap.get(qKey);
     if (parent) {
       setExpandedDomains((prev) => ({ ...prev, [parent.groupCode]: true }));
+      setTypePageByDomain((prev) => ({ ...prev, [parent.groupCode]: parent.typePage }));
       setBodyTypeOverrides((prev) => ({ ...prev, [parent.typeAnchorId]: true }));
     }
     scheduleScroll(qKey);
@@ -460,101 +478,174 @@ export default function DiagnosticAnswerTree({ questions = [], children }) {
                 </div>
               </button>
 
-              {/* Compact Collapsible Pattern Bars */}
-              {isDomainOpen && (
-                <div className={`space-y-2 pl-2 sm:pl-3.5 border-l-[3px] ${theme.nestBorder}`}>
-                  {group.skills.length === 0 && (
-                    <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-500">
-                      Không có câu hỏi thuộc phần này trong dữ liệu hoặc bộ lọc hiện tại.
-                    </p>
-                  )}
-                  {group.types.map((type) => {
-                    const isExpanded = isBodyTypeExpanded(type.anchorId);
+              {/* Compact Collapsible Pattern Bars (Paginated per Part) */}
+              {isDomainOpen && (() => {
+                const totalTypePages = Math.max(1, Math.ceil(group.types.length / TYPES_PER_PAGE));
+                const currentTypePage = Math.min(
+                  Math.max(1, typePageByDomain[group.code] || 1),
+                  totalTypePages
+                );
+                const startIdx = (currentTypePage - 1) * TYPES_PER_PAGE;
+                const endIdx = Math.min(startIdx + TYPES_PER_PAGE, group.types.length);
+                const pagedTypes = group.types.slice(startIdx, endIdx);
+                const setGroupPage = (nextPage) => {
+                  const clamped = Math.min(Math.max(1, nextPage), totalTypePages);
+                  setTypePageByDomain((prev) => ({ ...prev, [group.code]: clamped }));
+                };
 
-                    return (
-                      <section
-                        key={type.anchorId}
-                        ref={register(type.anchorId)}
-                        className="rounded-2xl border-[3px] border-slate-300/90 bg-white shadow-[0_10px_24px_-6px_rgba(0,0,0,0.12),0_4px_10px_-2px_rgba(0,0,0,0.06)] overflow-hidden scroll-mt-36"
-                      >
-                        <div
-                          className={`px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 transition-colors ${
-                            isExpanded
-                              ? 'bg-slate-100/80 border-b border-slate-200/80'
-                              : 'bg-slate-50/45 hover:bg-slate-50'
-                          }`}
+                return (
+                  <div className={`space-y-2 pl-2 sm:pl-3.5 border-l-[3px] ${theme.nestBorder}`}>
+                    {group.skills.length === 0 && (
+                      <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-500">
+                        Không có câu hỏi thuộc phần này trong dữ liệu hoặc bộ lọc hiện tại.
+                      </p>
+                    )}
+                    {pagedTypes.map((type) => {
+                      const isExpanded = isBodyTypeExpanded(type.anchorId);
+
+                      return (
+                        <section
+                          key={type.anchorId}
+                          ref={register(type.anchorId)}
+                          className="rounded-2xl border-[3px] border-slate-300/90 bg-white shadow-[0_10px_24px_-6px_rgba(0,0,0,0.12),0_4px_10px_-2px_rgba(0,0,0,0.06)] overflow-hidden scroll-mt-36"
                         >
+                          <div
+                            className={`px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 transition-colors ${
+                              isExpanded
+                                ? 'bg-slate-100/80 border-b border-slate-200/80'
+                                : 'bg-slate-50/45 hover:bg-slate-50'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              onClick={() =>
+                                setBodyTypeOverrides((prev) => ({
+                                  ...prev,
+                                  [type.anchorId]: !isExpanded,
+                                }))
+                              }
+                              className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                            >
+                              {isExpanded ? (
+                                <ChevronDown className="w-4 h-4 text-indigo-600 shrink-0" />
+                              ) : (
+                                <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                              )}
+                              <FileText className="w-4 h-4 text-indigo-600 shrink-0" />
+                              <h5 className="text-[13px] font-bold text-slate-800 leading-snug line-clamp-1">
+                                {type.name}
+                              </h5>
+                            </button>
+
+                            <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                              {type.questions.map((question) => {
+                                const qKey = `question-${question.reviewIndex}`;
+                                const pillTone = question.isCorrect
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:border-emerald-400'
+                                  : question.studentChoice
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200 hover:border-rose-400'
+                                    : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400';
+
+                                return (
+                                  <button
+                                    key={qKey}
+                                    type="button"
+                                    onClick={() => handleJumpQuestion(qKey)}
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold tabular-nums cursor-pointer transition-colors ${pillTone}`}
+                                  >
+                                    <span>Câu {question.question_number}</span>
+                                    {question.isCorrect ? (
+                                      <Check className="w-3 h-3" />
+                                    ) : question.studentChoice ? (
+                                      <X className="w-3 h-3" />
+                                    ) : null}
+                                  </button>
+                                );
+                              })}
+
+                              <span className="ml-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-extrabold text-slate-600 tabular-nums">
+                                {type.correctCount}/{type.questions.length}
+                              </span>
+                            </div>
+                          </div>
+
+                          {isExpanded && (
+                            <div className="p-3 sm:p-4 space-y-3 bg-white">
+                              {type.questions.map((question) => {
+                                const qKey = `question-${question.reviewIndex}`;
+                                return (
+                                  <div key={qKey} ref={register(qKey)} className="scroll-mt-36">
+                                    {childList[question.reviewIndex]}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </section>
+                      );
+                    })}
+
+                    {totalTypePages > 1 && (
+                      <nav
+                        aria-label={`Phân trang dạng bài ${group.name}`}
+                        className="pt-2.5 flex flex-wrap items-center justify-between gap-3"
+                      >
+                        <span className="text-xs text-slate-500 tabular-nums">
+                          Hiển thị <strong className="font-semibold text-slate-800">{startIdx + 1}–{endIdx}</strong> / {group.types.length} dạng bài
+                        </span>
+
+                        <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            aria-expanded={isExpanded}
-                            onClick={() =>
-                              setBodyTypeOverrides((prev) => ({
-                                ...prev,
-                                [type.anchorId]: !isExpanded,
-                              }))
-                            }
-                            className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+                            disabled={currentTypePage <= 1}
+                            onClick={() => setGroupPage(currentTypePage - 1)}
+                            aria-label="Trang trước"
+                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                           >
-                            {isExpanded ? (
-                              <ChevronDown className="w-4 h-4 text-indigo-600 shrink-0" />
-                            ) : (
-                              <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                            )}
-                            <FileText className="w-4 h-4 text-indigo-600 shrink-0" />
-                            <h5 className="text-[13px] font-bold text-slate-800 leading-snug line-clamp-1">
-                              {type.name}
-                            </h5>
+                            <ChevronLeft className="w-4 h-4" />
                           </button>
 
-                          <div className="flex items-center gap-1.5 flex-wrap shrink-0">
-                            {type.questions.map((question) => {
-                              const qKey = `question-${question.reviewIndex}`;
-                              const pillTone = question.isCorrect
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:border-emerald-400'
-                                : question.studentChoice
-                                  ? 'bg-rose-50 text-rose-700 border-rose-200 hover:border-rose-400'
-                                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400';
+                          {getPaginationTokens(currentTypePage, totalTypePages).map((token) =>
+                            typeof token === 'string' ? (
+                              <span
+                                key={token}
+                                className="w-7 text-center text-xs text-slate-400 select-none"
+                              >
+                                …
+                              </span>
+                            ) : (
+                              <button
+                                key={token}
+                                type="button"
+                                aria-current={token === currentTypePage ? 'page' : undefined}
+                                onClick={() => setGroupPage(token)}
+                                className={`inline-flex items-center justify-center min-w-8 h-8 px-2 rounded-lg border text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
+                                  token === currentTypePage
+                                    ? 'border-slate-900 bg-slate-900 text-white shadow-2xs'
+                                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                                }`}
+                              >
+                                {token}
+                              </button>
+                            )
+                          )}
 
-                              return (
-                                <button
-                                  key={qKey}
-                                  type="button"
-                                  onClick={() => handleJumpQuestion(qKey)}
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold tabular-nums cursor-pointer transition-colors ${pillTone}`}
-                                >
-                                  <span>Câu {question.question_number}</span>
-                                  {question.isCorrect ? (
-                                    <Check className="w-3 h-3" />
-                                  ) : question.studentChoice ? (
-                                    <X className="w-3 h-3" />
-                                  ) : null}
-                                </button>
-                              );
-                            })}
-
-                            <span className="ml-1 px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-extrabold text-slate-600 tabular-nums">
-                              {type.correctCount}/{type.questions.length}
-                            </span>
-                          </div>
+                          <button
+                            type="button"
+                            disabled={currentTypePage >= totalTypePages}
+                            onClick={() => setGroupPage(currentTypePage + 1)}
+                            aria-label="Trang sau"
+                            className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
                         </div>
-
-                        {isExpanded && (
-                          <div className="p-3 sm:p-4 space-y-3 bg-white">
-                            {type.questions.map((question) => {
-                              const qKey = `question-${question.reviewIndex}`;
-                              return (
-                                <div key={qKey} ref={register(qKey)} className="scroll-mt-36">
-                                  {childList[question.reviewIndex]}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </section>
-                    );
-                  })}
-                </div>
-              )}
+                      </nav>
+                    )}
+                  </div>
+                );
+              })()}
             </section>
           );
         })}

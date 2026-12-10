@@ -26,6 +26,10 @@
   - Hiển thị đầy đủ thanh tiêu đề **`PHẦN 1..4`** ngay đầu thẻ cả khi chọn riêng từng phần trên thanh lọc ở cả 2 tab.
   - Áp dụng **phân trang đồng bộ** thay cho `Xem thêm`: 8 dạng/trang cho mục `Ôn tập đến hạn`, 8 dạng bài/trang cho danh sách dạng bài trong `Sổ tay lỗi sai`, và 6 câu/trang cho danh sách câu sai bên trong mỗi dạng (tự về trang 1 khi đổi từ khóa/bộ lọc).
   - Kiểm thử: `npx oxlint src/components/dashboard/MistakeNotebookSM2View.jsx` đạt **0 errors**; `node --test src/components/diagnostic/diagnosticSkillProfileUtils.test.js tests/mistakeNotebook.test.js` đạt **10/10 pass**; `npm run build` (`vite build`) thành công trong **2.51s**.
+- **Phân trang chi tiết đáp án 4 Phần & Lịch sử Thi thử V-ACT ([`DiagnosticAnswerTree.jsx`](../src/components/diagnostic/DiagnosticAnswerTree.jsx), [`MockExamHistoryTab.jsx`](../src/components/diagnostic/MockExamHistoryTab.jsx))**:
+  - Phân trang danh sách các dạng bài bên trong từng phần (`8 dạng bài / trang`) trong `DiagnosticAnswerTree.jsx` — dùng chung cho cả **Bài làm của tôi (Đầu vào)** và **Chi tiết đáp án Thi thử V-ACT (120 câu)**; tự chuyển đúng trang khi bấm nhảy câu hỏi (`handleJumpQuestion`) và tự chuẩn hóa trang khi đổi bộ lọc `Tất cả / Đúng / Sai`.
+  - Phân trang danh sách các đợt thi thử (`6 bài thi / trang`) trong `MockExamHistoryTab.jsx`, tự đưa về trang 1 khi đổi bộ lọc trạng thái.
+  - Kiểm thử: `npx oxlint src/components/diagnostic/DiagnosticAnswerTree.jsx src/components/diagnostic/MockExamHistoryTab.jsx` đạt **0 warnings, 0 errors**; `node --test tests/diagnosticDomains.test.js tests/mockExam.test.js` đạt **20/20 pass**; `npm run build` (`vite build`) thành công trong **2.54s**.
 
 # NHẬT KÝ TIẾN ĐỘ HẰNG NGÀY (DAILY LOG) - V-EVAL WEB CLIENT
 

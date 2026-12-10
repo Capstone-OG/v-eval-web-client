@@ -4,6 +4,8 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   FileCheck2,
   LoaderCircle,
@@ -16,6 +18,20 @@ import AttemptAnswerReviewList from '../common/AttemptAnswerReviewList';
 import { mockExamService } from '../../services/mockExamService';
 import { practiceService } from '../../services/practiceService';
 import { dedupeReviewQuestions, mapMockDetailAnswersToReview, mergeMockHistoryRecords } from '../../utils/mockExam';
+
+const ATTEMPTS_PER_PAGE = 6;
+
+function getPaginationTokens(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, idx) => idx + 1);
+  const pages = new Set([1, total, current, current - 1, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const tokens = [];
+  for (let i = 0; i < sorted.length; i += 1) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) tokens.push(`ellipsis-${i}`);
+    tokens.push(sorted[i]);
+  }
+  return tokens;
+}
 
 function formatDurationMinutes(seconds) {
   const sec = Number(seconds || 0);
@@ -41,6 +57,7 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
   const [loadingList, setLoadingList] = useState(true);
   const [reloadTick, setReloadTick] = useState(0);
   const [statusFilter, setStatusFilter] = useState('ALL'); // ALL | COMPLETED | UNDER_REVIEW
+  const [attemptPage, setAttemptPage] = useState(1);
   const [selected, setSelected] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
@@ -339,7 +356,10 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setStatusFilter(tab.id)}
+                  onClick={() => {
+                    setStatusFilter(tab.id);
+                    setAttemptPage(1);
+                  }}
                   className={`rounded-xl px-3 py-1.5 text-xs font-bold border transition-colors cursor-pointer ${
                     active
                       ? 'bg-violet-600 text-white border-violet-600 shadow-2xs'
@@ -360,67 +380,135 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
           <LoaderCircle className="h-5 w-5 animate-spin text-violet-600" />
           <span>Đang tải lịch sử thi thử V-ACT...</span>
         </div>
-      ) : filteredAttempts.length > 0 ? (
-        <div className="space-y-3">
-          {filteredAttempts.map((item) => {
-            const totalQ = item.totalQuestions || item.reviewedQuestions?.length || 0;
-            const correct = item.totalCorrect ?? 0;
-            const score = item.totalScore ?? correct * 10;
-            const pct = totalQ > 0 ? Math.round((correct / totalQ) * 100) : 0;
-            const badge = getStatusBadge(item);
-            const BadgeIcon = badge.icon;
+      ) : filteredAttempts.length > 0 ? (() => {
+        const totalAttemptPages = Math.max(1, Math.ceil(filteredAttempts.length / ATTEMPTS_PER_PAGE));
+        const currentAttemptPage = Math.min(Math.max(1, attemptPage), totalAttemptPages);
+        const startIdx = (currentAttemptPage - 1) * ATTEMPTS_PER_PAGE;
+        const endIdx = Math.min(startIdx + ATTEMPTS_PER_PAGE, filteredAttempts.length);
+        const pagedAttempts = filteredAttempts.slice(startIdx, endIdx);
 
-            return (
-              <div
-                key={item.id}
-                className="group rounded-2xl border-[3px] border-slate-300/90 bg-white p-4 sm:p-5 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.13),0_4px_10px_-2px_rgba(0,0,0,0.06)] hover:border-slate-400 hover:shadow-[0_16px_34px_-6px_rgba(0,0,0,0.18)] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        return (
+          <div className="space-y-4">
+            <div className="space-y-3">
+              {pagedAttempts.map((item) => {
+                const totalQ = item.totalQuestions || item.reviewedQuestions?.length || 0;
+                const correct = item.totalCorrect ?? 0;
+                const score = item.totalScore ?? correct * 10;
+                const pct = totalQ > 0 ? Math.round((correct / totalQ) * 100) : 0;
+                const badge = getStatusBadge(item);
+                const BadgeIcon = badge.icon;
+
+                return (
+                  <div
+                    key={item.id}
+                    className="group rounded-2xl border-[3px] border-slate-300/90 bg-white p-4 sm:p-5 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.13),0_4px_10px_-2px_rgba(0,0,0,0.06)] hover:border-slate-400 hover:shadow-[0_16px_34px_-6px_rgba(0,0,0,0.18)] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="flex items-start sm:items-center gap-4 min-w-0">
+                      <div className="flex h-14 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-violet-50 to-indigo-50 border border-violet-200/80">
+                        <span className="text-lg font-black text-violet-700 leading-none tabular-nums">{score}</span>
+                        <span className="text-[10px] font-bold text-slate-500 mt-0.5">/ 1200</span>
+                      </div>
+
+                      <div className="min-w-0 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
+                            {item.title || 'Đề thi thử V-ACT'}
+                          </h3>
+                          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${badge.tone}`}>
+                            <BadgeIcon className="w-3 h-3" />
+                            <span>{badge.label}</span>
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 font-medium">
+                          <span className="inline-flex items-center gap-1">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                            Đúng <strong className="text-slate-700">{correct}/{totalQ}</strong> câu ({pct}%)
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5 text-slate-400" />
+                            {formatDurationMinutes(item.totalTimeSpentSeconds)}
+                          </span>
+                          {item.completedAt && (
+                            <span>{new Date(item.completedAt).toLocaleString('vi-VN')}</span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => openDetail(item)}
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition-colors cursor-pointer"
+                    >
+                      <span>Xem chi tiết</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {totalAttemptPages > 1 && (
+              <nav
+                aria-label="Phân trang lịch sử thi thử"
+                className="rounded-2xl border border-slate-200/90 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs"
               >
-                <div className="flex items-start sm:items-center gap-4 min-w-0">
-                  <div className="flex h-14 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-violet-50 to-indigo-50 border border-violet-200/80">
-                    <span className="text-lg font-black text-violet-700 leading-none tabular-nums">{score}</span>
-                    <span className="text-[10px] font-bold text-slate-500 mt-0.5">/ 1200</span>
-                  </div>
+                <span className="text-xs text-slate-500 tabular-nums">
+                  Hiển thị <strong className="font-semibold text-slate-800">{startIdx + 1}–{endIdx}</strong> / {filteredAttempts.length} bài thi
+                </span>
 
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
-                        {item.title || 'Đề thi thử V-ACT'}
-                      </h3>
-                      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${badge.tone}`}>
-                        <BadgeIcon className="w-3 h-3" />
-                        <span>{badge.label}</span>
-                      </span>
-                    </div>
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={currentAttemptPage <= 1}
+                    onClick={() => setAttemptPage(currentAttemptPage - 1)}
+                    aria-label="Trang trước"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 font-medium">
-                      <span className="inline-flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                        Đúng <strong className="text-slate-700">{correct}/{totalQ}</strong> câu ({pct}%)
+                  {getPaginationTokens(currentAttemptPage, totalAttemptPages).map((token) =>
+                    typeof token === 'string' ? (
+                      <span
+                        key={token}
+                        className="w-7 text-center text-xs text-slate-400 select-none"
+                      >
+                        …
                       </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        {formatDurationMinutes(item.totalTimeSpentSeconds)}
-                      </span>
-                      {item.completedAt && (
-                        <span>{new Date(item.completedAt).toLocaleString('vi-VN')}</span>
-                      )}
-                    </div>
-                  </div>
+                    ) : (
+                      <button
+                        key={token}
+                        type="button"
+                        aria-current={token === currentAttemptPage ? 'page' : undefined}
+                        onClick={() => setAttemptPage(token)}
+                        className={`inline-flex items-center justify-center min-w-8 h-8 px-2 rounded-lg border text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
+                          token === currentAttemptPage
+                            ? 'border-slate-900 bg-slate-900 text-white shadow-2xs'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                        }`}
+                      >
+                        {token}
+                      </button>
+                    )
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={currentAttemptPage >= totalAttemptPages}
+                    onClick={() => setAttemptPage(currentAttemptPage + 1)}
+                    aria-label="Trang sau"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => openDetail(item)}
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition-colors cursor-pointer"
-                >
-                  <span>Xem chi tiết</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
+              </nav>
+            )}
+          </div>
+        );
+      })() : (
         <div className="rounded-3xl border-[3px] border-dashed border-slate-300 bg-white p-10 text-center space-y-2 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.12)]">
           <FileCheck2 className="w-9 h-9 text-violet-500 mx-auto" />
           <p className="text-sm font-bold text-slate-800">

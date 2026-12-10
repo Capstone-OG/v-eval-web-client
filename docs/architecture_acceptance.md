@@ -4633,3 +4633,11 @@ Removed the requested due-schedule heading and its two explanatory paragraphs fr
   - Replaced `Xem thêm` expansion buttons with a shared `renderPaginationBar` across all three lists: due patterns (8/page per domain), notebook patterns (8/page per domain), and mistake items within each expanded pattern (6/page), resetting pages cleanly on search/filter changes.
 
 Validation: `npx oxlint` passed with 0 warnings/errors on diagnostic skill files and 0 errors on `MistakeNotebookSM2View.jsx`; `node --test src/components/diagnostic/diagnosticSkillProfileUtils.test.js tests/mistakeNotebook.test.js` passed 10/10; `npm run build` (`vite build`) succeeded in 2.51s.
+
+
+### [10/12/2026] - Paginated 4-Part Answer Review Tree & Mock Exam History List
+
+- **Shared Answer Review Tree Pagination (`src/components/diagnostic/DiagnosticAnswerTree.jsx`)**: Added per-domain pattern pagination (`TYPES_PER_PAGE = 8`) shared across both Diagnostic Assessment (`Bài làm của tôi`) and Mock Exam History (`Chi tiết đáp án & lời giải`). Stored per-question target `typePage` inside `questionParentMap` so `handleJumpQuestion` seamlessly switches to the matching page before scrolling, while filter changes safely clamp active page indices.
+- **Mock Exam History List Pagination (`src/components/diagnostic/MockExamHistoryTab.jsx`)**: Added pagination (`ATTEMPTS_PER_PAGE = 6`) to the filtered mock exam attempts list with automatic page reset on status filter switches.
+
+Validation: `npx oxlint src/components/diagnostic/DiagnosticAnswerTree.jsx src/components/diagnostic/MockExamHistoryTab.jsx` passed with 0 warnings and 0 errors; `node --test tests/diagnosticDomains.test.js tests/mockExam.test.js` passed 20/20; `npm run build` (`vite build`) succeeded in 2.54s.
