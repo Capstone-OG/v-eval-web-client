@@ -2605,3 +2605,10 @@ Resolved UPDATE.md, daily log and DiagnosticSkillProfile conflicts. Retained bot
 Validation: Vite production build (--configLoader runner) passed; 247/247 FE tests passed; targeted lint passed without warnings/errors for six merged diagnostic files. Chrome synthetic regression passed four-card preview, actual 0%/100% despite opposite priors, zero-width progress and navigation to the six-card all-skills page. No conflict markers remain in src/docs/UPDATE.
 
 | Merge 107b467 preserving local diagnostic UI | Complete | 100% | Build, 247 tests, targeted lint and Chrome regression passed |
+
+
+### [10/12/2026] - Kết Nối Toa Bù Điểm 0/1 Knapsack Vào Chặng Học P-L-A-R
+
+Cập nhật 5 file Frontend (`practiceService.js`, `ScorePredictionPanel.jsx`, `LearningAnalyticsView.jsx`, `App.jsx`, `PlarNodeStudioPanel.jsx`) để nối Toa bù điểm Knapsack sang endpoint `POST /api/practice/predictions/prescriptions/start-stage`, điều hướng thẳng vào chặng P-L-A-R (`onOpenPlarNode`), hiển thị nhãn `Chặng bổ sung từ Toa bù điểm` (không dùng icon tia sét) và phát sự kiện `veval:flow6-updated` sau khi hoàn thành pha `Reflect`.
+
+| Kết nối Toa bù điểm 0/1 Knapsack sang chặng học P-L-A-R | 🟢 Hoàn thành | 100% | `npm run build` (`vite build`) thành công trong 2.79s (`0` lỗi) |

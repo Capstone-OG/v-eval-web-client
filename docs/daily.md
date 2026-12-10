@@ -1,3 +1,13 @@
+## [10/12/2026] - Kết Nối Toa Bù Điểm `0/1 Knapsack` Vào Chặng Học `P-L-A-R`
+
+- **Service & Điều Hướng (`practiceService.js`, `ScorePredictionPanel.jsx`, `LearningAnalyticsView.jsx`, `App.jsx`)**:
+  - Bổ sung `startPrescriptionStage` gọi `POST /api/practice/predictions/prescriptions/start-stage`, chuẩn hóa thêm `roadmapNodeId`/`prescriptionStatus`/`isInRoadmap`/`isReopened` và nối `onOpenPlarNode(nodeId)` chuyển thẳng từ Toa bù điểm sang không gian học 4 bước `P-L-A-R`.
+- **Hiển Thị & Đồng Bộ Sau `Reflect` (`PlarNodeStudioPanel.jsx`)**:
+  - Gắn nhãn `Chặng bổ sung từ Toa bù điểm` (không dùng icon tia sét, kèm `Lượt ôn #...` nếu mở lại) và phát `veval:flow6-updated` sau khi hoàn tất phản tư.
+- **Kiểm thử**: `npm run build` (`vite build`) thành công trong **2.79s** (`0` lỗi).
+
+---
+
 ## [10/12/2026] - Mock exam history: four-part answer tree
 
 - Reused DiagnosticAnswerTree for mock exam history: Language, Math and Logic, Natural Sciences, Social Sciences. Questions are grouped by taxonomy and skill, retain original numbering, and support type/question navigation plus expand/collapse. Removed seven-question chunk navigation from this history view; other shared review consumers retain their current mode. Preserved domain/subject/skill metadata from API and legacy snapshots. Existing local UI changes were retained.

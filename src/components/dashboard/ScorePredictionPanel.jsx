@@ -53,11 +53,13 @@ export default function ScorePredictionPanel({
   studentId,
   mode = 'full',
   onOpenFullForecast,
+  onOpenPlarNode,
   onOpenAiTutorWithContext
 }) {
   const [forecastData, setForecastData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [recalculating, setRecalculating] = useState(false);
+  const [startingSkillId, setStartingSkillId] = useState(null);
   const [timeBudgetHours, setTimeBudgetHours] = useState(6);
   const [activePrescription, setActivePrescription] = useState(null);
   const [eligibility, setEligibility] = useState({ studentId: null, allowed: false });
@@ -122,6 +124,43 @@ export default function ScorePredictionPanel({
       toast.error(err?.message || 'Không thể cập nhật điểm dự kiến lúc này.');
     } finally {
       setRecalculating(false);
+    }
+  };
+
+  const handleStartPrescriptionPlar = async (item) => {
+    if (!item) return;
+    // Nếu không có handler điều hướng vào không gian P-L-A-R hoặc thiếu skillId -> dùng modal dự phòng
+    if (!onOpenPlarNode || !item.skillId) {
+      setActivePrescription({ ...item, patternName: item.displayTitle });
+      return;
+    }
+    if (startingSkillId) return;
+    setStartingSkillId(item.skillId);
+    try {
+      const res = await practiceService.startPrescriptionStage({
+        skillId: item.skillId,
+        patternId: item.patternId,
+        studentId,
+        unlockPrerequisites: true
+      });
+      if (res?.unmasteredPrerequisites?.length > 0) {
+        const prereqNames = res.unmasteredPrerequisites.slice(0, 2).map((p) => p.skillName).join(', ');
+        toast.info(
+          `${res.message} Lưu ý kiến thức nền cần ôn kèm: ${prereqNames}.`
+        );
+      } else {
+        toast.success(res?.message || 'Đã chuyển chuyên đề vào nhóm ưu tiên Toa bù điểm trên Lộ trình!');
+      }
+      if (res?.roadmapNodeId) {
+        onOpenPlarNode(res.roadmapNodeId);
+      } else {
+        setActivePrescription({ ...item, patternName: item.displayTitle });
+      }
+    } catch (err) {
+      toast.error(err?.message || 'Không thể đưa chuyên đề vào lộ trình P-L-A-R lúc này.');
+      setActivePrescription({ ...item, patternName: item.displayTitle });
+    } finally {
+      setStartingSkillId(null);
     }
   };
 
@@ -232,11 +271,18 @@ export default function ScorePredictionPanel({
               <div className="text-xs font-bold text-slate-900 line-clamp-2">{topPrescription.displayTitle}</div>
               <div className="flex items-center gap-2 pt-1">
                 <button
-                  onClick={() => setActivePrescription({ ...topPrescription, patternName: topPrescription.displayTitle })}
-                  className="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all"
+                  onClick={() => handleStartPrescriptionPlar(topPrescription)}
+                  disabled={startingSkillId === topPrescription.skillId}
+                  className="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all"
                 >
                   <Zap className="w-3.5 h-3.5" />
-                  <span>{topPrescription.isRemedied ? 'Ôn lại chủ đề này' : 'Luyện tập tăng điểm'}</span>
+                  <span>
+                    {startingSkillId === topPrescription.skillId
+                      ? 'Đang mở chặng P-L-A-R...'
+                      : topPrescription.isRemedied
+                        ? 'Mở lại chặng P-L-A-R'
+                        : 'Học chặng P-L-A-R'}
+                  </span>
                 </button>
                 {onOpenFullForecast && (
                   <button
@@ -432,7 +478,7 @@ export default function ScorePredictionPanel({
                 <span>Toa Bù Điểm Tối Ưu Knapsack ROI</span>
               </h3>
               <p className="text-xs text-slate-500">
-                Thuật toán 0/1 Knapsack chọn các chuyên đề tăng điểm cao nhất trong quỹ giờ ôn của em (hoàn thành 2/3 câu để gạch nợ)
+                Thuật toán 0/1 Knapsack chọn các chuyên đề tăng điểm cao nhất trong quỹ giờ ôn của em và chuyển thẳng thành chặng học ưu tiên 4 bước (Khởi động → Lý thuyết → Luyện tập thích ứng → Tổng kết) trên Lộ trình cá nhân hóa.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -486,12 +532,18 @@ export default function ScorePredictionPanel({
                           className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${
                             isDone
                               ? 'bg-emerald-600 text-white'
-                              : item.priorityRank === 1
-                                ? 'bg-amber-500 text-white'
-                                : 'bg-indigo-600 text-white'
+                              : item.prescriptionStatus === 'IN_PROGRESS' || item.prescriptionStatus === 'ADDED_TO_ROADMAP'
+                                ? 'bg-blue-600 text-white'
+                                : item.priorityRank === 1
+                                  ? 'bg-amber-500 text-white'
+                                  : 'bg-indigo-600 text-white'
                           }`}
                         >
-                          {isDone ? 'Đã hoàn thành' : `Ưu tiên #${item.priorityRank}`}
+                          {isDone
+                            ? 'Đã khắc phục'
+                            : item.prescriptionStatus === 'IN_PROGRESS' || item.prescriptionStatus === 'ADDED_TO_ROADMAP'
+                              ? 'Đang học P-L-A-R'
+                              : `Ưu tiên #${item.priorityRank}`}
                         </span>
                         <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-extrabold border border-slate-200">
                           ~+{Math.round(Number(item.roiScore || 14))} điểm / giờ học
@@ -521,22 +573,33 @@ export default function ScorePredictionPanel({
 
                     <button
                       type="button"
-                      onClick={() => setActivePrescription({ ...item, patternName: item.displayTitle })}
-                      className={`w-full py-2.5 px-4 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition-all ${
+                      disabled={startingSkillId === item.skillId}
+                      onClick={() => handleStartPrescriptionPlar(item)}
+                      className={`w-full py-2.5 px-4 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition-all disabled:opacity-60 ${
                         isDone
                           ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
                           : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-600/20'
                       }`}
                     >
-                      {isDone ? (
+                      {startingSkillId === item.skillId ? (
+                        <>
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                          <span>Đang đưa vào Lộ trình...</span>
+                        </>
+                      ) : isDone ? (
                         <>
                           <CheckCircle2 className="w-4 h-4" />
-                          <span>Đã hoàn thành • Ôn lại</span>
+                          <span>Đã khắc phục • Mở lại ôn P-L-A-R</span>
+                        </>
+                      ) : item.prescriptionStatus === 'IN_PROGRESS' || item.prescriptionStatus === 'ADDED_TO_ROADMAP' ? (
+                        <>
+                          <ArrowRight className="w-4 h-4" />
+                          <span>Tiếp tục học chặng P-L-A-R</span>
                         </>
                       ) : (
                         <>
                           <Zap className="w-4 h-4 text-amber-300" />
-                          <span>Luyện tập ngay (+{item.deltaScore} điểm)</span>
+                          <span>Học chặng P-L-A-R (+{item.deltaScore} điểm)</span>
                         </>
                       )}
                     </button>
