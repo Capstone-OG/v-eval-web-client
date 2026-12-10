@@ -239,3 +239,25 @@ test('mapMockDetailAnswersToReview preserves per-question timeSpentSeconds', () 
   assert.equal(mapped[0].timeSpentSeconds, 3);
   assert.equal(mapped[1].timeSpentSeconds, 25);
 });
+
+
+test('mock review retains taxonomy for all 120 questions and groups by metadata rather than question ranges', async () => {
+  const { groupDiagnosticSkills } = await import('../src/utils/diagnosticDomains.js');
+  const codes = ['DOM_LANG', 'DOM_MATH', 'DOM_NAT_SCI', 'DOM_SOC_SCI'];
+  const answers = Array.from({ length: 120 }, (_, i) => ({
+    questionId: `q-${i}`, questionOrder: i + 1, skillId: `skill-${i % 4}`,
+    skillName: `Type ${i % 4}`, domainCode: codes[i % 4], selectedOption: 'A', isCorrect: true,
+  }));
+  const review = mapMockDetailAnswersToReview({ answers });
+  const groups = groupDiagnosticSkills(review);
+  assert.equal(review.length, 120);
+  assert.equal(groups.length, 4);
+  for (const [index, group] of groups.entries()) {
+    assert.equal(group.skills.length, 30);
+    assert.ok(group.skills.every(q => q.domainCode === codes[index] && q.skillId === `skill-${index}`));
+  }
+  const fallback = mapMockDetailAnswersToReview({ answers: [{ questionId: 'old' }] }, [
+    { id: 'old', subject_name: 'V?t l?', domain_code: 'DOM_NAT_SCI', skill_id: 'physics' },
+  ]);
+  assert.equal(groupDiagnosticSkills(fallback)[2].skills.length, 1);
+});

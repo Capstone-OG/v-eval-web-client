@@ -55,4 +55,3 @@ test('formatReportReason localizes enum reason codes and removes dangling colons
   );
   assert.equal(formatReportReason('', 'Mặc định'), 'Mặc định');
 });
-

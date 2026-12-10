@@ -5,21 +5,21 @@ const tabs = [
     id: 'overview',
     label: 'Tổng quan',
     icon: BarChart3,
-    activeBg: 'from-blue-600 to-indigo-600 shadow-blue-500/30',
+    activeBg: 'from-blue-600 to-indigo-600 shadow-slate-900/20',
     idleIcon: 'text-blue-600 bg-blue-50',
   },
   {
     id: 'answers',
     label: 'Bài làm của tôi',
     icon: BookOpenCheck,
-    activeBg: 'from-indigo-600 to-violet-600 shadow-indigo-500/30',
+    activeBg: 'from-indigo-600 to-violet-600 shadow-slate-900/20',
     idleIcon: 'text-emerald-600 bg-emerald-50',
   },
   {
     id: 'analysis',
     label: 'Phân tích năng lực',
     icon: Brain,
-    activeBg: 'from-violet-600 to-purple-600 shadow-violet-500/30',
+    activeBg: 'from-violet-600 to-purple-600 shadow-slate-900/20',
     idleIcon: 'text-violet-600 bg-violet-50',
   },
 ];
@@ -27,7 +27,7 @@ const tabs = [
 export default function DiagnosticReportTabs({ value, onChange }) {
   return (
     <div className="sticky top-1.5 z-20 flex justify-center">
-      <div className="w-full max-w-3xl rounded-2xl border border-indigo-200/90 bg-white/95 p-1.5 shadow-[0_12px_32px_-12px_rgba(79,70,229,0.28),0_2px_8px_-2px_rgba(15,23,42,0.08)] backdrop-blur-xl">
+      <div className="w-full max-w-3xl rounded-2xl border-[3px] border-slate-300/95 bg-white/95 p-1.5 shadow-[0_14px_34px_-8px_rgba(0,0,0,0.16),0_4px_12px_-2px_rgba(0,0,0,0.08)] backdrop-blur-xl">
         <div
           role="tablist"
           aria-label="Báo cáo kiểm tra đầu vào"

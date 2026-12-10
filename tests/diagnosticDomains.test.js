@@ -25,3 +25,14 @@ test('domain totals use question counts, preserve empty domains and isolate unkn
   assert.equal(groups[4].code, 'UNKNOWN');
   assert.equal(groups.reduce((sum, g) => sum + g.totalQuestions, 0), 12);
 });
+
+
+test('legacy review skill suffixes retain science domains without guessing unknown skills', () => {
+  assert.equal(resolveDiagnosticDomain({ skillName: 'Chuyển động (Vật lý)' }), 'DOM_NAT_SCI');
+  assert.equal(resolveDiagnosticDomain({ skillName: 'Cách mạng (Lịch sử)' }), 'DOM_SOC_SCI');
+  assert.equal(resolveDiagnosticDomain({ skillName: 'Tổng hợp V-ACT' }), null);
+  const groups = groupDiagnosticSkills([{ subjectName: 'Lịch sử' }]);
+  assert.deepEqual(groups.map(g => g.code), DIAGNOSTIC_DOMAINS.map(g => g.code));
+  assert.equal(groups[2].skills.length, 0);
+  assert.equal(groups[3].skills.length, 1);
+});

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Box,
   Button,
@@ -10,12 +10,12 @@ import {
 } from '@mui/material';
 import { Bot, CheckCircle2, Clock, HelpCircle, XCircle } from 'lucide-react';
 import MathText from './MathText';
+import DiagnosticAnswerTree from '../diagnostic/DiagnosticAnswerTree';
 import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import {
   dedupeReviewQuestions,
   extractAnswerTimeSeconds,
   isRapidClickAnswer,
-  summarizeRapidClicks,
 } from '../../utils/mockExam';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
@@ -40,9 +40,12 @@ function normalizeOptionItem(opt, idx) {
 export default function AttemptAnswerReviewList({
   questions = [],
   chunkSize = 7,
+  groupByDomain = false,
   onAskAiTutor,
   allowAiTutor = true,
 }) {
+  const reviewRef = useRef(null);
+  const [filterMinHeight, setFilterMinHeight] = useState(0);
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [chunkIndex, setChunkIndex] = useState(0);
 
@@ -60,6 +63,7 @@ export default function AttemptAnswerReviewList({
         const timeSpentSeconds = extractAnswerTimeSeconds(q);
         const isRapidClick = !isUnanswered && isRapidClickAnswer({ studentChoice: chosen, timeSpentSeconds });
         return {
+          ...q,
           key: q.id || q.questionId || idx,
           number: q.question_number || q.questionOrder || q.number || idx + 1,
           content: q.content || q.question || 'Chưa có nội dung câu hỏi.',
@@ -79,29 +83,27 @@ export default function AttemptAnswerReviewList({
     [questions]
   );
 
-  const rapidSummary = useMemo(
-    () => summarizeRapidClicks(normalizedQuestions),
-    [normalizedQuestions]
-  );
-
   const counts = useMemo(() => {
     let correct = 0;
     let wrong = 0;
     let unanswered = 0;
+    let missing = 0;
     let rapid = 0;
     normalizedQuestions.forEach((q) => {
-      if (q.isUnanswered) unanswered += 1;
+      if (q.hasRecordedAnswer === false) missing += 1;
+      else if (q.isUnanswered) unanswered += 1;
       else if (q.isCorrect) correct += 1;
       else wrong += 1;
       if (q.isRapidClick) rapid += 1;
     });
-    return { all: normalizedQuestions.length, correct, wrong, unanswered, rapid };
+    return { all: normalizedQuestions.length, correct, wrong, unanswered, missing, rapid };
   }, [normalizedQuestions]);
 
   const filtered = useMemo(() => {
     if (statusFilter === 'CORRECT') return normalizedQuestions.filter((q) => q.isCorrect);
     if (statusFilter === 'WRONG') return normalizedQuestions.filter((q) => !q.isCorrect && !q.isUnanswered);
-    if (statusFilter === 'UNANSWERED') return normalizedQuestions.filter((q) => q.isUnanswered);
+    if (statusFilter === 'UNANSWERED') return normalizedQuestions.filter((q) => q.isUnanswered && q.hasRecordedAnswer !== false);
+    if (statusFilter === 'MISSING') return normalizedQuestions.filter((q) => q.hasRecordedAnswer === false);
     if (statusFilter === 'RAPID') return normalizedQuestions.filter((q) => q.isRapidClick);
     return normalizedQuestions;
   }, [normalizedQuestions, statusFilter]);
@@ -125,13 +127,35 @@ export default function AttemptAnswerReviewList({
   const currentChunk = chunks[safeChunkIndex] || { items: [] };
 
   const handleFilterChange = (nextFilter) => {
+    const root = reviewRef.current;
+    if (root) {
+      let container = root.parentElement;
+      while (container && container !== document.body) {
+        if (/auto|scroll/.test(window.getComputedStyle(container).overflowY) && container.scrollHeight > container.clientHeight) break;
+        container = container.parentElement;
+      }
+      const viewportBottom = container && container !== document.body
+        ? Math.min(window.innerHeight, container.getBoundingClientRect().bottom)
+        : window.innerHeight;
+      // Keep enough space below the filters so a short/empty result cannot clamp scrollTop.
+      setFilterMinHeight(Math.max(0, Math.ceil(viewportBottom - root.getBoundingClientRect().top)));
+    }
     setStatusFilter(nextFilter);
     setChunkIndex(0);
   };
 
   if (normalizedQuestions.length === 0) {
     return (
-      <Paper variant="outlined" sx={{ p: 3, borderRadius: 3, textAlign: 'center' }}>
+      <Paper
+        variant="outlined"
+        sx={{
+          p: 3,
+          borderRadius: 3,
+          textAlign: 'center',
+          border: '3px solid rgba(148, 163, 184, 0.65)',
+          boxShadow: '0 10px 24px -6px rgba(0, 0, 0, 0.12)',
+        }}
+      >
         <Typography variant="body2" color="text.secondary">
           Chưa có dữ liệu chi tiết từng câu hỏi cho bài làm này.
         </Typography>
@@ -139,8 +163,10 @@ export default function AttemptAnswerReviewList({
     );
   }
 
+  const ReviewLayout = groupByDomain ? DiagnosticAnswerTree : Stack;
+
   return (
-    <Stack spacing={2.25}>
+    <Stack ref={reviewRef} spacing={2.25} sx={{ minHeight: filterMinHeight, overflowAnchor: 'none' }}>
       {/* Filter Bar */}
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center" justifyContent="space-between">
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
@@ -149,6 +175,7 @@ export default function AttemptAnswerReviewList({
             { key: 'CORRECT', label: `Đúng (${counts.correct})`, color: 'success' },
             { key: 'WRONG', label: `Sai (${counts.wrong})`, color: 'error' },
             { key: 'UNANSWERED', label: `Bỏ trống (${counts.unanswered})`, color: 'default' },
+            ...(counts.missing > 0 ? [{ key: 'MISSING', label: `Không có dữ liệu (${counts.missing})`, color: 'warning' }] : []),
             ...(counts.rapid > 0 ? [{ key: 'RAPID', label: `Nhanh < 5s (${counts.rapid})`, color: 'warning' }] : []),
           ].map((f) => (
             <Chip
@@ -161,16 +188,11 @@ export default function AttemptAnswerReviewList({
             />
           ))}
         </Stack>
-        {rapidSummary.rapidCount > 0 && (
-          <span className="text-xs font-medium text-amber-700">
-            Làm nhanh &lt; 5s: {rapidSummary.rapidCount}/{rapidSummary.answeredCount} câu ({rapidSummary.rapidPct}%)
-          </span>
-        )}
       </Stack>
 
       {/* 7-Question Range Chunk Switcher */}
-      {chunks.length > 1 && (
-        <div className="w-full min-w-0 rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">
+      {!groupByDomain && chunks.length > 1 && (
+        <div className="w-full min-w-0 rounded-2xl border-[3px] border-slate-300/90 bg-slate-50/90 p-3.5 space-y-2.5 shadow-[0_6px_16px_-4px_rgba(0,0,0,0.09)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold text-slate-600">
               Chọn cụm câu hỏi để xem nhanh (mỗi cụm {chunkSize} câu):
@@ -202,8 +224,8 @@ export default function AttemptAnswerReviewList({
       )}
 
       {/* Question Cards for Current Chunk */}
-      <Stack spacing={2}>
-        {currentChunk.items.map((q) => (
+      <ReviewLayout {...(groupByDomain ? { questions: filtered.map(q => ({ ...q, question_number: q.number, studentChoice: q.chosen })) } : { spacing: 2 })}>
+        {(groupByDomain ? filtered : currentChunk.items).map((q) => (
           <Paper
             key={q.key}
             variant="outlined"
@@ -222,7 +244,9 @@ export default function AttemptAnswerReviewList({
               borderRadius: 3,
               cursor: allowAiTutor ? 'grab' : 'default',
               '&:active': allowAiTutor ? { cursor: 'grabbing' } : undefined,
-              borderColor: q.isCorrect ? 'success.light' : q.isUnanswered ? 'divider' : 'error.light',
+              border: '3px solid',
+              borderColor: q.isCorrect ? 'success.main' : q.isUnanswered ? 'rgba(148, 163, 184, 0.65)' : 'error.main',
+              boxShadow: '0 10px 24px -6px rgba(0, 0, 0, 0.13), 0 4px 10px -2px rgba(0, 0, 0, 0.06)',
               bgcolor: q.isCorrect
                 ? 'rgba(16,185,129,0.03)'
                 : q.isUnanswered
@@ -243,7 +267,7 @@ export default function AttemptAnswerReviewList({
                     {q.isCorrect ? (
                       <Chip icon={<CheckCircle2 size={14} />} size="small" label="Trả lời đúng" color="success" variant="outlined" />
                     ) : q.isUnanswered ? (
-                      <Chip icon={<HelpCircle size={14} />} size="small" label="Chưa chọn đáp án" variant="outlined" />
+                      <Chip icon={<HelpCircle size={14} />} size="small" label={q.hasRecordedAnswer === false ? 'Không có dữ liệu trả lời đã lưu' : 'Chưa chọn đáp án'} variant="outlined" />
                     ) : (
                       <Chip icon={<XCircle size={14} />} size="small" label="Trả lời sai" color="error" variant="outlined" />
                     )}
@@ -253,21 +277,22 @@ export default function AttemptAnswerReviewList({
                         placement="top"
                         title={
                           q.isRapidClick
-                            ? `Trả lời nhanh (${q.timeSpentSeconds}s < 5s) — có dấu hiệu chọn vội hoặc đoán đáp án`
+                            ? `Nghi ngờ đánh lụi: trả lời trong ${q.timeSpentSeconds}s (< 5s)`
                             : `Thời gian làm câu này: ${q.timeSpentSeconds}s`
                         }
                       >
                         <span
-                          className={`inline-flex items-center justify-center ml-1 cursor-help ${
+                          className={`inline-flex items-center justify-center gap-1 ml-1 cursor-help ${
                             q.isRapidClick ? 'text-amber-500' : 'text-slate-400'
                           }`}
                           aria-label={
                             q.isRapidClick
-                              ? `Trả lời nhanh ${q.timeSpentSeconds} giây`
+                              ? `Nghi ngờ đánh lụi: ${q.timeSpentSeconds} giây`
                               : `Thời gian làm bài ${q.timeSpentSeconds} giây`
                           }
                         >
                           <Clock size={16} />
+                          {q.isRapidClick && <span className="text-xs font-semibold">Nghi ngờ đánh lụi</span>}
                         </span>
                       </Tooltip>
                     )}
@@ -412,10 +437,10 @@ export default function AttemptAnswerReviewList({
             </Stack>
           </Paper>
         ))}
-      </Stack>
+      </ReviewLayout>
 
       {/* Bottom Prev / Next Chunk Navigation */}
-      {chunks.length > 1 && (
+      {!groupByDomain && chunks.length > 1 && (
         <Stack direction="row" justifyContent="space-between" alignItems="center">
           <Button
             size="small"

@@ -1,35 +1,27 @@
 import { useMemo, useState } from 'react';
-import { Brain, ChevronDown, Compass, Info } from 'lucide-react';
-import { groupDiagnosticSkills } from '../../utils/diagnosticDomains.js';
+import { resolveProfileSkillMetrics } from '../../utils/diagnosticDisplay.js';
+import { ArrowRight, Brain, ChevronDown, Compass, Info } from 'lucide-react';
 import {
-  resolveProfileSkillMetrics,
-  resolveProfileGroupAveragePct,
-} from '../../utils/diagnosticDisplay.js';
+  INLINE_SKILL_PREVIEW_LIMIT,
+  buildDiagnosticSkillProfileData,
+  validPrior,
+} from './diagnosticSkillProfileUtils';
 
-const validPrior = (skill) =>
-  typeof skill?.pL0 === 'number' &&
-  Number.isFinite(skill.pL0) &&
-  skill.pL0 >= 0 &&
-  skill.pL0 <= 1;
-
-function getMasteryLabel(percent) {
-  if (percent >= 75) return 'Vững';
-  if (percent >= 55) return 'Đang tiến bộ';
-  return 'Ưu tiên ôn';
-}
-
-function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
-  const metrics = resolveProfileSkillMetrics(skill, prior);
-  const hasDisplayPct = metrics.pct !== null;
-  const percent = metrics.pct;
-  const isPriority = percent !== null && percent < 55;
+export function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
+  const percent = resolveProfileSkillMetrics(skill, prior).pct;
+  const hasDisplayPct = percent !== null;
+  const isPassed = percent !== null && percent >= 55;
   const hasExamCounts =
     hasQuestions && Number.isFinite(skill.totalQuestions) && skill.totalQuestions > 0;
 
   return (
     <div
-      className={`rounded-2xl border px-4 py-4 transition-all shadow-[0_10px_24px_-4px_rgba(15,23,42,0.12),0_4px_10px_-2px_rgba(15,23,42,0.06)] hover:shadow-[0_14px_28px_-4px_rgba(15,23,42,0.17),0_6px_12px_-2px_rgba(15,23,42,0.08)] hover:border-slate-300 flex flex-col justify-between gap-3 ${
-        isPriority ? 'border-slate-300/90 bg-slate-50/75' : 'border-slate-200/90 bg-white'
+      className={`rounded-2xl border-[3px] px-4 py-4 transition-all shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_12px_-2px_rgba(0,0,0,0.07)] hover:shadow-[0_16px_34px_-5px_rgba(0,0,0,0.18),0_6px_14px_-2px_rgba(0,0,0,0.09)] flex flex-col justify-between gap-3 ${
+        !hasDisplayPct
+          ? 'border-slate-300/90 bg-white hover:border-slate-400/90'
+          : isPassed
+            ? 'border-emerald-200/95 bg-white hover:border-emerald-400/90'
+            : 'border-rose-200/95 bg-rose-50/35 hover:border-rose-400/90'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -54,19 +46,19 @@ function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
           <div className="text-right shrink-0">
             <div
               className={`text-base font-black tabular-nums leading-none ${
-                isPriority ? 'text-indigo-700' : 'text-slate-900'
+                isPassed ? 'text-emerald-600' : 'text-rose-600'
               }`}
             >
               {percent}%
             </div>
             <span
-              className={`mt-1 inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${
-                isPriority
-                  ? 'bg-indigo-50 text-indigo-700'
-                  : 'bg-slate-100 text-slate-600'
+              className={`mt-1 inline-block px-2 py-0.5 rounded-md border text-[10px] font-bold ${
+                isPassed
+                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
+                  : 'bg-rose-50 text-rose-700 border-rose-200/80'
               }`}
             >
-              {getMasteryLabel(percent)}
+              {isPassed ? 'Đạt' : 'Chưa đạt'}
             </span>
           </div>
         )}
@@ -79,10 +71,12 @@ function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent}
-          className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
+          className={`h-1.5 w-full overflow-hidden rounded-full ${
+            isPassed ? 'bg-emerald-100/80' : 'bg-rose-100/80'
+          }`}
         >
           <div
-            className={`h-full rounded-full ${isPriority ? 'bg-indigo-600' : 'bg-slate-700'}`}
+            className={`h-full rounded-full ${isPassed ? 'bg-emerald-500' : 'bg-rose-500'}`}
             style={{ width: percent === 0 ? '0%' : `${Math.max(4, percent)}%` }}
           />
         </div>
@@ -93,59 +87,14 @@ function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
   );
 }
 
-export default function DiagnosticSkillProfile({ result }) {
+export default function DiagnosticSkillProfile({ result, onViewAllSkills }) {
   const {
     priors,
     assessedGroups,
     totalAssessed,
     inferred,
     unknown,
-  } = useMemo(() => {
-    const breakdowns = Array.isArray(result?.skillBreakdowns) ? result.skillBreakdowns : [];
-    const rawPriors = Array.isArray(result?.skillPriors) ? result.skillPriors : [];
-    const measured = rawPriors.filter((skill) => skill.source === 'measured');
-    const inf = rawPriors.filter((skill) => skill.source === 'inferred_from_domain');
-    const unk = rawPriors.filter(
-      (skill) => !['measured', 'inferred_from_domain'].includes(skill.source)
-    );
-    const measuredById = new Map(measured.map((skill) => [skill.skillId, skill]));
-    const breakdownIds = new Set(breakdowns.map((skill) => skill.skillId));
-    const combinedAssessed = [
-      ...breakdowns.map((skill) => ({ ...skill, prior: measuredById.get(skill.skillId) })),
-      ...measured
-        .filter((skill) => !breakdownIds.has(skill.skillId))
-        .map((skill) => ({ ...skill, prior: skill })),
-    ];
-
-    const grouped = groupDiagnosticSkills(combinedAssessed).map((group) => {
-      const sortedSkills = [...group.skills].sort((a, b) => {
-        const mA = resolveProfileSkillMetrics(a, a.prior);
-        const mB = resolveProfileSkillMetrics(b, b.prior);
-        const pA = mA.pct !== null ? mA.pct : 101;
-        const pB = mB.pct !== null ? mB.pct : 101;
-        return pA - pB;
-      });
-      const avgMastery = resolveProfileGroupAveragePct(group);
-      const focusCount = sortedSkills.filter((s) => {
-        const pct = resolveProfileSkillMetrics(s, s.prior).pct;
-        return pct !== null && pct < 55;
-      }).length;
-      return {
-        ...group,
-        skills: sortedSkills,
-        avgMastery,
-        focusCount,
-      };
-    });
-
-    return {
-      priors: rawPriors,
-      assessedGroups: grouped,
-      totalAssessed: combinedAssessed.length,
-      inferred: inf,
-      unknown: unk,
-    };
-  }, [result]);
+  } = useMemo(() => buildDiagnosticSkillProfileData(result), [result]);
 
   const defaultDomainCode = useMemo(
     () =>
@@ -165,15 +114,16 @@ export default function DiagnosticSkillProfile({ result }) {
       ? selectedCode
       : defaultDomainCode;
   const activeGroup = assessedGroups.find((g) => g.code === activeCode) || null;
-  const isGroupExpanded = Boolean(activeGroup && expandedMap[activeGroup.code]);
+  const canNavigateToFullPage = typeof onViewAllSkills === 'function';
+  const isGroupExpanded = !canNavigateToFullPage && Boolean(activeGroup && expandedMap[activeGroup.code]);
   const visibleSkills = activeGroup
     ? isGroupExpanded
       ? activeGroup.skills
-      : activeGroup.skills.slice(0, 6)
+      : activeGroup.skills.slice(0, INLINE_SKILL_PREVIEW_LIMIT)
     : [];
 
   return (
-    <section className="overflow-hidden rounded-3xl border border-slate-300/80 bg-white shadow-[0_16px_38px_-12px_rgba(15,23,42,0.16),0_4px_12px_-4px_rgba(15,23,42,0.06)] text-slate-900">
+    <section className="overflow-hidden rounded-3xl border-[3px] border-slate-300/90 bg-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] text-slate-900">
       {/* Clean Minimal Header */}
       <div className="px-5 sm:px-7 py-4 sm:py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3.5">
@@ -196,6 +146,17 @@ export default function DiagnosticSkillProfile({ result }) {
             </p>
           </div>
         </div>
+
+        {canNavigateToFullPage && totalAssessed > INLINE_SKILL_PREVIEW_LIMIT && (
+          <button
+            type="button"
+            onClick={() => onViewAllSkills('ALL')}
+            className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs font-bold text-indigo-700 transition-colors hover:bg-indigo-100 hover:text-indigo-900 cursor-pointer shrink-0"
+          >
+            <span>Xem tất cả ({totalAssessed})</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
 
       <div className="p-5 sm:p-7 space-y-5">
@@ -224,21 +185,19 @@ export default function DiagnosticSkillProfile({ result }) {
                       type="button"
                       aria-pressed={isSelected}
                       onClick={() => setSelectedCode(group.code)}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-                        isSelected
-                          ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm shadow-indigo-600/20'
-                          : count > 0
-                            ? 'border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-white hover:border-slate-300 hover:text-slate-950'
-                            : 'border-slate-200/70 bg-slate-50 text-slate-400 hover:bg-slate-100/70'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${isSelected
+                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm shadow-slate-900/15'
+                        : count > 0
+                          ? 'border-slate-200 bg-slate-100/80 text-slate-700 hover:bg-white hover:border-slate-300 hover:text-slate-950'
+                          : 'border-slate-200/70 bg-slate-50 text-slate-400 hover:bg-slate-100/70'
+                        }`}
                     >
                       <span className="truncate max-w-[210px] sm:max-w-none">{partLabel}</span>
                       <span
-                        className={`px-1.5 py-0.2 rounded-full text-[11px] font-extrabold tabular-nums ${
-                          isSelected
-                            ? 'bg-white/20 text-white'
-                            : 'bg-white text-slate-600 border border-slate-200/70'
-                        }`}
+                        className={`px-1.5 py-0.2 rounded-full text-[11px] font-extrabold tabular-nums ${isSelected
+                          ? 'bg-white/20 text-white'
+                          : 'bg-white text-slate-600 border border-slate-200/70'
+                          }`}
                       >
                         {count}
                       </span>
@@ -254,7 +213,7 @@ export default function DiagnosticSkillProfile({ result }) {
               )}
             </div>
 
-            {/* Active Domain Skill Cards */}
+            {/* Active Domain Skill Cards (Max 4 inline for compactness) */}
             {activeGroup && activeGroup.skills.length > 0 ? (
               <div className="mt-6 mb-2">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -268,30 +227,42 @@ export default function DiagnosticSkillProfile({ result }) {
                   ))}
                 </div>
 
-                {activeGroup.skills.length > 6 && (
+                {activeGroup.skills.length > INLINE_SKILL_PREVIEW_LIMIT && (
                   <div className="flex justify-center mt-6 mb-1">
-                    <button
-                      type="button"
-                      aria-expanded={isGroupExpanded}
-                      onClick={() =>
-                        setExpandedMap((prev) => ({
-                          ...prev,
-                          [activeGroup.code]: !prev[activeGroup.code],
-                        }))
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
-                    >
-                      <span>
-                        {isGroupExpanded
-                          ? 'Thu gọn'
-                          : `Xem thêm ${activeGroup.skills.length - 6} kỹ năng khác (${activeGroup.skills.length})`}
-                      </span>
-                      <ChevronDown
-                        className={`w-4 h-4 transition-transform duration-200 ${
-                          isGroupExpanded ? 'rotate-180' : ''
-                        }`}
-                      />
-                    </button>
+                    {canNavigateToFullPage ? (
+                      <button
+                        type="button"
+                        onClick={() => onViewAllSkills(activeGroup.code)}
+                        className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-2.5 text-xs font-bold text-indigo-700 shadow-xs transition-all hover:bg-indigo-600 hover:border-indigo-600 hover:text-white cursor-pointer"
+                      >
+                        <span>
+                          {`Xem thêm ${activeGroup.skills.length - INLINE_SKILL_PREVIEW_LIMIT} kỹ năng khác (${activeGroup.skills.length})`}
+                        </span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-expanded={isGroupExpanded}
+                        onClick={() =>
+                          setExpandedMap((prev) => ({
+                            ...prev,
+                            [activeGroup.code]: !prev[activeGroup.code],
+                          }))
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+                      >
+                        <span>
+                          {isGroupExpanded
+                            ? 'Thu gọn'
+                            : `Xem thêm ${activeGroup.skills.length - INLINE_SKILL_PREVIEW_LIMIT} kỹ năng khác (${activeGroup.skills.length})`}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform duration-200 ${isGroupExpanded ? 'rotate-180' : ''
+                            }`}
+                        />
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -307,7 +278,7 @@ export default function DiagnosticSkillProfile({ result }) {
 
         {/* Indirectly Inferred Skills Accordion */}
         {inferred.length > 0 && (
-          <div className="rounded-2xl border border-slate-200/85 bg-slate-50/40 overflow-hidden">
+          <div className="rounded-2xl border-[3px] border-slate-300/85 bg-slate-50/50 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.1)] overflow-hidden">
             <button
               type="button"
               aria-expanded={showInferred}
@@ -319,9 +290,8 @@ export default function DiagnosticSkillProfile({ result }) {
                 <span>Kỹ năng ước lượng gián tiếp ({inferred.length})</span>
               </span>
               <ChevronDown
-                className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${
-                  showInferred ? 'rotate-180' : ''
-                }`}
+                className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${showInferred ? 'rotate-180' : ''
+                  }`}
               />
             </button>
 
@@ -346,7 +316,7 @@ export default function DiagnosticSkillProfile({ result }) {
 
         {/* Unknown Source Skills Accordion */}
         {unknown.length > 0 && (
-          <div className="rounded-2xl border border-slate-200/85 bg-slate-50/40 overflow-hidden">
+          <div className="rounded-2xl border-[3px] border-slate-300/85 bg-slate-50/50 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.1)] overflow-hidden">
             <button
               type="button"
               aria-expanded={showUnknown}
@@ -357,9 +327,8 @@ export default function DiagnosticSkillProfile({ result }) {
                 Ước lượng chưa xác định nguồn ({unknown.length})
               </span>
               <ChevronDown
-                className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${
-                  showUnknown ? 'rotate-180' : ''
-                }`}
+                className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${showUnknown ? 'rotate-180' : ''
+                  }`}
               />
             </button>
 
