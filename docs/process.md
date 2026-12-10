@@ -2435,3 +2435,173 @@ Architecture: domain summary cards open the shared result/history detail popup. 
 | Item | Status | Validation |
 | --- | --- | --- |
 | Merge develop fa08691 | Complete | Documentation reconciled; build and 191/191 tests passed |
+
+
+### [09/12/2026] - Tăng viền & đổ bóng tất cả các khối trong Lịch sử làm bài
+
+- Đồng bộ nâng cấp viền `1.5px` (`border-[1.5px]` / MUI `1.5px solid`) và đổ bóng nổi khối cho toàn bộ thẻ, biểu đồ, bảng và danh sách câu hỏi trong phân hệ Lịch sử làm bài (`StudentHistoryPage.jsx`, `DiagnosticAssessmentPage.jsx`, `DiagnosticResultSummary.jsx`, `DiagnosticReportTabs.jsx`, `DiagnosticSkillProfile.jsx`, `DiagnosticPacingCard.jsx`, `WeakSkills.jsx`, `DiagnosticSubjectMapCard.jsx`, `DiagnosticSkillOverviewCard.jsx`, `DiagnosticAnswerTree.jsx`, `MockExamHistoryTab.jsx`, `AttemptAnswerReviewList.jsx`, `SubmissionHistoryView.jsx`).
+- Kiểm thử: `npx oxlint` trên 11 component (0 errors, 0 warnings) và 2 file lớn (0 errors, 63 pre-existing warnings); `node --test tests/*.test.js` (191/191 pass); `npm run build` (`vite build`, 3.85s, 0 errors).
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Exam history cards border & shadow elevation | Complete | Targeted lint (0 errors), 191/191 unit tests, `vite build` (3.85s) passed |
+- [09/12/2026] Đã hoàn tác các thay đổi chia phần/dạng bài thi thử theo yêu cầu. Khôi phục màn hình kết quả, lịch sử và ánh xạ đáp án thi thử về trạng thái trước yêu cầu; giữ chỉnh sửa giao diện có sẵn và sửa hiển thị đủ bốn miền ở thi đầu vào. Build thành công; lint các component hoàn tác đạt.
+
+### [10/12/2026] - Mock exam history: four-part answer tree
+
+Architecture: Reused DiagnosticAnswerTree for mock exam history: Language, Math and Logic, Natural Sciences, Social Sciences. Questions are grouped by taxonomy and skill, retain original numbering, and support type/question navigation plus expand/collapse. Removed seven-question chunk navigation from this history view; other shared review consumers retain their current mode. Preserved domain/subject/skill metadata from API and legacy snapshots. Existing local UI changes were retained.
+
+| Item | Status | Progress | Validation |
+| --- | --- | --- | --- |
+| Mock exam history: four-part answer tree | Complete | 100% | FE production build passed using --configLoader runner; targeted lint passed; 20/20 Node tests passed. Chrome fixture with 120 questions passed four-part grouping, expand all, original question 120 visibility, mobile overflow and runtime error checks. Browser fixture is synthetic; authenticated live attempt was not inspected. |
+
+### [10/12/2026] - Full exam review for legacy partial submissions
+
+Read-only database inspection confirmed the 2024 exam contains 120 distinct questions, while legacy attempts store only 30 answer rows. The detail handler now combines the complete Content answer-key catalog with saved answers. Missing records carry HasRecordedAnswer=false; original saved score and correct count are preserved, with no database rewriting or invented choices. The FE shows a missing-data notice and a separate filter instead of labeling these records as unanswered.
+
+Validation: FE build and targeted lint passed; 20/20 FE tests and 88/88 backend tests passed, including a regression with 120 exam keys and 30 saved answers. API build passed with 0 warnings/errors. After restarting Practice, a real legacy attempt returned totalQuestions=120, answers=120, recordedAnswers=30, missingAnswers=90, totalCorrect=22 and totalScore=880 over HTTP.
+
+| Full exam review for legacy partial submissions | Complete | 100% | Live API: 120 questions, 30 recorded, 90 missing; original score preserved |
+
+
+### [10/12/2026] - Remove answer-tree toolbar actions
+
+Removed the type-picker button and expand-all button, along with their unused drawer/state, from shared DiagnosticAnswerTree. Applies to entrance-test reviews and mock-exam history. Four-part navigation, individual type expansion and question jumps remain available. FE production build (--configLoader runner) and targeted oxlint passed.
+
+| Remove shared review toolbar actions | Complete | 100% | FE build and targeted lint passed |
+
+### [10/12/2026] - Thu gọn mặc định & làm nổi bật 4 Phần trong DiagnosticAnswerTree
+
+Chuyển 4 thanh tiêu đề Phần (`Phần 1`..`Phần 4`) trong `DiagnosticAnswerTree.jsx` thành accordion thu gọn mặc định; bấm vào từng Phần hoặc bấm mục lục tương ứng mới xổ danh sách các dạng bài bên trong. Cân chỉnh kích thước 4 thanh tiêu đề nổi bật vừa mắt trên 1 hàng (`py-3 sm:py-3.5`, vạch nhấn trái `6px`, icon `36×36px`, nhãn `PHẦN 1..4`, badge tỷ lệ `%`, hộp mũi tên `32×32px` và đường dẫn phân cấp khi mở), đồng bộ `scroll-spy` theo các phần đang mở.
+
+| Collapsible four-part sections & header hierarchy in DiagnosticAnswerTree | Complete | 100% | `oxlint` (0 warnings, 0 errors), `tests/diagnosticDomains.test.js` + `tests/mockExam.test.js` (20/20 pass), `vite build` (3.28s) |
+
+
+### [10/12/2026] - Synchronize review outline with scrolling
+
+Fixed shared DiagnosticAnswerTree scroll tracking: include collapsed domain headers, determine active domain independently of expansion, use the actual sticky outline bottom, and recognize the final visible section at scroll end. Observe nested scrolling, resize and accordion layout changes; resolve the current scroll container after responsive layout changes. Individual expand/collapse and question navigation remain available.
+
+Validation: Chrome regression passed sequential sections 1-4 with 120 questions in both nested and document scrolling, plus the collapsed final section at the bottom. FE build and targeted lint passed.
+
+| Review outline scroll tracking | Complete | 100% | Chrome: all four parts, nested/document scrolling, collapsed final section; build/lint passed |
+
+
+### [10/12/2026] - Track expanded answer content only
+
+Corrected scroll tracking to inspect expanded answer content, preserving the current outline when all four sections are collapsed. Removed the end-of-page shortcut that could skip section 3 and select section 4 immediately. Prefer the expanded content at the sticky outline anchor, otherwise the largest visible expanded content area. Applies to both entrance and mock reviews.
+
+Validation: Chrome passed sequential parts 1/2/3/4 with nested and document scrolling, and verified that collapsing all sections then scrolling preserves the outline selection. Production build and targeted lint passed. This supersedes the earlier collapsed-final-section selection behavior.
+
+| Expanded content scroll tracking | Complete | 100% | Chrome sequential four parts and collapsed overview; build/lint passed |
+
+
+### [10/12/2026] - Select the predominant visible review part
+
+Removed priority for a previous section merely touching the top reading anchor. Outline selection now follows the expanded answer content with the largest visible height below the sticky bar. This fixes a viewport containing two trailing Math rows, five Natural Sciences types and three Social Sciences types incorrectly remaining on Math. Fully collapsed overview still preserves selection.
+
+Validation: Chrome passed nested/document sequential sections 1-4, a mixed viewport matching the reported layout selecting part 3, and stable selection after collapsing all parts. FE build and targeted lint passed.
+
+| Predominant visible review part | Complete | 100% | Chrome mixed-viewport regression, sequential sections, collapsed overview; build/lint passed |
+
+
+### [10/12/2026] - Keep answer-filter scroll position
+
+AttemptAnswerReviewList reserves only the remaining visible viewport height when switching filters and disables scroll anchoring inside the review. An empty unanswered result no longer shortens the page enough to clamp scrollTop and move the filter bar upward. Existing filtering and domain navigation remain unchanged.
+
+Validation: Chrome measured filter-bar position and scrollTop before/after selecting an empty unanswered filter; both stayed within 2px for nested and document scrolling. FE production build and targeted lint passed.
+
+| Stable answer-filter scrolling | Complete | 100% | Chrome nested/document empty-filter regression, build and lint passed |
+
+
+### [10/12/2026] - Per-question rapid-answer wording
+
+Removed the aggregate rapid-answer count/percentage line from AttemptAnswerReviewList. Rapid-answer clock indicators now visibly display the same suspected-guessing wording used by the entrance review; updated tooltip and accessible label accordingly. Timing and the under-five-second detection rule are unchanged. FE production build and targeted lint passed.
+
+| Rapid-answer wording | Complete | 100% | Build and targeted lint passed |
+
+
+### [10/12/2026] - Thiết kế lại Kiến thức nền 2 màn hình (Thư viện Chương/Bài → Trang đọc chi tiết)
+
+Tái cấu trúc `StudentFoundationKnowledgeView.jsx` thành 2 chế độ riêng biệt (`catalog` và `detail`). Màn hình ngoài chỉ hiển thị banner môn/lớp, tìm kiếm và danh sách các Chương nền trắng đóng gọn mặc định; bấm vào Chương mở lưới thẻ Bài học đánh số (`01`, `02`,...) có danh sách dạng bài gọn đẹp. Bấm vào bài học hoặc dạng bài mới chuyển sang trang đọc chi tiết rộng toàn khung (`w-full`) với tông màu pastel nhẹ theo môn, nút chọn dạng bài có bóng đổ nổi khối, 3 tab gạch chân (`Lý thuyết & Công thức`, `Ví dụ mẫu & Lời giải`, `Tự luyện nhanh`) và nút chuyển bài trước/tiếp theo.
+
+| Foundation Knowledge 2-screen redesign (Catalog + Full-width Detail Reader) | Complete | 100% | `oxlint` (0 errors), `vite build` (2.62s) passed |
+
+
+### [10/12/2026] - Tái cấu trúc Sổ tay lỗi sai (SM-2) theo 4 Phần ĐGNL & khôi phục vị trí cuộn
+
+Gộp danh sách "Ôn tập riêng theo từng dạng bài" và danh sách câu sai trong `MistakeNotebookSM2View.jsx` thành 1 cây 2 tầng thống nhất (`4 Phần ĐGNL → Dạng bài → Câu sai`), đóng gọn mặc định ở màn hình tổng quan kèm dải tab chọn nhanh 4 Phần, ô tìm kiếm nhanh và bộ lọc nguyên nhân trung tính. Giữ đầy đủ `domainCode`/`domainName`/`domainId` từ `getMyRoadmap` và `getQuestionById`, đồng thời bổ sung `useLayoutEffect` đặt trang sổ chi tiết về đầu trang và khôi phục chính xác vị trí cuộn khi quay lại danh sách.
+
+| Mistake Notebook 4-domain 2-level tree & scroll restoration | Complete | 100% | `tests/mistakeNotebook.test.js` (7/7 pass), `vite build` (3.82s) passed |
+
+
+### [10/12/2026] - Thu gọn Đánh giá năng lực ban đầu (4 thẻ) & Trang xem toàn bộ kỹ năng
+
+Giới hạn hiển thị trực tiếp trong `DiagnosticSkillProfile.jsx` xuống tối đa **4 kỹ năng** (`INLINE_SKILL_PREVIEW_LIMIT = 4`) để giao diện tab `Phân tích năng lực` gọn gàng. Khi bấm `Xem thêm X kỹ năng khác (Y)` hoặc `Xem tất cả`, điều hướng sang trang chuyên biệt `DiagnosticAllSkillsPage.jsx` hiển thị đầy đủ toàn bộ kỹ năng kèm chọn phần (`Tất cả các phần` / `Phần 1..4`), tìm kiếm, lọc theo mức thành thạo, sắp xếp và khôi phục vị trí cuộn khi bấm `Quay lại` ở cả Lịch sử làm bài và Kết quả thi ngay (`DiagnosticAssessmentPage.jsx`).
+
+| Initial Skill Profile 4-card preview & dedicated All-Skills full page | Complete | 100% | `oxlint` (0 warnings/errors), `diagnosticSkillProfileUtils.test.js` (2/2 pass), `vite build` (3.11s) passed |
+
+
+### [10/12/2026] - Clarify notebook due-review labels
+
+Clarified the notebook UI with a short due-review explanation: due includes scheduled dates up to today, while unmastered includes questions that may be scheduled later. Pattern badges now explicitly count questions due for review; pattern actions state the number of due questions they will practice, and disabled actions state that no questions are due. Renamed the unmastered summary/filter to distinguish it from the due queue. Existing local notebook layout changes are preserved. FE text-only change; API, scheduling and counts are unchanged.
+
+Validation: production build (--configLoader runner) passed; targeted oxlint completed with 0 errors and 6 existing warnings in the component.
+
+| Clarify due-review and unmastered labels | Complete | 100% | FE production build passed; targeted lint 0 errors |
+
+
+### [10/12/2026] - Separate due practice from remaining notebook entries
+
+Added a dedicated due-practice section above remaining entries. It contains only patterns with due questions, sorted by due count, with six initial cards and an expand action. Each action opens the existing interactive review runner for that pattern rather than a notebook page. A pure grouping helper removes due notebook IDs from the lower domain tree, retaining not-yet-due and mastered entries without duplicating due questions. Mixed patterns can appear in both sections with disjoint question sets. Global filters and existing note-viewing behavior for remaining entries are retained; no BE or schedule changes.
+
+Validation: 8/8 notebook tests passed, including disjoint due/remaining groups. Chrome fixture verified two due patterns above remaining entries and a practice button opening the expected due question runner. FE production build passed; targeted lint reported 0 errors and 6 existing component warnings.
+
+| Dedicated due-practice section | Complete | 100% | 8 tests passed; Chrome runner check; production build passed |
+
+
+### [10/12/2026] - Keep the full mistake notebook independent of due practice
+
+Corrected the previous separation: the upper section selects only due patterns for interactive practice; the lower section is the full mistake notebook, including due, not-yet-due and mastered entries. Removed due-ID exclusion entirely. Existing filters still apply normally. Successful review submissions and closing the runner refresh the notebook and due schedule; the existing backend updates the reviewed notebook entry and reschedules it. No backend changes were made for this correction. This supersedes the earlier removal of due entries from the lower tree.
+
+Validation: 8/8 notebook tests passed, including source-entry preservation. Chrome mocked-flow regression verified all four due/later/mastered entries remain in the notebook, practice opens the correct runner, a wrong answer is submitted for the original notebook ID, and notebook data reloads without hiding entries. Production build passed; targeted lint 0 errors, 6 existing component warnings.
+
+| Full notebook independent of due practice | Complete | 100% | 8 tests passed; Chrome wrong-review refresh and full-list checks; production build passed |
+
+
+### [10/12/2026] - Remove due-review explanatory panel
+
+Removed the requested due-schedule heading and its two explanatory paragraphs from the notebook toolbar. Due practice and the complete notebook remain intact. Validation: production build passed; targeted lint 0 errors (existing component warnings remain).
+
+
+
+### [10/12/2026] - Nổi bật tiêu đề 4 Phần trang Toàn bộ kỹ năng & Tinh gọn Sổ tay lỗi sai 2 tab xanh dương + Phân trang
+
+- **Trang tất cả kỹ năng (`DiagnosticAllSkillsPage.jsx`)**: Nâng cấp dải tiêu đề từng phần (`PHẦN 1..4`) theo bảng màu riêng cho 4 miền ĐGNL với vạch nhấn trái `6px`, icon miền, pill số kỹ năng nổi bật và hộp thống kê gọn bên phải.
+- **Sổ tay lỗi sai (`MistakeNotebookSM2View.jsx`)**: Tách màn hình thành 2 tab xanh dương (`Ôn tập đến hạn` / `Sổ tay lỗi sai`), nhóm phần `Ôn tập đến hạn` theo 4 Phần ĐGNL đóng gọn mặc định, giữ nguyên thanh tiêu đề `PHẦN 1..4` khi chọn riêng từng phần ở cả 2 tab, và thay nút `Xem thêm` bằng thanh phân trang đồng bộ (8 dạng/trang cho Ôn tập đến hạn & danh sách dạng Sổ tay, 6 câu/trang cho câu sai trong từng dạng).
+
+| Highlighted domain banners & Mistake Notebook 2-tab blue switcher + 4-part due practice + unified pagination | Complete | 100% | `oxlint` (0 errors), 10/10 Node tests, `vite build` (2.51s) passed |
+
+
+### [10/12/2026] - Phân trang Chi tiết đáp án 4 Phần & Danh sách Kết quả Thi thử V-ACT
+
+- **Cây đáp án 4 Phần dùng chung (`DiagnosticAnswerTree.jsx`)**: Bổ sung phân trang danh sách dạng bài theo từng phần (`8 dạng bài / trang`) áp dụng đồng bộ cho cả tab **Bài làm của tôi (Đánh giá đầu vào)** và **Chi tiết đáp án Thi thử V-ACT (120 câu)**; đồng bộ chuyển trang khi nhảy trực tiếp tới câu hỏi (`handleJumpQuestion`) và tự kẹp chỉ số trang khi đổi bộ lọc.
+- **Lịch sử Thi thử V-ACT (`MockExamHistoryTab.jsx`)**: Bổ sung phân trang danh sách các lượt thi thử (`6 bài thi / trang`) kèm reset về trang 1 khi đổi bộ lọc trạng thái.
+
+| Paginated 4-part answer review tree & mock exam history attempts | Complete | 100% | `oxlint` (0 warnings/errors), 20/20 Node tests, `vite build` (2.54s) passed |
+
+
+### [10/12/2026] - Chuẩn hóa 2 màu Đạt/Chưa đạt, mặc định `Tất cả các phần` & Phân trang trang Toàn bộ kỹ năng
+
+- **Chuẩn hóa 2 màu xanh lá / đỏ (`DiagnosticSkillProfile.jsx`, `DiagnosticAllSkillsPage.jsx`)**: Toàn bộ thẻ kỹ năng, nút lọc và thống kê sử dụng 2 màu rõ ràng: **Đạt (`≥ 55%`)** màu xanh lá (`emerald`) và **Chưa đạt (`< 55%`)** màu đỏ (`rose`).
+- **Mặc định `Tất cả các phần` & Phân trang (`DiagnosticAllSkillsPage.jsx`)**: Mở trang tất cả kỹ năng mặc định ở chế độ `Tất cả các phần` (`ALL`) và phân trang `9 kỹ năng / trang` cho từng phần.
+
+| 2-color pass/fail skill cards, ALL-parts default & All-Skills pagination | Complete | 100% | `oxlint` (0 warnings/errors), 2/2 tests, `vite build` (2.46s) passed |
+
+
+### [10/12/2026] - Merge origin/develop 107b467 into TNhan/branch
+
+Resolved UPDATE.md, daily log and DiagnosticSkillProfile conflicts. Retained both documentation histories (original conflict snapshots backed up in .local_logs/web-merge-107b467-backup), local two-color pass/fail cards, four-card preview, full all-skills page and its pagination, answer-tree pagination, mock-history list pagination, and two-tab mistake notebook. Integrated incoming measured-accuracy percentages into the compact profile and full-page filters/sorting via shared helpers. Domain average is weighted by actual questions, zero-percent progress has zero width, and prior values remain fallback for skills without measured data. Incoming DAG, IRT/editor, AI tutor and service changes remain part of the merge. No BE files changed in this merge.
+
+Validation: Vite production build (--configLoader runner) passed; 247/247 FE tests passed; targeted lint passed without warnings/errors for six merged diagnostic files. Chrome synthetic regression passed four-card preview, actual 0%/100% despite opposite priors, zero-width progress and navigation to the six-card all-skills page. No conflict markers remain in src/docs/UPDATE.
+
+| Merge 107b467 preserving local diagnostic UI | Complete | 100% | Build, 247 tests, targeted lint and Chrome regression passed |

@@ -4539,3 +4539,159 @@ The diagnostic result and history review compute a display-only suspicion flag u
 - Completed the pending origin/develop merge into TNhan/branch. Resolved UPDATE, daily and architecture documentation conflicts; preserved both branches in historical logs and retained a single current-date UPDATE section.
 - Preserved local diagnostic UI changes and incoming roadmap DAG, teacher diagnostic/mock-exam submission separation and escalation reload fix.
 - Validation: post-merge production build and 191/191 tests passed. Existing build warnings remain. No browser validation or push.
+
+
+### [09/12/2026] - Exam History Card Border & Elevation Refinement
+
+- Standardized `1.5px` crisp borders and layered elevation shadows across every card, metric block, chart panel, sticky navigation bar, and question review block in Exam History (`StudentHistoryPage.jsx`, `DiagnosticAssessmentPage.jsx`, `DiagnosticResultSummary.jsx`, `DiagnosticReportTabs.jsx`, `DiagnosticSkillProfile.jsx`, `DiagnosticPacingCard.jsx`, `WeakSkills.jsx`, `DiagnosticSubjectMapCard.jsx`, `DiagnosticSkillOverviewCard.jsx`, `DiagnosticAnswerTree.jsx`, `MockExamHistoryTab.jsx`, `AttemptAnswerReviewList.jsx`, and `SubmissionHistoryView.jsx`).
+- Validation: `npx oxlint` reported 0 errors and 0 warnings across 11 updated components and 0 errors (63 pre-existing warnings) on `DiagnosticAssessmentPage.jsx` and `SubmissionHistoryView.jsx`; `node --test tests/*.test.js` passed 191/191; `node --test src/components/diagnostic/*.test.js` passed 15/15; `npm run build` (`vite build`) passed in 3.85s. Live browser inspection pending.
+
+### [09/12/2026] Mock review rollback
+
+Reverted the mock-exam domain/type navigator and answer-mapping changes at the user's request. Preserved pre-existing UI changes and diagnostic four-domain visibility fixes. Production build and targeted lint passed. Browser validation not performed.
+
+
+### [10/12/2026] - Mock exam history: four-part answer tree
+
+Reused DiagnosticAnswerTree for mock exam history: Language, Math and Logic, Natural Sciences, Social Sciences. Questions are grouped by taxonomy and skill, retain original numbering, and support type/question navigation plus expand/collapse. Removed seven-question chunk navigation from this history view; other shared review consumers retain their current mode. Preserved domain/subject/skill metadata from API and legacy snapshots. Existing local UI changes were retained.
+
+Acceptance: FE production build passed using --configLoader runner; targeted lint passed; 20/20 Node tests passed. Chrome fixture with 120 questions passed four-part grouping, expand all, original question 120 visibility, mobile overflow and runtime error checks. Browser fixture is synthetic; authenticated live attempt was not inspected.
+
+### [10/12/2026] - Full exam review for legacy partial submissions
+
+Read-only database inspection confirmed the 2024 exam contains 120 distinct questions, while legacy attempts store only 30 answer rows. The detail handler now combines the complete Content answer-key catalog with saved answers. Missing records carry HasRecordedAnswer=false; original saved score and correct count are preserved, with no database rewriting or invented choices. The FE shows a missing-data notice and a separate filter instead of labeling these records as unanswered.
+
+Validation: FE build and targeted lint passed; 20/20 FE tests and 88/88 backend tests passed, including a regression with 120 exam keys and 30 saved answers. API build passed with 0 warnings/errors. After restarting Practice, a real legacy attempt returned totalQuestions=120, answers=120, recordedAnswers=30, missingAnswers=90, totalCorrect=22 and totalScore=880 over HTTP.
+
+
+### [10/12/2026] - Remove answer-tree toolbar actions
+
+Removed the type-picker button and expand-all button, along with their unused drawer/state, from shared DiagnosticAnswerTree. Applies to entrance-test reviews and mock-exam history. Four-part navigation, individual type expansion and question jumps remain available. FE production build (--configLoader runner) and targeted oxlint passed.
+
+### [10/12/2026] - Collapsible four-part sections & header hierarchy in DiagnosticAnswerTree
+
+Updated `src/components/diagnostic/DiagnosticAnswerTree.jsx` so all four domain sections (`Phần 1`..`Phần 4`) start collapsed by default and expand on click (either via each domain header toggle or via its top outline pill). Upgraded the four single-row domain headers (`py-3 sm:py-3.5`, `6px` left accent border, `36×36px` icon container, `PHẦN 1..4` tag, accuracy percentage pill, `32×32px` chevron box, and nested domain guide border when expanded) so they stand out clearly above the nested pattern rows without excessive height. Pattern rows stay collapsed until clicked (except filtered sets `<= 6` questions), and scroll-spy tracks only expanded domains.
+
+Validation: `npx oxlint src/components/diagnostic/DiagnosticAnswerTree.jsx` passed with 0 warnings and 0 errors; `node --test tests/diagnosticDomains.test.js tests/mockExam.test.js` passed 20/20; `npm run build` (`vite build`) succeeded in 3.28s.
+
+
+### [10/12/2026] - Synchronize review outline with scrolling
+
+Fixed shared DiagnosticAnswerTree scroll tracking: include collapsed domain headers, determine active domain independently of expansion, use the actual sticky outline bottom, and recognize the final visible section at scroll end. Observe nested scrolling, resize and accordion layout changes; resolve the current scroll container after responsive layout changes. Individual expand/collapse and question navigation remain available.
+
+Validation: Chrome regression passed sequential sections 1-4 with 120 questions in both nested and document scrolling, plus the collapsed final section at the bottom. FE build and targeted lint passed.
+
+
+### [10/12/2026] - Track expanded answer content only
+
+Corrected scroll tracking to inspect expanded answer content, preserving the current outline when all four sections are collapsed. Removed the end-of-page shortcut that could skip section 3 and select section 4 immediately. Prefer the expanded content at the sticky outline anchor, otherwise the largest visible expanded content area. Applies to both entrance and mock reviews.
+
+Validation: Chrome passed sequential parts 1/2/3/4 with nested and document scrolling, and verified that collapsing all sections then scrolling preserves the outline selection. Production build and targeted lint passed. This supersedes the earlier collapsed-final-section selection behavior.
+
+
+### [10/12/2026] - Select the predominant visible review part
+
+Removed priority for a previous section merely touching the top reading anchor. Outline selection now follows the expanded answer content with the largest visible height below the sticky bar. This fixes a viewport containing two trailing Math rows, five Natural Sciences types and three Social Sciences types incorrectly remaining on Math. Fully collapsed overview still preserves selection.
+
+Validation: Chrome passed nested/document sequential sections 1-4, a mixed viewport matching the reported layout selecting part 3, and stable selection after collapsing all parts. FE build and targeted lint passed.
+
+
+### [10/12/2026] - Keep answer-filter scroll position
+
+AttemptAnswerReviewList reserves only the remaining visible viewport height when switching filters and disables scroll anchoring inside the review. An empty unanswered result no longer shortens the page enough to clamp scrollTop and move the filter bar upward. Existing filtering and domain navigation remain unchanged.
+
+Validation: Chrome measured filter-bar position and scrollTop before/after selecting an empty unanswered filter; both stayed within 2px for nested and document scrolling. FE production build and targeted lint passed.
+
+
+### [10/12/2026] - Per-question rapid-answer wording
+
+Removed the aggregate rapid-answer count/percentage line from AttemptAnswerReviewList. Rapid-answer clock indicators now visibly display the same suspected-guessing wording used by the entrance review; updated tooltip and accessible label accordingly. Timing and the under-five-second detection rule are unchanged. FE production build and targeted lint passed.
+
+
+### [10/12/2026] - Foundation Knowledge Two-Screen Library & Detail Reader Redesign
+
+Refactored `src/components/curriculum/StudentFoundationKnowledgeView.jsx` from a cramped split-pane layout into a clean two-screen flow (`catalog` and `detail`):
+- **Catalog screen**: Subject/grade hero header, 8-subject strip, instant search, and collapsible white chapter cards collapsed by default for fast scanning. Expanding a chapter reveals a responsive 1–3 column grid of numbered lesson cards (`01`, `02`, ...) with flush pattern rows and `Vào học →` triggers.
+- **Detail reading screen**: Clicking a lesson or pattern opens a dedicated full-width (`w-full`) reading view with soft per-subject pastel accents, elevated pattern switcher chips with layered shadows, clean underline tabs (`Lý thuyết & Công thức`, `Ví dụ mẫu & Lời giải`, `Tự luyện nhanh`), duplicate leading title/subject-line deduplication in markdown rendering, AI Tutor/Scratchpad shortcuts, and previous/next lesson navigation.
+
+Validation: `npx oxlint src/components/curriculum/StudentFoundationKnowledgeView.jsx` passed with 0 errors; `npm run build` (`vite build`) succeeded in 2.62s.
+
+
+### [10/12/2026] - Mistake Notebook (SM-2) Four-Domain 2-Level Tree & Scroll Restoration
+
+Refactored `src/components/dashboard/MistakeNotebookSM2View.jsx` View 1 to replace the duplicated top skill box + flat question wall with a single unified 2-level hierarchy (`4 ĐGNL Domains → Patterns → Mistake Cards`):
+- **Four-domain organization**: Reuses `DIAGNOSTIC_DOMAINS` / `resolveDiagnosticDomain` with preserved `domainCode`, `domainName`, and `domainId` from existing `getMyRoadmap` and `getQuestionById` API responses. In `Tất cả 4 phần` view, all four white domain cards start collapsed by default; selecting a specific domain pill jumps directly into its pattern accordion list, where each pattern row keeps its soft `Ôn dạng này` SM-2 trigger and expands on demand to show its mistake cards.
+- **Smooth Master-Detail scroll restoration**: Uses `useLayoutEffect` with `savedListScrollTopRef` so opening a 2-page notebook detail always starts cleanly at `scrollTop = 0` before paint, and returning to the list restores the exact prior scroll offset without jumping to the top.
+
+Validation: `node --test tests/mistakeNotebook.test.js` passed 7/7; `npm run build` (`vite build`) succeeded in 3.82s.
+
+
+### [10/12/2026] - Initial Competency Assessment 4-Card Compact Preview & Dedicated All-Skills Full Page
+
+Refactored the initial skill profile UX across both diagnostic history detail and immediate post-exam result views:
+- **Shared Skill Grouping & Band Utility (`src/components/diagnostic/diagnosticSkillProfileUtils.js`)**: Extracted pure data grouping, priority-first sorting, mastery band classification (`priority`, `progressing`, `solid`), and `INLINE_SKILL_PREVIEW_LIMIT = 4` into a dedicated module to satisfy React Fast Refresh boundaries and enable unit testing.
+- **Compact Inline Preview (`src/components/diagnostic/DiagnosticSkillProfile.jsx`)**: Reduced inline skill cards from 6 to **4 cards** (2x2 grid) per domain tab. Clicking `Xem thêm X kỹ năng khác (Y) →` (or the header `Xem tất cả` button) triggers `onViewAllSkills(domainCode)` instead of expanding inline inside the report card.
+- **Dedicated All-Skills Full Page (`src/components/diagnostic/DiagnosticAllSkillsPage.jsx`) & Navigation (`src/components/diagnostic/DiagnosticAssessmentPage.jsx`)**: Renders a full-width dedicated view displaying all evaluated skills with zero truncation, complete with a dark contextual header bar, `Quay lại` navigation with `useLayoutEffect` scroll-position restoration across nested dashboard scroll containers, part switcher (`Tất cả các phần` + Parts 1–4), instant search, mastery-level filters, and sort order toggle.
+
+Validation: `npx oxlint` passed with 0 warnings and 0 errors; `node --test src/components/diagnostic/diagnosticSkillProfileUtils.test.js` passed 2/2; `npm run build` (`vite build`) succeeded in 3.11s.
+
+
+### [10/12/2026] - Clarify notebook due-review labels
+
+Clarified the notebook UI with a short due-review explanation: due includes scheduled dates up to today, while unmastered includes questions that may be scheduled later. Pattern badges now explicitly count questions due for review; pattern actions state the number of due questions they will practice, and disabled actions state that no questions are due. Renamed the unmastered summary/filter to distinguish it from the due queue. Existing local notebook layout changes are preserved. FE text-only change; API, scheduling and counts are unchanged.
+
+Validation: production build (--configLoader runner) passed; targeted oxlint completed with 0 errors and 6 existing warnings in the component.
+
+
+### [10/12/2026] - Separate due practice from remaining notebook entries
+
+Added a dedicated due-practice section above remaining entries. It contains only patterns with due questions, sorted by due count, with six initial cards and an expand action. Each action opens the existing interactive review runner for that pattern rather than a notebook page. A pure grouping helper removes due notebook IDs from the lower domain tree, retaining not-yet-due and mastered entries without duplicating due questions. Mixed patterns can appear in both sections with disjoint question sets. Global filters and existing note-viewing behavior for remaining entries are retained; no BE or schedule changes.
+
+Validation: 8/8 notebook tests passed, including disjoint due/remaining groups. Chrome fixture verified two due patterns above remaining entries and a practice button opening the expected due question runner. FE production build passed; targeted lint reported 0 errors and 6 existing component warnings.
+
+
+### [10/12/2026] - Keep the full mistake notebook independent of due practice
+
+Corrected the previous separation: the upper section selects only due patterns for interactive practice; the lower section is the full mistake notebook, including due, not-yet-due and mastered entries. Removed due-ID exclusion entirely. Existing filters still apply normally. Successful review submissions and closing the runner refresh the notebook and due schedule; the existing backend updates the reviewed notebook entry and reschedules it. No backend changes were made for this correction. This supersedes the earlier removal of due entries from the lower tree.
+
+Validation: 8/8 notebook tests passed, including source-entry preservation. Chrome mocked-flow regression verified all four due/later/mastered entries remain in the notebook, practice opens the correct runner, a wrong answer is submitted for the original notebook ID, and notebook data reloads without hiding entries. Production build passed; targeted lint 0 errors, 6 existing component warnings.
+
+
+### [10/12/2026] - Remove due-review explanatory panel
+
+Removed the requested due-schedule heading and its two explanatory paragraphs from the notebook toolbar. Due practice and the complete notebook remain intact. Validation: production build passed; targeted lint 0 errors (existing component warnings remain).
+
+
+
+### [10/12/2026] - Highlighted All-Skills Domain Headers & Two-Tab Paginated Mistake Notebook
+
+- **Per-Domain Highlighted Banners (`src/components/diagnostic/DiagnosticAllSkillsPage.jsx`)**: Upgraded section headers for Parts 1–4 with distinct domain themes (`DOM_LANG` indigo, `DOM_MATH` blue, `DOM_NAT_SCI` emerald, `DOM_SOC_SCI` amber), `6px` left accent bars, domain icons, prominent `PHẦN 1..4` tags, skill count pills, and right-aligned mastery summary strips.
+- **Two-Tab Blue Switcher, 4-Part Due Practice & Unified Pagination (`src/components/dashboard/MistakeNotebookSM2View.jsx`)**:
+  - Split the Mistake Notebook main screen into two blue-accented tabs: **`Ôn tập đến hạn`** (isolated from notebook mastery/cause filters so due practice stays clean and unaffected) and **`Sổ tay lỗi sai`** (retaining mastery & cognitive cause filters).
+  - Grouped Due Practice by the 4 ĐGNL domains collapsed by default in `Tất cả 4 phần` view, softened due pattern cards with domain dots and pastel `Luyện` triggers, and preserved the full `PHẦN 1..4` header bar when filtering a single part in both tabs.
+  - Replaced `Xem thêm` expansion buttons with a shared `renderPaginationBar` across all three lists: due patterns (8/page per domain), notebook patterns (8/page per domain), and mistake items within each expanded pattern (6/page), resetting pages cleanly on search/filter changes.
+
+Validation: `npx oxlint` passed with 0 warnings/errors on diagnostic skill files and 0 errors on `MistakeNotebookSM2View.jsx`; `node --test src/components/diagnostic/diagnosticSkillProfileUtils.test.js tests/mistakeNotebook.test.js` passed 10/10; `npm run build` (`vite build`) succeeded in 2.51s.
+
+
+### [10/12/2026] - Paginated 4-Part Answer Review Tree & Mock Exam History List
+
+- **Shared Answer Review Tree Pagination (`src/components/diagnostic/DiagnosticAnswerTree.jsx`)**: Added per-domain pattern pagination (`TYPES_PER_PAGE = 8`) shared across both Diagnostic Assessment (`Bài làm của tôi`) and Mock Exam History (`Chi tiết đáp án & lời giải`). Stored per-question target `typePage` inside `questionParentMap` so `handleJumpQuestion` seamlessly switches to the matching page before scrolling, while filter changes safely clamp active page indices.
+- **Mock Exam History List Pagination (`src/components/diagnostic/MockExamHistoryTab.jsx`)**: Added pagination (`ATTEMPTS_PER_PAGE = 6`) to the filtered mock exam attempts list with automatic page reset on status filter switches.
+
+Validation: `npx oxlint src/components/diagnostic/DiagnosticAnswerTree.jsx src/components/diagnostic/MockExamHistoryTab.jsx` passed with 0 warnings and 0 errors; `node --test tests/diagnosticDomains.test.js tests/mockExam.test.js` passed 20/20; `npm run build` (`vite build`) succeeded in 2.54s.
+
+
+### [10/12/2026] - Two-Color Pass/Fail Skill Cards, Default ALL View & All-Skills Pagination
+
+- **Two-Color Semantics (`src/components/diagnostic/DiagnosticSkillProfile.jsx`, `src/components/diagnostic/DiagnosticAllSkillsPage.jsx`)**: Standardized `SkillEstimateRow`, header badges, section summaries, and mastery filters to a strict two-color system: **Đạt (`≥ 55%`)** in green (`emerald`) and **Chưa đạt (`< 55%`)** in red (`rose`).
+- **Default `ALL` Parts & Per-Section Pagination (`src/components/diagnostic/DiagnosticAllSkillsPage.jsx`)**: Changed initial domain tab selection to always default to `Tất cả các phần` (`ALL`) and added per-section pagination (`SKILLS_PER_PAGE = 9`, 3×3 grid) with automatic page reset when switching filters, sort order, or search query.
+
+Validation: `npx oxlint src/components/diagnostic/DiagnosticSkillProfile.jsx src/components/diagnostic/DiagnosticAllSkillsPage.jsx` passed with 0 warnings and 0 errors; `node --test src/components/diagnostic/diagnosticSkillProfileUtils.test.js` passed 2/2; `npm run build` (`vite build`) succeeded in 2.46s.
+
+
+### [10/12/2026] - Merge origin/develop 107b467 into TNhan/branch
+
+Resolved UPDATE.md, daily log and DiagnosticSkillProfile conflicts. Retained both documentation histories (original conflict snapshots backed up in .local_logs/web-merge-107b467-backup), local two-color pass/fail cards, four-card preview, full all-skills page and its pagination, answer-tree pagination, mock-history list pagination, and two-tab mistake notebook. Integrated incoming measured-accuracy percentages into the compact profile and full-page filters/sorting via shared helpers. Domain average is weighted by actual questions, zero-percent progress has zero width, and prior values remain fallback for skills without measured data. Incoming DAG, IRT/editor, AI tutor and service changes remain part of the merge. No BE files changed in this merge.
+
+Validation: Vite production build (--configLoader runner) passed; 247/247 FE tests passed; targeted lint passed without warnings/errors for six merged diagnostic files. Chrome synthetic regression passed four-card preview, actual 0%/100% despite opposite priors, zero-width progress and navigation to the six-card all-skills page. No conflict markers remain in src/docs/UPDATE.

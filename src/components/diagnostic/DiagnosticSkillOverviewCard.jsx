@@ -209,13 +209,13 @@ function DomainSummaryCard({ group, index, isActive, onOpen }) {
         minWidth: 0,
         p: 2,
         borderRadius: 3,
-        border: isActive ? '2px solid' : '1.5px solid',
-        borderColor: isActive ? style.accent : style.sectionBorder,
+        border: '3px solid',
+        borderColor: isActive ? style.accent : style.border,
         borderTop: `4px solid ${style.accent}`,
         bgcolor: isActive ? style.activeBg : '#ffffff',
         boxShadow: isActive
-          ? `0 12px 24px -14px ${style.accent}`
-          : '0 6px 16px -12px rgba(15, 23, 42, 0.14)',
+          ? '0 14px 28px -6px rgba(0, 0, 0, 0.18), 0 4px 12px -2px rgba(0, 0, 0, 0.08)'
+          : '0 10px 24px -6px rgba(0, 0, 0, 0.13), 0 4px 10px -2px rgba(0, 0, 0, 0.06)',
         cursor: 'pointer',
         display: 'flex',
         flexDirection: 'column',
@@ -225,7 +225,7 @@ function DomainSummaryCard({ group, index, isActive, onOpen }) {
         '&:hover': {
           borderColor: style.accent,
           transform: 'translateY(-2px)',
-          boxShadow: `0 14px 26px -14px ${style.accent}`,
+          boxShadow: '0 16px 32px -6px rgba(0, 0, 0, 0.18), 0 6px 14px -2px rgba(0, 0, 0, 0.09)',
         },
         '&:focus-visible': {
           outline: `2px solid ${style.accent}`,
@@ -247,7 +247,7 @@ function DomainSummaryCard({ group, index, isActive, onOpen }) {
               alignItems: 'center',
               justifyContent: 'center',
               flexShrink: 0,
-              boxShadow: hasSkills ? `0 5px 12px -5px ${style.accent}` : 'none',
+              boxShadow: hasSkills ? '0 5px 12px -4px rgba(0, 0, 0, 0.22)' : 'none',
             }}
           >
             <Icon size={17} />
@@ -455,13 +455,14 @@ function SkillRow({ sp, showSubject = false }) {
         py: 1.15,
         minWidth: 0,
         borderRadius: 2.5,
-        border: '1px solid',
-        borderColor: pct < 55 ? 'rgba(245, 158, 11, 0.35)' : 'rgba(226, 232, 240, 0.95)',
+        border: '3px solid',
+        borderColor: pct < 55 ? 'rgba(245, 158, 11, 0.5)' : 'rgba(203, 213, 225, 0.95)',
         bgcolor: level.rowBg,
+        boxShadow: '0 6px 16px -6px rgba(0, 0, 0, 0.11), 0 2px 6px -2px rgba(0, 0, 0, 0.06)',
         transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
         '&:hover': {
-          borderColor: pct < 55 ? 'rgba(245, 158, 11, 0.65)' : 'rgba(148, 163, 184, 0.7)',
-          boxShadow: '0 4px 12px -10px rgba(15, 23, 42, 0.2)',
+          borderColor: pct < 55 ? 'rgba(245, 158, 11, 0.75)' : 'rgba(148, 163, 184, 0.85)',
+          boxShadow: '0 10px 22px -6px rgba(0, 0, 0, 0.16)',
         },
       }}
     >
@@ -1014,9 +1015,9 @@ export default function DiagnosticSkillOverviewCard({ skillPriors = [] }) {
       variant="outlined"
       sx={{
         borderRadius: 4,
-        borderColor: 'rgba(203, 213, 225, 0.85)',
+        border: '3px solid rgba(148, 163, 184, 0.65)',
         boxShadow:
-          '0 16px 38px -12px rgba(15, 23, 42, 0.16), 0 4px 12px -4px rgba(15, 23, 42, 0.06)',
+          '0 18px 40px -10px rgba(0, 0, 0, 0.16), 0 6px 16px -4px rgba(0, 0, 0, 0.08)',
         width: '100%',
         overflow: 'hidden',
       }}
@@ -1148,9 +1149,10 @@ export default function DiagnosticSkillOverviewCard({ skillPriors = [] }) {
           elevation={0}
           sx={{
             mt: 2.5,
-            border: '1px solid',
-            borderColor: 'rgba(226, 232, 240, 0.95)',
+            border: '3px solid',
+            borderColor: 'rgba(203, 213, 225, 0.95)',
             borderRadius: '12px !important',
+            boxShadow: '0 8px 20px -6px rgba(0, 0, 0, 0.11)',
             '&:before': { display: 'none' },
           }}
         >

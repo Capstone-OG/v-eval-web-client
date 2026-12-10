@@ -76,7 +76,7 @@ export default function DiagnosticSubjectMapCard({ subjectBreakdowns = [] }) {
   ).length;
 
   return (
-    <section className="overflow-hidden bg-white border border-slate-300/80 rounded-3xl shadow-[0_16px_38px_-12px_rgba(15,23,42,0.16),0_4px_12px_-4px_rgba(15,23,42,0.06)] text-slate-900">
+    <section className="overflow-hidden bg-white border-[3px] border-slate-300/90 rounded-3xl shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] text-slate-900">
       {/* Clean Section Header */}
       <div className="px-5 sm:px-7 py-4 sm:py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3.5">
@@ -112,7 +112,7 @@ export default function DiagnosticSubjectMapCard({ subjectBreakdowns = [] }) {
 
       {/* Aligned Subject Rows */}
       <div className="p-5 sm:p-7">
-        <div className="rounded-2xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden bg-white">
+        <div className="rounded-2xl border-[3px] border-slate-300/90 divide-y divide-slate-200/80 overflow-hidden bg-white shadow-[0_10px_24px_-6px_rgba(0,0,0,0.11),0_4px_10px_-2px_rgba(0,0,0,0.06)]">
         {sortedSubjects.map((subj) => {
           const pct = Math.max(0, Math.min(100, Math.round(Number(subj.accuracyPercentage ?? 0))));
           const domainCode =
