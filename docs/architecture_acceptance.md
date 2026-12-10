@@ -4576,3 +4576,60 @@ Refactored `src/components/curriculum/StudentFoundationKnowledgeView.jsx` from a
 - **Detail reading screen**: Clicking a lesson or pattern opens a dedicated full-width (`w-full`) reading view with soft per-subject pastel accents, elevated pattern switcher chips with layered shadows, clean underline tabs (`Lý thuyết & Công thức`, `Ví dụ mẫu & Lời giải`, `Tự luyện nhanh`), duplicate leading title/subject-line deduplication in markdown rendering, AI Tutor/Scratchpad shortcuts, and previous/next lesson navigation.
 
 Validation: `npx oxlint src/components/curriculum/StudentFoundationKnowledgeView.jsx` passed with 0 errors; `npm run build` (`vite build`) succeeded in 2.62s.
+
+
+### [10/12/2026] - Mistake Notebook (SM-2) Four-Domain 2-Level Tree & Scroll Restoration
+
+Refactored `src/components/dashboard/MistakeNotebookSM2View.jsx` View 1 to replace the duplicated top skill box + flat question wall with a single unified 2-level hierarchy (`4 ĐGNL Domains → Patterns → Mistake Cards`):
+- **Four-domain organization**: Reuses `DIAGNOSTIC_DOMAINS` / `resolveDiagnosticDomain` with preserved `domainCode`, `domainName`, and `domainId` from existing `getMyRoadmap` and `getQuestionById` API responses. In `Tất cả 4 phần` view, all four white domain cards start collapsed by default; selecting a specific domain pill jumps directly into its pattern accordion list, where each pattern row keeps its soft `Ôn dạng này` SM-2 trigger and expands on demand to show its mistake cards.
+- **Smooth Master-Detail scroll restoration**: Uses `useLayoutEffect` with `savedListScrollTopRef` so opening a 2-page notebook detail always starts cleanly at `scrollTop = 0` before paint, and returning to the list restores the exact prior scroll offset without jumping to the top.
+
+Validation: `node --test tests/mistakeNotebook.test.js` passed 7/7; `npm run build` (`vite build`) succeeded in 3.82s.
+
+
+### [10/12/2026] - Initial Competency Assessment 4-Card Compact Preview & Dedicated All-Skills Full Page
+
+Refactored the initial skill profile UX across both diagnostic history detail and immediate post-exam result views:
+- **Shared Skill Grouping & Band Utility (`src/components/diagnostic/diagnosticSkillProfileUtils.js`)**: Extracted pure data grouping, priority-first sorting, mastery band classification (`priority`, `progressing`, `solid`), and `INLINE_SKILL_PREVIEW_LIMIT = 4` into a dedicated module to satisfy React Fast Refresh boundaries and enable unit testing.
+- **Compact Inline Preview (`src/components/diagnostic/DiagnosticSkillProfile.jsx`)**: Reduced inline skill cards from 6 to **4 cards** (2x2 grid) per domain tab. Clicking `Xem thêm X kỹ năng khác (Y) →` (or the header `Xem tất cả` button) triggers `onViewAllSkills(domainCode)` instead of expanding inline inside the report card.
+- **Dedicated All-Skills Full Page (`src/components/diagnostic/DiagnosticAllSkillsPage.jsx`) & Navigation (`src/components/diagnostic/DiagnosticAssessmentPage.jsx`)**: Renders a full-width dedicated view displaying all evaluated skills with zero truncation, complete with a dark contextual header bar, `Quay lại` navigation with `useLayoutEffect` scroll-position restoration across nested dashboard scroll containers, part switcher (`Tất cả các phần` + Parts 1–4), instant search, mastery-level filters, and sort order toggle.
+
+Validation: `npx oxlint` passed with 0 warnings and 0 errors; `node --test src/components/diagnostic/diagnosticSkillProfileUtils.test.js` passed 2/2; `npm run build` (`vite build`) succeeded in 3.11s.
+
+
+### [10/12/2026] - Clarify notebook due-review labels
+
+Clarified the notebook UI with a short due-review explanation: due includes scheduled dates up to today, while unmastered includes questions that may be scheduled later. Pattern badges now explicitly count questions due for review; pattern actions state the number of due questions they will practice, and disabled actions state that no questions are due. Renamed the unmastered summary/filter to distinguish it from the due queue. Existing local notebook layout changes are preserved. FE text-only change; API, scheduling and counts are unchanged.
+
+Validation: production build (--configLoader runner) passed; targeted oxlint completed with 0 errors and 6 existing warnings in the component.
+
+
+### [10/12/2026] - Separate due practice from remaining notebook entries
+
+Added a dedicated due-practice section above remaining entries. It contains only patterns with due questions, sorted by due count, with six initial cards and an expand action. Each action opens the existing interactive review runner for that pattern rather than a notebook page. A pure grouping helper removes due notebook IDs from the lower domain tree, retaining not-yet-due and mastered entries without duplicating due questions. Mixed patterns can appear in both sections with disjoint question sets. Global filters and existing note-viewing behavior for remaining entries are retained; no BE or schedule changes.
+
+Validation: 8/8 notebook tests passed, including disjoint due/remaining groups. Chrome fixture verified two due patterns above remaining entries and a practice button opening the expected due question runner. FE production build passed; targeted lint reported 0 errors and 6 existing component warnings.
+
+
+### [10/12/2026] - Keep the full mistake notebook independent of due practice
+
+Corrected the previous separation: the upper section selects only due patterns for interactive practice; the lower section is the full mistake notebook, including due, not-yet-due and mastered entries. Removed due-ID exclusion entirely. Existing filters still apply normally. Successful review submissions and closing the runner refresh the notebook and due schedule; the existing backend updates the reviewed notebook entry and reschedules it. No backend changes were made for this correction. This supersedes the earlier removal of due entries from the lower tree.
+
+Validation: 8/8 notebook tests passed, including source-entry preservation. Chrome mocked-flow regression verified all four due/later/mastered entries remain in the notebook, practice opens the correct runner, a wrong answer is submitted for the original notebook ID, and notebook data reloads without hiding entries. Production build passed; targeted lint 0 errors, 6 existing component warnings.
+
+
+### [10/12/2026] - Remove due-review explanatory panel
+
+Removed the requested due-schedule heading and its two explanatory paragraphs from the notebook toolbar. Due practice and the complete notebook remain intact. Validation: production build passed; targeted lint 0 errors (existing component warnings remain).
+
+
+
+### [10/12/2026] - Highlighted All-Skills Domain Headers & Two-Tab Paginated Mistake Notebook
+
+- **Per-Domain Highlighted Banners (`src/components/diagnostic/DiagnosticAllSkillsPage.jsx`)**: Upgraded section headers for Parts 1–4 with distinct domain themes (`DOM_LANG` indigo, `DOM_MATH` blue, `DOM_NAT_SCI` emerald, `DOM_SOC_SCI` amber), `6px` left accent bars, domain icons, prominent `PHẦN 1..4` tags, skill count pills, and right-aligned mastery summary strips.
+- **Two-Tab Blue Switcher, 4-Part Due Practice & Unified Pagination (`src/components/dashboard/MistakeNotebookSM2View.jsx`)**:
+  - Split the Mistake Notebook main screen into two blue-accented tabs: **`Ôn tập đến hạn`** (isolated from notebook mastery/cause filters so due practice stays clean and unaffected) and **`Sổ tay lỗi sai`** (retaining mastery & cognitive cause filters).
+  - Grouped Due Practice by the 4 ĐGNL domains collapsed by default in `Tất cả 4 phần` view, softened due pattern cards with domain dots and pastel `Luyện` triggers, and preserved the full `PHẦN 1..4` header bar when filtering a single part in both tabs.
+  - Replaced `Xem thêm` expansion buttons with a shared `renderPaginationBar` across all three lists: due patterns (8/page per domain), notebook patterns (8/page per domain), and mistake items within each expanded pattern (6/page), resetting pages cleanly on search/filter changes.
+
+Validation: `npx oxlint` passed with 0 warnings/errors on diagnostic skill files and 0 errors on `MistakeNotebookSM2View.jsx`; `node --test src/components/diagnostic/diagnosticSkillProfileUtils.test.js tests/mistakeNotebook.test.js` passed 10/10; `npm run build` (`vite build`) succeeded in 2.51s.

@@ -1,20 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Brain, ChevronDown, Compass, Info } from 'lucide-react';
-import { groupDiagnosticSkills } from '../../utils/diagnosticDomains.js';
+import { ArrowRight, Brain, ChevronDown, Compass, Info } from 'lucide-react';
+import {
+  INLINE_SKILL_PREVIEW_LIMIT,
+  buildDiagnosticSkillProfileData,
+  getMasteryLabel,
+  validPrior,
+} from './diagnosticSkillProfileUtils';
 
-const validPrior = (skill) =>
-  typeof skill?.pL0 === 'number' &&
-  Number.isFinite(skill.pL0) &&
-  skill.pL0 >= 0 &&
-  skill.pL0 <= 1;
-
-function getMasteryLabel(percent) {
-  if (percent >= 75) return 'Vững';
-  if (percent >= 55) return 'Đang tiến bộ';
-  return 'Ưu tiên ôn';
-}
-
-function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
+export function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
   const hasPrior = validPrior(prior);
   const percent = hasPrior ? Math.round(prior.pL0 * 100) : null;
   const isPriority = percent !== null && percent < 55;
@@ -88,60 +81,14 @@ function SkillEstimateRow({ skill, prior, hasQuestions = false }) {
   );
 }
 
-export default function DiagnosticSkillProfile({ result }) {
+export default function DiagnosticSkillProfile({ result, onViewAllSkills }) {
   const {
     priors,
     assessedGroups,
     totalAssessed,
     inferred,
     unknown,
-  } = useMemo(() => {
-    const breakdowns = Array.isArray(result?.skillBreakdowns) ? result.skillBreakdowns : [];
-    const rawPriors = Array.isArray(result?.skillPriors) ? result.skillPriors : [];
-    const measured = rawPriors.filter((skill) => skill.source === 'measured');
-    const inf = rawPriors.filter((skill) => skill.source === 'inferred_from_domain');
-    const unk = rawPriors.filter(
-      (skill) => !['measured', 'inferred_from_domain'].includes(skill.source)
-    );
-    const measuredById = new Map(measured.map((skill) => [skill.skillId, skill]));
-    const breakdownIds = new Set(breakdowns.map((skill) => skill.skillId));
-    const combinedAssessed = [
-      ...breakdowns.map((skill) => ({ ...skill, prior: measuredById.get(skill.skillId) })),
-      ...measured
-        .filter((skill) => !breakdownIds.has(skill.skillId))
-        .map((skill) => ({ ...skill, prior: skill })),
-    ];
-
-    const grouped = groupDiagnosticSkills(combinedAssessed).map((group) => {
-      const sortedSkills = [...group.skills].sort((a, b) => {
-        const pA = validPrior(a.prior) ? a.prior.pL0 : 1;
-        const pB = validPrior(b.prior) ? b.prior.pL0 : 1;
-        return pA - pB;
-      });
-      const validPriors = sortedSkills.map((s) => s.prior).filter(validPrior);
-      const avgMastery =
-        validPriors.length > 0
-          ? Math.round(
-              (validPriors.reduce((sum, p) => sum + p.pL0, 0) / validPriors.length) * 100
-            )
-          : null;
-      const focusCount = validPriors.filter((p) => Math.round(p.pL0 * 100) < 55).length;
-      return {
-        ...group,
-        skills: sortedSkills,
-        avgMastery,
-        focusCount,
-      };
-    });
-
-    return {
-      priors: rawPriors,
-      assessedGroups: grouped,
-      totalAssessed: combinedAssessed.length,
-      inferred: inf,
-      unknown: unk,
-    };
-  }, [result]);
+  } = useMemo(() => buildDiagnosticSkillProfileData(result), [result]);
 
   const defaultDomainCode = useMemo(
     () =>
@@ -161,11 +108,12 @@ export default function DiagnosticSkillProfile({ result }) {
       ? selectedCode
       : defaultDomainCode;
   const activeGroup = assessedGroups.find((g) => g.code === activeCode) || null;
-  const isGroupExpanded = Boolean(activeGroup && expandedMap[activeGroup.code]);
+  const canNavigateToFullPage = typeof onViewAllSkills === 'function';
+  const isGroupExpanded = !canNavigateToFullPage && Boolean(activeGroup && expandedMap[activeGroup.code]);
   const visibleSkills = activeGroup
     ? isGroupExpanded
       ? activeGroup.skills
-      : activeGroup.skills.slice(0, 6)
+      : activeGroup.skills.slice(0, INLINE_SKILL_PREVIEW_LIMIT)
     : [];
 
   return (
@@ -192,6 +140,17 @@ export default function DiagnosticSkillProfile({ result }) {
             </p>
           </div>
         </div>
+
+        {canNavigateToFullPage && totalAssessed > INLINE_SKILL_PREVIEW_LIMIT && (
+          <button
+            type="button"
+            onClick={() => onViewAllSkills('ALL')}
+            className="inline-flex items-center gap-1.5 self-start sm:self-auto rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs font-bold text-indigo-700 transition-colors hover:bg-indigo-100 hover:text-indigo-900 cursor-pointer shrink-0"
+          >
+            <span>Xem tất cả ({totalAssessed})</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
 
       <div className="p-5 sm:p-7 space-y-5">
@@ -250,7 +209,7 @@ export default function DiagnosticSkillProfile({ result }) {
               )}
             </div>
 
-            {/* Active Domain Skill Cards */}
+            {/* Active Domain Skill Cards (Max 4 inline for compactness) */}
             {activeGroup && activeGroup.skills.length > 0 ? (
               <div className="mt-6 mb-2">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -264,30 +223,43 @@ export default function DiagnosticSkillProfile({ result }) {
                   ))}
                 </div>
 
-                {activeGroup.skills.length > 6 && (
+                {activeGroup.skills.length > INLINE_SKILL_PREVIEW_LIMIT && (
                   <div className="flex justify-center mt-6 mb-1">
-                    <button
-                      type="button"
-                      aria-expanded={isGroupExpanded}
-                      onClick={() =>
-                        setExpandedMap((prev) => ({
-                          ...prev,
-                          [activeGroup.code]: !prev[activeGroup.code],
-                        }))
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
-                    >
-                      <span>
-                        {isGroupExpanded
-                          ? 'Thu gọn'
-                          : `Xem thêm ${activeGroup.skills.length - 6} kỹ năng khác (${activeGroup.skills.length})`}
-                      </span>
-                      <ChevronDown
-                        className={`w-4 h-4 transition-transform duration-200 ${
-                          isGroupExpanded ? 'rotate-180' : ''
-                        }`}
-                      />
-                    </button>
+                    {canNavigateToFullPage ? (
+                      <button
+                        type="button"
+                        onClick={() => onViewAllSkills(activeGroup.code)}
+                        className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-2.5 text-xs font-bold text-indigo-700 shadow-xs transition-all hover:bg-indigo-600 hover:border-indigo-600 hover:text-white cursor-pointer"
+                      >
+                        <span>
+                          {`Xem thêm ${activeGroup.skills.length - INLINE_SKILL_PREVIEW_LIMIT} kỹ năng khác (${activeGroup.skills.length})`}
+                        </span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-expanded={isGroupExpanded}
+                        onClick={() =>
+                          setExpandedMap((prev) => ({
+                            ...prev,
+                            [activeGroup.code]: !prev[activeGroup.code],
+                          }))
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+                      >
+                        <span>
+                          {isGroupExpanded
+                            ? 'Thu gọn'
+                            : `Xem thêm ${activeGroup.skills.length - INLINE_SKILL_PREVIEW_LIMIT} kỹ năng khác (${activeGroup.skills.length})`}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform duration-200 ${
+                            isGroupExpanded ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

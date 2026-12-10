@@ -90,6 +90,7 @@ import { draftKey, readDraft, findSavedDiagnostic, domainScoresFromQuestions, re
 import WeakSkills from './WeakSkills';
 import DiagnosticReportTabs, { DiagnosticReportPanel } from './DiagnosticReportTabs';
 import DiagnosticSkillProfile from './DiagnosticSkillProfile';
+import DiagnosticAllSkillsPage from './DiagnosticAllSkillsPage';
 import { completedDiagnosticExamIds, DIAGNOSTIC_TARGET } from './diagnosticEligibility';
 import { DOMAINS } from './diagnosticData';
 import { sampleQuestionsForDiagnostic } from '../../data/mockData';
@@ -498,7 +499,50 @@ export default function DiagnosticAssessmentPage({
 
   // Selected attempt from history to view in detail (null = show history overview list)
   const [selectedHistoryExam, setSelectedHistoryExam] = useState(null);
+  const [allSkillsView, setAllSkillsView] = useState(null);
   const historyReportRef = useRef(null);
+  const resultReportRef = useRef(null);
+  const savedReportScrollRef = useRef(null);
+
+  const handleOpenAllSkills = (domainCode = 'ALL') => {
+    const anchor = historyReportRef.current || resultReportRef.current;
+    const containerScrolls = [];
+    if (anchor) {
+      let parent = anchor.parentElement;
+      while (parent) {
+        if (
+          parent.scrollHeight > parent.clientHeight &&
+          /(auto|scroll)/.test(getComputedStyle(parent).overflowY)
+        ) {
+          containerScrolls.push({ element: parent, top: parent.scrollTop });
+        }
+        parent = parent.parentElement;
+      }
+    }
+    savedReportScrollRef.current = { windowY: window.scrollY, containerScrolls };
+    setAllSkillsView({ initialDomainCode: domainCode || 'ALL' });
+  };
+
+  const handleCloseAllSkills = () => {
+    setAllSkillsView(null);
+  };
+
+  useLayoutEffect(() => {
+    if (allSkillsView || !savedReportScrollRef.current) return;
+    const { windowY, containerScrolls } = savedReportScrollRef.current;
+    savedReportScrollRef.current = null;
+    for (const { element, top } of containerScrolls) {
+      if (element && element.isConnected) {
+        element.scrollTo({ top, behavior: 'instant' });
+      }
+    }
+    window.scrollTo({ top: windowY, behavior: 'instant' });
+  }, [allSkillsView]);
+
+  useEffect(() => {
+    setAllSkillsView(null);
+    savedReportScrollRef.current = null;
+  }, [selectedHistoryExam, stage]);
 
   useLayoutEffect(() => {
     if (!selectedHistoryExam || !historyReportRef.current) return;
@@ -1616,6 +1660,15 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
         <div className={`flex-1 w-full mx-auto space-y-5 animate-fade-in ${isEmbedded ? 'min-w-0 pb-3' : 'max-w-[1700px] px-4 sm:px-6 lg:px-8 pt-1 sm:pt-2 pb-8'}`}>
 
           {selectedHistoryExam ? (
+            allSkillsView ? (
+              <DiagnosticAllSkillsPage
+                result={currentDisplayResult}
+                examTitle={selectedHistoryExam.examTitle || 'Bài Khảo Sát Năng Lực'}
+                completedAt={selectedHistoryExam.completedAt}
+                initialDomainCode={allSkillsView.initialDomainCode}
+                onBack={handleCloseAllSkills}
+              />
+            ) : (
             <div ref={historyReportRef} className="space-y-4 sm:space-y-5 animate-fade-in">
 
               {/* Top Navigation Bar with Back Button */}
@@ -2041,7 +2094,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 </DiagnosticReportPanel>
 <DiagnosticReportPanel id="analysis" active={reportTab}>
 
-<DiagnosticSkillProfile result={currentDisplayResult} />
+<DiagnosticSkillProfile result={currentDisplayResult} onViewAllSkills={handleOpenAllSkills} />
 
               <DiagnosticPacingCard pacing={currentDisplayResult.pacing} />
 
@@ -2134,6 +2187,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
               </div>
 
             </div>
+            )
           ) : (
             <div className="space-y-8 animate-fade-in">
 
@@ -2640,6 +2694,15 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
       {/* ===================================================================== */}
       {stage === 'result' && resultData && (
         <div className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-0 sm:pt-1 pb-8 space-y-6 animate-fade-in text-slate-900">
+          {allSkillsView ? (
+            <DiagnosticAllSkillsPage
+              result={resultData}
+              examTitle={examData?.title || 'Bài Khảo Sát Năng Lực Đầu Vào'}
+              initialDomainCode={allSkillsView.initialDomainCode}
+              onBack={handleCloseAllSkills}
+            />
+          ) : (
+            <div ref={resultReportRef} className="space-y-6">
 
           {/* Top Result Navigation & Quick Actions Bar (Non-sticky, flows naturally with page) */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
@@ -3165,7 +3228,7 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
 </DiagnosticReportPanel>
 <DiagnosticReportPanel id="analysis" active={reportTab}>
 
-<DiagnosticSkillProfile result={resultData} />
+<DiagnosticSkillProfile result={resultData} onViewAllSkills={handleOpenAllSkills} />
 
           <DiagnosticPacingCard pacing={resultData.pacing} />
 
@@ -3226,6 +3289,8 @@ Bạn hãy tự tin chọn phương án mình thấy hợp lý nhất nhé!`);
               </div>
             )}
           </div>
+            </div>
+          )}
         </div>
       )}
 

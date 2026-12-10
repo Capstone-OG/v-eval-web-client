@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { carelessLabel, filterMistakes, groupMistakesBySubject, loadAllNotebookPages, mistakeTag } from '../src/utils/mistakeNotebook.js';
+import { carelessLabel, filterMistakes, groupMistakesBySubject, loadAllNotebookPages, mistakeTag, getDuePracticePatterns } from '../src/utils/mistakeNotebook.js';
 
 test('concept filter matches the displayed fallback for missing or unrecognized causes', () => {
   const items = [null, undefined, '', '  ', 'UNKNOWN', ' missing_concept ', 'MISSING_CONCEPT', 'CARELESS', 'MISREAD_QUESTION']
@@ -79,4 +79,21 @@ test('does not silently accept missing later pages', async () => {
   await assert.rejects(loadAllNotebookPages(async ({ pageIndex }) => ({
     items: pageIndex === 1 ? [{ id: 1 }] : [], totalCount: 2,
   }), {}), /Incomplete notebook/);
+});
+
+
+test('due practice selection keeps every notebook entry including due and mastered items', () => {
+  const due = [{ mistakeNotebookId: 'due-a' }, { mistakeNotebookId: 'due-b' }];
+  const groups = [{ code: 'DOM_MATH', patterns: [
+    { key: 'mixed', items: [{ id: 'due-a' }, { id: 'later', isMastered: false }, { id: 'mastered', isMastered: true }], dueItems: [due[0]] },
+    { key: 'due-only', items: [{ id: 'due-b' }], dueItems: [due[1]] },
+    { key: 'later-only', items: [{ id: 'later-2' }], dueItems: [] },
+  ] }];
+  const original = structuredClone(groups);
+  const practicePatterns = getDuePracticePatterns(groups);
+  assert.deepEqual(practicePatterns.map(p => p.key), ['mixed', 'due-only']);
+  assert.ok(practicePatterns.every(p => p.dueItems.length > 0));
+  assert.deepEqual(groups, original);
+  assert.deepEqual(groups[0].patterns.flatMap(p => p.items.map(i => i.id)), ['due-a', 'later', 'mastered', 'due-b', 'later-2']);
+  assert.deepEqual(getDuePracticePatterns([]), []);
 });

@@ -2515,3 +2515,58 @@ Removed the aggregate rapid-answer count/percentage line from AttemptAnswerRevie
 Tái cấu trúc `StudentFoundationKnowledgeView.jsx` thành 2 chế độ riêng biệt (`catalog` và `detail`). Màn hình ngoài chỉ hiển thị banner môn/lớp, tìm kiếm và danh sách các Chương nền trắng đóng gọn mặc định; bấm vào Chương mở lưới thẻ Bài học đánh số (`01`, `02`,...) có danh sách dạng bài gọn đẹp. Bấm vào bài học hoặc dạng bài mới chuyển sang trang đọc chi tiết rộng toàn khung (`w-full`) với tông màu pastel nhẹ theo môn, nút chọn dạng bài có bóng đổ nổi khối, 3 tab gạch chân (`Lý thuyết & Công thức`, `Ví dụ mẫu & Lời giải`, `Tự luyện nhanh`) và nút chuyển bài trước/tiếp theo.
 
 | Foundation Knowledge 2-screen redesign (Catalog + Full-width Detail Reader) | Complete | 100% | `oxlint` (0 errors), `vite build` (2.62s) passed |
+
+
+### [10/12/2026] - Tái cấu trúc Sổ tay lỗi sai (SM-2) theo 4 Phần ĐGNL & khôi phục vị trí cuộn
+
+Gộp danh sách "Ôn tập riêng theo từng dạng bài" và danh sách câu sai trong `MistakeNotebookSM2View.jsx` thành 1 cây 2 tầng thống nhất (`4 Phần ĐGNL → Dạng bài → Câu sai`), đóng gọn mặc định ở màn hình tổng quan kèm dải tab chọn nhanh 4 Phần, ô tìm kiếm nhanh và bộ lọc nguyên nhân trung tính. Giữ đầy đủ `domainCode`/`domainName`/`domainId` từ `getMyRoadmap` và `getQuestionById`, đồng thời bổ sung `useLayoutEffect` đặt trang sổ chi tiết về đầu trang và khôi phục chính xác vị trí cuộn khi quay lại danh sách.
+
+| Mistake Notebook 4-domain 2-level tree & scroll restoration | Complete | 100% | `tests/mistakeNotebook.test.js` (7/7 pass), `vite build` (3.82s) passed |
+
+
+### [10/12/2026] - Thu gọn Đánh giá năng lực ban đầu (4 thẻ) & Trang xem toàn bộ kỹ năng
+
+Giới hạn hiển thị trực tiếp trong `DiagnosticSkillProfile.jsx` xuống tối đa **4 kỹ năng** (`INLINE_SKILL_PREVIEW_LIMIT = 4`) để giao diện tab `Phân tích năng lực` gọn gàng. Khi bấm `Xem thêm X kỹ năng khác (Y)` hoặc `Xem tất cả`, điều hướng sang trang chuyên biệt `DiagnosticAllSkillsPage.jsx` hiển thị đầy đủ toàn bộ kỹ năng kèm chọn phần (`Tất cả các phần` / `Phần 1..4`), tìm kiếm, lọc theo mức thành thạo, sắp xếp và khôi phục vị trí cuộn khi bấm `Quay lại` ở cả Lịch sử làm bài và Kết quả thi ngay (`DiagnosticAssessmentPage.jsx`).
+
+| Initial Skill Profile 4-card preview & dedicated All-Skills full page | Complete | 100% | `oxlint` (0 warnings/errors), `diagnosticSkillProfileUtils.test.js` (2/2 pass), `vite build` (3.11s) passed |
+
+
+### [10/12/2026] - Clarify notebook due-review labels
+
+Clarified the notebook UI with a short due-review explanation: due includes scheduled dates up to today, while unmastered includes questions that may be scheduled later. Pattern badges now explicitly count questions due for review; pattern actions state the number of due questions they will practice, and disabled actions state that no questions are due. Renamed the unmastered summary/filter to distinguish it from the due queue. Existing local notebook layout changes are preserved. FE text-only change; API, scheduling and counts are unchanged.
+
+Validation: production build (--configLoader runner) passed; targeted oxlint completed with 0 errors and 6 existing warnings in the component.
+
+| Clarify due-review and unmastered labels | Complete | 100% | FE production build passed; targeted lint 0 errors |
+
+
+### [10/12/2026] - Separate due practice from remaining notebook entries
+
+Added a dedicated due-practice section above remaining entries. It contains only patterns with due questions, sorted by due count, with six initial cards and an expand action. Each action opens the existing interactive review runner for that pattern rather than a notebook page. A pure grouping helper removes due notebook IDs from the lower domain tree, retaining not-yet-due and mastered entries without duplicating due questions. Mixed patterns can appear in both sections with disjoint question sets. Global filters and existing note-viewing behavior for remaining entries are retained; no BE or schedule changes.
+
+Validation: 8/8 notebook tests passed, including disjoint due/remaining groups. Chrome fixture verified two due patterns above remaining entries and a practice button opening the expected due question runner. FE production build passed; targeted lint reported 0 errors and 6 existing component warnings.
+
+| Dedicated due-practice section | Complete | 100% | 8 tests passed; Chrome runner check; production build passed |
+
+
+### [10/12/2026] - Keep the full mistake notebook independent of due practice
+
+Corrected the previous separation: the upper section selects only due patterns for interactive practice; the lower section is the full mistake notebook, including due, not-yet-due and mastered entries. Removed due-ID exclusion entirely. Existing filters still apply normally. Successful review submissions and closing the runner refresh the notebook and due schedule; the existing backend updates the reviewed notebook entry and reschedules it. No backend changes were made for this correction. This supersedes the earlier removal of due entries from the lower tree.
+
+Validation: 8/8 notebook tests passed, including source-entry preservation. Chrome mocked-flow regression verified all four due/later/mastered entries remain in the notebook, practice opens the correct runner, a wrong answer is submitted for the original notebook ID, and notebook data reloads without hiding entries. Production build passed; targeted lint 0 errors, 6 existing component warnings.
+
+| Full notebook independent of due practice | Complete | 100% | 8 tests passed; Chrome wrong-review refresh and full-list checks; production build passed |
+
+
+### [10/12/2026] - Remove due-review explanatory panel
+
+Removed the requested due-schedule heading and its two explanatory paragraphs from the notebook toolbar. Due practice and the complete notebook remain intact. Validation: production build passed; targeted lint 0 errors (existing component warnings remain).
+
+
+
+### [10/12/2026] - Nổi bật tiêu đề 4 Phần trang Toàn bộ kỹ năng & Tinh gọn Sổ tay lỗi sai 2 tab xanh dương + Phân trang
+
+- **Trang tất cả kỹ năng (`DiagnosticAllSkillsPage.jsx`)**: Nâng cấp dải tiêu đề từng phần (`PHẦN 1..4`) theo bảng màu riêng cho 4 miền ĐGNL với vạch nhấn trái `6px`, icon miền, pill số kỹ năng nổi bật và hộp thống kê gọn bên phải.
+- **Sổ tay lỗi sai (`MistakeNotebookSM2View.jsx`)**: Tách màn hình thành 2 tab xanh dương (`Ôn tập đến hạn` / `Sổ tay lỗi sai`), nhóm phần `Ôn tập đến hạn` theo 4 Phần ĐGNL đóng gọn mặc định, giữ nguyên thanh tiêu đề `PHẦN 1..4` khi chọn riêng từng phần ở cả 2 tab, và thay nút `Xem thêm` bằng thanh phân trang đồng bộ (8 dạng/trang cho Ôn tập đến hạn & danh sách dạng Sổ tay, 6 câu/trang cho câu sai trong từng dạng).
+
+| Highlighted domain banners & Mistake Notebook 2-tab blue switcher + 4-part due practice + unified pagination | Complete | 100% | `oxlint` (0 errors), 10/10 Node tests, `vite build` (2.51s) passed |
