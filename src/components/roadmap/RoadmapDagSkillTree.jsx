@@ -169,6 +169,9 @@ const formatSkillUnlockReason = (sk, lessonName = '', skillsInScope = []) => {
   if (pct > 0) {
     return `Đã mở · Đã đánh giá đạt ${pct}% (cần ≥85% để hoàn thành)`;
   }
+  if (sk.isPrescriptionBoost || String(sk.sourceType || '').toUpperCase() === 'PRESCRIPTION') {
+    return 'Đã mở · Chặng ưu tiên được bổ sung từ Toa bù điểm';
+  }
   if (sk.priorityRole === 'CORE') {
     return 'Đã mở · Kỹ năng ưu tiên cần cải thiện từ bài đánh giá';
   }
@@ -1186,29 +1189,41 @@ export default function RoadmapDagSkillTree({
                         <span className={`text-[9.5px] font-bold uppercase tracking-wider truncate ${
                           graph.kind === 'skill' && isDone
                             ? 'text-emerald-700'
-                            : graph.kind === 'skill' && d.priorityRole === 'CORE'
-                              ? 'text-rose-600'
-                              : graph.kind === 'skill' && (d.priorityRole === 'PREREQ' || d.priorityRole === 'NEXT')
-                                ? 'text-amber-600'
-                                : isLocked
-                                  ? 'text-slate-400'
-                                  : 'text-slate-500'
+                            : graph.kind === 'skill' && (d.isPrescriptionBoost || String(d.sourceType || '').toUpperCase() === 'PRESCRIPTION')
+                              ? 'text-amber-700'
+                              : graph.kind === 'skill' && d.priorityRole === 'CORE'
+                                ? 'text-rose-600'
+                                : graph.kind === 'skill' && (d.priorityRole === 'PREREQ' || d.priorityRole === 'NEXT')
+                                  ? 'text-amber-600'
+                                  : isLocked
+                                    ? 'text-slate-400'
+                                    : 'text-slate-500'
                         }`}>
                           {graph.kind === 'chapter'
                             ? `${d.subjectName}${d.gradeLevel ? ` ${d.gradeLevel}` : ''}`
                             : isDone
                               ? `Đã đạt${d.stepOrder > 0 ? ` · #${d.stepOrder}` : ''}`
-                              : d.priorityRole === 'CORE'
-                                ? `Ưu tiên${d.stepOrder > 0 ? ` · #${d.stepOrder}` : ''}`
-                                : d.priorityRole === 'PREREQ'
-                                  ? 'Nền tảng trước'
-                                  : d.priorityRole === 'NEXT'
-                                    ? 'Kế tiếp sau'
-                                    : d.inRoadmap
-                                      ? `Chặng #${d.stepOrder}`
-                                      : d.subjectName}
+                              : (d.isPrescriptionBoost || String(d.sourceType || '').toUpperCase() === 'PRESCRIPTION')
+                                ? `⚡ Toa bù điểm${d.stepOrder > 0 ? ` · #${d.stepOrder}` : ''}`
+                                : d.priorityRole === 'CORE'
+                                  ? `Ưu tiên${d.stepOrder > 0 ? ` · #${d.stepOrder}` : ''}`
+                                  : d.priorityRole === 'PREREQ'
+                                    ? 'Nền tảng trước · Ưu tiên'
+                                    : d.priorityRole === 'NEXT'
+                                      ? 'Kế tiếp sau · Ưu tiên'
+                                      : d.inRoadmap
+                                        ? `Chặng #${d.stepOrder}`
+                                        : d.subjectName}
                         </span>
-                        {graph.kind === 'chapter' && d.prioritySkills > 0 && (
+                        {graph.kind === 'chapter' && Number(d.prescriptionSkills || 0) > 0 && (
+                          <span
+                            title={`${d.prescriptionSkills} dạng bài từ Toa bù điểm`}
+                            className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[8.5px] font-black uppercase tracking-tight shrink-0"
+                          >
+                            ⚡ Bù điểm
+                          </span>
+                        )}
+                        {graph.kind === 'chapter' && !Number(d.prescriptionSkills || 0) && d.prioritySkills > 0 && (
                           <span
                             title={`${d.prioritySkills} dạng bài thuộc nhánh ưu tiên cá nhân`}
                             className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"
