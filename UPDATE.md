@@ -1,9 +1,11 @@
 # CẬP NHẬT TIẾN ĐỘ (UPDATE) - V-EVAL WEB CLIENT
 
-## [10/12/2026] - Chuẩn Hóa Sơ Đồ DAG & Tách Bạch Trạng Thái Tab `Ưu tiên` (`Đã nắm vững` vs `Đã hoàn thành`)
+## [10/12/2026] - Kết Nối Toa Bù Điểm `0/1 Knapsack` Vào Chặng Học `P-L-A-R` Trên Lộ Trình Cá Nhân Hóa
 
-- **Sơ đồ DAG ([RoadmapDagSkillTree.jsx](./src/components/roadmap/RoadmapDagSkillTree.jsx))**:
-  - Làm rõ nhãn nhánh ưu tiên mở rộng ±1 (`Nền tảng trước · Ưu tiên`, `Kế tiếp sau · Ưu tiên`) và hỗ trợ hiển thị badge nhận diện `⚡ Bù điểm` / `⚡ Toa bù điểm` ngay trên cả DAG Chương (`Toàn bộ`) lẫn DAG Kỹ năng (`Cá nhân`).
-- **Tab `Ưu tiên` ([ConnectedRoadmapPage.jsx](./src/components/roadmap/ConnectedRoadmapPage.jsx))**:
-  - Tách bạch rõ ràng hai trạng thái trong bộ lọc và thẻ kỹ năng: **`★ Đã nắm vững (qua bài thi)`** (đạt ≥ 70% qua bài kiểm tra, chưa hoàn thành chặng P-L-A-R) và **`✓ Đã hoàn thành P-L-A-R`** (đã hoàn tất đủ 4 bước học), đồng thời ưu tiên đẩy các chặng nổi bật lên đầu danh sách.
-- **Kiểm thử**: `npm run build` (`vite build`) thành công trong **3.23s** (`0` lỗi).
+- **API & Chuẩn Hóa Dữ Liệu ([`practiceService.js`](./src/services/practiceService.js))**:
+  - Mở rộng `normalizePrescriptionItem` ánh xạ thêm `roadmapNodeId`, `prescriptionStatus`, `isInRoadmap`, `isReopened` và bổ sung hàm `startPrescriptionStage` gọi `POST /api/practice/predictions/prescriptions/start-stage` (kèm phát sự kiện `veval:flow6-updated`).
+- **Điều Hướng Từ Toa Bù Điểm Sang Không Gian `P-L-A-R` ([`ScorePredictionPanel.jsx`](./src/components/dashboard/ScorePredictionPanel.jsx), [`LearningAnalyticsView.jsx`](./src/components/dashboard/LearningAnalyticsView.jsx), [`App.jsx`](./src/App.jsx))**:
+  - Thêm `handleStartPrescriptionPlar` kích hoạt đưa chuyên đề Knapsack vào chặng ưu tiên trên Lộ trình, thông báo kiến thức nền cần ôn kèm (nếu có) và chuyển thẳng vào tab `adaptive-practice` đúng `nodeId`; cập nhật nhãn nút theo trạng thái (`Học chặng P-L-A-R`, `Tiếp tục học chặng P-L-A-R`, `Đã khắc phục • Mở lại ôn P-L-A-R`).
+- **Nhận Diện Chặng Bổ Sung & Đồng Bộ Sau Pha `Reflect` ([`PlarNodeStudioPanel.jsx`](./src/components/roadmap/PlarNodeStudioPanel.jsx))**:
+  - Hiển thị nhãn `Chặng bổ sung từ Toa bù điểm` (kèm `Lượt ôn #...` khi mở lại, bỏ ký hiệu tia sét) trên header chặng học và phát sự kiện `veval:flow6-updated` sau khi hoàn thành `Reflect`.
+- **Kiểm Thử**: `npm run build` (`vite build`) thành công trong **2.79s** (`0` lỗi).
