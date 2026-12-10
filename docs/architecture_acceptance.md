@@ -4486,6 +4486,11 @@ Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalen
   - Surfaced `a = X.XX` pills with tooltip reasons and integrated `<DiscriminationControl />` across all authoring/moderation editors, including wiring `buildExamStudioPattern` / `applyExamStudioQuestionUpdate` into `ExamStudioView.jsx` and `ExamSharedModals.jsx` plus surfacing `<DiscriminationControl />` in both the `Câu hỏi mẫu` block and `Cài đặt` tab of `CurriculumStudioEditor.jsx` (`mode="exam"`).
 - **Verification**: Added unit coverage in [`src/utils/examParserUtils.test.js`](../src/utils/examParserUtils.test.js); full `node --test` suite across `src/` and `tests/` passed **236/236** (`0` failed, `0` skipped), targeted `npx oxlint --quiet` reported **0 errors**, and `npm run build` (`vite build`) succeeded in **1.93s**.
 
+## [10/12/2026] UI Alignment Between `Phân tích năng lực` (`DiagnosticSkillProfile`) and `Tổng quan` (`DiagnosticSkillOverviewCard`)
+- **Problem**: `DiagnosticSkillOverviewCard.jsx` computed skill percentages via `resolveSkillDisplayMetrics` (`accuracyPercentage`, e.g. `0%`, `67%`, `100%`) and section accuracy via `correctCount / totalQuestions` (`18/24 = 75%`), while `DiagnosticSkillProfile.jsx` displayed Backend BKT `prior.pL0` clamped to `[0.05, 0.98]` (`5%`, `98%`) and equal-weighted average across `21` skills (`74%`).
+- **UI-Only Resolution**: Added `resolveProfileSkillMetrics` and `resolveProfileGroupAveragePct` in [`src/utils/diagnosticDisplay.js`](../src/utils/diagnosticDisplay.js) and wired them into [`src/components/diagnostic/DiagnosticSkillProfile.jsx`](../src/components/diagnostic/DiagnosticSkillProfile.jsx) without altering Backend `pL0` persistence.
+- **Verification**: Added regression tests in [`tests/diagnosticDisplay.test.js`](../tests/diagnosticDisplay.test.js); `node --test` passed **241/241** (`0` failed, `0` skipped), targeted `npx oxlint --quiet` reported **0 errors**, and `npm run build` (`vite build`) succeeded in **3.12s**.
+
 ## [06/12/2026] Merge develop 4fd39f8 into TNhan/branch
 
 - Resolved documentation-only conflicts by preserving both branches updates. Retained read-only linked parent details and shared child selection; accepted incoming micro-group persistence, schedule and teacher dashboard updates.
