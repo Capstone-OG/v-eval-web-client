@@ -61,11 +61,13 @@ const inferGradeFromText = (chapterName = '', lessonName = '', skillName = '') =
 };
 
 const resolveAssessmentStatus = (node) => {
+  const isPresc = Boolean(node?.isPrescriptionBoost) || String(node?.sourceType || '').toUpperCase() === 'PRESCRIPTION';
+  if (String(node?.status || '').toUpperCase() === 'COMPLETED') return 'COMPLETED';
+  if (isPresc) return 'WEAK';
   const raw = String(node?.assessmentStatus || '').toUpperCase();
   if (raw === 'WEAK' || raw === 'MASTERED' || raw === 'COMPLETED' || raw === 'UNASSESSED') {
     return raw;
   }
-  if (node?.status === 'COMPLETED') return 'COMPLETED';
   const plt = Number(node?.masteryPlt || 0);
   if (plt >= 0.7) return 'MASTERED';
   if (plt > 0) return 'WEAK';
@@ -182,7 +184,12 @@ function RoadmapLessonRow({ node, isSelected, onSelect }) {
               )}
               {isCompleted && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-extrabold">
-                  ✓ Đã đạt
+                  ✓ Đã hoàn thành P-L-A-R
+                </span>
+              )}
+              {!isCompleted && node._assessmentStatus === 'MASTERED' && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 border border-teal-200 text-teal-700 px-2 py-0.5 text-[10px] font-extrabold">
+                  ★ Đã nắm vững (qua bài thi)
                 </span>
               )}
               {isLocked && (
@@ -193,6 +200,11 @@ function RoadmapLessonRow({ node, isSelected, onSelect }) {
               {node._assessmentStatus === 'WEAK' && !isCompleted && (
                 <span className="inline-flex items-center rounded-full bg-rose-50 border border-rose-200 text-rose-700 px-2 py-0.5 text-[10px] font-extrabold">
                   Ưu tiên
+                </span>
+              )}
+              {(node.isPrescriptionBoost || String(node.sourceType || '').toUpperCase() === 'PRESCRIPTION') && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-300 text-amber-800 px-2 py-0.5 text-[10px] font-extrabold">
+                  ⚡ Toa bù điểm{Number(node.reopenedCount || 0) > 0 ? ` · Ôn lại #${node.reopenedCount}` : ''}
                 </span>
               )}
             </div>
@@ -609,16 +621,15 @@ export default function ConnectedRoadmapPage({
         if (!isRoadmapApproved) {
           return { ...n, _fsmStatus: 'LOCKED' };
         }
-        const isDone =
-          n.status === 'COMPLETED' ||
-          n._assessmentStatus === 'COMPLETED' ||
-          n._assessmentStatus === 'MASTERED';
+        const isDone = String(n.status || '').toUpperCase() === 'COMPLETED';
+        const isMasteredOnly = !isDone && n._assessmentStatus === 'MASTERED';
         const hasOngoingPlar = !isDone && ACTIVE_PLAR_STEPS.has(String(n.currentPlarStep || '').toUpperCase());
         const isExplicitOpen =
           !isDone &&
           (String(n.status || '').toUpperCase() === 'IN_PROGRESS' ||
-            String(n.status || '').toUpperCase() === 'UNLOCKED');
-        const isCurrent = (firstActiveNode && n.nodeId === firstActiveNode.nodeId) || hasOngoingPlar || isExplicitOpen;
+            String(n.status || '').toUpperCase() === 'UNLOCKED' ||
+            Boolean(n.isPrescriptionBoost));
+        const isCurrent = (firstActiveNode && n.nodeId === firstActiveNode.nodeId) || hasOngoingPlar || isExplicitOpen || isMasteredOnly;
         return {
           ...n,
           _fsmStatus: isDone ? 'COMPLETED' : isCurrent ? 'IN_PROGRESS' : 'LOCKED'
@@ -633,16 +644,21 @@ export default function ConnectedRoadmapPage({
 
   const zoneCounts = useMemo(() => {
     let weak = 0;
-    let ok = 0;
+    let mastered = 0;
     let unassessed = 0;
     let completed = 0;
     allNodes.forEach((n) => {
-      if (n._fsmStatus === 'COMPLETED') completed++;
-      if (n._assessmentStatus === 'WEAK') weak++;
-      else if (n._assessmentStatus === 'MASTERED' || n._assessmentStatus === 'COMPLETED') ok++;
-      else unassessed++;
+      if (n._fsmStatus === 'COMPLETED') {
+        completed++;
+      } else if (n._assessmentStatus === 'WEAK' || n.isPrescriptionBoost || String(n.sourceType || '').toUpperCase() === 'PRESCRIPTION') {
+        weak++;
+      } else if (n._assessmentStatus === 'MASTERED') {
+        mastered++;
+      } else {
+        unassessed++;
+      }
     });
-    return { all: allNodes.length, completed, weak, ok, unassessed };
+    return { all: allNodes.length, completed, weak, mastered, ok: completed + mastered, unassessed };
   }, [allNodes]);
 
   const availableSubjects = useMemo(() => {
@@ -664,26 +680,34 @@ export default function ConnectedRoadmapPage({
 
   const filteredNodes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return allNodes.filter((n) => {
-      if (zoneFilter === 'COMPLETED' && n._fsmStatus !== 'COMPLETED') return false;
-      if (zoneFilter === 'WEAK' && n._assessmentStatus !== 'WEAK') return false;
-      if (zoneFilter === 'MASTERED' && n._assessmentStatus !== 'MASTERED' && n._assessmentStatus !== 'COMPLETED') return false;
-      if (zoneFilter === 'UNASSESSED' && n._assessmentStatus !== 'UNASSESSED') return false;
+    return allNodes
+      .filter((n) => {
+        const isPresc = Boolean(n.isPrescriptionBoost) || String(n.sourceType || '').toUpperCase() === 'PRESCRIPTION';
+        if (zoneFilter === 'COMPLETED' && n._fsmStatus !== 'COMPLETED') return false;
+        if (zoneFilter === 'WEAK' && (n._fsmStatus === 'COMPLETED' || (n._assessmentStatus !== 'WEAK' && !isPresc))) return false;
+        if (zoneFilter === 'MASTERED' && (n._fsmStatus === 'COMPLETED' || n._assessmentStatus !== 'MASTERED')) return false;
+        if (zoneFilter === 'UNASSESSED' && (n._fsmStatus === 'COMPLETED' || isPresc || n._assessmentStatus !== 'UNASSESSED')) return false;
 
-      if (selectedSubjectFilter !== 'ALL') {
-        const subj = n.subjectName || n.domainName || 'Chuyên đề chung';
-        if (subj !== selectedSubjectFilter) return false;
-      }
+        if (selectedSubjectFilter !== 'ALL') {
+          const subj = n.subjectName || n.domainName || 'Chuyên đề chung';
+          if (subj !== selectedSubjectFilter) return false;
+        }
 
-      if (selectedGradeFilter > 0 && n._gradeLevel !== selectedGradeFilter) return false;
+        if (selectedGradeFilter > 0 && n._gradeLevel !== selectedGradeFilter) return false;
 
-      if (q) {
-        const hay = `${n.skillName || ''} ${n.chapterName || ''} ${n.lessonName || ''} ${n.subjectName || ''}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
+        if (q) {
+          const hay = `${n.skillName || ''} ${n.chapterName || ''} ${n.lessonName || ''} ${n.subjectName || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
 
-      return true;
-    });
+        return true;
+      })
+      .sort((a, b) => {
+        const ap = (a.isPrescriptionBoost || String(a.sourceType || '').toUpperCase() === 'PRESCRIPTION') ? 1 : 0;
+        const bp = (b.isPrescriptionBoost || String(b.sourceType || '').toUpperCase() === 'PRESCRIPTION') ? 1 : 0;
+        if (ap !== bp) return bp - ap;
+        return Number(a.stepOrder || 0) - Number(b.stepOrder || 0);
+      });
   }, [allNodes, zoneFilter, selectedSubjectFilter, selectedGradeFilter, searchQuery]);
 
   // Group filtered nodes cleanly by Subject + Grade + Chapter to avoid dumping 337 flat cards
@@ -979,11 +1003,11 @@ export default function ConnectedRoadmapPage({
                   aria-label="Lọc trạng thái lộ trình"
                   className="h-8 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-800 hover:border-slate-300 focus:border-blue-500 focus:outline-none cursor-pointer"
                 >
-                  <option value="WEAK">Chưa nắm vững / Ưu tiên ({zoneCounts.weak})</option>
+                  <option value="WEAK">Ưu tiên & Toa bù điểm ({zoneCounts.weak})</option>
                   <option value="ALL">Toàn bộ ({zoneCounts.all})</option>
+                  <option value="MASTERED">Đã nắm vững — qua bài thi ({zoneCounts.mastered})</option>
+                  <option value="COMPLETED">Đã hoàn thành — xong 4 bước ({zoneCounts.completed})</option>
                   <option value="UNASSESSED">Chưa đánh giá ({zoneCounts.unassessed})</option>
-                  <option value="MASTERED">Đã nắm vững ({zoneCounts.ok})</option>
-                  <option value="COMPLETED">Đã hoàn thành ({zoneCounts.completed})</option>
                 </select>
               )}
 
