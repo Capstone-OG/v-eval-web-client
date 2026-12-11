@@ -665,9 +665,9 @@ export default function Sidebar({
             </>
           ) : (
             <div className="w-full flex flex-col items-center gap-2">
-              <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-white font-black text-sm shadow-md">
-                V
-              </span>
+              <div className="w-11 h-11 rounded-xl bg-white border border-slate-200/90 flex items-center justify-center p-1 shadow-xs">
+                <BrandLogo markOnly className="w-full h-full" />
+              </div>
               {!mobile && onToggleCollapse && (
                 <button
                   type="button"

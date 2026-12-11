@@ -43,6 +43,7 @@ import TeacherSubmissionHistoryView from './components/dashboard/TeacherSubmissi
 import CampusManagerDashboardView from './components/dashboard/CampusManagerDashboardView';
 import AcademicManagerDashboardView from './components/dashboard/AcademicManagerDashboardView';
 import PostExamOutcomeReportPanel from './components/dashboard/PostExamOutcomeReportPanel';
+import DirectorCurriculumDagView from './components/curriculum/DirectorCurriculumDagView';
 import AiTutorModerationView from './components/dashboard/AiTutorModerationView';
 import RoadmapApprovalStudioView from './components/dashboard/RoadmapApprovalStudioView';
 import LearningAnalyticsView from './components/dashboard/LearningAnalyticsView';
@@ -211,6 +212,7 @@ export default function App() {
     authService.isAuthenticated() ? 'dashboard' : 'landing'
   );
   const [authInitialMode, setAuthInitialMode] = useState('login');
+  const [directorCurriculumMode, setDirectorCurriculumMode] = useState('dag'); // 'dag' | 'textbook'
 
   // Role State ('student' | 'parent' | 'teacher' | 'manager' | 'admin')
   const [role, setRole] = useState(() => {
@@ -982,6 +984,63 @@ export default function App() {
             onNavigateTuition={() => setActiveTab('tuition')}
             onOpenAiTutorWithContext={handleOpenAiTutorWithQuestion}
           />
+        );
+      }
+      if (role === 'director' || isDirector) {
+        return (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
+                  Quản lý Khung Chương trình V-ACT 2026
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Chuyển đổi giữa cấu trúc Sách giáo khoa 4 tầng và Sơ đồ DAG kỹ năng theo quan hệ tiên quyết thực tế.
+                </p>
+              </div>
+              <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/90">
+                <button
+                  type="button"
+                  onClick={() => setDirectorCurriculumMode('textbook')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    directorCurriculumMode === 'textbook'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Theo Sách giáo khoa
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDirectorCurriculumMode('dag')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    directorCurriculumMode === 'dag'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Sơ đồ DAG Kỹ năng
+                </button>
+              </div>
+            </div>
+
+            {directorCurriculumMode === 'dag' ? (
+              <DirectorCurriculumDagView
+                onSwitchToTextbook={() => setDirectorCurriculumMode('textbook')}
+              />
+            ) : (
+              <CurriculumExplorerView
+                role={role}
+                embeddedInDirectorWorkspace
+                currentUser={currentUser}
+                latestDiagnosticResult={latestDiagnosticResult}
+                onNavigateTuition={() => setActiveTab('tuition')}
+                onNavigateDiagnostic={() => setActiveTab('diagnostic')}
+                onStartTopicQuiz={handleOpenAdaptiveQuiz}
+                onOpenAiTutorWithContext={handleOpenAiTutorWithQuestion}
+              />
+            )}
+          </div>
         );
       }
       return (
