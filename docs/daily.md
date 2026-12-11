@@ -1,3 +1,13 @@
+## [10/12/2026] - Kết Nối Toa Bù Điểm `0/1 Knapsack` Vào Chặng Học `P-L-A-R`
+
+- **Service & Điều Hướng (`practiceService.js`, `ScorePredictionPanel.jsx`, `LearningAnalyticsView.jsx`, `App.jsx`)**:
+  - Bổ sung `startPrescriptionStage` gọi `POST /api/practice/predictions/prescriptions/start-stage`, chuẩn hóa thêm `roadmapNodeId`/`prescriptionStatus`/`isInRoadmap`/`isReopened` và nối `onOpenPlarNode(nodeId)` chuyển thẳng từ Toa bù điểm sang không gian học 4 bước `P-L-A-R`.
+- **Hiển Thị & Đồng Bộ Sau `Reflect` (`PlarNodeStudioPanel.jsx`)**:
+  - Gắn nhãn `Chặng bổ sung từ Toa bù điểm` (không dùng icon tia sét, kèm `Lượt ôn #...` nếu mở lại) và phát `veval:flow6-updated` sau khi hoàn tất phản tư.
+- **Kiểm thử**: `npm run build` (`vite build`) thành công trong **2.79s** (`0` lỗi).
+
+---
+
 ## [10/12/2026] - Mock exam history: four-part answer tree
 
 - Reused DiagnosticAnswerTree for mock exam history: Language, Math and Logic, Natural Sciences, Social Sciences. Questions are grouped by taxonomy and skill, retain original numbering, and support type/question navigation plus expand/collapse. Removed seven-question chunk navigation from this history view; other shared review consumers retain their current mode. Preserved domain/subject/skill metadata from API and legacy snapshots. Existing local UI changes were retained.
@@ -3443,3 +3453,32 @@ Resolved UPDATE.md, daily log and DiagnosticSkillProfile conflicts. Retained bot
 Validation: Vite production build (--configLoader runner) passed; 247/247 FE tests passed; targeted lint passed without warnings/errors for six merged diagnostic files. Chrome synthetic regression passed four-card preview, actual 0%/100% despite opposite priors, zero-width progress and navigation to the six-card all-skills page. No conflict markers remain in src/docs/UPDATE.
 
 </details>
+## [10/12/2026 - Bổ sung] Kết Nối Toa Bù Điểm `0/1 Knapsack` Vào Chặng Học `P-L-A-R`
+- Thêm `practiceService.startPrescriptionStage` và nối [ScorePredictionPanel.jsx](../src/components/dashboard/ScorePredictionPanel.jsx) → [LearningAnalyticsView.jsx](../src/components/dashboard/LearningAnalyticsView.jsx) → [App.jsx](../src/App.jsx) điều hướng thẳng vào không gian học 4 pha `P-L-A-R`.
+- Hiển thị nhãn `⚡ Toa bù điểm` trên [ConnectedRoadmapPage.jsx](../src/components/roadmap/ConnectedRoadmapPage.jsx) và [PlarNodeStudioPanel.jsx](../src/components/roadmap/PlarNodeStudioPanel.jsx); tự động phát `veval:flow6-updated` sau khi hoàn thành `Reflect`. `vite build` pass **4.39s**.
+
+
+### [11/12/2026] - UPDATE history retained during merge d275353
+
+## [11/12/2026]
+
+- Save roadmap approval studio, teacher schedule, offline session preparation and shared styling changes.
+- Production build passed using native config loader; targeted oxlint completed with 0 errors and 5 warnings. Browser behavior was not verified.
+# CẬP NHẬT TIẾN ĐỘ (UPDATE) - V-EVAL WEB CLIENT
+
+## [10/12/2026] - Kết Nối Toa Bù Điểm `0/1 Knapsack` Vào Chặng Học `P-L-A-R` Trên Lộ Trình Cá Nhân Hóa
+
+- **API & Chuẩn Hóa Dữ Liệu ([`practiceService.js`](./src/services/practiceService.js))**:
+  - Mở rộng `normalizePrescriptionItem` ánh xạ thêm `roadmapNodeId`, `prescriptionStatus`, `isInRoadmap`, `isReopened` và bổ sung hàm `startPrescriptionStage` gọi `POST /api/practice/predictions/prescriptions/start-stage` (kèm phát sự kiện `veval:flow6-updated`).
+- **Điều Hướng Từ Toa Bù Điểm Sang Không Gian `P-L-A-R` ([`ScorePredictionPanel.jsx`](./src/components/dashboard/ScorePredictionPanel.jsx), [`LearningAnalyticsView.jsx`](./src/components/dashboard/LearningAnalyticsView.jsx), [`App.jsx`](./src/App.jsx))**:
+  - Thêm `handleStartPrescriptionPlar` kích hoạt đưa chuyên đề Knapsack vào chặng ưu tiên trên Lộ trình, thông báo kiến thức nền cần ôn kèm (nếu có) và chuyển thẳng vào tab `adaptive-practice` đúng `nodeId`; cập nhật nhãn nút theo trạng thái (`Học chặng P-L-A-R`, `Tiếp tục học chặng P-L-A-R`, `Đã khắc phục • Mở lại ôn P-L-A-R`).
+- **Nhận Diện Chặng Bổ Sung & Đồng Bộ Sau Pha `Reflect` ([`PlarNodeStudioPanel.jsx`](./src/components/roadmap/PlarNodeStudioPanel.jsx))**:
+  - Hiển thị nhãn `Chặng bổ sung từ Toa bù điểm` (kèm `Lượt ôn #...` khi mở lại, bỏ ký hiệu tia sét) trên header chặng học và phát sự kiện `veval:flow6-updated` sau khi hoàn thành `Reflect`.
+- **Kiểm Thử**: `npm run build` (`vite build`) thành công trong **2.79s** (`0` lỗi).
+
+
+### [11/12/2026] - Web Client merge d275353
+
+Merged origin/develop d275353 into TNhan/branch, preserving local roadmap approval, teacher scheduling and offline preparation changes plus incoming prescription-to-PLAR navigation and roadmap updates. Resolved four documentation conflicts retaining both histories.
+
+Production build passed with native config loader (3.17s); 50/50 Node tests passed; targeted oxlint: no errors, warnings remain. No browser or live API verification.

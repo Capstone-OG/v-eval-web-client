@@ -68,6 +68,7 @@ export default function LearningAnalyticsView({
   initialData = null,
   onStartDiagnostic,
   onOpenRoadmap,
+  onOpenPlarNode,
   onOpenZPD,
   onOpenHistory,
   onOpenMistakesSM2,
@@ -282,6 +283,7 @@ export default function LearningAnalyticsView({
               <ScorePredictionPanel
                 studentId={currentUser?.id || currentUser?.userId}
                 mode="full"
+                onOpenPlarNode={onOpenPlarNode}
                 onOpenAiTutorWithContext={onOpenAiTutor}
               />
 

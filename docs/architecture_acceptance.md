@@ -4702,3 +4702,19 @@ Validation: Vite production build (--configLoader runner) passed; 247/247 FE tes
 Save roadmap approval studio, teacher schedule, offline session preparation and shared styling changes.
 
 Production build passed using native config loader; targeted oxlint completed with 0 errors and 5 warnings. Browser behavior was not verified. No end-to-end or external-service acceptance is claimed.
+---
+
+## [10/12/2026] - 0/1 Knapsack Prescription-to-PLAR Navigation & Sync (`ScorePredictionPanel.jsx`, `PlarNodeStudioPanel.jsx`, `practiceService.js`)
+
+- **API Integration & Navigation (`practiceService.js`, `ScorePredictionPanel.jsx`, `LearningAnalyticsView.jsx`, `App.jsx`)**:
+  - Extended `normalizePrescriptionItem` with `roadmapNodeId`, `prescriptionStatus`, `isInRoadmap`, and `isReopened`; added `practiceService.startPrescriptionStage` (`POST /api/practice/predictions/prescriptions/start-stage`) and wired `onOpenPlarNode(nodeId)` from `App.jsx` through `LearningAnalyticsView.jsx` into `ScorePredictionPanel.jsx` so students jump directly from Knapsack prescriptions into the 4-phase P-L-A-R stage (with fallback to the legacy modal on error).
+- **Stage Badge & Reflect Sync (`PlarNodeStudioPanel.jsx`)**:
+  - Added the `Chặng bổ sung từ Toa bù điểm` badge (without lightning emoji, appending `Lượt ôn #...` when reopened) and dispatched `veval:flow6-updated` upon `Reflect` completion so forecast/prescription panels refresh automatically.
+- **Verification**: `npm run build` (`vite build`) succeeded in **2.79s** (`0` errors).
+
+
+### [11/12/2026] - Web Client merge d275353
+
+Merged origin/develop d275353 into TNhan/branch, preserving local roadmap approval, teacher scheduling and offline preparation changes plus incoming prescription-to-PLAR navigation and roadmap updates. Resolved four documentation conflicts retaining both histories.
+
+Production build passed with native config loader (3.17s); 50/50 Node tests passed; targeted oxlint: no errors, warnings remain. No browser or live API verification.

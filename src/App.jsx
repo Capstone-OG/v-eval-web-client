@@ -1100,6 +1100,10 @@ export default function App() {
           onStartAdaptiveQuiz={handleOpenAdaptiveQuiz}
           onOpenZPD={handleOpenAdaptiveQuiz}
           onOpenRoadmap={() => setActiveTab('roadmap')}
+          onOpenPlarNode={(nodeId) => {
+            setSelectedPlarNodeId(nodeId);
+            setActiveTab('adaptive-practice');
+          }}
           onOpenHistory={() => setActiveTab('history')}
           onOpenAiTutor={() => {
             setAiTutorInitialContext(null);

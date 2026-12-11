@@ -2614,3 +2614,17 @@ Save roadmap approval studio, teacher schedule, offline session preparation and 
 | Item | Status | Evidence |
 | --- | --- | --- |
 | Current changes | Ready for local commit | Production build passed using native config loader; targeted oxlint completed with 0 errors and 5 warnings. Browser behavior was not verified. |
+### [10/12/2026] - Kết Nối Toa Bù Điểm 0/1 Knapsack Vào Chặng Học P-L-A-R
+
+Cập nhật 5 file Frontend (`practiceService.js`, `ScorePredictionPanel.jsx`, `LearningAnalyticsView.jsx`, `App.jsx`, `PlarNodeStudioPanel.jsx`) để nối Toa bù điểm Knapsack sang endpoint `POST /api/practice/predictions/prescriptions/start-stage`, điều hướng thẳng vào chặng P-L-A-R (`onOpenPlarNode`), hiển thị nhãn `Chặng bổ sung từ Toa bù điểm` (không dùng icon tia sét) và phát sự kiện `veval:flow6-updated` sau khi hoàn thành pha `Reflect`.
+
+| Kết nối Toa bù điểm 0/1 Knapsack sang chặng học P-L-A-R | 🟢 Hoàn thành | 100% | `npm run build` (`vite build`) thành công trong 2.79s (`0` lỗi) |
+
+
+### [11/12/2026] - Web Client merge d275353
+
+Merged origin/develop d275353 into TNhan/branch, preserving local roadmap approval, teacher scheduling and offline preparation changes plus incoming prescription-to-PLAR navigation and roadmap updates. Resolved four documentation conflicts retaining both histories.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Merge d275353 | Complete | Production build passed with native config loader (3.17s); 50/50 Node tests passed; targeted oxlint: no errors, warnings remain. No browser or live API verification. |
