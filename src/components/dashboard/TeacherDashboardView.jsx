@@ -11,8 +11,10 @@ import {
   Split,
   ShieldAlert,
   Eye,
+  ChevronLeft,
   ChevronRight,
   ChevronDown,
+  Check,
   CheckCircle2,
   X,
   LayoutGrid,
@@ -31,6 +33,20 @@ import TeacherStudentDetailPage from './TeacherStudentDetailPage';
 import { toast } from '../../context/ToastContext';
 import { isProctoringFlagged } from '../../utils/proctoringEvidence';
 import MathText from '../common/MathText';
+
+const STUDENTS_PER_PAGE = 6;
+
+const getPaginationTokens = (current, total) => {
+  if (total <= 7) return Array.from({ length: total }, (_, idx) => idx + 1);
+  const pages = new Set([1, total, current, current - 1, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const tokens = [];
+  for (let i = 0; i < sorted.length; i += 1) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) tokens.push(`ellipsis-${i}`);
+    tokens.push(sorted[i]);
+  }
+  return tokens;
+};
 
 const RISK_BADGE_MAP = {
   HIGH_RISK: {
@@ -72,11 +88,98 @@ const inferDomainCodeFromText = (rawText) => {
   return null;
 };
 
+function DownwardSelect({
+  value,
+  options,
+  onChange,
+  ariaLabel,
+  prefixBadge = null,
+  align = 'left',
+  buttonClassName = '',
+  menuMinWidth = 'min-w-[200px]',
+  title = ''
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [open]);
+
+  const selectedOption = options.find((opt) => opt.value === value) || options[0];
+
+  return (
+    <div ref={rootRef} className="relative inline-block max-w-full" title={title}>
+      <button
+        type="button"
+        aria-label={ariaLabel}
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        className={`inline-flex items-center transition-all cursor-pointer focus:outline-none max-w-full ${buttonClassName}`}
+      >
+        {prefixBadge}
+        <span className="truncate">{selectedOption?.label || ''}</span>
+        <ChevronDown
+          className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
+            prefixBadge ? 'text-indigo-500 ml-2 mr-2.5' : 'text-slate-400 ml-1.5'
+          } ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          className={`absolute top-full mt-1.5 z-50 ${
+            align === 'right' ? 'right-0' : 'left-0'
+          } ${menuMinWidth} max-w-[360px] max-h-64 overflow-y-auto rounded-2xl bg-white border-2 border-slate-200 shadow-[0_16px_34px_-6px_rgba(0,0,0,0.18),0_6px_14px_-2px_rgba(0,0,0,0.08)] p-1.5 space-y-0.5`}
+        >
+          {options.map((opt) => {
+            const isSelected = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => {
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'bg-indigo-50 text-indigo-700'
+                    : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                }`}
+              >
+                <span className="truncate">{opt.label}</span>
+                {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function TeacherDashboardView({
   currentUser,
   onOpenAdaptiveQuiz,
-  initialView = 'heatmap',
-  onStudentDetailChange
+  initialView = 'heatmap'
 }) {
   // Navigation tabs inside Teacher Dashboard
   const [activeView, setActiveView] = useState(initialView || 'heatmap'); // 'heatmap' | 'warnings' | 'proctoring'
@@ -105,6 +208,7 @@ export default function TeacherDashboardView({
   const [minMasteryFilter, setMinMasteryFilter] = useState('');
   const [riskFilter, setRiskFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [studentPage, setStudentPage] = useState(1);
 
   // Heatmap State
   const [heatmap, setHeatmap] = useState(null);
@@ -137,12 +241,10 @@ export default function TeacherDashboardView({
       windowY: window.scrollY
     };
     setStudentDetailState({ student: studentRow, initialFilter });
-    onStudentDetailChange?.(true);
   };
 
   const closeStudentDetail = () => {
     setStudentDetailState(null);
-    onStudentDetailChange?.(false);
     requestAnimationFrame(() => {
       const { container, top, windowY } = savedScrollRef.current || {};
       if (container && typeof container.scrollTo === 'function') {
@@ -151,12 +253,6 @@ export default function TeacherDashboardView({
       window.scrollTo({ top: windowY || 0, behavior: 'instant' });
     });
   };
-
-  useEffect(() => {
-    return () => {
-      onStudentDetailChange?.(false);
-    };
-  }, [onStudentDetailChange]);
 
   // Proctoring / Thẩm định & ảnh webcam bài thi thử (Core Flow 3)
   const [flaggedExams, setFlaggedExams] = useState([]);
@@ -449,6 +545,80 @@ export default function TeacherDashboardView({
     searchQuery.trim() || minMasteryFilter !== '' || riskFilter !== 'ALL'
   );
 
+  const totalStudentPages = Math.max(1, Math.ceil(filteredRows.length / STUDENTS_PER_PAGE));
+  const safeStudentPage = Math.min(studentPage, totalStudentPages);
+  const studentStartOffset = (safeStudentPage - 1) * STUDENTS_PER_PAGE;
+  const paginatedRows = useMemo(
+    () => filteredRows.slice(studentStartOffset, studentStartOffset + STUDENTS_PER_PAGE),
+    [filteredRows, studentStartOffset]
+  );
+  const paginatedStudentCards = useMemo(
+    () => studentCardsData.slice(studentStartOffset, studentStartOffset + STUDENTS_PER_PAGE),
+    [studentCardsData, studentStartOffset]
+  );
+  const studentStartIdx = filteredRows.length === 0 ? 0 : studentStartOffset + 1;
+  const studentEndIdx = Math.min(studentStartOffset + STUDENTS_PER_PAGE, filteredRows.length);
+
+  const renderStudentPagination = () => (
+    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs min-h-[42px]">
+      <span className="text-slate-500 font-medium">
+        {filteredRows.length === 0 ? (
+          <>Hiển thị <strong className="text-slate-800">0</strong> học sinh</>
+        ) : (
+          <>
+            Hiển thị <strong className="text-slate-800">{studentStartIdx}–{studentEndIdx}</strong> /{' '}
+            <strong className="text-slate-800">{filteredRows.length}</strong> học sinh
+          </>
+        )}
+      </span>
+
+      {totalStudentPages > 1 && (
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={safeStudentPage <= 1}
+            onClick={() => setStudentPage((p) => Math.max(1, p - 1))}
+            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            aria-label="Trang trước"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+
+          {getPaginationTokens(safeStudentPage, totalStudentPages).map((token) =>
+            typeof token === 'string' ? (
+              <span key={token} className="px-1.5 text-slate-400">
+                …
+              </span>
+            ) : (
+              <button
+                key={token}
+                type="button"
+                onClick={() => setStudentPage(token)}
+                className={`min-w-[30px] h-[30px] px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  safeStudentPage === token
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {token}
+              </button>
+            )
+          )}
+
+          <button
+            type="button"
+            disabled={safeStudentPage >= totalStudentPages}
+            onClick={() => setStudentPage((p) => Math.min(totalStudentPages, p + 1))}
+            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            aria-label="Trang sau"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   const currentClassName = useMemo(() => {
     const found = classesList.find((c) => (c.classId || c.id) === selectedClassId);
     return found?.name || heatmap?.className || 'Lớp phụ trách';
@@ -506,7 +676,7 @@ export default function TeacherDashboardView({
       </div>
 
       {/* Top Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 rounded-2xl border border-slate-200">
+      <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 rounded-2xl border-2 border-slate-300/90 shadow-[0_10px_24px_-6px_rgba(0,0,0,0.12)]">
         <button
           onClick={() => setActiveView('heatmap')}
           className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer ${
@@ -582,114 +752,70 @@ export default function TeacherDashboardView({
         />
       ) : activeView === 'heatmap' && (
         <>
-          {/* Quick KPI Strip: 4 chỉ số cốt lõi, tiết chế màu sắc */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="bg-white rounded-2xl px-4 py-3.5 border border-slate-200/75 flex items-center justify-between">
+          {/* Quick KPI Strip: 4 ô gọn, hiện đại (đổi Dữ liệu lúc -> Điểm TB lớp) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            <div className="bg-white rounded-2xl p-3.5 px-4 border-2 border-slate-300/90 shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_12px_-2px_rgba(0,0,0,0.07)] flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-medium text-slate-500">Sĩ số lớp</span>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <span className="text-2xl font-bold text-slate-900 tabular-nums">
-                    {heatmap?.totalStudents ?? 0}
-                  </span>
-                  <span className="text-xs font-medium text-slate-400">học sinh</span>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Sĩ số lớp</span>
+                <div className="text-xl font-black text-slate-900 mt-0.5 tabular-nums">
+                  {heatmap?.totalStudents ?? 0} học sinh
                 </div>
               </div>
-              <div className="w-9 h-9 rounded-xl bg-slate-100/90 text-slate-600 flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                 <Users className="w-4 h-4" />
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl px-4 py-3.5 border border-slate-200/75 flex items-center justify-between">
+            <div className="bg-white rounded-2xl p-3.5 px-4 border-2 border-slate-300/90 shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_12px_-2px_rgba(0,0,0,0.07)] flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-medium text-slate-500">Điểm TB lớp</span>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <span
-                    className={`text-2xl font-bold tabular-nums ${
-                      classAvgMastery === null
-                        ? 'text-slate-400'
-                        : classAvgMastery < 50
-                          ? 'text-rose-600'
-                          : classAvgMastery < 75
-                            ? 'text-amber-600'
-                            : 'text-emerald-600'
-                    }`}
-                  >
-                    {classAvgMastery !== null ? `${classAvgMastery}%` : '—'}
-                  </span>
-                  {classAvgMastery !== null && (
-                    <span className="text-xs font-medium text-slate-400">mức nắm bài</span>
-                  )}
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Cần hỗ trợ</span>
+                <div className="text-xl font-black text-rose-600 mt-0.5 tabular-nums">
+                  {highRiskCount} em
                 </div>
               </div>
-              <div
-                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                  classAvgMastery === null
-                    ? 'bg-slate-100/90 text-slate-400'
-                    : classAvgMastery < 50
-                      ? 'bg-rose-50 text-rose-600'
-                      : classAvgMastery < 75
-                        ? 'bg-amber-50 text-amber-600'
-                        : 'bg-emerald-50 text-emerald-600'
-                }`}
-              >
-                <BarChart3 className="w-4 h-4" />
-              </div>
-            </div>
-
-            <div className="bg-white rounded-2xl px-4 py-3.5 border border-slate-200/75 flex items-center justify-between">
-              <div>
-                <span className="text-[11px] font-medium text-slate-500">Cần hỗ trợ</span>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <span
-                    className={`text-2xl font-bold tabular-nums ${
-                      highRiskCount > 0 ? 'text-rose-600' : 'text-slate-800'
-                    }`}
-                  >
-                    {highRiskCount}
-                  </span>
-                  <span className="text-xs font-medium text-slate-400">học sinh</span>
-                </div>
-              </div>
-              <div
-                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                  highRiskCount > 0
-                    ? 'bg-rose-50 text-rose-600'
-                    : 'bg-slate-100/90 text-slate-400'
-                }`}
-              >
+              <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-4 h-4" />
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl px-4 py-3.5 border border-slate-200/75 flex items-center justify-between">
+            <div className="bg-white rounded-2xl p-3.5 px-4 border-2 border-slate-300/90 shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_12px_-2px_rgba(0,0,0,0.07)] flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-medium text-slate-500">Cần củng cố</span>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <span
-                    className={`text-2xl font-bold tabular-nums ${
-                      bimodalCount > 0 ? 'text-amber-600' : 'text-slate-800'
-                    }`}
-                  >
-                    {bimodalCount}
-                  </span>
-                  <span className="text-xs font-medium text-slate-400">chuyên đề</span>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Cần củng cố</span>
+                <div className="text-xl font-black text-indigo-600 mt-0.5 tabular-nums">
+                  {bimodalCount} chuyên đề
                 </div>
               </div>
-              <div
-                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                  bimodalCount > 0
-                    ? 'bg-amber-50 text-amber-600'
-                    : 'bg-slate-100/90 text-slate-400'
-                }`}
-              >
+              <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
                 <Split className="w-4 h-4" />
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl p-3.5 px-4 border-2 border-slate-300/90 shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_12px_-2px_rgba(0,0,0,0.07)] flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Điểm TB lớp</span>
+                <div
+                  className={`text-xl font-black mt-0.5 tabular-nums ${
+                    classAvgMastery === null
+                      ? 'text-slate-400'
+                      : classAvgMastery < 50
+                        ? 'text-rose-600'
+                        : classAvgMastery < 75
+                          ? 'text-amber-600'
+                          : 'text-emerald-700'
+                  }`}
+                >
+                  {classAvgMastery !== null ? `${classAvgMastery}%` : '—'}
+                </div>
+              </div>
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <BarChart3 className="w-4 h-4" />
               </div>
             </div>
           </div>
 
           {/* Compact Pedagogical Alerts Strip */}
           {(heatmap?.pedagogicalAlerts || []).length > 0 && (
-            <div className="px-4 py-2.5 rounded-2xl bg-rose-50/80 border border-rose-200/80 flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 py-2.5 rounded-2xl bg-rose-50/80 border-2 border-rose-200/90 shadow-[0_10px_24px_-6px_rgba(0,0,0,0.12)] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 text-xs">
                 <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
                 <span className="font-semibold text-rose-950">
@@ -712,7 +838,7 @@ export default function TeacherDashboardView({
           )}
 
           {/* Main Progress Card */}
-          <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/75 card-shadow space-y-4">
+          <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-300/90 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-4">
             {/* Row 1: Class Selector Title + Quiet Timestamp + View Format & Export */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-slate-100">
               <div className="flex flex-wrap items-center gap-2.5 min-w-0">
@@ -725,33 +851,30 @@ export default function TeacherDashboardView({
                     {heatmap?.className || 'Chưa được phân công lớp học'}
                   </h2>
                 ) : (
-                  <div
-                    className="inline-flex items-center rounded-xl border border-slate-200/90 hover:border-indigo-300 focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-500/15 bg-white shadow-2xs transition-all max-w-full overflow-hidden"
+                  <DownwardSelect
+                    ariaLabel="Chọn lớp học phụ trách"
                     title={`Bấm để đổi lớp học (${classesList.length} lớp phụ trách)`}
-                  >
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-2 bg-indigo-50/85 border-r border-slate-200/80 text-[11px] font-bold text-indigo-700 shrink-0 select-none">
-                      <Users className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>{classesList.length > 1 ? `Chọn lớp (${classesList.length})` : 'Lớp'}</span>
-                    </span>
-                    <div className="relative inline-flex items-center min-w-0">
-                      <select
-                        aria-label="Chọn lớp học phụ trách"
-                        value={selectedClassId}
-                        onChange={(e) => setSelectedClassId(e.target.value)}
-                        className="appearance-none bg-transparent pl-3 pr-8 py-1.5 text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight focus:outline-none cursor-pointer max-w-[260px] sm:max-w-[340px] truncate"
-                      >
-                        {classesList.map((cls) => {
-                          const cid = cls.classId || cls.id;
-                          return (
-                            <option key={cid} value={cid}>
-                              {cls.name} {cls.code ? `(${cls.code})` : ''}
-                            </option>
-                          );
-                        })}
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-indigo-500 pointer-events-none absolute right-2.5" />
-                    </div>
-                  </div>
+                    value={selectedClassId}
+                    onChange={(val) => {
+                      setSelectedClassId(val);
+                      setStudentPage(1);
+                    }}
+                    options={classesList.map((cls) => {
+                      const cid = cls.classId || cls.id;
+                      return {
+                        value: cid,
+                        label: `${cls.name}${cls.code ? ` (${cls.code})` : ''}`
+                      };
+                    })}
+                    prefixBadge={
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-2 mr-3 bg-indigo-50/85 border-r border-slate-200/80 text-[11px] font-bold text-indigo-700 shrink-0 select-none rounded-l-[10px]">
+                        <Users className="w-3.5 h-3.5 text-indigo-600" />
+                        <span>{classesList.length > 1 ? `Chọn lớp (${classesList.length})` : 'Lớp'}</span>
+                      </span>
+                    }
+                    buttonClassName="rounded-xl border-2 border-slate-300/90 hover:border-indigo-300 bg-white shadow-[0_8px_18px_-6px_rgba(0,0,0,0.10)] text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight pr-0.5 max-w-[340px] sm:max-w-[440px]"
+                    menuMinWidth="min-w-[280px] sm:min-w-[320px]"
+                  />
                 )}
 
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium">
@@ -761,7 +884,7 @@ export default function TeacherDashboardView({
 
               <div className="flex items-center gap-2 shrink-0">
                 {/* Toggle View Format (Ma Trận vs Thẻ Học Sinh) */}
-                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
+                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl border-2 border-slate-300/85 shadow-[0_6px_14px_-4px_rgba(0,0,0,0.10)]">
                   <button
                     type="button"
                     onClick={() => setViewFormat('table')}
@@ -809,14 +932,20 @@ export default function TeacherDashboardView({
                   <input
                     type="text"
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setStudentPage(1);
+                    }}
                     placeholder="Tìm học sinh..."
                     className="w-full h-8 pl-8 pr-7 rounded-xl bg-slate-50/80 border border-slate-200/80 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/15 focus:border-indigo-300 transition-colors"
                   />
                   {searchQuery && (
                     <button
                       type="button"
-                      onClick={() => setSearchQuery('')}
+                      onClick={() => {
+                        setSearchQuery('');
+                        setStudentPage(1);
+                      }}
                       aria-label="Xóa tìm kiếm"
                       className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                     >
@@ -826,29 +955,41 @@ export default function TeacherDashboardView({
                 </div>
 
                 {/* Mastery Filter */}
-                <select
-                  aria-label="Lọc mức độ hiểu bài"
+                <DownwardSelect
+                  ariaLabel="Lọc mức độ hiểu bài"
+                  align="right"
                   value={minMasteryFilter}
-                  onChange={(e) => setMinMasteryFilter(e.target.value)}
-                  className="h-8 px-2.5 rounded-xl bg-slate-50/80 hover:bg-slate-100/70 border border-slate-200/80 text-xs font-medium text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/15 cursor-pointer transition-colors"
-                >
-                  <option value="">Mức độ: Tất cả</option>
-                  <option value="0.55">Chưa hiểu (≤ 55%)</option>
-                  <option value="0.70">Cần ôn thêm (≤ 70%)</option>
-                </select>
+                  onChange={(val) => {
+                    setMinMasteryFilter(val);
+                    setStudentPage(1);
+                  }}
+                  options={[
+                    { value: '', label: 'Mức độ: Tất cả' },
+                    { value: '0.55', label: 'Chưa hiểu (≤ 55%)' },
+                    { value: '0.70', label: 'Cần ôn thêm (≤ 70%)' }
+                  ]}
+                  buttonClassName="h-8 px-2.5 rounded-xl bg-slate-50/80 hover:bg-slate-100/70 border border-slate-200/90 text-xs font-medium text-slate-700"
+                  menuMinWidth="min-w-[180px]"
+                />
 
                 {/* Risk Filter */}
-                <select
-                  aria-label="Lọc theo tình trạng học sinh"
+                <DownwardSelect
+                  ariaLabel="Lọc theo tình trạng học sinh"
+                  align="right"
                   value={riskFilter}
-                  onChange={(e) => setRiskFilter(e.target.value)}
-                  className="h-8 px-2.5 rounded-xl bg-slate-50/80 hover:bg-slate-100/70 border border-slate-200/80 text-xs font-medium text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/15 cursor-pointer transition-colors"
-                >
-                  <option value="ALL">Trạng thái: Tất cả</option>
-                  <option value="HIGH_RISK">Cần kèm cặp</option>
-                  <option value="MEDIUM_RISK">Cần theo dõi</option>
-                  <option value="SAFE">Tiến độ tốt</option>
-                </select>
+                  onChange={(val) => {
+                    setRiskFilter(val);
+                    setStudentPage(1);
+                  }}
+                  options={[
+                    { value: 'ALL', label: 'Trạng thái: Tất cả' },
+                    { value: 'HIGH_RISK', label: 'Cần kèm cặp' },
+                    { value: 'MEDIUM_RISK', label: 'Cần theo dõi' },
+                    { value: 'SAFE', label: 'Tiến độ tốt' }
+                  ]}
+                  buttonClassName="h-8 px-2.5 rounded-xl bg-slate-50/80 hover:bg-slate-100/70 border border-slate-200/90 text-xs font-medium text-slate-700"
+                  menuMinWidth="min-w-[165px]"
+                />
 
                 {hasActiveFilters && (
                   <button
@@ -857,6 +998,7 @@ export default function TeacherDashboardView({
                       setSearchQuery('');
                       setMinMasteryFilter('');
                       setRiskFilter('ALL');
+                      setStudentPage(1);
                     }}
                     className="h-8 px-2.5 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
                   >
@@ -906,9 +1048,15 @@ export default function TeacherDashboardView({
                 )}
               </div>
             ) : viewFormat === 'cards' ? (
-              /* ĐỊNH DẠNG 1: THẺ HỌC SINH TRỰC QUAN (STUDENT CARDS) */
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-1">
-                {studentCardsData.map((st) => {
+              /* ĐỊNH DẠNG 1: THẺ HỌC SINH TRỰC QUAN (STUDENT CARDS — GIỮ FORM MẪU + VIỀN 2PX & PHÂN TRANG) */
+              <div className="space-y-4 pt-2">
+                {paginatedStudentCards.length === 0 ? (
+                  <div className="min-h-[320px] flex items-center justify-center rounded-2xl bg-slate-50/80 border-2 border-slate-200/90 text-xs font-semibold text-slate-500">
+                    Không tìm thấy học sinh phù hợp với bộ lọc hiện tại.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 min-h-[320px] content-start">
+                    {paginatedStudentCards.map((st) => {
                   const riskInfo = RISK_BADGE_MAP[st.riskStatus] || RISK_BADGE_MAP.SAFE;
                   const isCriticalRisk = st.riskStatus === 'HIGH_RISK';
                   const profLabel = formatStudentProficiency(st.thetaScore);
@@ -916,55 +1064,55 @@ export default function TeacherDashboardView({
                   return (
                     <div
                       key={st.studentId}
-                      className={`bg-white rounded-2xl p-4 sm:p-5 border transition-all duration-200 hover:shadow-sm flex flex-col justify-between space-y-4 group ${
+                      className={`bg-white rounded-2xl p-5 border-2 shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_12px_-2px_rgba(0,0,0,0.07)] hover:shadow-[0_16px_34px_-5px_rgba(0,0,0,0.18),0_6px_14px_-2px_rgba(0,0,0,0.09)] transition-all duration-200 flex flex-col justify-between space-y-4 group ${
                         isCriticalRisk
-                          ? 'border-rose-200/90 hover:border-rose-300'
-                          : 'border-slate-200/80 hover:border-slate-300'
+                          ? 'border-rose-300/90 hover:border-rose-400 bg-gradient-to-b from-white to-rose-50/20'
+                          : 'border-slate-300/90 hover:border-indigo-300'
                       }`}
                     >
                       <div className="space-y-3.5">
-                        {/* Card Header: Avatar, Name, Risk & Level */}
+                        {/* Card Header: Avatar, Name, Risk & Theta */}
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-9 h-9 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100/90 font-bold text-xs flex items-center justify-center shrink-0">
+                            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
                               {String(st.studentName || 'H').charAt(0)}
                             </div>
                             <div className="min-w-0">
                               <h3
                                 onClick={() => openStudentDetail(st, 'all')}
-                                className="font-semibold text-slate-900 text-sm truncate hover:text-indigo-600 transition-colors cursor-pointer"
+                                className="font-extrabold text-slate-900 text-sm truncate hover:text-indigo-600 transition-colors cursor-pointer"
                               >
                                 {st.studentName}
                               </h3>
-                              <div className="text-[11px] font-medium text-slate-400 mt-0.5">
-                                {profLabel}
+                              <div className="flex items-center gap-1.5 mt-0.5">
+                                <span className="text-[11px] font-bold text-slate-500">Đánh giá:</span>
+                                <span className="text-[11px] font-extrabold text-indigo-700">{profLabel}</span>
                               </div>
                             </div>
                           </div>
 
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium shrink-0 pt-0.5">
-                            <span className={`w-1.5 h-1.5 rounded-full ${riskInfo.dotCls}`} />
-                            <span className={riskInfo.textCls}>{riskInfo.label}</span>
+                          <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 ${riskInfo.cls}`}>
+                            {riskInfo.label}
                           </span>
                         </div>
 
                         {/* Overall Mastery Progress Bar */}
-                        <div className="space-y-1.5 bg-slate-50/80 p-3 rounded-xl border border-slate-100">
+                        <div className="space-y-1.5 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
                           <div className="flex items-center justify-between text-xs">
-                            <span className="font-medium text-slate-500">Mức nắm bài trung bình</span>
+                            <span className="font-bold text-slate-600">Độ hiểu bài toàn diện:</span>
                             <strong
-                              className={`font-bold text-xs tabular-nums ${
+                              className={`font-black text-xs tabular-nums ${
                                 st.avgPlt < 50
                                   ? 'text-rose-600'
                                   : st.avgPlt < 75
-                                    ? 'text-amber-600'
-                                    : 'text-emerald-600'
+                                    ? 'text-amber-700'
+                                    : 'text-emerald-700'
                               }`}
                             >
                               {st.avgPlt}%
                             </strong>
                           </div>
-                          <div className="w-full bg-slate-200/80 h-1.5 rounded-full overflow-hidden">
+                          <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
                             <div
                               className={`h-full rounded-full transition-all duration-500 ${
                                 st.avgPlt < 50
@@ -980,13 +1128,16 @@ export default function TeacherDashboardView({
 
                         {/* Weak Spots / Gaps */}
                         <div className="space-y-1.5">
-                          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
-                            <span>Chuyên đề cần cải thiện ({st.weakSkillsTotal})</span>
+                          <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-600">
+                            <span className="flex items-center gap-1">
+                              <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+                              <span>Chuyên đề cần hỗ trợ ({st.weakSkillsTotal}):</span>
+                            </span>
                             {st.weakSkillsTotal > 0 && (
                               <button
                                 type="button"
                                 onClick={() => openStudentDetail(st, 'weak')}
-                                className="text-rose-600 hover:text-rose-700 font-bold cursor-pointer"
+                                className="text-rose-600 hover:text-rose-700 font-extrabold cursor-pointer"
                               >
                                 Xem tất cả →
                               </button>
@@ -994,8 +1145,8 @@ export default function TeacherDashboardView({
                           </div>
 
                           {st.weakSkills.length === 0 ? (
-                            <p className="text-xs text-emerald-700 font-medium bg-emerald-50/50 px-2.5 py-2 rounded-xl border border-emerald-100/80">
-                              Đang nắm vững tốt các chuyên đề đã học.
+                            <p className="text-[11px] text-emerald-700 font-semibold italic bg-emerald-50/60 p-2 rounded-lg border border-emerald-100">
+                              ✓ Em đang nắm vững tốt các chuyên đề đã học.
                             </p>
                           ) : (
                             <div className="flex flex-wrap gap-1.5">
@@ -1003,10 +1154,10 @@ export default function TeacherDashboardView({
                                 <span
                                   key={sk.skillId}
                                   title={sk.skillName}
-                                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-rose-50/80 border border-rose-200/70 text-rose-800 flex items-center gap-1.5 truncate max-w-[215px]"
+                                  className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold bg-rose-50 border border-rose-200 text-rose-800 flex items-center gap-1.5 truncate max-w-[210px]"
                                 >
                                   <span className="truncate">{sk.skillName}</span>
-                                  <span className="font-bold text-rose-600 tabular-nums shrink-0">
+                                  <span className="font-black text-rose-600 bg-rose-100 px-1 py-0.2 rounded text-[10px]">
                                     {sk.pct}%
                                   </span>
                                 </span>
@@ -1021,10 +1172,10 @@ export default function TeacherDashboardView({
                         <button
                           type="button"
                           onClick={() => openStudentDetail(st, 'all')}
-                          className="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="flex-1 py-2 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                         >
+                          <Eye className="w-3.5 h-3.5" />
                           <span>Chi tiết bài làm</span>
-                          <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                         </button>
 
                         <button
@@ -1036,7 +1187,7 @@ export default function TeacherDashboardView({
                               [st.studentId]
                             )
                           }
-                          className="py-2 px-3 rounded-xl bg-amber-100/90 hover:bg-amber-200/80 text-amber-950 font-semibold text-xs transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                          className="py-2 px-3 rounded-xl bg-[#FACC15] hover:bg-[#eab308] text-slate-950 font-black text-xs transition-all flex items-center justify-center gap-1 cursor-pointer shadow-xs"
                           title="Xếp nhóm bồi dưỡng riêng cho em này"
                         >
                           <Zap className="w-3.5 h-3.5" />
@@ -1046,10 +1197,15 @@ export default function TeacherDashboardView({
                     </div>
                   );
                 })}
+                  </div>
+                )}
+
+                {renderStudentPagination()}
               </div>
             ) : (
               /* ĐỊNH DẠNG 2: BẢNG MA TRẬN NHIỆT */
-              <div className="rounded-2xl border border-slate-200/80 overflow-hidden">
+              <div className="space-y-3">
+              <div className="rounded-2xl border-2 border-slate-300/90 shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_12px_-2px_rgba(0,0,0,0.07)] overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
@@ -1111,7 +1267,7 @@ export default function TeacherDashboardView({
                           </td>
                         </tr>
                       ) : (
-                        filteredRows.map((row) => {
+                        paginatedRows.map((row) => {
                           const cellMap = new Map((row.skillCells || []).map((c) => [c.skillId, c]));
                           const riskInfo = RISK_BADGE_MAP[row.riskStatus] || RISK_BADGE_MAP.SAFE;
                           const studentWeakCount = (row.skillCells || []).filter(
@@ -1239,6 +1395,8 @@ export default function TeacherDashboardView({
                     Bấm vào học sinh để xem chi tiết &amp; gửi nhận xét
                   </span>
                 </div>
+              </div>
+              {renderStudentPagination()}
               </div>
             )}
           </div>
