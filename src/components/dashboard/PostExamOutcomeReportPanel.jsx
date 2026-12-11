@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import DirectorPageOverviewHeader from './DirectorPageOverviewHeader';
 import {
   TrendingUp,
   Award,
@@ -242,83 +243,76 @@ export default function PostExamOutcomeReportPanel({
 
   return (
     <div className="space-y-6">
-      {/* Executive Header Banner & Filters */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 p-6 sm:p-7 text-white shadow-lg border border-blue-900/50">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-52 w-52 rounded-full bg-blue-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute -left-8 -bottom-12 h-40 w-40 rounded-full bg-indigo-500/15 blur-2xl" />
-
-        <div className="relative flex flex-col xl:flex-row xl:items-center justify-between gap-5">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-blue-200 text-[11px] font-extrabold tracking-wide">
-              <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
-              <span>
-                {isDirector
-                  ? 'HIỆU QUẢ ĐÀO TẠO TOÀN HỆ THỐNG'
-                  : 'HIỆU QUẢ ĐÀO TẠO TẠI CƠ SỞ'}
+      {/* Architectural Split-Panel Overview Header */}
+      <DirectorPageOverviewHeader
+        icon={TrendingUp}
+        accent="emerald"
+        title={
+          isDirector
+            ? 'Kết quả thi ĐGNL chính thức & Đối sánh liên cơ sở'
+            : resolveCampusTitle(effectiveManagerCampusId, report?.campusName)
+        }
+        subtitle="Thống kê mức tiến bộ điểm số thực tế, tỷ lệ đạt mục tiêu cá nhân và danh sách chi tiết kết quả thi ĐGNL ĐHQG-HCM."
+        statusTag={
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+            {isDirector ? 'Toàn hệ thống' : 'Cấp cơ sở'}
+          </span>
+        }
+        aside={
+          <>
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+              <span className="flex items-center gap-1.5">
+                <Filter className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                <span>Bộ lọc báo cáo</span>
               </span>
-            </div>
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-              {isDirector
-                ? 'Kết quả thi ĐGNL chính thức & Đối sánh liên cơ sở'
-                : resolveCampusTitle(effectiveManagerCampusId, report?.campusName)}
-            </h2>
-            <p className="text-xs sm:text-sm text-blue-100/80 max-w-2xl leading-relaxed">
-              Thống kê mức tiến bộ điểm số thực tế, tỷ lệ đạt mục tiêu cá nhân và danh sách chi tiết kết quả thi của từng học viên tham dự kỳ thi ĐGNL ĐHQG-HCM.
-            </p>
-          </div>
-
-          {/* Filter Controls */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0 text-xs">
-            <div className="inline-flex items-center gap-1.5 text-blue-200 font-bold mr-1">
-              <Filter className="w-3.5 h-3.5" />
-              <span>Bộ lọc:</span>
-            </div>
-
-            <select
-              value={cohortYear}
-              onChange={(e) => setCohortYear(e.target.value)}
-              aria-label="Chọn năm thi"
-              className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 font-bold text-white focus:outline-none focus:ring-2 focus:ring-blue-400/50 cursor-pointer [&>option]:text-slate-900"
-            >
-              <option value="ALL">Tất cả năm thi</option>
-              <option value="2026">Kỳ thi 2026</option>
-              <option value="2027">Kỳ thi 2027</option>
-            </select>
-
-            {isDirector && (
-              <select
-                value={selectedCampusFilter}
-                onChange={(e) => {
-                  setSelectedCampusFilter(e.target.value);
-                  setCourseFilter('ALL');
-                }}
-                aria-label="Lọc theo cơ sở"
-                className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 font-bold text-white focus:outline-none focus:ring-2 focus:ring-blue-400/50 cursor-pointer [&>option]:text-slate-900"
+              <button
+                type="button"
+                onClick={loadReport}
+                disabled={loading}
+                className="inline-flex items-center gap-1 text-blue-700 hover:text-blue-900 font-semibold cursor-pointer disabled:opacity-50"
               >
-                <option value="ALL">Toàn bộ cơ sở</option>
-                {campuses.map((c) => {
-                  const id = c.id || c.campusId;
-                  return (
-                    <option key={id} value={id}>
-                      {c.name}
-                    </option>
-                  );
-                })}
-              </select>
-            )}
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>Làm mới</span>
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={loadReport}
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-blue-900 hover:bg-blue-50 font-extrabold shadow-sm transition-colors cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Làm mới</span>
-            </button>
-          </div>
-        </div>
-      </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+              <select
+                value={cohortYear}
+                onChange={(e) => setCohortYear(e.target.value)}
+                aria-label="Chọn năm thi"
+                className="w-full min-h-[40px] px-3 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 cursor-pointer"
+              >
+                <option value="ALL">Tất cả năm thi</option>
+                <option value="2026">Kỳ thi 2026</option>
+                <option value="2027">Kỳ thi 2027</option>
+              </select>
+
+              {isDirector && (
+                <select
+                  value={selectedCampusFilter}
+                  onChange={(e) => {
+                    setSelectedCampusFilter(e.target.value);
+                    setCourseFilter('ALL');
+                  }}
+                  aria-label="Lọc theo cơ sở"
+                  className="w-full min-h-[40px] px-3 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 cursor-pointer"
+                >
+                  <option value="ALL">Toàn bộ cơ sở</option>
+                  {campuses.map((c) => {
+                    const id = c.id || c.campusId;
+                    return (
+                      <option key={id} value={id}>
+                        {c.name}
+                      </option>
+                    );
+                  })}
+                </select>
+              )}
+            </div>
+          </>
+        }
+      />
 
       {/* Loading / Error / Report Content */}
       {loading ? (

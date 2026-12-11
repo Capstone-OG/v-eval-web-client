@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import DirectorPageOverviewHeader from './DirectorPageOverviewHeader';
 import {
   Bot,
   ShieldAlert,
@@ -651,195 +652,131 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
 
   return (
     <div className="space-y-6 animate-fade w-full pb-12 font-sans">
-      {/* 1. Header Hero Banner - Matching Student Portal Gradient & Card Layout */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-900 text-white p-6 lg:p-8 shadow-xl border border-blue-600/30">
-        {/* Ambient Glowing Orbs */}
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-80 h-80 rounded-full bg-[#FACC15]/15 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 -mb-16 w-60 h-60 rounded-full bg-cyan-400/15 blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8">
-          {/* Left Column: Title, Subtitle, Metric Chips & Actions */}
-          <div className="space-y-4 max-w-2xl flex-1">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 text-[#FACC15] text-xs font-bold uppercase tracking-wider">
-              <Bot className="w-4 h-4 text-[#FACC15]" />
-              <span>
-                {isTeacher
-                  ? 'Không Gian Giảng Viên • Đồng Hành Cùng Gia Sư AI'
-                  : 'Phân hệ Quản trị Học thuật • Core Flow 4: Socratic AI & GraphRAG'}
-              </span>
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight font-sans">
-              {isTeacher
-                ? 'Hỗ Trợ & Đóng Góp Sư Phạm — Gia Sư AI'
-                : 'Trung Tâm Kiểm Duyệt Phản Hồi Gia Sư AI & Báo Cáo Học Sinh'}
-            </h1>
-
-            <p className="text-sm text-slate-200 font-medium leading-relaxed">
-              {isTeacher
-                ? 'Theo dõi các câu hỏi học sinh trong lớp phản ánh khó hiểu hoặc lời giải chưa tối ưu. Đóng góp phương pháp giải hay để Ban Chuyên môn cập nhật cho Gia sư AI toàn trường.'
-                : 'Tiếp nhận các phiên trả lời bị học sinh báo cáo sai hoặc ảo giác kiến thức. Ban Chuyên môn thẩm định đề xuất từ Giảng viên hoặc trực tiếp can thiệp sư phạm vào Knowledge Graph.'}
-            </p>
-
-            {/* Quick Status Chips */}
+      {/* 1. Architectural Split-Panel Overview Header */}
+      <DirectorPageOverviewHeader
+        icon={Bot}
+        accent="teal"
+        title={
+          isTeacher
+            ? 'Hỗ trợ & Đóng góp Sư phạm — Gia sư AI'
+            : 'Kiểm duyệt phản hồi Gia sư AI & Báo cáo học sinh'
+        }
+        subtitle={
+          isTeacher
+            ? 'Theo dõi câu hỏi học sinh phản ánh khó hiểu và đóng góp lời giải mẫu chuẩn cho Gia sư AI.'
+            : 'Tiếp nhận báo cáo sai lệch kiến thức, thẩm định đề xuất từ giảng viên và cập nhật tri thức Socratic.'
+        }
+        statusTag={
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+            {isTeacher ? 'Sư phạm chuẩn' : 'Human-in-the-Loop'}
+          </span>
+        }
+        metrics={
+          isTeacher
+            ? [
+                { label: 'Báo cáo cần xem', value: `${counts.pending} câu`, tone: counts.pending > 0 ? 'amber' : 'neutral' },
+                { label: 'Đề xuất đã gửi', value: `${counts.proposalsCount}`, tone: 'blue' },
+                { label: 'Đã hoàn tất', value: `${counts.resolved} câu`, tone: 'emerald' }
+              ]
+            : [
+                { label: 'Chờ thẩm định', value: `${counts.pending}`, tone: counts.pending > 0 ? 'amber' : 'neutral' },
+                { label: 'Đề xuất từ GV', value: `${counts.proposalsCount}`, tone: 'blue' },
+                { label: 'Đã giải quyết', value: `${counts.resolved}`, tone: 'emerald' },
+                { label: 'Tổng phiên', value: `${counts.total}`, tone: 'neutral' }
+              ]
+        }
+        actions={
+          <>
             {isTeacher ? (
-              <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold pt-1">
-                <span className="flex items-center gap-1.5 font-extrabold text-slate-950 bg-[#FACC15] px-3 py-1.5 rounded-xl shadow-sm">
-                  <Clock className="w-3.5 h-3.5 text-slate-950" />
-                  Báo cáo cần xem: <strong className="font-black">{counts.pending} câu</strong>
-                </span>
-
-                <span className="flex items-center gap-1.5 text-amber-200 bg-amber-500/20 px-3 py-1.5 rounded-xl border border-amber-400/30 font-bold">
-                  <Award className="w-3.5 h-3.5 text-amber-300" />
-                  Đề xuất đã gửi: <strong className="text-white font-extrabold">{counts.proposalsCount} đề xuất</strong>
-                </span>
-
-                <span className="flex items-center gap-1.5 text-emerald-200 bg-emerald-500/20 px-3 py-1.5 rounded-xl border border-emerald-400/30 font-bold">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
-                  Đã hoàn tất: <strong className="text-white font-extrabold">{counts.resolved} câu</strong>
-                </span>
-              </div>
+              teacherClasses.length > 0 && (
+                <select
+                  aria-label="Lọc theo lớp phụ trách"
+                  value={selectedClassFilter}
+                  onChange={(e) => setSelectedClassFilter(e.target.value)}
+                  className="min-h-[40px] rounded-xl bg-white border border-slate-300 px-3 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 cursor-pointer"
+                >
+                  {teacherClasses.map((cls) => (
+                    <option key={cls.id} value={cls.id}>
+                      {cls.name}
+                    </option>
+                  ))}
+                </select>
+              )
             ) : (
-              <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold pt-1">
-                <span className="flex items-center gap-1.5 font-extrabold text-slate-950 bg-[#FACC15] px-3 py-1.5 rounded-xl shadow-sm">
-                  <Clock className="w-3.5 h-3.5 text-slate-950" />
-                  Chờ thẩm định: <strong className="font-black">{counts.pending} báo cáo</strong>
-                </span>
-
-                <span className="flex items-center gap-1.5 text-amber-200 bg-amber-500/20 px-3 py-1.5 rounded-xl border border-amber-400/30 font-bold">
-                  <Award className="w-3.5 h-3.5 text-amber-300" />
-                  Đề xuất từ GV: <strong className="text-white font-extrabold">{counts.proposalsCount} đề xuất</strong>
-                </span>
-
-                <span className="flex items-center gap-1.5 text-emerald-200 bg-emerald-500/20 px-3 py-1.5 rounded-xl border border-emerald-400/30 font-bold">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
-                  Đã giải quyết: <strong className="text-white font-extrabold">{counts.resolved} phiên</strong>
-                </span>
-
-                <span className="flex items-center gap-1.5 text-slate-200 bg-white/10 px-3 py-1.5 rounded-xl border border-white/10">
-                  <Layers className="w-3.5 h-3.5 text-cyan-300" />
-                  CSDL PostgreSQL: <strong className="text-white font-extrabold">{counts.total} đàm thoại</strong>
-                </span>
-              </div>
+              availableClasses.length > 0 && (
+                <select
+                  aria-label="Lọc theo lớp"
+                  value={selectedClassFilter}
+                  onChange={(e) => setSelectedClassFilter(e.target.value)}
+                  className="min-h-[40px] rounded-xl bg-white border border-slate-300 px-3 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 cursor-pointer"
+                >
+                  <option value="all">Tất cả lớp ({availableClasses.length} lớp)</option>
+                  {availableClasses.map((cls) => (
+                    <option key={cls} value={cls}>
+                      {cls}
+                    </option>
+                  ))}
+                </select>
+              )
             )}
 
-            {/* Banner Action Buttons & Teacher Class Filter */}
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              {isTeacher ? (
-                teacherClasses.length > 0 && (
-                  <div className="flex items-center gap-2 bg-white/15 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/20">
-                    <span className="text-xs font-bold text-[#FACC15]">Lớp phụ trách:</span>
-                    <select
-                      value={selectedClassFilter}
-                      onChange={(e) => setSelectedClassFilter(e.target.value)}
-                      className="bg-slate-900/80 text-white border border-white/20 text-xs font-bold px-2.5 py-1 rounded-xl outline-none cursor-pointer"
-                    >
-                      {teacherClasses.map((cls) => (
-                        <option key={cls.id} value={cls.id}>
-                          {cls.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )
-              ) : (
-                availableClasses.length > 0 && (
-                  <div className="flex items-center gap-2 bg-white/15 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/20">
-                    <span className="text-xs font-bold text-[#FACC15]">Lớp:</span>
-                    <select
-                      value={selectedClassFilter}
-                      onChange={(e) => setSelectedClassFilter(e.target.value)}
-                      className="bg-slate-900/80 text-white border border-white/20 text-xs font-bold px-2.5 py-1 rounded-xl outline-none cursor-pointer"
-                    >
-                      <option value="all">Tất cả lớp ({availableClasses.length} lớp)</option>
-                      {availableClasses.map((cls) => (
-                        <option key={cls} value={cls}>
-                          {cls}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )
-              )}
+            <button
+              type="button"
+              onClick={loadInteractions}
+              disabled={loading}
+              className="inline-flex items-center justify-center gap-2 px-4 min-h-[40px] rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <span>Làm mới dữ liệu</span>
+            </button>
 
+            {onBackToDashboard && (
               <button
                 type="button"
-                onClick={loadInteractions}
-                disabled={loading}
-                className="flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#FACC15] text-slate-950 font-black text-xs hover:bg-[#eab308] transition-all shadow-xl shadow-yellow-500/10 hover:scale-[1.02] active:scale-[0.98] cursor-pointer disabled:opacity-50"
+                onClick={onBackToDashboard}
+                className="inline-flex items-center justify-center gap-1.5 px-4 min-h-[40px] rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-semibold text-xs transition-colors cursor-pointer"
               >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                <span>{isTeacher ? 'Làm mới dữ liệu' : 'Đồng bộ CSDL Supabase'}</span>
+                <span>Quay lại Tổng quan</span>
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
-
-              {onBackToDashboard && (
-                <button
-                  type="button"
-                  onClick={onBackToDashboard}
-                  className="flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/25 backdrop-blur-md text-white font-bold text-xs transition-all hover:scale-[1.02] cursor-pointer"
-                >
-                  <ArrowRight className="w-4 h-4 text-[#FACC15]" />
-                  <span>Quay lại Tổng quan</span>
-                </button>
-              )}
+            )}
+          </>
+        }
+        aside={
+          <>
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+              <span>{isTeacher ? 'Độ tin cậy gợi mở Socratic' : 'Độ tin cậy Socratic'}</span>
+              <strong className="text-base font-bold text-slate-900 tabular-nums">{socraticReliability}%</strong>
             </div>
-          </div>
 
-          {/* Right Column: Card on Banner (Teacher Class Summary vs Director GraphRAG Monitor) */}
-          <div className="relative shrink-0 w-full sm:w-72 lg:w-80 group">
-            <div className="absolute -inset-1 rounded-3xl bg-gradient-to-r from-[#FACC15]/30 to-cyan-400/30 blur-lg opacity-40 group-hover:opacity-70 transition-opacity pointer-events-none" />
-
-            <div className="relative bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-4 shadow-2xl space-y-3 transition-all duration-500 transform group-hover:scale-[1.02]">
-              <div className="flex items-center justify-between pb-2 border-b border-white/10">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FACC15] flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>{isTeacher ? 'Tình Trạng Lớp Học' : 'GraphRAG Monitor'}</span>
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold flex items-center gap-1">
-                  {isTeacher ? (
-                    <>
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
-                      Sư phạm chuẩn
-                    </>
-                  ) : (
-                    <>
-                      <Activity className="w-3 h-3 text-emerald-300" />
-                      Live Active
-                    </>
-                  )}
-                </span>
-              </div>
-
-              <div className="space-y-2 text-xs">
-                <div className="flex items-center justify-between text-slate-200">
-                  <span>{isTeacher ? 'Độ tin cậy gợi mở Socratic:' : 'Độ tin cậy Socratic:'}</span>
-                  <strong className="text-white font-black text-sm">{socraticReliability}%</strong>
-                </div>
-                <div className="w-full bg-slate-950/40 h-2 rounded-full overflow-hidden">
-                  <div className="bg-gradient-to-r from-[#FACC15] to-emerald-400 h-full rounded-full" style={{ width: `${socraticReliability}%` }} />
-                </div>
-                <div className="flex items-center justify-between text-[11px] text-blue-100 pt-1">
-                  <span>{isTeacher ? 'Đóng góp chuyên môn:' : 'Knowledge Graph:'}</span>
-                  <span className="text-[#FACC15] font-black">
-                    {isTeacher
-                      ? `${counts.proposalsCount} đề xuất đã gửi`
-                      : `${exemplarsCount} Lời giải mẫu • ${trapsCount} Bẫy tư duy`}
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-2xl bg-slate-900/40 border border-white/10 flex items-center justify-between text-xs font-bold text-slate-200">
-                <span>
-                  {isTeacher ? 'Thẩm định & Phê duyệt:' : isManager ? 'Quy trình cơ sở:' : 'Cơ chế thẩm duyệt:'}
-                </span>
-                <span className="text-cyan-300 font-extrabold">
-                  {isTeacher ? 'Quản lý (Manager) duyệt' : isManager ? 'Giáo viên xử lý → Manager duyệt' : 'Human-in-the-Loop'}
-                </span>
-              </div>
+            <div
+              className="w-full bg-white h-2 rounded-full overflow-hidden border border-slate-200"
+              role="progressbar"
+              aria-valuenow={socraticReliability}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Độ tin cậy Socratic"
+            >
+              <div
+                className="bg-teal-600 h-full rounded-full transition-all duration-300"
+                style={{ width: `${socraticReliability}%` }}
+              />
             </div>
-          </div>
-        </div>
-      </div>
+
+            <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs gap-2">
+              <span className="text-slate-600 font-medium">
+                {isTeacher ? 'Đóng góp chuyên môn' : 'Kho tri thức'}
+              </span>
+              <strong className="text-slate-900 font-semibold text-right tabular-nums">
+                {isTeacher
+                  ? `${counts.proposalsCount} đề xuất`
+                  : `${exemplarsCount} mẫu · ${trapsCount} bẫy`}
+              </strong>
+            </div>
+          </>
+        }
+      />
 
       {/* Mode Switcher: Flagged Questions Review vs AI Tutor Moderation (Academic Director only) */}
       {isDirector && (
