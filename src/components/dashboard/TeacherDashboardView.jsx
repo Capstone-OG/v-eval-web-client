@@ -1251,8 +1251,8 @@ export default function TeacherDashboardView({
                             </th>
                           );
                         })}
-                        <th className="p-3.5 font-extrabold text-center min-w-[160px]">Đánh giá</th>
-                        <th className="p-3.5 font-extrabold text-right min-w-[125px]">Thao tác</th>
+                        <th className="p-3.5 font-extrabold text-center min-w-[140px] whitespace-nowrap">Đánh giá</th>
+                        <th className="p-3.5 font-extrabold text-center min-w-[136px] whitespace-nowrap">Thao tác</th>
                       </tr>
                     </thead>
 
@@ -1353,13 +1353,13 @@ export default function TeacherDashboardView({
                                 )}
                               </td>
 
-                              <td className="p-3 text-right">
+                              <td className="p-3 text-center">
                                 <button
                                   type="button"
                                   onClick={() => openStudentDetail(row, 'all')}
-                                  className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold rounded-xl text-[11px] transition-all inline-flex items-center gap-1 cursor-pointer"
+                                  className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold rounded-xl text-[11px] transition-all inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
                                 >
-                                  <Eye className="w-3.5 h-3.5" />
+                                  <Eye className="w-3.5 h-3.5 shrink-0" />
                                   <span>Xem chi tiết</span>
                                 </button>
                               </td>
