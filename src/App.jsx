@@ -201,6 +201,7 @@ export default function App() {
   // Check existing token in localStorage to restore session
   const [mobileNavigation, setMobileNavigation] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isTeacherStudentDetailOpen, setIsTeacherStudentDetailOpen] = useState(false);
   const closeNavigation = useCallback(() => setMobileNavigation(false), []);
   const [currentUser, setCurrentUser] = useState(() =>
     authService.isAuthenticated() ? authService.getCurrentUser() : null
@@ -770,6 +771,7 @@ export default function App() {
             currentUser={currentUser}
             onOpenAdaptiveQuiz={handleOpenAdaptiveQuiz}
             initialView={viewMode}
+            onStudentDetailChange={setIsTeacherStudentDetailOpen}
           />
         );
       }
@@ -1144,6 +1146,7 @@ export default function App() {
       return (
         <TeacherDashboardView
           onOpenAdaptiveQuiz={handleOpenAdaptiveQuiz}
+          onStudentDetailChange={setIsTeacherStudentDetailOpen}
         />
       );
     }
@@ -1170,6 +1173,7 @@ export default function App() {
         return (
           <TeacherDashboardView
             onOpenAdaptiveQuiz={handleOpenAdaptiveQuiz}
+            onStudentDetailChange={setIsTeacherStudentDetailOpen}
           />
         );
 
@@ -1331,7 +1335,7 @@ export default function App() {
 
                 {/* Main Workspace Container */}
                 <main className="min-w-0 flex-1 p-4 sm:p-6 w-full max-w-full">
-                  {role !== 'student' && role !== 'parent' && role !== 'manager' && role !== 'admin' && activeTab === currentPortal.defaultTab && (
+                  {role !== 'student' && role !== 'parent' && role !== 'manager' && role !== 'admin' && activeTab === currentPortal.defaultTab && !isTeacherStudentDetailOpen && (
                     <h1 className="mb-5 text-xl font-bold tracking-tight text-slate-900">{accountGreeting(role, currentUser)}</h1>
                   )}
                   {renderRolePortalContent()}
