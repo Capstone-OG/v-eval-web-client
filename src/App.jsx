@@ -201,7 +201,7 @@ export default function App() {
   // Check existing token in localStorage to restore session
   const [mobileNavigation, setMobileNavigation] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const [isTeacherStudentDetailOpen, setIsTeacherStudentDetailOpen] = useState(false);
+  const greetedUserRef = useRef(null);
   const closeNavigation = useCallback(() => setMobileNavigation(false), []);
   const [currentUser, setCurrentUser] = useState(() =>
     authService.isAuthenticated() ? authService.getCurrentUser() : null
@@ -234,6 +234,25 @@ export default function App() {
     } catch { /* ignore */ }
     return defaultTab;
   });
+
+  useEffect(() => {
+    if (appView !== 'dashboard' || !currentUser) {
+      greetedUserRef.current = null;
+      return;
+    }
+    if (role === 'student' || role === 'parent' || role === 'manager' || role === 'admin') {
+      return;
+    }
+    const uid = currentUser.userId || currentUser.id || currentUser.email || role;
+    const key = `${role}:${uid}`;
+    if (greetedUserRef.current === key) return;
+    greetedUserRef.current = key;
+
+    toast.info(accountGreeting(role, currentUser), {
+      title: 'Chào mừng trở lại',
+      duration: 4000
+    });
+  }, [appView, role, currentUser]);
 
   // Tự động thu gọn sidebar khi vào Kho Đề / Phân Tích Đề / Studio / Sơ đồ Lộ trình DAG để tối đa không gian làm việc
   useEffect(() => {
@@ -771,7 +790,6 @@ export default function App() {
             currentUser={currentUser}
             onOpenAdaptiveQuiz={handleOpenAdaptiveQuiz}
             initialView={viewMode}
-            onStudentDetailChange={setIsTeacherStudentDetailOpen}
           />
         );
       }
@@ -1146,7 +1164,6 @@ export default function App() {
       return (
         <TeacherDashboardView
           onOpenAdaptiveQuiz={handleOpenAdaptiveQuiz}
-          onStudentDetailChange={setIsTeacherStudentDetailOpen}
         />
       );
     }
@@ -1173,7 +1190,6 @@ export default function App() {
         return (
           <TeacherDashboardView
             onOpenAdaptiveQuiz={handleOpenAdaptiveQuiz}
-            onStudentDetailChange={setIsTeacherStudentDetailOpen}
           />
         );
 
@@ -1335,9 +1351,6 @@ export default function App() {
 
                 {/* Main Workspace Container */}
                 <main className="min-w-0 flex-1 p-4 sm:p-6 w-full max-w-full">
-                  {role !== 'student' && role !== 'parent' && role !== 'manager' && role !== 'admin' && activeTab === currentPortal.defaultTab && !isTeacherStudentDetailOpen && (
-                    <h1 className="mb-5 text-xl font-bold tracking-tight text-slate-900">{accountGreeting(role, currentUser)}</h1>
-                  )}
                   {renderRolePortalContent()}
                 </main>
               </div>
