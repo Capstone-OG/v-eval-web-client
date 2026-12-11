@@ -1051,11 +1051,11 @@ export default function TeacherDashboardView({
               /* ĐỊNH DẠNG 1: THẺ HỌC SINH TRỰC QUAN (STUDENT CARDS — GIỮ FORM MẪU + VIỀN 2PX & PHÂN TRANG) */
               <div className="space-y-4 pt-2">
                 {paginatedStudentCards.length === 0 ? (
-                  <div className="min-h-[320px] flex items-center justify-center rounded-2xl bg-slate-50/80 border-2 border-slate-200/90 text-xs font-semibold text-slate-500">
+                  <div className="min-h-[536px] flex items-center justify-center rounded-2xl bg-slate-50/80 border-2 border-slate-200/90 text-xs font-semibold text-slate-500">
                     Không tìm thấy học sinh phù hợp với bộ lọc hiện tại.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 min-h-[320px] content-start">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 min-h-[536px] content-start">
                     {paginatedStudentCards.map((st) => {
                   const riskInfo = RISK_BADGE_MAP[st.riskStatus] || RISK_BADGE_MAP.SAFE;
                   const isCriticalRisk = st.riskStatus === 'HIGH_RISK';
@@ -1205,8 +1205,8 @@ export default function TeacherDashboardView({
             ) : (
               /* ĐỊNH DẠNG 2: BẢNG MA TRẬN NHIỆT */
               <div className="space-y-3">
-              <div className="rounded-2xl border-2 border-slate-300/90 shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_12px_-2px_rgba(0,0,0,0.07)] overflow-hidden">
-                <div className="overflow-x-auto">
+              <div className="rounded-2xl border-2 border-slate-300/90 shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_12px_-2px_rgba(0,0,0,0.07)] overflow-hidden flex flex-col justify-between min-h-[516px] bg-white">
+                <div className="overflow-x-auto flex-1">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
