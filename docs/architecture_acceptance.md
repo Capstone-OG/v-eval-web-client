@@ -4696,6 +4696,12 @@ Resolved UPDATE.md, daily log and DiagnosticSkillProfile conflicts. Retained bot
 
 Validation: Vite production build (--configLoader runner) passed; 247/247 FE tests passed; targeted lint passed without warnings/errors for six merged diagnostic files. Chrome synthetic regression passed four-card preview, actual 0%/100% despite opposite priors, zero-width progress and navigation to the six-card all-skills page. No conflict markers remain in src/docs/UPDATE.
 
+
+## [11/12/2026] - Commit checkpoint acceptance
+
+Save roadmap approval studio, teacher schedule, offline session preparation and shared styling changes.
+
+Production build passed using native config loader; targeted oxlint completed with 0 errors and 5 warnings. Browser behavior was not verified. No end-to-end or external-service acceptance is claimed.
 ---
 
 ## [10/12/2026] - 0/1 Knapsack Prescription-to-PLAR Navigation & Sync (`ScorePredictionPanel.jsx`, `PlarNodeStudioPanel.jsx`, `practiceService.js`)
@@ -4705,3 +4711,10 @@ Validation: Vite production build (--configLoader runner) passed; 247/247 FE tes
 - **Stage Badge & Reflect Sync (`PlarNodeStudioPanel.jsx`)**:
   - Added the `Chặng bổ sung từ Toa bù điểm` badge (without lightning emoji, appending `Lượt ôn #...` when reopened) and dispatched `veval:flow6-updated` upon `Reflect` completion so forecast/prescription panels refresh automatically.
 - **Verification**: `npm run build` (`vite build`) succeeded in **2.79s** (`0` errors).
+
+
+### [11/12/2026] - Web Client merge d275353
+
+Merged origin/develop d275353 into TNhan/branch, preserving local roadmap approval, teacher scheduling and offline preparation changes plus incoming prescription-to-PLAR navigation and roadmap updates. Resolved four documentation conflicts retaining both histories.
+
+Production build passed with native config loader (3.17s); 50/50 Node tests passed; targeted oxlint: no errors, warnings remain. No browser or live API verification.
