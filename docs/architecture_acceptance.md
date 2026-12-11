@@ -4695,3 +4695,10 @@ Validation: `npx oxlint src/components/diagnostic/DiagnosticSkillProfile.jsx src
 Resolved UPDATE.md, daily log and DiagnosticSkillProfile conflicts. Retained both documentation histories (original conflict snapshots backed up in .local_logs/web-merge-107b467-backup), local two-color pass/fail cards, four-card preview, full all-skills page and its pagination, answer-tree pagination, mock-history list pagination, and two-tab mistake notebook. Integrated incoming measured-accuracy percentages into the compact profile and full-page filters/sorting via shared helpers. Domain average is weighted by actual questions, zero-percent progress has zero width, and prior values remain fallback for skills without measured data. Incoming DAG, IRT/editor, AI tutor and service changes remain part of the merge. No BE files changed in this merge.
 
 Validation: Vite production build (--configLoader runner) passed; 247/247 FE tests passed; targeted lint passed without warnings/errors for six merged diagnostic files. Chrome synthetic regression passed four-card preview, actual 0%/100% despite opposite priors, zero-width progress and navigation to the six-card all-skills page. No conflict markers remain in src/docs/UPDATE.
+
+
+## [11/12/2026] - Commit checkpoint acceptance
+
+Save roadmap approval studio, teacher schedule, offline session preparation and shared styling changes.
+
+Production build passed using native config loader; targeted oxlint completed with 0 errors and 5 warnings. Browser behavior was not verified. No end-to-end or external-service acceptance is claimed.
