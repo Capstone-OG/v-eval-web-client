@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { MenuItem, Select } from '@mui/material';
 import JXG from 'jsxgraph';
 import {
+  ensureJsxGraphDisposedGuard,
   formatMathGraphTag,
   formatMathGraph3DTag,
   formatMathGeometry2DTag,
@@ -12,6 +13,8 @@ import {
   mount2DGeometryBoard,
   SHAPES_2D_META
 } from '../../../utils/mathGraphUtils.js';
+
+ensureJsxGraphDisposedGuard(JXG);
 import {
   X,
   Check,

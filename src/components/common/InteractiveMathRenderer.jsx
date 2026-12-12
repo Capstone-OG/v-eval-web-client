@@ -17,6 +17,7 @@ import {
   Edit2
 } from 'lucide-react';
 import {
+  ensureJsxGraphDisposedGuard,
   compileMathFunction,
   parseMathGraphTag,
   parseMathGraph3DTag,
@@ -24,6 +25,8 @@ import {
   mount2DGeometryBoard,
   getDefaultBasePoints
 } from '../../utils/mathGraphUtils';
+
+ensureJsxGraphDisposedGuard(JXG);
 
 function renderMath(latex) {
   if (!latex) return '';

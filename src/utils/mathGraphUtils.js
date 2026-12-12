@@ -4,6 +4,31 @@
  */
 
 /**
+ * Guards JSXGraph Board/View3D against orphaned document mouse listeners firing
+ * after a React unmount frees the board (where board.renderer becomes undefined).
+ */
+export function ensureJsxGraphDisposedGuard(JXG) {
+  const proto = JXG?.Board?.prototype;
+  if (!proto || proto.__vevalDisposedGuardApplied) return;
+  if (typeof proto.getCoordsTopLeftCorner === 'function') {
+    const origGetCoords = proto.getCoordsTopLeftCorner;
+    proto.getCoordsTopLeftCorner = function (...args) {
+      if (!this || !this.renderer || !this.containerObj) return [0, 0];
+      return origGetCoords.apply(this, args);
+    };
+  }
+  const v3Proto = JXG?.View3D?.prototype;
+  if (v3Proto && typeof v3Proto._trackballHandler === 'function') {
+    const origTrackball = v3Proto._trackballHandler;
+    v3Proto._trackballHandler = function (...args) {
+      if (!this || !this.board || !this.board.renderer || !this.board.containerObj) return;
+      return origTrackball.apply(this, args);
+    };
+  }
+  proto.__vevalDisposedGuardApplied = true;
+}
+
+/**
  * Safely compiles a mathematical expression string (e.g. "x^3 - 3*x + 1", "sin(x) + cos(2*x)") into a JS function
  */
 export function compileMathFunction(exprStr) {

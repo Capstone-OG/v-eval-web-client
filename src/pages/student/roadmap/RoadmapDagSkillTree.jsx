@@ -131,6 +131,19 @@ const cleanSkillTitle = (name = '', lessonName = '') => {
   return s || String(name || '').trim();
 };
 
+const formatShortLessonContext = (lessonName = '', cleanedTitle = '') => {
+  const core = String(lessonName || '')
+    .replace(/^(Bài|Chủ đề|Tiết)\s*\d+\s*[:.\-•]\s*/i, '')
+    .trim();
+  if (!core) return '';
+  const normTitle = String(cleanedTitle || '').toLowerCase();
+  const normCore = core.toLowerCase();
+  if (normTitle.includes(normCore) || (normCore.length >= 16 && normTitle.includes(normCore.slice(0, 16)))) {
+    return '';
+  }
+  return core;
+};
+
 const formatChapterUnlockReason = (ch, parents = []) => {
   if (!ch || ch.status !== 'IN_PROGRESS') return null;
   if (parents.length === 0) {
@@ -338,7 +351,7 @@ function MasteryRing({ value = 0, color = '#357A5A', size = 44, stroke = 4 }) {
 }
 
 const NODE_W = 224;
-const NODE_H = 84;
+const NODE_H = 96;
 const CHAPTER_W = 228;
 const CHAPTER_H = 84;
 const ROOT_W = 166;
@@ -1359,8 +1372,22 @@ export default function RoadmapDagSkillTree({
                     </div>
 
                     {/* Title */}
-                    <div className={`text-[11.5px] font-bold leading-snug line-clamp-2 ${isLocked ? 'text-slate-500' : 'text-slate-900'}`}>
-                      <InlineMathLabel text={graph.kind === 'chapter' ? d.chapterName : cleanSkillTitle(d.name, d.lessonName)} />
+                    <div className="min-w-0">
+                      <div className={`text-[11.5px] font-bold leading-snug line-clamp-2 ${isLocked ? 'text-slate-500' : 'text-slate-900'}`}>
+                        <InlineMathLabel text={graph.kind === 'chapter' ? d.chapterName : cleanSkillTitle(d.name, d.lessonName)} />
+                      </div>
+                      {graph.kind === 'skill' && (() => {
+                        const lessonCtx = formatShortLessonContext(d.lessonName, cleanSkillTitle(d.name, d.lessonName));
+                        if (!lessonCtx) return null;
+                        return (
+                          <div
+                            title={d.lessonName}
+                            className={`mt-0.5 text-[10px] font-medium leading-tight truncate ${isLocked ? 'text-slate-400' : 'text-slate-500'}`}
+                          >
+                            {lessonCtx}
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {/* Hairline Progress Track */}
