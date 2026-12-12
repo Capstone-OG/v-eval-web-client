@@ -17,6 +17,7 @@ import {
  */
 export default function ExamSharedModals({
   controller,
+  isReadOnly = false,
   onJumpToQuestion,
   onFilterByChapter,
   onSelectExamFromModal
@@ -96,8 +97,8 @@ export default function ExamSharedModals({
         examTitle={currentExam?.title}
         blueprint={blueprintStats}
         classifyingAi={classifyingNodes}
-        onRunAutoMap={() => handleRunLocalAutoMap(true)}
-        onRunAiClassify={handleRunAiNodeClassification}
+        onRunAutoMap={isReadOnly ? undefined : () => handleRunLocalAutoMap(true)}
+        onRunAiClassify={isReadOnly ? undefined : handleRunAiNodeClassification}
         onJumpToQuestion={(num) => {
           setBlueprintOpen(false);
           onJumpToQuestion?.(num);
