@@ -3401,27 +3401,6 @@ export const practiceService = {
     return res?.value || res?.data || res;
   },
 
-  async getPromotionRecommendations({ campusId = null, teacherId = null, studentId = null, status = 'PENDING' } = {}) {
-    const params = {};
-    if (campusId) params.campusId = campusId;
-    if (teacherId) params.teacherId = teacherId;
-    if (studentId) params.studentId = studentId;
-    if (status) params.status = status;
-    const res = (await apiClient.get('/api/practice/classes/promotion-recommendations', { params })).data;
-    return Array.isArray(res) ? res : Array.isArray(res?.value) ? res.value : Array.isArray(res?.data) ? res.data : [];
-  },
-
-  async reviewPromotionRecommendation(recommendationId, { decision, targetClassId = null, reviewNotes = null }) {
-    const res = (
-      await apiClient.post(`/api/practice/classes/promotion-recommendations/${encodeURIComponent(recommendationId)}/review`, {
-        decision,
-        targetClassId: targetClassId || null,
-        reviewNotes: reviewNotes || null
-      })
-    ).data;
-    return res?.value || res?.data || res;
-  },
-
   async createClassWithSchedule(payload) {
     const res = (await apiClient.post('/api/practice/classes', payload)).data;
     return res?.value || res?.data || res;

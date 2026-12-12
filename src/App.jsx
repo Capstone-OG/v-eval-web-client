@@ -184,7 +184,7 @@ const ROLE_PORTAL_DEFINITIONS = {
   admin: {
     code: 'SYSTEM ADMIN PORTAL',
     title: 'Quản trị hệ thống V-Eval',
-    subtitle: 'Tài khoản, phân quyền, cơ sở đào tạo & cấu hình vận hành',
+    subtitle: 'Tài khoản, phân quyền, cơ sở đào tạo & giám sát vận hành',
     defaultTab: 'dashboard',
     icon: ShieldCheck,
     accentBadge: 'bg-rose-50 text-rose-700 border-rose-200',
@@ -192,7 +192,6 @@ const ROLE_PORTAL_DEFINITIONS = {
       { id: 'dashboard', label: 'Tổng quan', icon: BarChart3 },
       { id: 'provision', label: 'Tài khoản', icon: Users },
       { id: 'campuses', label: 'Cơ sở đào tạo', icon: Building2 },
-      { id: 'system_settings', label: 'Cấu hình hệ thống', icon: Sparkles },
       { id: 'operations', label: 'Giám sát & Sao lưu', icon: LayoutGrid }
     ]
   }

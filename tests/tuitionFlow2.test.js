@@ -2,14 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import apiClient from '../src/services/apiClient.js';
 import paymentService from '../src/services/paymentService.js';
-import { practiceService } from '../src/services/practiceService.js';
 import {
   clampTargetScore,
   computeCoursePriceBreakdown,
   computeCourseTuitionTotal,
   formatPayableSessionsSummary,
-  mergeCourseWithQuote,
-  normalizePromotionList
+  mergeCourseWithQuote
 } from '../src/utils/tuitionFlow2.js';
 
 test('clampTargetScore keeps target scores inside valid 400..1200 range', () => {
@@ -155,14 +153,8 @@ test('paymentService and practiceService Flow 2 endpoints hit exact backend rout
   try {
     await paymentService.getTuitionQuote('stu-1', 'crs-2');
     await paymentService.getCourseQuotes('stu-1', 'camp-1');
-    await practiceService.getPromotionRecommendations({ campusId: 'camp-1', status: 'PENDING' });
-    await practiceService.reviewPromotionRecommendation('rec-1', {
-      decision: 'APPROVED',
-      targetClassId: 'cls-adv',
-      reviewNotes: 'Mastery 88%'
-    });
 
-    assert.equal(calls.length, 4);
+    assert.equal(calls.length, 2);
     assert.deepEqual(calls[0], {
       method: 'GET',
       url: '/api/practice/payments/quote',
@@ -173,21 +165,8 @@ test('paymentService and practiceService Flow 2 endpoints hit exact backend rout
       url: '/api/practice/payments/quotes',
       config: { params: { studentId: 'stu-1', campusId: 'camp-1' } }
     });
-    assert.deepEqual(calls[2], {
-      method: 'GET',
-      url: '/api/practice/classes/promotion-recommendations',
-      config: { params: { campusId: 'camp-1', status: 'PENDING' } }
-    });
-    assert.equal(calls[3].url, '/api/practice/classes/promotion-recommendations/rec-1/review');
-    assert.equal(calls[3].body.decision, 'APPROVED');
   } finally {
     apiClient.get = origGet;
     apiClient.post = origPost;
   }
-});
-
-test('normalizePromotionList safely handles array, Result wrapper or empty payload', () => {
-  assert.deepEqual(normalizePromotionList([{ recommendationId: '1' }]), [{ recommendationId: '1' }]);
-  assert.deepEqual(normalizePromotionList({ value: [{ recommendationId: '2' }] }), [{ recommendationId: '2' }]);
-  assert.deepEqual(normalizePromotionList(null), []);
 });

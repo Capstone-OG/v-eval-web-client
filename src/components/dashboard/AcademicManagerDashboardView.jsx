@@ -31,7 +31,6 @@ import { userService } from '../../services/userService';
 import { practiceService } from '../../services/practiceService';
 import { toast } from '../../context/ToastContext';
 import EarlyWarningsMentorPanel from './EarlyWarningsMentorPanel';
-import PromotionRecommendationsPanel from '../classes/PromotionRecommendationsPanel';
 import { computeCourseTuitionTotal } from '../../utils/tuitionFlow2';
 
 const DOMAIN_ORDER = [
@@ -2012,14 +2011,7 @@ export default function AcademicManagerDashboardView({
             </div>
           </div>
 
-          {/* 2.2 Promotion Recommendations (>80% Mastery) */}
-          <PromotionRecommendationsPanel
-            campusId={selectedCampus}
-            availableClasses={mergedClasses}
-            onPromoted={loadCampusOperationalData}
-          />
-
-          {/* 2.3 Class Allocation & Teacher Roster */}
+          {/* 2.2 Class Allocation & Teacher Roster */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left 7 Cols: Classes List with Color-Coded Capacity & Assign Teacher / Schedule */}
             <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
