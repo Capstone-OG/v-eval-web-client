@@ -1164,13 +1164,12 @@ export default function ParentDashboardView({
       </div>
 
       {/* ========================================================================= */}
-      {/* TẦNG 3 — CHI TIẾT GỌN SẠCH: CẢNH BÁO + BÀI THI 1-DÒNG | CẤU THÀNH 3 MẶT */}
+      {/* TẦNG 3 — CÂN ĐỐI 2 CỘT: CẢNH BÁO TINH GỌN | CẤU THÀNH SẴN SÀNG 3 MẶT     */}
       {/* ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* CỘT TRÁI (7 PHẦN): CẢNH BÁO TINH GỌN & BÀI THI 1-DÒNG */}
-        <div className="lg:col-span-7 space-y-4">
-          {/* 1. Cảnh Báo Học Tập Cần Chú Ý */}
-          <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* CỘT TRÁI (7 PHẦN): CẢNH BÁO HỌC TẬP TINH GỌN */}
+        <div className="lg:col-span-7">
+          <div className="h-full bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3">
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
@@ -1268,65 +1267,11 @@ export default function ParentDashboardView({
             )}
           </div>
 
-          {/* 2. Bài Thi Gần Đây (1 dòng/bài) */}
-          <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-2.5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <FileText className="w-4 h-4 text-indigo-600" />
-                <span>Bài Thi Gần Đây</span>
-              </h2>
-              <button
-                type="button"
-                onClick={onNavigateResults}
-                className="text-xs font-extrabold text-blue-600 hover:underline cursor-pointer"
-              >
-                Xem chi tiết
-              </button>
-            </div>
-
-            {examSeries.listItems.length === 0 ? (
-              <div className="py-4 text-center text-xs text-slate-400">
-                Chưa có dữ liệu bài thi khảo thí gần đây.
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {examSeries.listItems.map((exam) => (
-                  <div key={exam.key} className="py-2.5 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="text-xs font-extrabold text-slate-900 truncate">
-                        {exam.examTitle}
-                      </h3>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        {exam.submittedDate ? exam.submittedDate.toLocaleDateString('vi-VN') : 'Gần đây'}
-                        {exam.totalQuestions > 0 && ` · Đúng ${exam.totalCorrect}/${exam.totalQuestions} câu`}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      <span className="text-xs sm:text-sm font-black text-blue-700 tabular-nums">
-                        {exam.score1200 ?? '--'}<span className="text-[10px] text-slate-400 font-normal">/1200</span>
-                      </span>
-
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                          exam.isFlagged
-                            ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                            : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        }`}
-                      >
-                        {exam.isFlagged ? `Hậu kiểm (${exam.departures})` : 'Chuẩn'}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
 
         {/* CỘT PHẢI (5 PHẦN): CẤU THÀNH SẴN SÀNG 3 MẶT + GỢI Ý HÀNH ĐỘNG */}
         <div className="lg:col-span-5">
-          <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3.5">
+          <div className="h-full bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between space-y-3.5">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-amber-500" />

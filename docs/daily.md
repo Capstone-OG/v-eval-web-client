@@ -7,10 +7,18 @@
 - **Tái Thiết Kế Trực Quan ([ParentDashboardView.jsx](../src/components/dashboard/ParentDashboardView.jsx))**:
   - Tinh gọn banner đồng hành đầu trang (hiển thị ngữ cảnh `Lớp · Mục tiêu /1200đ · Trường`, phân cấp nút chính `Nhắn Tin Giáo Viên` và nút phụ `Thêm con`), đưa cảnh báo Mức 3 lên dải viền nhấn trái dịu mắt (`border-l-4 border-l-rose-500`) không bị cắt chữ.
   - Nén gọn mật độ chiều cao 4 thẻ KPI (`p-3.5 sm:p-4`, icon inline, Ring Gauge `w-11 h-11`, 7 chấm `CN..T7` cùng hàng streak) và chỉnh biểu đồ `h-44` kèm padding `XAxis` (sửa cắt nhãn ngày phải) để toàn bộ 4 thẻ KPI + 2 biểu đồ lọt gọn `above-the-fold` trên 1 màn hình laptop.
-  - Tái cấu trúc tầng dưới: bỏ card `Hồ sơ học tập` bị lặp, đưa `Hủy liên kết` xuống chân trang, gỡ tag kỹ thuật `[TIER_3_CRITICAL...]` khỏi cảnh báo và gom thành list gọn, thu `Bài thi gần đây` còn 1 dòng/bài, nâng cấp cột phải thành **Cấu Thành Sẵn Sàng Thi (`50% / 35% / 15%`)** kèm **Gợi ý đồng hành tuần này** (`buildWeeklyCompanionTip`).
+  - Tái cấu trúc tầng dưới: bỏ card `Hồ sơ học tập` và card `Bài thi gần đây` bị lặp (đã có biểu đồ + tab `Tiến độ & Kết quả của con`), đưa `Hủy liên kết` xuống chân trang, gỡ tag kỹ thuật `[TIER_3_CRITICAL...]` khỏi cảnh báo và gom thành list gọn cân bằng chiều cao với cột phải **Cấu Thành Sẵn Sàng Thi (`50% / 35% / 15%`)** kèm **Gợi ý đồng hành tuần này** (`buildWeeklyCompanionTip`).
   - Bổ sung thanh tiến độ mục tiêu, **Donut Ring Gauge SVG** (`Mức Độ Sẵn Sàng Thi`), dải **7 chấm chuyên cần theo ngày (`T2..CN`)** từ `weeklyActivityDays`, tên chặng hiện tại (`currentMilestoneTitle`) và 2 biểu đồ `recharts` (**Biểu Đồ Năng Lực 4 Miền** & **Xu Hướng Điểm Qua Các Đợt Thi**).
   - Bổ sung badge ngưỡng + vạch mốc `70` tại khối `Đánh Giá 3 Mặt Học Tập`.
-- **Kiểm Thử**: Bổ sung [parentDashboardAnalytics.test.js](../tests/parentDashboardAnalytics.test.js); `node --test` (`src` + `tests`) **248/248 pass**, `npx oxlint --quiet` **0 errors**, `vite build` **1.82s**.
+- **Kiểm Thử**: Bổ sung [parentDashboardAnalytics.test.js](../tests/parentDashboardAnalytics.test.js); `node --test` (`src` + `tests`) **248/248 pass**, `npx oxlint --quiet` **0 errors**, `vite build` **1.83s**.
+
+### [12/12/2026 - Cập nhật tiếp] Nâng Cấp Trang Tiến Độ & Kết Quả Của Con (`ParentChildResultsView.jsx`)
+- **Chuẩn Hóa Helper ([parentChildResults.js](../src/utils/parentChildResults.js)) & Giao Diện ([ParentChildResultsView.jsx](../src/components/dashboard/ParentChildResultsView.jsx))**:
+  - Tách nhãn ngắn cho 4 đỉnh biểu đồ Radar (`shortLabel`: `Sử dụng Ngôn ngữ`, `Toán & Logic`, `Khoa học Tự nhiên`, `Khoa học Xã hội`) + chỉnh `outerRadius="68%"` & `margin={{ top: 16, right: 28, bottom: 16, left: 28 }}` nhằm khắc phục triệt để lỗi bị cắt chữ hai bên viền, vẫn hiển thị `fullName` đầy đủ khi hover Tooltip.
+  - Thu gọn header banner kèm 2 pill chỉ số tóm tắt nhanh (`TB 4 miền: XX%`, `Lộ trình: X/Y kỹ năng`) giúp trọn khối Radar hiển thị vừa màn hình.
+  - Bổ sung vạch đen mốc mục tiêu (`target%`), vùng tô khoảng hụt và nhãn phân loại (`Vững vàng` / `Ưu tiên bù` / `Khá nhất` / `Cần ôn thêm`) ở cột `Chi Tiết Từng Lĩnh Vực`.
+  - Đồng bộ tab `Tiến Độ Lộ Trình Cá Nhân` dùng số lượng miền động (`${roadmapStages.length} Miền Năng Lực`) thay cho chữ cứng `3 Chặng Trọng Tâm`, và cho phép bấm mở/thu gọn từng miền để phụ huynh xem danh sách các kỹ năng con + `%` làm chủ (Read-Only).
+- **Kiểm Thử**: Bổ sung [parentChildResults.test.js](../tests/parentChildResults.test.js); `node --test` (`src` + `tests`) **250/250 pass** (`0` fail, `0` skipped), targeted `npx oxlint --quiet` **0 errors**, `npm run build` (`vite build`) **3.25s**.
 
 ---
 
