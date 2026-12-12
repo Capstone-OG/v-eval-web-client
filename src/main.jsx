@@ -7,6 +7,7 @@ import { ThemeProvider } from '@mui/material/styles'
 import vevalMuiTheme from './theme/muiTheme.js'
 import { ToastProvider } from './context/ToastContext.jsx'
 import FormValidationBoundary from './components/common/FormValidationBoundary.jsx'
+import GlobalLoadingIndicator from './components/common/GlobalLoadingIndicator.jsx'
 
 class RootErrorBoundary extends Component {
   constructor(props) {
@@ -65,6 +66,7 @@ createRoot(document.getElementById('root')).render(
     <RootErrorBoundary>
       <ThemeProvider theme={vevalMuiTheme}>
         <ToastProvider>
+          <GlobalLoadingIndicator />
           <FormValidationBoundary><App /></FormValidationBoundary>
         </ToastProvider>
       </ThemeProvider>

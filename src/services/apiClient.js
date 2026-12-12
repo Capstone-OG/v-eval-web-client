@@ -1,6 +1,7 @@
 import { clearLegacyDiagnosticData } from './diagnosticPrivacy.js';
 import { formatApiError } from '../utils/apiErrorHandler.js';
 import { prepareFormBody } from '../utils/formValidation.js';
+import { beginRequest } from './requestActivity.js';
 /**
  * V-Eval API Gateway Client
  *
@@ -173,6 +174,15 @@ async function silentRefreshToken() {
  * Core HTTP Request Dispatcher
  */
 async function request(endpoint, options = {}, isRetry = false) {
+  const finish = beginRequest();
+  try {
+    return await dispatchRequest(endpoint, options, isRetry);
+  } finally {
+    finish();
+  }
+}
+
+async function dispatchRequest(endpoint, options = {}, isRetry = false) {
   const currentBaseUrl = getGatewayBaseUrl();
   let url = endpoint.startsWith('http') ? endpoint : `${currentBaseUrl}${endpoint}`;
 

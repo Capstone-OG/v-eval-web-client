@@ -102,26 +102,28 @@ function ClassDropdown({ value, options, onChange, loading }) {
   const selected = options.find((opt) => opt.value === value) || options[0];
 
   return (
-    <div ref={rootRef} className="relative inline-block max-w-full">
+    <div
+      ref={rootRef}
+      className="relative inline-block max-w-full"
+      title={options.length > 0 ? `Bấm để đổi lớp học (${options.length} lớp phụ trách)` : undefined}
+    >
       <button
         type="button"
-        aria-label="Chọn lớp phụ trách"
+        aria-label="Chọn lớp học phụ trách"
         aria-expanded={open}
         disabled={loading || options.length === 0}
         onClick={() => setOpen((prev) => !prev)}
-        className="inline-flex items-center gap-2 min-h-[38px] max-w-[300px] sm:max-w-[380px] pl-3 pr-2.5 rounded-xl bg-white border-2 border-slate-200 hover:border-blue-300 shadow-[0_3px_10px_-3px_rgba(71,85,105,0.18)] text-slate-800 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+        className="inline-flex items-center transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600/30 rounded-xl border-2 border-slate-300/90 hover:border-blue-300 bg-white shadow-[0_8px_18px_-6px_rgba(0,0,0,0.10)] text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight pr-0.5 max-w-[340px] sm:max-w-[440px] disabled:opacity-60 disabled:cursor-not-allowed"
       >
-        <Users className="w-3.5 h-3.5 text-blue-600 shrink-0" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-2 mr-3 bg-blue-50/85 border-r border-slate-200/80 text-[11px] font-bold text-blue-700 shrink-0 select-none rounded-l-[10px]">
+          <Users className="w-3.5 h-3.5 text-blue-600" aria-hidden="true" />
+          <span>{options.length > 1 ? `Chọn lớp (${options.length})` : 'Lớp'}</span>
+        </span>
         <span className="truncate">
           {loading ? 'Đang tải lớp...' : (selected?.label || 'Chưa có lớp phụ trách')}
         </span>
-        {options.length > 0 && (
-          <span className="text-[11px] font-medium text-slate-400 tabular-nums shrink-0">
-            ({options.length})
-          </span>
-        )}
         <ChevronDown
-          className={`w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+          className={`w-4 h-4 shrink-0 text-blue-500 ml-2 mr-2.5 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
           aria-hidden="true"
         />
       </button>
@@ -129,7 +131,7 @@ function ClassDropdown({ value, options, onChange, loading }) {
       {open && options.length > 0 && (
         <div
           role="listbox"
-          className="absolute top-full left-0 mt-1.5 z-40 min-w-[260px] max-w-[360px] max-h-64 overflow-y-auto rounded-xl bg-white border-2 border-slate-200 shadow-[0_12px_28px_-6px_rgba(15,23,42,0.16)] p-1.5 space-y-0.5"
+          className="absolute top-full left-0 mt-1.5 z-40 min-w-[280px] sm:min-w-[320px] max-w-[380px] max-h-64 overflow-y-auto rounded-2xl bg-white border-2 border-slate-200 shadow-[0_16px_34px_-6px_rgba(0,0,0,0.18),0_6px_14px_-2px_rgba(0,0,0,0.08)] p-1.5 space-y-0.5"
         >
           {options.map((opt) => {
             const isSelected = opt.value === value;
@@ -143,10 +145,10 @@ function ClassDropdown({ value, options, onChange, loading }) {
                   onChange(opt.value);
                   setOpen(false);
                 }}
-                className={`w-full text-left px-3 py-2 rounded-lg text-xs flex items-center justify-between gap-2.5 transition-colors cursor-pointer ${
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer ${
                   isSelected
-                    ? 'bg-blue-50 text-blue-700 font-semibold'
-                    : 'text-slate-700 hover:bg-slate-50 font-medium'
+                    ? 'bg-blue-50 text-blue-700'
+                    : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
                 }`}
               >
                 <span className="truncate">{opt.label}</span>
@@ -907,13 +909,13 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate: 
 
           {/* Submissions List */}
           {loadingSubmissions ? (
-            <div className="p-5 space-y-3 bg-slate-50/35" aria-label="Đang tải danh sách bài làm">
+            <div className="min-h-[536px] p-5 space-y-3 bg-slate-50/35" aria-label="Đang tải danh sách bài làm">
               {[1, 2, 3, 4].map((i) => (
                 <div key={i} className="h-[72px] rounded-xl bg-white border-2 border-slate-200 animate-pulse" />
               ))}
             </div>
           ) : paginatedSubmissions.length === 0 ? (
-            <div className="p-5 bg-slate-50/35">
+            <div className="min-h-[536px] p-5 bg-slate-50/35">
               <div className="py-12 px-5 rounded-xl border-2 border-dashed border-slate-200 bg-white text-center">
                 <p className="text-xs font-semibold text-slate-700">
                   {activeTab === 'diagnostic'
@@ -929,7 +931,7 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate: 
             </div>
           ) : (
             <>
-              <div className="p-5 space-y-3 bg-slate-50/35">
+              <div className="min-h-[536px] p-5 space-y-3 bg-slate-50/35">
                 {paginatedSubmissions.map((item, idx) => {
                   const orderNumber = submissionStartOffset + idx + 1;
                   const ActiveTabIcon =
@@ -1036,7 +1038,7 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate: 
   return (
     <div className="bg-white rounded-2xl border-2 border-slate-200 shadow-[0_10px_28px_-6px_rgba(71,85,105,0.20),0_4px_10px_-3px_rgba(71,85,105,0.12)]">
       {/* Unified Toolbar: Class Selector & Count on Left, Search & Refresh on Right */}
-      <div className="px-5 py-4 border-b-2 border-slate-200 rounded-t-[14px] bg-white flex flex-wrap items-center justify-between gap-3">
+      <div className="sticky top-14 sm:top-16 z-30 px-5 py-4 border-b-2 border-slate-200 rounded-t-[14px] bg-white shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5 min-w-0">
           <ClassDropdown
             value={selectedClassId}
@@ -1049,7 +1051,7 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate: 
             loading={loadingClasses}
           />
 
-          <span className="inline-flex items-center min-h-[38px] px-3 rounded-xl bg-slate-50 border-2 border-slate-200 text-xs text-slate-700 font-semibold tabular-nums">
+          <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium tabular-nums">
             {filteredStudents.length} học sinh
           </span>
         </div>
@@ -1097,13 +1099,13 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate: 
 
       {/* Student List Table */}
       {loadingStudents ? (
-        <div className="p-5 space-y-2.5" aria-label="Đang tải danh sách học sinh">
+        <div className="min-h-[604px] p-5 space-y-2.5" aria-label="Đang tải danh sách học sinh">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div key={i} className="h-[60px] rounded-xl bg-slate-100 animate-pulse" />
           ))}
         </div>
       ) : paginatedStudents.length === 0 ? (
-        <div className="py-16 px-5 text-center">
+        <div className="min-h-[604px] py-16 px-5 text-center">
           <Users className="w-8 h-8 text-slate-300 mx-auto mb-2.5" aria-hidden="true" />
           <p className="text-sm font-semibold text-slate-700">
             {searchStudent.trim()
@@ -1118,7 +1120,7 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate: 
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto">
+          <div className="min-h-[604px] overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b-2 border-slate-200 bg-slate-100/80 text-[11px] font-bold uppercase tracking-wider text-slate-600">
