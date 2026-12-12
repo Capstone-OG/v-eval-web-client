@@ -665,9 +665,9 @@ export default function Sidebar({
             </>
           ) : (
             <div className="w-full flex flex-col items-center gap-2">
-              <span className="w-10 h-10 rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-cyan-500 flex items-center justify-center text-white font-black text-sm shadow-md">
-                V
-              </span>
+              <div className="w-11 h-11 rounded-xl bg-white border border-slate-200/90 flex items-center justify-center p-1 shadow-xs">
+                <BrandLogo markOnly className="w-full h-full" />
+              </div>
               {!mobile && onToggleCollapse && (
                 <button
                   type="button"
@@ -688,9 +688,9 @@ export default function Sidebar({
           {navSections.map((section) => (
             <div key={section.sectionTitle} className="space-y-1.5">
               {!isCollapsed ? (
-                <div className="px-3 text-[10px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-2">
+                <div className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-2">
                   <span className="truncate">{section.sectionTitle}</span>
-                  <span className="h-px flex-1 min-w-3 bg-slate-100" />
+                  <span className="h-px flex-1 min-w-3 bg-slate-200/80" />
                 </div>
               ) : (
                 <div className="h-px w-8 mx-auto bg-slate-200 my-2" />
@@ -761,7 +761,7 @@ export default function Sidebar({
                             >
                               {item.label}
                             </span>
-                            {item.sublabel && <span className="block text-[10px] text-slate-400 font-medium truncate">{item.sublabel}</span>}
+                            {item.sublabel && <span className="block text-[11px] text-slate-600 font-medium truncate">{item.sublabel}</span>}
                           </div>
                           <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''} ${activeGroup ? (isTextbookGroup ? 'text-emerald-700' : 'text-indigo-600') : 'text-slate-400'}`} />
                         </button>
@@ -791,7 +791,7 @@ export default function Sidebar({
                                 {child.locked ? (
                                   <Lock className={`w-3.5 h-3.5 shrink-0 ${child.active ? 'text-white/90' : 'text-amber-500'}`} />
                                 ) : child.badge && (
-                                  <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[9px] font-bold ${
+                                  <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold ${
                                     child.active
                                       ? 'bg-white/20 text-white'
                                       : isTextbookGroup
@@ -858,8 +858,8 @@ export default function Sidebar({
                         </span>
                         {item.sublabel && (
                           <span
-                            className={`block text-[10px] truncate ${
-                              item.active ? 'text-blue-100 font-medium' : 'text-slate-400 font-medium'
+                            className={`block text-[11px] truncate ${
+                              item.active ? 'text-white/95 font-medium' : 'text-slate-600 font-medium'
                             }`}
                           >
                             {item.sublabel}
@@ -871,7 +871,7 @@ export default function Sidebar({
                         <Lock className={`w-3.5 h-3.5 shrink-0 ${item.active ? 'text-white/90' : 'text-amber-500'}`} />
                       ) : item.badge && (
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
                             item.active
                               ? 'bg-white/20 text-white border border-white/20'
                               : 'bg-blue-50 text-blue-700 border border-blue-200/80'

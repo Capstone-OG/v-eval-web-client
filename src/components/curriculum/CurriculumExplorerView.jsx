@@ -341,13 +341,11 @@ const getDomainVisuals = (domain) => {
   if (code.includes('MATH') || title.includes('toán')) {
     return {
       Icon: Calculator,
-      gradient: 'from-blue-600 to-indigo-600',
-      activeRing: 'border-blue-600 ring-2 ring-blue-500/20 bg-blue-50/40',
-      iconBg: 'bg-blue-600 text-white',
-      inactiveIconBg: 'bg-blue-50 text-blue-600 border border-blue-200/60',
-      tag: 'Miền 2 (Định lượng)',
-      tagActiveBg: 'bg-blue-100 text-blue-800 font-extrabold',
-      accent: 'text-blue-700'
+      dot: 'bg-blue-600',
+      activeBar: 'bg-blue-600',
+      activeText: 'text-blue-700',
+      activeBg: 'bg-blue-50/70 border-blue-200',
+      tag: 'Toán học'
     };
   }
 
@@ -355,13 +353,11 @@ const getDomainVisuals = (domain) => {
   if (code.includes('LANG') || title.includes('ngôn ngữ') || title.includes('tiếng')) {
     return {
       Icon: Languages,
-      gradient: 'from-emerald-600 to-teal-600',
-      activeRing: 'border-emerald-600 ring-2 ring-emerald-500/20 bg-emerald-50/40',
-      iconBg: 'bg-emerald-600 text-white',
-      inactiveIconBg: 'bg-emerald-50 text-emerald-600 border border-emerald-200/60',
-      tag: 'Miền 1 (Ngôn ngữ)',
-      tagActiveBg: 'bg-emerald-100 text-emerald-800 font-extrabold',
-      accent: 'text-emerald-700'
+      dot: 'bg-emerald-600',
+      activeBar: 'bg-emerald-600',
+      activeText: 'text-emerald-800',
+      activeBg: 'bg-emerald-50/70 border-emerald-200',
+      tag: 'Ngôn ngữ'
     };
   }
 
@@ -369,13 +365,11 @@ const getDomainVisuals = (domain) => {
   if (code.includes('NATURAL') || title.includes('tự nhiên') || title.includes('khtn')) {
     return {
       Icon: FlaskConical,
-      gradient: 'from-amber-600 to-orange-600',
-      activeRing: 'border-amber-600 ring-2 ring-amber-500/20 bg-amber-50/40',
-      iconBg: 'bg-amber-600 text-white',
-      inactiveIconBg: 'bg-amber-50 text-amber-600 border border-amber-200/60',
-      tag: 'Miền 3 (Lý, Hóa, Sinh)',
-      tagActiveBg: 'bg-amber-100 text-amber-800 font-extrabold',
-      accent: 'text-amber-700'
+      dot: 'bg-amber-600',
+      activeBar: 'bg-amber-600',
+      activeText: 'text-amber-800',
+      activeBg: 'bg-amber-50/70 border-amber-200',
+      tag: 'KHTN'
     };
   }
 
@@ -383,25 +377,21 @@ const getDomainVisuals = (domain) => {
   if (code.includes('SOCIAL') || title.includes('xã hội') || title.includes('khxh')) {
     return {
       Icon: Landmark,
-      gradient: 'from-violet-600 to-purple-600',
-      activeRing: 'border-purple-600 ring-2 ring-purple-500/20 bg-purple-50/40',
-      iconBg: 'bg-purple-600 text-white',
-      inactiveIconBg: 'bg-purple-50 text-purple-600 border border-purple-200/60',
-      tag: 'Miền 4 (Sử, Địa, GDKT)',
-      tagActiveBg: 'bg-purple-100 text-purple-800 font-extrabold',
-      accent: 'text-purple-700'
+      dot: 'bg-teal-600',
+      activeBar: 'bg-teal-600',
+      activeText: 'text-teal-800',
+      activeBg: 'bg-teal-50/70 border-teal-200',
+      tag: 'KHXH'
     };
   }
 
   return {
     Icon: Layers,
-    gradient: 'from-slate-700 to-slate-900',
-    activeRing: 'border-slate-800 ring-2 ring-slate-500/20 bg-slate-50',
-    iconBg: 'bg-slate-800 text-white',
-    inactiveIconBg: 'bg-slate-100 text-slate-700 border border-slate-200',
-    tag: 'Đa miền',
-    tagActiveBg: 'bg-slate-200 text-slate-800 font-extrabold',
-    accent: 'text-slate-800'
+    dot: 'bg-slate-600',
+    activeBar: 'bg-slate-700',
+    activeText: 'text-slate-900',
+    activeBg: 'bg-slate-100 border-slate-300',
+    tag: 'Đa miền'
   };
 };
 
@@ -440,6 +430,7 @@ const getEmbedVideoUrl = (url) => {
 
 export default function CurriculumExplorerView({
   role = 'student',
+  embeddedInDirectorWorkspace = false,
   currentUser = null,
   latestDiagnosticResult = null,
   onNavigateTuition,
@@ -2236,29 +2227,29 @@ export default function CurriculumExplorerView({
     );
   }
 
+  const hasActiveFilters =
+    selectedGrade !== 'all' || selectedBloomFilter !== 'all' || selectedSubSubject !== 'all' || Boolean(searchQuery.trim());
+  const isDirectorOrManager = role === 'director' || role === 'manager' || embeddedInDirectorWorkspace;
+
   return (
-    <div className="@container w-full min-w-0 max-w-full space-y-6 pb-12">
-
-      {/* 1. HEADER TINH GỌN & 4 NHÓM MIỀN TRI THỨC */}
-      <div className="relative min-w-0 overflow-hidden rounded-2xl bg-white border border-slate-200/80 shadow-xs p-5 lg:p-6 space-y-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-          <div>
-            <h1 className="text-xl lg:text-2xl font-black tracking-tight text-slate-900 leading-tight">
-              Khung Chương Trình & Dàn Kiến Thức Chuẩn
-            </h1>
-            <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Hệ thống hóa tri thức chuẩn SGK GDPT 2018, phương pháp giải chuyên sâu & ngân hàng câu hỏi ĐGNL
-            </p>
+    <div className="@container w-full min-w-0 max-w-full space-y-4 pb-10">
+      {/* 1. KHỐI ĐIỀU HƯỚNG 4 MIỀN + THANH LỌC HỢP NHẤT */}
+      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        {!embeddedInDirectorWorkspace && (
+          <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
+                Khung Chương Trình & Dàn Kiến Thức Chuẩn
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Hệ thống hóa tri thức chuẩn SGK GDPT 2018, phương pháp giải & ngân hàng câu hỏi V-ACT
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold text-slate-600 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200/60">
-              Khớp: <strong className="text-blue-700 font-mono">{filteredChapters.length}</strong> Chương • <strong className="text-indigo-700 font-mono">{filteredChapters.reduce((acc, c) => acc + (c.lessons?.length || 0), 0)}</strong> Bài học
-            </span>
-          </div>
-        </div>
+        )}
 
-        {/* 4 Nhóm Miền Tri Thức Chuẩn (Toán học, Ngôn ngữ, Khoa học tự nhiên, Khoa học xã hội) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {/* Dải 4 Miền Tri Thức Chuẩn (đồng bộ phong cách ngang gọn với Sơ đồ DAG Kỹ năng) */}
+        <div className="px-4 sm:px-5 border-b border-slate-200 flex items-center gap-1 overflow-x-auto scrollbar-none">
           {domains
             .filter(d => {
               const t = (d.title || d.name || '').toLowerCase();
@@ -2266,263 +2257,177 @@ export default function CurriculumExplorerView({
             })
             .map((domain) => {
               const visual = getDomainVisuals(domain);
-              const DomainIcon = visual.Icon;
               const isActive = domain.id === activeDomainId;
-              const chapCount = domain.chapters?.length || 0;
-              const lesCount = domain.chapters?.reduce((acc, c) => acc + (c.lessons?.length || 0), 0) || 0;
 
               return (
                 <button
                   key={domain.id}
+                  type="button"
                   onClick={() => setActiveDomainId(domain.id)}
-                  className={`flex flex-col justify-between p-4 rounded-2xl text-left transition-all cursor-pointer relative overflow-hidden group border ${
-                    isActive
-                      ? `bg-white shadow-sm ring-2 ${visual.activeRing}`
-                      : 'bg-white hover:bg-slate-50/90 text-slate-800 border-slate-200/90 shadow-2xs hover:shadow-xs'
+                  className={`relative px-3.5 py-3 text-xs flex items-center gap-2 shrink-0 transition-colors cursor-pointer ${
+                    isActive ? 'text-slate-900 font-bold' : 'text-slate-500 hover:text-slate-800 font-medium'
                   }`}
                 >
-                  {/* Dải màu nhận diện thương hiệu trên cùng khi Active */}
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${isActive ? visual.dot : 'bg-slate-300'}`} />
+                  <span className="whitespace-nowrap">{domain.title}</span>
                   {isActive && (
-                    <div className={`absolute top-0 left-0 right-0 h-1 bg-gradient-to-r ${visual.gradient}`} />
+                    <span className={`absolute left-2.5 right-2.5 bottom-0 h-[2.5px] rounded-full ${visual.activeBar}`} />
                   )}
-
-                  <div className="flex items-center justify-between gap-2 mb-2.5">
-                    <span className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md ${
-                      isActive ? visual.tagActiveBg : 'bg-slate-100 text-slate-500'
-                    }`}>
-                      {visual.tag}
-                    </span>
-                    <div className={`w-7 h-7 rounded-lg flex items-center justify-center transition-transform group-hover:scale-110 ${
-                      isActive ? visual.iconBg : 'bg-slate-100 text-slate-500'
-                    }`}>
-                      <DomainIcon className="w-4 h-4" />
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 className={`text-sm font-black leading-snug tracking-tight truncate ${
-                      isActive ? 'text-slate-900' : 'text-slate-800 group-hover:text-blue-600'
-                    }`}>
-                      {domain.title}
-                    </h3>
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 mt-1">
-                      <span className="font-mono text-slate-700 font-bold">{chapCount}</span> Chương
-                      <span>•</span>
-                      <span className="font-mono text-slate-700 font-bold">{lesCount}</span> Bài học
-                    </div>
-                  </div>
                 </button>
               );
             })}
         </div>
-      </div>
 
-      {/* 2. BỘ LỌC ĐA CHIỀU CÔNG THÁI HỌC (THU GỌN / MỞ RỘNG • KHỐI LỚP • ĐỘ KHÓ BLOOM THỰC TẾ • PHÂN MÔN) */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden transition-all">
-        {/* Header Bộ Lọc kèm nút Thu gọn */}
-        <div
-          onClick={() => setIsFilterCollapsed(!isFilterCollapsed)}
-          className="p-3.5 px-4 bg-slate-50/60 flex items-center justify-between cursor-pointer hover:bg-slate-100/60 transition-colors select-none border-b border-slate-100"
-        >
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
-              <Filter className="w-3.5 h-3.5" />
-            </div>
-            <h4 className="text-xs font-extrabold text-slate-900 uppercase tracking-wide flex items-center gap-2">
-              <span>Bộ Lọc Khung Tri Thức</span>
-            </h4>
-          </div>
+        {/* Thanh tìm kiếm + lọc Khối lớp / Độ khó / Phân môn + thao tác biên soạn */}
+        <div className="px-4 sm:px-5 py-3 bg-slate-50/60 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            {/* Cụm trái: Tìm kiếm + Khối lớp + Độ khó */}
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+              <div className="relative flex-1 min-w-[200px] max-w-xs">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Tìm chương, bài học, dạng bài..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full h-8 pl-8 pr-7 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
 
-          <div className="flex items-center gap-2">
-            {(selectedGrade !== 'all' || selectedBloomFilter !== 'all' || selectedSubSubject !== 'all' || searchQuery.trim()) && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedGrade('all');
-                  setSelectedBloomFilter('all');
-                  setSelectedSubSubject('all');
-                  setSearchQuery('');
-                }}
-                className="px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold border border-rose-200 flex items-center gap-1 cursor-pointer"
+              {/* Khối lớp (1 chỗ duy nhất) */}
+              <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/70 border border-slate-200">
+                {[
+                  { id: 'all', label: 'Tất cả', count: gradeCounts.all },
+                  { id: '12', label: 'Lớp 12', count: gradeCounts['12'] },
+                  { id: '11', label: 'Lớp 11', count: gradeCounts['11'] },
+                  { id: '10', label: 'Lớp 10', count: gradeCounts['10'] }
+                ].map(g => {
+                  const isActive = selectedGrade === g.id;
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => setSelectedGrade(g.id)}
+                      className={`h-7 px-2.5 rounded-md text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer ${
+                        isActive
+                          ? 'bg-white text-slate-900 shadow-2xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      <span>{g.label}</span>
+                      <span className={`text-[10px] tabular-nums ${isActive ? 'text-blue-600' : 'text-slate-400'}`}>
+                        {g.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Độ khó nhận thức */}
+              <select
+                value={selectedBloomFilter}
+                onChange={(e) => setSelectedBloomFilter(e.target.value)}
+                aria-label="Lọc theo mức độ nhận thức"
+                className="h-8 px-2.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
               >
-                <X className="w-3 h-3" />
-                <span>Đặt lại</span>
-              </button>
-            )}
-            <button
-              type="button"
-              className="text-slate-400 hover:text-slate-600 transition-colors"
-            >
-              {isFilterCollapsed ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
+                <option value="all">Mọi độ khó</option>
+                <option value="1">Nhận biết</option>
+                <option value="2">Thông hiểu</option>
+                <option value="3">Vận dụng</option>
+                <option value="4">Vận dụng cao</option>
+              </select>
 
-        {/* Nội dung bộ lọc khi mở rộng */}
-        {!isFilterCollapsed && (
-          <div className="p-4 sm:p-5 space-y-3.5">
-            {/* Hàng 1: Khối lớp & Cấp độ Bloom thực tế */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {/* Khối lớp */}
-              <div className="flex items-center gap-2 text-xs">
-                <span className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider shrink-0 w-24 flex items-center gap-1.5">
-                  <GraduationCap className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Khối lớp:</span>
-                </span>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {[
-                    { id: 'all', label: 'Tất cả lớp' },
-                    { id: '12', label: 'Lớp 12 (Trọng tâm ĐGNL)', badge: 'V-ACT' },
-                    { id: '11', label: 'Lớp 11' },
-                    { id: '10', label: 'Lớp 10' }
-                  ].map(g => {
-                    const isActive = selectedGrade === g.id;
-                    return (
-                      <button
-                        key={g.id}
-                        type="button"
-                        onClick={() => setSelectedGrade(g.id)}
-                        className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                          isActive
-                            ? 'bg-blue-600 text-white shadow-xs'
-                            : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-200/60'
-                        }`}
-                      >
-                        <span>{g.label}</span>
-                        {g.badge && (
-                          <span className={`text-[9px] px-1 py-0.2 rounded font-black ${isActive ? 'bg-blue-800 text-white' : 'bg-blue-100 text-blue-700'}`}>
-                            {g.badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Mức độ nhận thức */}
-              <div className="flex items-center gap-2 text-xs">
-                <span className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider shrink-0 w-24 flex items-center gap-1.5">
-                  <Target className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Độ khó:</span>
-                </span>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {[
-                    { id: 'all', label: 'Tất cả mức độ' },
-                    { id: '1', label: 'Nhận biết' },
-                    { id: '2', label: 'Thông hiểu' },
-                    { id: '3', label: 'Vận dụng' },
-                    { id: '4', label: 'Vận dụng cao' }
-                  ].map(b => {
-                    const isActive = selectedBloomFilter === b.id;
-                    return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        onClick={() => setSelectedBloomFilter(b.id)}
-                        className={`px-2.5 py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                          isActive
-                            ? 'bg-emerald-600 text-white shadow-xs'
-                            : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-200/60'
-                        }`}
-                      >
-                        <span>{b.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedGrade('all');
+                    setSelectedBloomFilter('all');
+                    setSelectedSubSubject('all');
+                    setSearchQuery('');
+                  }}
+                  className="h-8 px-2.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 text-xs font-medium border border-slate-200 flex items-center gap-1 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                  <span>Đặt lại</span>
+                </button>
+              )}
             </div>
 
-            {/* Hàng 2: Phân môn chi tiết */}
-            {subSubjectsList.length > 0 && (
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs pt-1 border-t border-slate-100">
-                <span className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider shrink-0 w-24 flex items-center gap-1.5">
-                  <Book className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>Phân môn:</span>
-                </span>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {subSubjectsList.map(subj => {
-                    const isActive = selectedSubSubject === subj.id;
-                    return (
-                      <button
-                        key={subj.id}
-                        type="button"
-                        onClick={() => setSelectedSubSubject(subj.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                          isActive
-                            ? 'bg-indigo-600 text-white shadow-xs ring-2 ring-indigo-500/20'
-                            : 'bg-slate-100/80 hover:bg-slate-200/80 text-slate-700 border border-slate-200/60'
-                        }`}
-                      >
-                        {subj.name}
-                      </button>
-                    );
-                  })}
-                </div>
+            {/* Cụm phải: Thao tác Director/Manager */}
+            {!isReadOnly && (
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsImportModalOpen(true)}
+                  className="h-8 px-3 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 hover:text-slate-900 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="Tải file PDF/DOCX SGK để AI bóc tách Chương, Bài và Dạng bài"
+                >
+                  <Wand2 className="w-3.5 h-3.5 text-blue-600" />
+                  <span>AI Bóc tách SGK</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleOpenStudio(selectedPattern)}
+                  className="h-8 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="Mở toàn màn hình Studio biên soạn sư phạm, đồ thị minh họa và xem thử học sinh"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Mở Studio</span>
+                </button>
               </div>
             )}
           </div>
-        )}
-      </div>
 
-      {/* 3. THANH TÌM KIẾM CỐT LÕI */}
-      <div className="flex flex-col md:flex-row items-center justify-between gap-4 bg-white p-4 rounded-2xl shadow-sm border border-slate-200/80">
-        <div className="flex items-center gap-3 w-full md:w-auto flex-1 max-w-xl">
-          <div className="relative w-full">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Tìm kiếm chương, bài học, dạng bài..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all text-slate-800 placeholder-slate-400"
-            />
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5 w-full md:w-auto justify-between md:justify-end flex-wrap">
-          {/* Nút Vào Studio Biên Soạn Sư Phạm - Chỉ dành cho Director/Manager */}
-          {!isReadOnly && (
-            <button
-              onClick={() => handleOpenStudio(selectedPattern)}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-black flex items-center gap-2 shadow-md shadow-blue-500/20 transition-all hover:scale-105 active:scale-95 cursor-pointer"
-              title="Mở toàn màn hình Studio biên soạn sư phạm, đồ thị minh họa và review học sinh"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>Vào Studio Sư Phạm</span>
-            </button>
-          )}
-
-          {/* Nút AI Bóc Tách Tài Liệu & Dạng Bài - Chỉ dành cho Director/Manager */}
-          {!isReadOnly && (
-            <button
-              onClick={() => setIsImportModalOpen(true)}
-              className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-50 to-indigo-50 hover:from-purple-100 hover:to-indigo-100 border border-purple-200 text-purple-800 text-xs font-black flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
-              title="Kéo thả file PDF/DOCX SGK để AI Tri Thức tự động bóc tách Chương, Bài và các Dạng bài toán"
-            >
-              <Wand2 className="w-3.5 h-3.5 text-purple-600" />
-              <span>AI Bóc Tách Tài Liệu & Dạng Bài</span>
-            </button>
+          {/* Hàng phân môn gọn (chỉ hiện khi miền hiện tại có nhiều phân môn) */}
+          {subSubjectsList.length > 1 && (
+            <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-slate-200/70">
+              <span className="text-[11px] font-medium text-slate-500 mr-1">Phân môn:</span>
+              {subSubjectsList.map(subj => {
+                const isActive = selectedSubSubject === subj.id;
+                return (
+                  <button
+                    key={subj.id}
+                    type="button"
+                    onClick={() => setSelectedSubSubject(subj.id)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                    }`}
+                  >
+                    {subj.name}
+                  </button>
+                );
+              })}
+            </div>
           )}
         </div>
       </div>
 
-      {/* 3. MAIN 2-COLUMN VIEW: (Left: 3-Level Tree Accordion | Right: 4 Pedagogical Layers) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-
-        {/* Left Column: 3-Level Hierarchical Accordion (5 Cols) */}
-        <div className="min-w-0 lg:col-span-5 bg-white rounded-2xl border border-slate-300 shadow-xs p-4 flex flex-col space-y-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-100px)]">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-600 pb-2.5 border-b border-slate-100">
-            <div className="flex items-center gap-2">
-              <Layers className="w-3.5 h-3.5 text-blue-600" />
-              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">Danh sách chương</span>
-              <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10px] font-bold border border-blue-200">
-                {filteredChapters.length} Chương
+      {/* 2. KHÔNG GIAN CHÍNH 2 CỘT: CÂY TRI THỨC SGK 3 CẤP (TRÁI) | CHI TIẾT DẠNG BÀI (PHẢI) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Cột trái: Cây Chương -> Bài học -> Dạng bài (5 cột) */}
+        <div className="min-w-0 lg:col-span-5 bg-white rounded-2xl border border-slate-200 flex flex-col lg:sticky lg:top-4 lg:max-h-[calc(100vh-110px)] overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <h2 className="text-xs font-bold text-slate-900 truncate">Cấu trúc SGK 4 tầng</h2>
+              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold tabular-nums">
+                {filteredChapters.length} chương
               </span>
             </div>
-            <div className="flex items-center gap-2">
+
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -2535,333 +2440,299 @@ export default function CurriculumExplorerView({
                     setExpandedChapters(all);
                   }
                 }}
-                className="text-[11px] text-blue-600 hover:text-blue-800 font-semibold cursor-pointer"
+                className="text-[11px] text-slate-500 hover:text-slate-900 font-semibold cursor-pointer"
               >
-                {Object.values(expandedChapters).some(Boolean) ? 'Thu gọn hết' : 'Mở tất cả'}
+                {Object.values(expandedChapters).some(Boolean) ? 'Thu gọn' : 'Mở tất cả'}
               </button>
-              {/* Nút Thêm Chương Mới - Chỉ dành cho Director/Manager */}
+
               {!isReadOnly && (
                 <button
+                  type="button"
                   onClick={handleOpenCreateChapterModal}
-                  className="px-2.5 py-1 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                  className="h-7 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                   title="Thêm một Chương mới vào miền tri thức này"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>+ Thêm</span>
+                  <Plus className="w-3 h-3" />
+                  <span>Chương</span>
                 </button>
               )}
             </div>
           </div>
 
-          {/* Quick Grade Selector Tabs */}
-          <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100/80 rounded-xl text-xs font-bold border border-slate-200/60">
-            {[
-              { id: 'all', label: 'Tất cả', count: gradeCounts.all },
-              { id: '12', label: 'Lớp 12', count: gradeCounts['12'] },
-              { id: '11', label: 'Lớp 11', count: gradeCounts['11'] },
-              { id: '10', label: 'Lớp 10', count: gradeCounts['10'] }
-            ].map(g => {
-              const isActive = selectedGrade === g.id;
-              return (
-                <button
-                  key={g.id}
-                  type="button"
-                  onClick={() => setSelectedGrade(g.id)}
-                  className={`py-1.5 px-1 rounded-lg text-center transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                    isActive
-                      ? 'bg-white text-blue-700 shadow-xs font-black ring-1 ring-slate-200/80'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-                  }`}
-                >
-                  <span className="text-[11px]">{g.label}</span>
-                  <span className={`text-[9.5px] px-1 py-0.2 rounded-full font-bold ${
-                    isActive ? 'bg-blue-100 text-blue-800' : 'bg-slate-200 text-slate-600'
-                  }`}>
-                    {g.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <div className="p-2.5 space-y-1.5 overflow-y-auto flex-1 min-h-0 scrollbar-thin">
+            {filteredChapters.length === 0 ? (
+              <div className="py-12 px-4 text-center space-y-1.5">
+                <div className="text-xs font-semibold text-slate-700">Không có chương phù hợp bộ lọc</div>
+                <p className="text-[11px] text-slate-500">Thử đổi khối lớp, phân môn hoặc từ khóa tìm kiếm.</p>
+              </div>
+            ) : (
+              filteredChapters.map((chap, chapIdx) => {
+                const isChapExpanded = Boolean(expandedChapters[chap.chapterId]);
+                const chapSgkChunks = getMatchedChunksForChapter(chap);
+                const hasChapSgk = chapSgkChunks.length > 0;
+                const chapNum = String(chapIdx + 1).padStart(2, '0');
 
-          <div className="space-y-2 overflow-y-auto pr-1 flex-1 min-h-0 scrollbar-thin">
-            {filteredChapters.map((chap) => {
-              const isChapExpanded = Boolean(expandedChapters[chap.chapterId]);
-              const chapSgkChunks = getMatchedChunksForChapter(chap);
-              const hasChapSgk = chapSgkChunks.length > 0;
-              return (
-                <div
-                  key={chap.chapterId}
-                  className={`rounded-xl border overflow-hidden shadow-2xs transition-all ${
-                    hasChapSgk ? 'border-emerald-300/90 bg-white' : 'border-slate-200/90 bg-white'
-                  }`}
-                >
-                  {/* Chapter Header */}
+                return (
                   <div
-                    onClick={() => toggleChapter(chap.chapterId)}
-                    className={`p-2.5 sm:px-3 flex items-center justify-between cursor-pointer border-b transition-colors group/chap ${
-                      hasChapSgk ? 'bg-emerald-50/40 hover:bg-emerald-50/80 border-emerald-100' : 'bg-slate-50/90 hover:bg-slate-100/90 border-slate-100'
+                    key={chap.chapterId}
+                    className={`rounded-xl border overflow-hidden transition-colors ${
+                      isChapExpanded ? 'border-slate-300 bg-white' : 'border-slate-200/80 bg-white hover:border-slate-300'
                     }`}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-[11px] shrink-0 shadow-2xs ${
-                        hasChapSgk ? 'bg-emerald-600 text-white' : 'bg-blue-100 text-blue-700'
-                      }`}>
-                        {hasChapSgk ? <BookOpen className="w-3.5 h-3.5" /> : (chap.code?.slice(-2) || "CH")}
+                    {/* Tầng 2: Chương */}
+                    <div
+                      onClick={() => toggleChapter(chap.chapterId)}
+                      className={`px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer transition-colors group/chap ${
+                        isChapExpanded ? 'bg-slate-50/90 border-b border-slate-200/80' : 'hover:bg-slate-50/70'
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                        <span
+                          className={`mt-0.5 font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums ${
+                            hasChapSgk
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {chapNum}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <h3 className="text-xs font-semibold text-slate-900 leading-snug truncate">
+                              {chap.name}
+                            </h3>
+                          </div>
+                          <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2 tabular-nums">
+                            <span>{chap.lessons?.length || 0} bài học</span>
+                            {hasChapSgk && (
+                              <span className="text-emerald-700 font-medium flex items-center gap-0.5">
+                                <Check className="w-3 h-3" />
+                                SGK
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <h3 className="text-xs font-bold text-slate-900 leading-tight truncate">
-                            {chap.name}
-                          </h3>
-                          {hasChapSgk && (
-                            <span className="px-1.5 py-0.2 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9.5px] font-bold shrink-0 flex items-center gap-0.5">
-                              <Check className="w-2.5 h-2.5 text-emerald-600" />
-                              <span>SGK</span>
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[10px] text-slate-500 font-medium mt-0.5 flex items-center gap-2">
-                          <span>{chap.lessons?.length || 0} bài học</span>
-                        </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenCreateLessonModal(chap);
+                            }}
+                            title="Thêm Bài học mới vào chương này"
+                            className="opacity-0 group-hover/chap:opacity-100 focus:opacity-100 px-2 py-1 rounded-md bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-200 text-slate-600 hover:text-blue-700 text-[10.5px] font-semibold flex items-center gap-0.5 transition-all cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Bài</span>
+                          </button>
+                        )}
+
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteChapter(chap);
+                            }}
+                            disabled={deletingNodeId === chap.chapterId}
+                            title="Xóa chương này và toàn bộ bài học, dạng bài bên trong"
+                            className="opacity-0 group-hover/chap:opacity-100 focus:opacity-100 p-1 rounded-md bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-400 hover:text-rose-600 transition-all disabled:opacity-50 cursor-pointer"
+                          >
+                            {deletingNodeId === chap.chapterId ? (
+                              <RefreshCw className="w-3 h-3 animate-spin text-rose-500" />
+                            ) : (
+                              <Trash2 className="w-3 h-3" />
+                            )}
+                          </button>
+                        )}
+
+                        {isChapExpanded ? (
+                          <ChevronDown className="w-4 h-4 text-slate-400 ml-0.5" />
+                        ) : (
+                          <ChevronRight className="w-4 h-4 text-slate-400 ml-0.5" />
+                        )}
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {/* Nút Thêm Bài Học Mới vào Chương (Chỉ Director/Manager) */}
-                      {!isReadOnly && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleOpenCreateLessonModal(chap);
-                          }}
-                          title="Thêm Bài học mới vào chương này"
-                          className="px-2 py-1 rounded-lg bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-indigo-700 text-[10px] font-bold flex items-center gap-1 shadow-2xs transition-all cursor-pointer"
-                        >
-                          <Plus className="w-3 h-3 text-indigo-600" />
-                          <span>Thêm bài</span>
-                        </button>
-                      )}
+                    {/* Tầng 3: Bài học */}
+                    {isChapExpanded && (
+                      <div className="p-2 pl-3 space-y-1 bg-white">
+                        {(chap.lessons || []).length === 0 ? (
+                          <div className="p-3.5 rounded-lg bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500 space-y-0.5">
+                            <div className="font-semibold text-slate-700">Chưa có bài học trong chương này</div>
+                            <div className="text-[11px] text-slate-400">Di chuột lên tiêu đề chương và chọn + Bài để thêm.</div>
+                          </div>
+                        ) : (
+                          (chap.lessons || []).map((les) => {
+                            const isLesExpanded = Boolean(expandedLessons[les.lessonId]);
+                            const lesSgkChunks = getMatchedChunksForLesson(les, chap);
+                            const hasLesSgk = lesSgkChunks.length > 0;
+                            const isLessonSelected = selectedLessonPreview?.lesson?.lessonId === les.lessonId && !selectedPattern;
 
-                      {/* Nút Xóa Chương (Chỉ Director/Manager) */}
-                      {!isReadOnly && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteChapter(chap);
-                          }}
-                          disabled={deletingNodeId === chap.chapterId}
-                          title="Xóa chương này và toàn bộ bài học, dạng bài bên trong"
-                          className="p-1.5 rounded-lg bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-300 text-slate-400 hover:text-rose-600 shadow-2xs transition-all disabled:opacity-50 cursor-pointer"
-                        >
-                          {deletingNodeId === chap.chapterId ? (
-                            <RefreshCw className="w-3 h-3 animate-spin text-rose-500" />
-                          ) : (
-                            <Trash2 className="w-3 h-3" />
-                          )}
-                        </button>
-                      )}
-
-                      {isChapExpanded ? (
-                        <ChevronDown className="w-4 h-4 text-slate-400 ml-0.5" />
-                      ) : (
-                        <ChevronRight className="w-4 h-4 text-slate-400 ml-0.5" />
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Lessons List (Level 2) */}
-                  {isChapExpanded && (
-                    <div className="p-2 space-y-2 bg-slate-50/30">
-                      {(chap.lessons || []).length === 0 ? (
-                        <div className="p-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500 font-medium space-y-1">
-                          <div className="font-bold text-slate-700">Chưa có dữ liệu nguồn bài học cho chương này</div>
-                          <div className="text-[11px] text-slate-400">Bạn có thể bấm &quot;Thêm bài&quot; để tạo bài học đầu tiên.</div>
-                        </div>
-                      ) : (
-                        (chap.lessons || []).map((les) => {
-                          const isLesExpanded = Boolean(expandedLessons[les.lessonId]);
-                          const lesSgkChunks = getMatchedChunksForLesson(les, chap);
-                          const hasLesSgk = lesSgkChunks.length > 0;
-                          return (
-                            <div
-                              key={les.lessonId}
-                              className={`rounded-xl border overflow-hidden ${
-                                hasLesSgk ? 'border-emerald-200 bg-white' : 'border-slate-200/60 bg-white'
-                              }`}
-                            >
-                              {/* Lesson Header — Tinh giản: Icon vở xanh = đã nạp SGK, hover tên bài chạy ngang, bấm mở Review bên phải */}
+                            return (
                               <div
-                                onClick={() => {
-                                  toggleLesson(les.lessonId);
-                                  setSelectedPattern(null);
-                                  setSelectedLessonPreview({
-                                    lesson: les,
-                                    chapter: chap,
-                                    hasSgk: hasLesSgk,
-                                    sgkChunks: lesSgkChunks
-                                  });
-                                }}
-                                title={les.name}
-                                className={`p-3 flex items-center justify-between gap-2 cursor-pointer transition-colors group/les ${
-                                  selectedLessonPreview?.lesson?.lessonId === les.lessonId && !selectedPattern
-                                    ? 'bg-indigo-50/70'
-                                    : hasLesSgk
-                                    ? 'hover:bg-emerald-50/40'
-                                    : 'hover:bg-slate-50'
-                                }`}
+                                key={les.lessonId}
+                                className="rounded-lg border border-transparent overflow-hidden"
                               >
-                                <div className="flex items-center gap-2 min-w-0 flex-1">
-                                  <BookOpen
-                                    className={`w-4 h-4 shrink-0 ${hasLesSgk ? 'text-emerald-600' : 'text-slate-400'}`}
-                                    title={hasLesSgk ? 'Đã nạp học liệu SGK' : 'Chưa nạp học liệu SGK'}
-                                  />
-                                  <div className="lesson-marquee-wrap min-w-0 flex-1">
-                                    <span className="lesson-marquee-text text-xs font-extrabold text-slate-800">
+                                <div
+                                  onClick={() => {
+                                    toggleLesson(les.lessonId);
+                                    setSelectedPattern(null);
+                                    setSelectedLessonPreview({
+                                      lesson: les,
+                                      chapter: chap,
+                                      hasSgk: hasLesSgk,
+                                      sgkChunks: lesSgkChunks
+                                    });
+                                  }}
+                                  title={les.name}
+                                  className={`px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 cursor-pointer transition-colors group/les ${
+                                    isLessonSelected
+                                      ? 'bg-blue-50/80 text-blue-900'
+                                      : 'hover:bg-slate-50 text-slate-800'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                                    <span
+                                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                        hasLesSgk ? 'bg-emerald-500' : 'bg-slate-300'
+                                      }`}
+                                      title={hasLesSgk ? 'Đã nạp học liệu SGK' : 'Chưa nạp học liệu SGK'}
+                                    />
+                                    <span className="text-xs font-semibold truncate">
                                       {les.name}
                                     </span>
                                   </div>
-                                </div>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">
-                                    {les.patterns?.length || 0} dạng bài
-                                  </span>
-                                  {isLesExpanded ? (
-                                    <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                                  ) : (
-                                    <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                                  )}
-                                </div>
-                              </div>
 
-                            {/* Patterns List (Level 3 - Selectable Leaves) */}
-                            {isLesExpanded && (
-                              <div className="px-2 pb-2 pt-1 space-y-1.5 border-t border-slate-100/80 bg-slate-50/40">
-                                {(les.patterns || []).length === 0 ? (
-                                  <div className="p-3 rounded-lg bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500 font-medium space-y-1">
-                                    <div className="font-bold text-slate-700">Chưa có dạng bài cho bài học này</div>
-                                    {!isReadOnly && (
-                                      <div className="text-[11px] text-slate-400">Bạn có thể bấm &quot;Thêm dạng&quot; hoặc &quot;+ Studio&quot; để tạo dạng bài mới.</div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <span className="text-[10.5px] font-medium text-slate-400 tabular-nums">
+                                      {les.patterns?.length || 0} dạng
+                                    </span>
+                                    {isLesExpanded ? (
+                                      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                                    ) : (
+                                      <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
                                     )}
                                   </div>
-                                ) : (
-                                  (les.patterns || []).map((pat) => {
-                                  const isSelected = selectedPattern?.patternId === pat.patternId;
-                                  const mastery = getPatternMastery(pat);
-                                  const isSevere = mastery !== undefined && mastery <= 10;
-                                  const isWeak = mastery !== undefined && mastery < 60;
-                                  const isGood = mastery !== undefined && mastery >= 60;
-                                  const patSgkChunks = getMatchedChunksForPattern(pat, les, chap);
-                                  const hasPatSgk = patSgkChunks.length > 0;
+                                </div>
 
-                                  return (
-                                    <div
-                                      key={pat.patternId}
-                                      onClick={() => setSelectedPattern({ ...pat, _parentLesson: les, _parentChapter: chap })}
-                                      className={`p-3 rounded-xl border text-left cursor-pointer transition-all relative overflow-hidden group ${
-                                        isSelected
-                                          ? 'bg-blue-50/90 border-blue-500 shadow-sm ring-1 ring-blue-500'
-                                          : isSevere
-                                          ? 'bg-rose-50/50 border-rose-300 hover:border-rose-400'
-                                          : isWeak
-                                          ? 'bg-amber-50/40 border-amber-200 hover:border-amber-300'
-                                          : hasPatSgk
-                                          ? 'bg-emerald-50/30 border-emerald-200 hover:border-emerald-300'
-                                          : 'bg-white border-slate-200/70 hover:border-slate-300 hover:bg-slate-50/50'
-                                      }`}
-                                    >
-                                      {isSelected && (
-                                        <div className="absolute top-0 left-0 bottom-0 w-1 bg-blue-600"></div>
-                                      )}
-
-                                      <div className="flex items-start justify-between gap-2">
-                                        <div className="flex items-center gap-1.5 flex-wrap">
-                                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">
-                                            Dạng bài
-                                          </span>
-
-                                          {hasPatSgk && (
-                                            <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9.5px] font-bold flex items-center gap-0.5">
-                                              <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />
-                                              <span>SGK</span>
-                                            </span>
-                                          )}
-
-                                          {/* Mastery Badge */}
-                                          {isSevere ? (
-                                            <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center gap-1 animate-pulse">
-                                              <AlertCircle className="w-2.5 h-2.5" />
-                                              <span>Cần bổ trợ ({mastery}%)</span>
-                                            </span>
-                                          ) : isWeak ? (
-                                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold border border-amber-200 flex items-center gap-1">
-                                              <AlertTriangle className="w-2.5 h-2.5 text-amber-600" />
-                                              <span>Cần củng cố ({mastery}%)</span>
-                                            </span>
-                                          ) : isGood ? (
-                                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold border border-emerald-200 flex items-center gap-1">
-                                              <CheckCircle2 className="w-2.5 h-2.5 text-emerald-600" />
-                                              <span>Đã vững ({mastery}%)</span>
-                                            </span>
-                                          ) : (
-                                            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">
-                                              {formatPatternLevelLabel(pat)}
-                                            </span>
-                                          )}
-                                        </div>
-
-                                        <div className="flex items-center gap-1.5 shrink-0">
-                                          {/* Nút Mở Studio / Hiệu đính nhanh (Chỉ Director/Manager) */}
-                                          {!isReadOnly && (
-                                            <>
-                                              <button
-                                                onClick={(e) => {
-                                                  e.stopPropagation();
-                                                  handleOpenStudio(pat, chap, les);
-                                                }}
-                                                title="Mở Studio sư phạm & đồ thị cho dạng bài này"
-                                                className="opacity-0 group-hover:opacity-100 px-1.5 py-0.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white transition-all shadow-xs flex items-center gap-1 text-[10px] font-bold"
-                                              >
-                                                <Sparkles className="w-2.5 h-2.5 text-amber-300" />
-                                                <span>Studio</span>
-                                              </button>
-                                              <button
-                                                onClick={(e) => {
-                                                  e.stopPropagation();
-                                                  handleOpenEditModal(pat);
-                                                }}
-                                                title="Sửa nhanh dạng bài này"
-                                                className="opacity-0 group-hover:opacity-100 p-1 rounded-md bg-white border border-slate-200 hover:border-slate-400 text-slate-500 hover:text-slate-800 transition-all shadow-xs"
-                                              >
-                                                <Pencil className="w-3 h-3" />
-                                              </button>
-                                            </>
-                                          )}
-                                        </div>
+                                {/* Tầng 4: Dạng bài / Kỹ năng lá */}
+                                {isLesExpanded && (
+                                  <div className="ml-3 pl-2.5 py-1 space-y-1 border-l border-slate-200">
+                                    {(les.patterns || []).length === 0 ? (
+                                      <div className="p-2.5 rounded-lg bg-slate-50 border border-dashed border-slate-200 text-center text-[11px] text-slate-500">
+                                        Chưa có dạng bài nào.
                                       </div>
+                                    ) : (
+                                      (les.patterns || []).map((pat) => {
+                                        const isSelected = selectedPattern?.patternId === pat.patternId;
+                                        const mastery = isDirectorOrManager ? undefined : getPatternMastery(pat);
+                                        const isSevere = mastery !== undefined && mastery <= 10;
+                                        const isWeak = mastery !== undefined && mastery < 60;
+                                        const isGood = mastery !== undefined && mastery >= 60;
+                                        const patSgkChunks = getMatchedChunksForPattern(pat, les, chap);
+                                        const hasPatSgk = patSgkChunks.length > 0;
 
-                                      <div className={`text-xs font-bold mt-1.5 leading-snug line-clamp-2 ${
-                                        isSelected ? 'text-blue-900 font-extrabold' : 'text-slate-800 group-hover:text-blue-600'
-                                      }`}>
-                                        {pat.name}
-                                      </div>
-                                    </div>
-                                  );
-                                }))}
+                                        return (
+                                          <div
+                                            key={pat.patternId}
+                                            onClick={() => setSelectedPattern({ ...pat, _parentLesson: les, _parentChapter: chap })}
+                                            className={`px-2.5 py-2 rounded-lg border text-left cursor-pointer transition-colors group ${
+                                              isSelected
+                                                ? 'bg-blue-50/90 border-blue-400 text-blue-950'
+                                                : 'bg-white border-transparent hover:bg-slate-50 hover:border-slate-200 text-slate-700'
+                                            }`}
+                                          >
+                                            <div className="flex items-start justify-between gap-2">
+                                              <div className="min-w-0 flex-1">
+                                                <div
+                                                  className={`text-xs leading-snug line-clamp-2 ${
+                                                    isSelected ? 'font-bold text-blue-950' : 'font-medium text-slate-800 group-hover:text-slate-950'
+                                                  }`}
+                                                >
+                                                  {pat.name}
+                                                </div>
+                                                <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                                                  <span className="text-[10.5px] font-medium text-slate-500">
+                                                    {formatPatternLevelLabel(pat)}
+                                                  </span>
+                                                  {hasPatSgk && (
+                                                    <span className="text-[10.5px] font-semibold text-emerald-700">
+                                                      · SGK
+                                                    </span>
+                                                  )}
+                                                  {isSevere && (
+                                                    <span className="text-[10.5px] font-semibold text-rose-600">
+                                                      · Cần bổ trợ ({mastery}%)
+                                                    </span>
+                                                  )}
+                                                  {!isSevere && isWeak && (
+                                                    <span className="text-[10.5px] font-semibold text-amber-700">
+                                                      · Cần củng cố ({mastery}%)
+                                                    </span>
+                                                  )}
+                                                  {isGood && (
+                                                    <span className="text-[10.5px] font-semibold text-emerald-700">
+                                                      · Đã vững ({mastery}%)
+                                                    </span>
+                                                  )}
+                                                </div>
+                                              </div>
+
+                                              {!isReadOnly && (
+                                                <div
+                                                  className={`flex items-center gap-1 shrink-0 transition-opacity ${
+                                                    isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                                                  }`}
+                                                >
+                                                  <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                      e.stopPropagation();
+                                                      handleOpenStudio(pat, chap, les);
+                                                    }}
+                                                    title="Mở Studio biên soạn dạng bài này"
+                                                    className="px-1.5 py-0.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-semibold cursor-pointer"
+                                                  >
+                                                    Studio
+                                                  </button>
+                                                  <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                      e.stopPropagation();
+                                                      handleOpenEditModal(pat);
+                                                    }}
+                                                    title="Sửa nhanh dạng bài này"
+                                                    className="p-1 rounded-md bg-white border border-slate-200 hover:border-slate-300 text-slate-500 hover:text-slate-800 cursor-pointer"
+                                                  >
+                                                    <Pencil className="w-3 h-3" />
+                                                  </button>
+                                                </div>
+                                              )}
+                                            </div>
+                                          </div>
+                                        );
+                                      })
+                                    )}
+                                  </div>
+                                )}
                               </div>
-                            )}
-                          </div>
-                        );
-                      }))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
 
-        {/* Right Column: Full-view (không cuộn lồng bên trong) */}
+        {/* Cột phải: Chi tiết dạng bài hoặc tổng quan bài học (7 cột) */}
         <div className="min-w-0 lg:col-span-7">
           {selectedPattern ? (
             <UnifiedNodeDetailView
@@ -2877,125 +2748,105 @@ export default function CurriculumExplorerView({
               instructorMode={!isReadOnly && instructorMode}
             />
           ) : selectedLessonPreview?.lesson ? (
-            <Paper variant="outlined" sx={{ p: { xs: 2.25, sm: 3 }, borderRadius: '12px', borderColor: 'divider' }}>
-              <Stack spacing={2}>
-                {/* Header tổng quan bài học */}
-                <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems="flex-start" spacing={1.5} sx={{ pb: 1.75, borderBottom: '1px solid', borderColor: 'divider' }}>
-                  <Box sx={{ minWidth: 0, flex: 1 }}>
-                    <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 0.5 }}>
-                      <BookOpen className={`w-4 h-4 ${selectedLessonPreview.hasSgk ? 'text-emerald-600' : 'text-slate-400'}`} />
-                      <Typography variant="caption" sx={{ fontWeight: 700, color: 'text.secondary' }}>
-                        {selectedLessonPreview.chapter?.name || 'Chương học'}
-                      </Typography>
-                      {selectedLessonPreview.hasSgk && (
-                        <Chip
-                          size="small"
-                          color="success"
-                          variant="outlined"
-                          label="SGK"
-                          sx={{ height: 20, fontSize: '0.68rem' }}
-                        />
-                      )}
-                    </Stack>
-                    <Typography variant="h6" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1.35 }}>
-                      {selectedLessonPreview.lesson.name}
-                    </Typography>
-                  </Box>
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5">
+              {/* Header tổng quan bài học */}
+              <div className="pb-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap text-[11px] font-medium text-slate-500">
+                    <span>{selectedLessonPreview.chapter?.name || 'Chương học'}</span>
+                    {selectedLessonPreview.hasSgk && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-semibold">
+                        <Check className="w-3 h-3" />
+                        Đã khớp SGK
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="text-[17px] font-bold text-slate-900 leading-snug">
+                    {selectedLessonPreview.lesson.name}
+                  </h2>
+                </div>
 
-                  {!isReadOnly && (
-                    <Button
-                      variant="contained"
-                      color="primary"
-                      size="small"
-                      startIcon={<Plus size={14} />}
-                      onClick={() => handleOpenCreatePatternModal(selectedLessonPreview.lesson.lessonId, selectedLessonPreview.lesson.name)}
-                      sx={{ flexShrink: 0, alignSelf: 'flex-start', height: 30, px: 1.5, py: 0.25, fontSize: '0.75rem' }}
-                    >
-                      Thêm dạng bài
-                    </Button>
-                  )}
-                </Stack>
-
-                {/* Tóm tắt nội dung tổng quát bài học */}
-                {selectedLessonPreview.sgkChunks?.length > 0 && (
-                  <Paper variant="outlined" sx={{ p: 2, borderRadius: '10px', bgcolor: 'rgba(16,185,129,0.04)', borderColor: 'success.light' }}>
-                    <Typography variant="caption" sx={{ fontWeight: 800, color: 'success.dark', display: 'block', mb: 0.75, textTransform: 'uppercase' }}>
-                      Tổng quan nội dung bài học
-                    </Typography>
-                    <Typography variant="body2" sx={{ color: 'text.secondary', lineHeight: 1.6, display: '-webkit-box', WebkitLineClamp: 5, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                      {String(selectedLessonPreview.sgkChunks[0]?.content || selectedLessonPreview.sgkChunks[0]?.text || '')
-                        .replace(/#+\s*/g, '')
-                        .replace(/\*\*/g, '')}
-                    </Typography>
-                  </Paper>
+                {!isReadOnly && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCreatePatternModal(selectedLessonPreview.lesson.lessonId, selectedLessonPreview.lesson.name)}
+                    className="h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Thêm dạng bài</span>
+                  </button>
                 )}
+              </div>
 
-                {/* Danh sách các dạng bài bên trong bài học */}
-                <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 800, color: 'text.primary', mb: 1.25 }}>
-                    Các dạng bài trong bài học ({selectedLessonPreview.lesson.patterns?.length || 0})
-                  </Typography>
-                  {(selectedLessonPreview.lesson.patterns || []).length === 0 ? (
-                    <Paper variant="outlined" sx={{ p: 3, borderRadius: '10px', borderStyle: 'dashed', textAlign: 'center' }}>
-                      <Typography variant="body2" color="text.secondary">
-                        Chưa có dạng bài nào trong bài học này.
-                      </Typography>
-                    </Paper>
-                  ) : (
-                    <Stack spacing={1}>
-                      {(selectedLessonPreview.lesson.patterns || []).map((pat, pIdx) => (
-                        <Paper
-                          key={pat.patternId || pIdx}
-                          variant="outlined"
-                          onClick={() =>
-                            setSelectedPattern({
-                              ...pat,
-                              _parentLesson: selectedLessonPreview.lesson,
-                              _parentChapter: selectedLessonPreview.chapter
-                            })
-                          }
-                          sx={{
-                            p: 1.5,
-                            borderRadius: '10px',
-                            cursor: 'pointer',
-                            transition: 'all 0.15s',
-                            '&:hover': { borderColor: 'primary.main', bgcolor: 'rgba(79,70,229,0.03)' }
-                          }}
-                        >
-                          <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1.5}>
-                            <Box sx={{ minWidth: 0, flex: 1 }}>
-                              <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
-                                <Chip size="small" label={formatPatternLevelLabel(pat)} color="primary" variant="outlined" sx={{ height: 20, fontSize: '0.68rem' }} />
-                                {pat.questionCount > 0 && (
-                                  <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-                                    {pat.questionCount} câu hỏi
-                                  </Typography>
-                                )}
-                              </Stack>
-                              <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.primary' }}>
-                                {pat.name}
-                              </Typography>
-                            </Box>
-                            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                          </Stack>
-                        </Paper>
-                      ))}
-                    </Stack>
-                  )}
-                </Box>
-              </Stack>
-            </Paper>
+              {/* Tóm tắt nội dung tổng quát bài học */}
+              {selectedLessonPreview.sgkChunks?.length > 0 && (
+                <div className="p-4 rounded-xl bg-emerald-50/40 border border-emerald-200/80 space-y-1.5">
+                  <div className="text-xs font-semibold text-emerald-800">
+                    Tổng quan trích từ SGK
+                  </div>
+                  <p className="text-xs text-slate-700 leading-relaxed line-clamp-5">
+                    {String(selectedLessonPreview.sgkChunks[0]?.content || selectedLessonPreview.sgkChunks[0]?.text || '')
+                      .replace(/#+\s*/g, '')
+                      .replace(/\*\*/g, '')}
+                  </p>
+                </div>
+              )}
+
+              {/* Danh sách các dạng bài bên trong bài học */}
+              <div className="space-y-2.5">
+                <div className="text-xs font-bold text-slate-800">
+                  Các dạng bài trong bài học ({selectedLessonPreview.lesson.patterns?.length || 0})
+                </div>
+                {(selectedLessonPreview.lesson.patterns || []).length === 0 ? (
+                  <div className="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                    Chưa có dạng bài nào trong bài học này.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {(selectedLessonPreview.lesson.patterns || []).map((pat, pIdx) => (
+                      <button
+                        key={pat.patternId || pIdx}
+                        type="button"
+                        onClick={() =>
+                          setSelectedPattern({
+                            ...pat,
+                            _parentLesson: selectedLessonPreview.lesson,
+                            _parentChapter: selectedLessonPreview.chapter
+                          })
+                        }
+                        className="w-full text-left p-3.5 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/30 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                      >
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="text-xs font-semibold text-slate-900 leading-snug">
+                            {pat.name}
+                          </div>
+                          <div className="flex items-center gap-2 text-[11px] text-slate-500">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">
+                              {formatPatternLevelLabel(pat)}
+                            </span>
+                            {pat.questionCount > 0 && (
+                              <span className="tabular-nums">{pat.questionCount} câu hỏi</span>
+                            )}
+                          </div>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           ) : (
-            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-12 text-center text-slate-400 space-y-4">
-              <div className="w-16 h-16 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center mx-auto shadow-2xs">
-                <Compass className="w-8 h-8 animate-pulse text-indigo-600" />
+            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-4">
+              <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
+                <BookOpen className="w-6 h-6" />
               </div>
               <div className="space-y-1">
-                <div className="text-base font-extrabold text-slate-800">
-                  Chọn dạng bài để xem chi tiết
+                <div className="text-sm font-bold text-slate-900">
+                  Chọn bài học hoặc dạng bài để xem chi tiết
                 </div>
                 <div className="text-xs text-slate-500 max-w-md mx-auto">
-                  Nhấp vào một bài học hoặc dạng bài ở danh sách bên trái để xem nội dung kiến thức trọng tâm, phương pháp giải và câu hỏi luyện tập.
+                  Nhấp vào một mục ở cây cấu trúc SGK bên trái để xem lý thuyết trọng tâm, phương pháp giải và câu hỏi luyện tập.
                 </div>
               </div>
               {chapters.length > 0 && (
@@ -3018,10 +2869,10 @@ export default function CurriculumExplorerView({
                       }
                     }
                   }}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/20 transition-all cursor-pointer inline-flex items-center gap-2"
+                  className="h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
                 >
-                  <Sparkles className="w-4 h-4 text-amber-300" />
-                  <span>Tự Động Mở Dạng Bài Đầu Tiên</span>
+                  <span>Mở dạng bài đầu tiên</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>

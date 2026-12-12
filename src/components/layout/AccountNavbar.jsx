@@ -321,17 +321,17 @@ export default function AccountNavbar({
 
             <div className="min-w-0 flex flex-col justify-center">
               {/* Breadcrumb line */}
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 leading-none mb-1">
-                <span className="hover:text-slate-600 transition-colors">V-Eval</span>
-                <ChevronRight className="h-2.5 w-2.5 text-slate-300" />
-                <span className="text-slate-500 font-medium">{ROLE_BREADCRUMB_MAP[role] || 'Cổng thông tin'}</span>
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 leading-none mb-1">
+                <span className="hover:text-slate-900 transition-colors">V-Eval</span>
+                <ChevronRight className="h-3 w-3 text-slate-400" />
+                <span className="text-slate-700 font-medium">{ROLE_BREADCRUMB_MAP[role] || 'Cổng thông tin'}</span>
               </div>
 
               {/* Main Title */}
               <h1 className="text-sm sm:text-base font-black tracking-tight text-slate-900 leading-tight truncate">
                 {pageTitle}
               </h1>
-              {pageSubtitle && <p className="mt-0.5 text-[11px] text-slate-500">{pageSubtitle}</p>}
+              {pageSubtitle && <p className="mt-0.5 text-xs text-slate-600">{pageSubtitle}</p>}
             </div>
           </div>
 
