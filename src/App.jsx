@@ -145,17 +145,19 @@ const ROLE_PORTAL_DEFINITIONS = {
   manager: {
     code: 'CAMPUS MANAGER PORTAL',
     title: 'Cổng Quản Lý Học Thuật Cơ Sở',
-    subtitle: 'Điều phối đào tạo đa lớp, Phân cụm học viên AI Clustering & Lịch học Offline',
+    subtitle: 'Điều phối lớp học, Xếp lớp phân tầng 4 Miền × 3 Cấp bậc & Quản trị chất lượng cơ sở',
     defaultTab: 'dashboard',
     icon: Briefcase,
-    accentBadge: 'bg-cyan-50 text-cyan-800 border-cyan-200',
+    accentBadge: 'bg-blue-50 text-blue-700 border-blue-200',
     tabs: [
-      { id: 'dashboard', label: 'Tổng quan & Đối sánh Cơ sở', icon: Building2 },
-      { id: 'classes_schedule', label: 'Lớp học, Lịch học & Phân công GV', icon: Calendar },
-      { id: 'clustering', label: 'Xếp lớp Đầu vào & Phân cụm AI', icon: Sparkles },
-      { id: 'escalations', label: 'Cảnh báo Cấp 3 & Họp 3 bên', icon: BarChart3 },
-      { id: 'outcomes', label: 'Đánh giá Hiệu quả Đào tạo', icon: TrendingUp },
-      { id: 'analytics', label: 'Báo cáo Chất lượng', icon: BarChart3 }
+      { id: 'dashboard', label: 'Tổng quan cơ sở', icon: Building2 },
+      { id: 'classes_schedule', label: 'Lớp học & Lịch giảng', icon: Calendar },
+      { id: 'clustering', label: 'Xếp lớp 4 Miền × 3 Cấp', icon: Sparkles },
+      { id: 'roadmap_approval', label: 'Duyệt lộ trình học', icon: ClipboardCheck },
+      { id: 'escalations', label: 'Cảnh báo & Họp 3 bên', icon: BarChart3 },
+      { id: 'ai_moderation', label: 'Kiểm duyệt Gia sư AI', icon: Bot },
+      { id: 'outcomes', label: 'Hiệu quả đào tạo', icon: TrendingUp },
+      { id: 'analytics', label: 'Tổng quan cơ sở', icon: BarChart3 }
     ]
   },
   director: {
@@ -201,6 +203,7 @@ export default function App() {
   // Check existing token in localStorage to restore session
   const [mobileNavigation, setMobileNavigation] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const greetedUserRef = useRef(null);
   const closeNavigation = useCallback(() => setMobileNavigation(false), []);
   const [currentUser, setCurrentUser] = useState(() =>
     authService.isAuthenticated() ? authService.getCurrentUser() : null
@@ -235,6 +238,25 @@ export default function App() {
     return defaultTab;
   });
 
+  useEffect(() => {
+    if (appView !== 'dashboard' || !currentUser) {
+      greetedUserRef.current = null;
+      return;
+    }
+    if (role === 'student' || role === 'parent' || role === 'manager' || role === 'admin') {
+      return;
+    }
+    const uid = currentUser.userId || currentUser.id || currentUser.email || role;
+    const key = `${role}:${uid}`;
+    if (greetedUserRef.current === key) return;
+    greetedUserRef.current = key;
+
+    toast.info(accountGreeting(role, currentUser), {
+      title: 'Chào mừng trở lại',
+      duration: 4000
+    });
+  }, [appView, role, currentUser]);
+
   // Tự động thu gọn sidebar khi vào Kho Đề / Phân Tích Đề / Studio / Sơ đồ Lộ trình DAG để tối đa không gian làm việc
   useEffect(() => {
     if (
@@ -250,6 +272,7 @@ export default function App() {
 
   // Latest diagnostic assessment result
   const [latestDiagnosticResult, setLatestDiagnosticResult] = useState(null);
+  const [roadmapDagFocus, setRoadmapDagFocus] = useState(null);
   const [backgroundMockJobs, setBackgroundMockJobs] = useState([]);
   useEffect(() => subscribeBackgroundMockSubmits(setBackgroundMockJobs), []);
   const activation = useStudentActivation(currentUser, role === 'student' && appView === 'dashboard');
@@ -901,12 +924,12 @@ export default function App() {
         />
       );
     }
-    if (activeTab === 'history' && (role === 'manager' || role === 'director')) {
+    if (activeTab === 'history' && role === 'director') {
       return (
         <TeacherSubmissionHistoryView
           key={`${currentUser?.userId || currentUser?.id}:${role}:${activeTab}`}
           currentUser={currentUser}
-          role={isDirector ? 'director' : 'manager'}
+          role="director"
           onNavigate={setActiveTab}
         />
       );
@@ -974,6 +997,7 @@ export default function App() {
         return (
           <StudentRoadmapWorkspace
             viewMode="map"
+            dagFocus={roadmapDagFocus}
             onOpenPlarNode={(nodeId) => {
               setSelectedPlarNodeId(nodeId);
               setActiveTab('adaptive-practice');
@@ -1158,6 +1182,10 @@ export default function App() {
           onStartAdaptiveQuiz={handleOpenAdaptiveQuiz}
           onOpenZPD={handleOpenAdaptiveQuiz}
           onOpenRoadmap={() => setActiveTab('roadmap')}
+          onOpenPrescriptionInDag={(focusPayload) => {
+            setRoadmapDagFocus({ ...focusPayload, ts: Date.now() });
+            setActiveTab('roadmap');
+          }}
           onOpenPlarNode={(nodeId) => {
             setSelectedPlarNodeId(nodeId);
             setActiveTab('adaptive-practice');
@@ -1370,7 +1398,7 @@ export default function App() {
               latestDiagnosticResult={latestDiagnosticResult} portalMetrics={portalMetrics} />}
 
             {/* Main Role Portal Content Column */}
-              <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto">
+              <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto [scrollbar-gutter:stable]">
                 {/* Top Role-Aware Navbar */}
                 <Navbar
                   role={role}
@@ -1389,9 +1417,6 @@ export default function App() {
 
                 {/* Main Workspace Container */}
                 <main className="min-w-0 flex-1 p-4 sm:p-6 w-full max-w-full">
-                  {role !== 'student' && role !== 'parent' && role !== 'manager' && role !== 'admin' && activeTab === currentPortal.defaultTab && (
-                    <h1 className="mb-5 text-xl font-bold tracking-tight text-slate-900">{accountGreeting(role, currentUser)}</h1>
-                  )}
                   {renderRolePortalContent()}
                 </main>
               </div>

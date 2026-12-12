@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
-  ShieldAlert,
   AlertOctagon,
   AlertTriangle,
   Compass,
@@ -10,13 +9,21 @@ import {
   RefreshCw,
   MapPin,
   Target,
+  Users,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
   X
 } from 'lucide-react';
-import { practiceService, FLOW5_DEFAULTS } from '../../services/practiceService';
+import { practiceService } from '../../services/practiceService';
 import { userService } from '../../services/userService';
 import { parentTeacherMessagingStore } from '../../utils/parentTeacherMessagingStore';
-import { Building2, MessageSquare, Send, ArrowUpRight } from 'lucide-react';
+import { Building2, MessageSquare, Send, ArrowUpRight, Search, ArrowRight } from 'lucide-react';
+import { PieChart, Pie, Cell } from 'recharts';
 import { toast } from '../../context/ToastContext';
+import EarlyWarningDetailModal from '../modals/EarlyWarningDetailModal';
 
 const ALERT_BADGE_META = {
   RED: {
@@ -48,6 +55,20 @@ const ALERT_BADGE_META = {
   }
 };
 
+const ALERTS_PER_PAGE = 5;
+
+const getPaginationTokens = (current, total) => {
+  if (total <= 7) return Array.from({ length: total }, (_, idx) => idx + 1);
+  const pages = new Set([1, total, current, current - 1, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const tokens = [];
+  for (let i = 0; i < sorted.length; i += 1) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) tokens.push(`ellipsis-${i}`);
+    tokens.push(sorted[i]);
+  }
+  return tokens;
+};
+
 const QUICK_RESOLUTION_TEMPLATES = [
   'Đã định hướng học sinh bám sát Toa bù điểm Knapsack ROI và theo dõi thêm 7 ngày tới.',
   'Đã kèm 1-1 theo nhóm và giao phiếu bài tập trọng tâm bổ trợ kiến thức.',
@@ -61,6 +82,83 @@ const getDefaultFutureDateTimeLocal = () => {
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
+
+function DownwardClassSelect({ value, options, onChange, classesCount }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [open]);
+
+  const selectedOption = options.find((o) => o.value === value) || options[0];
+
+  return (
+    <div ref={rootRef} className="relative inline-block max-w-full">
+      <button
+        type="button"
+        aria-label="Chọn lớp học phụ trách"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        className="inline-flex items-center rounded-xl border-2 border-slate-300/90 hover:border-indigo-300 bg-white shadow-[0_6px_14px_-4px_rgba(0,0,0,0.08)] text-xs sm:text-sm font-bold text-slate-900 transition-all cursor-pointer focus:outline-none max-w-[300px] sm:max-w-[380px]"
+      >
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-2 mr-2.5 bg-blue-50 border-r border-blue-200 text-[11px] font-bold text-blue-700 shrink-0 select-none rounded-l-[10px]">
+          <Users className="w-3.5 h-3.5 text-blue-600" />
+          <span>{classesCount > 1 ? `Chọn lớp (${classesCount})` : 'Lớp'}</span>
+        </span>
+        <span className="truncate">{selectedOption?.label || 'Tất cả các lớp'}</span>
+        <ChevronDown
+          className={`w-4 h-4 text-indigo-500 ml-2 mr-2.5 shrink-0 transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          className="absolute left-0 top-full mt-1.5 z-50 min-w-[260px] max-w-[360px] max-h-64 overflow-y-auto rounded-2xl bg-white border-2 border-slate-200 shadow-[0_16px_34px_-6px_rgba(0,0,0,0.18),0_6px_14px_-2px_rgba(0,0,0,0.08)] p-1.5 space-y-0.5"
+        >
+          {options.map((opt) => {
+            const isSelected = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => {
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'bg-indigo-50 text-indigo-700'
+                    : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                }`}
+              >
+                <span className="truncate">{opt.label}</span>
+                {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function EarlyWarningsMentorPanel({
   currentUser,
@@ -80,8 +178,15 @@ export default function EarlyWarningsMentorPanel({
   const [classFilter, setClassFilter] = useState(defaultClassId || 'ALL');
   const [alertTypeFilter, setAlertTypeFilter] = useState(isManagerMode ? 'RED' : 'ALL');
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'RESOLVED'
+  const [currentPage, setCurrentPage] = useState(1);
+  const [hoveredSliceId, setHoveredSliceId] = useState(null);
   const [dashboardData, setDashboardData] = useState(null);
+  const [detailTarget, setDetailTarget] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [managerSearch, setManagerSearch] = useState('');
+  const [managerPage, setManagerPage] = useState(1);
+  const [selectedManagerAlertId, setSelectedManagerAlertId] = useState(null);
+  const [managerDrawerTab, setManagerDrawerTab] = useState('MEETING');
 
   // Resolve Intervention Modal State
   const [resolveTarget, setResolveTarget] = useState(null);
@@ -162,13 +267,8 @@ export default function EarlyWarningsMentorPanel({
     async (silent = false) => {
       if (!silent) setLoading(true);
       try {
-        const isResolvedParam =
-          statusFilter === 'ACTIVE' ? false : statusFilter === 'RESOLVED' ? true : null;
-
         const data = await practiceService.getEarlyWarningsDashboard({
           classId: classFilter === 'ALL' ? null : classFilter,
-          alertType: alertTypeFilter === 'ALL' ? null : alertTypeFilter,
-          isResolved: isResolvedParam,
           mentorId: currentUser?.id
         });
         setDashboardData(data);
@@ -176,7 +276,7 @@ export default function EarlyWarningsMentorPanel({
         setLoading(false);
       }
     },
-    [classFilter, alertTypeFilter, statusFilter, currentUser?.id]
+    [classFilter, currentUser?.id]
   );
 
   useEffect(() => {
@@ -299,7 +399,7 @@ export default function EarlyWarningsMentorPanel({
     };
   }, []);
 
-  const rawAlerts = dashboardData?.alerts || [];
+  const rawAlerts = useMemo(() => dashboardData?.alerts || [], [dashboardData?.alerts]);
   const effectiveCampusId = String(campusId || currentUser?.campusId || '').toLowerCase();
 
   const campusScopedRawAlerts = useMemo(() => {
@@ -322,7 +422,7 @@ export default function EarlyWarningsMentorPanel({
     });
   }, [rawAlerts, isManagerMode, campusStudentIds, effectiveCampusId, identityCampusMap]);
 
-  const alerts = useMemo(() => {
+  const scopedAlerts = useMemo(() => {
     const seen = new Set();
     return campusScopedRawAlerts
       .map((a) => {
@@ -350,6 +450,34 @@ export default function EarlyWarningsMentorPanel({
       });
   }, [campusScopedRawAlerts, identityUsersMap]);
 
+  // Build every type/status combination once per data refresh; filter clicks only select an array.
+  const alertBuckets = useMemo(() => {
+    const buckets = Object.fromEntries(
+      ['ALL', 'RED', 'YELLOW', 'UNREALISTIC_GOAL'].map((type) => [
+        type, { ALL: [], ACTIVE: [], RESOLVED: [] }
+      ])
+    );
+    for (const alert of scopedAlerts) {
+      const type = String(alert.alertType || '').toUpperCase();
+      const status = alert.resolvedAt ? 'RESOLVED' : 'ACTIVE';
+      buckets.ALL.ALL.push(alert);
+      buckets.ALL[status].push(alert);
+      if (buckets[type] && type !== 'ALL') {
+        buckets[type].ALL.push(alert);
+        buckets[type][status].push(alert);
+      }
+    }
+    return buckets;
+  }, [scopedAlerts]);
+
+  const alerts = alertBuckets[alertTypeFilter]?.[statusFilter] || [];
+  const totalPages = Math.max(1, Math.ceil(alerts.length / ALERTS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStartOffset = (safePage - 1) * ALERTS_PER_PAGE;
+  const paginatedAlerts = alerts.slice(pageStartOffset, pageStartOffset + ALERTS_PER_PAGE);
+  const pageStartIdx = alerts.length === 0 ? 0 : pageStartOffset + 1;
+  const pageEndIdx = Math.min(pageStartOffset + ALERTS_PER_PAGE, alerts.length);
+
   const kpiStats = useMemo(() => {
     if (!isManagerMode) {
       return {
@@ -361,7 +489,7 @@ export default function EarlyWarningsMentorPanel({
         resolved: dashboardData?.resolvedAlertsCount ?? 0
       };
     }
-    const redList = alerts;
+    const redList = scopedAlerts;
     const activeRed = redList.filter((a) => !a.resolvedAt).length;
     const resolvedRed = redList.filter((a) => Boolean(a.resolvedAt)).length;
     return {
@@ -372,198 +500,1417 @@ export default function EarlyWarningsMentorPanel({
       goal: 0,
       resolved: resolvedRed
     };
-  }, [isManagerMode, dashboardData, alerts]);
+  }, [isManagerMode, dashboardData, scopedAlerts]);
+
+  const classSelectOptions = useMemo(
+    () => [
+      { value: 'ALL', label: 'Tất cả các lớp phụ trách' },
+      ...classesList.map((cls) => ({
+        value: cls.id || cls.classId,
+        label: cls.name || cls.className || `Lớp ${cls.code || cls.id}`
+      }))
+    ],
+    [classesList]
+  );
+
+  const unreadParentCount = useMemo(
+    () => parentMessages.filter((m) => m.status === 'unread' || !m.reply).length,
+    [parentMessages]
+  );
+
+  const formatCompactDateTime = (val) => {
+    if (!val) return '';
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())} · ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+  };
+
+  const cleanAlertMessage = (msg) =>
+    String(msg || '')
+      .replace(/—/g, '·')
+      .replace(/^\s*(?:\[Cấp\s*\d+[^\]]*\]\s*|Cảnh báo nguy cơ cao\s*\(Mức Đỏ\)\s*:\s*)/i, '')
+      .trim();
+
+  const resolveStudyHoursDisplay = (al) => {
+    if (al.weeklyStudyHours !== null && al.weeklyStudyHours !== undefined) {
+      return `${al.weeklyStudyHours}${al.committedStudyHours ? `/${al.committedStudyHours}h` : 'h'}`;
+    }
+    const m = String(al.message || '').match(/(\d+(?:[.,]\d+)?)\s*(?:giờ|h)(?:\s*\/\s*(\d+(?:[.,]\d+)?)\s*(?:giờ|h))?/i);
+    if (m) {
+      const hrs = m[1].replace(',', '.');
+      const cap = m[2] ? m[2].replace(',', '.') : '10';
+      return `${hrs}/${cap}h`;
+    }
+    return null;
+  };
+
+  const summarizeAlertReason = (al) => {
+    const parts = [];
+    const studyText = resolveStudyHoursDisplay(al);
+    if (studyText) {
+      parts.push(`Tự học thấp (${studyText})`);
+    }
+    const readyMatch = String(al.message || '').match(/sẵn sàng thi\s*(\d+(?:[.,]\d+)?\/100)/i);
+    if (readyMatch) {
+      parts.push(`Sẵn sàng thi ${readyMatch[1]}`);
+    }
+    if (al.studyCommitmentPct !== null && al.studyCommitmentPct !== undefined) {
+      parts.push(`Cam kết ${al.studyCommitmentPct}%`);
+    }
+    if (Number(al.flaggedSubmissionsCount || 0) > 0) {
+      parts.push(`${al.flaggedSubmissionsCount} bài vi phạm`);
+    }
+    if (parts.length > 0) return parts.join(' · ');
+    return cleanAlertMessage(al.message);
+  };
+
+  const openManagerDrawer = (al, tab = 'MEETING') => {
+    setSelectedManagerAlertId(al.alertId);
+    setManagerDrawerTab(tab);
+    setCounselingTarget(null);
+    setResolveTarget(null);
+    setCounselingDate(
+      al.counselingDate
+        ? (() => {
+            const d = new Date(al.counselingDate);
+            if (Number.isNaN(d.getTime())) return getDefaultFutureDateTimeLocal();
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+          })()
+        : getDefaultFutureDateTimeLocal()
+    );
+    setCounselingFormat(al.counselingFormat === 'ONLINE' ? 'ONLINE' : 'OFFLINE');
+    setCounselingLocation(al.counselingLocation || 'Phòng tư vấn học đường - Cơ sở chính');
+    const suggested = al.proposedTargetScore
+      ? al.proposedTargetScore
+      : al.targetScore
+        ? al.targetScore
+        : al.currentPredictedScore
+          ? Math.min(1200, Math.round((al.currentPredictedScore + 100) / 10) * 10)
+          : 900;
+    setProposedTargetScore(suggested);
+    setMentorNotes(
+      al.currentPredictedScore
+        ? `Đề xuất lộ trình củng cố mốc khả thi ${suggested}đ dựa trên kết quả hiện tại (${al.currentPredictedScore}đ).`
+        : `Đề xuất lộ trình củng cố mốc mục tiêu ${suggested}đ.`
+    );
+    setResolutionNotes('');
+  };
+
+  const handleInlineManagerSchedule = async (e, al) => {
+    e.preventDefault();
+    if (!al || submittingCounseling) return;
+    const chosenMs = new Date(counselingDate).getTime();
+    if (Number.isNaN(chosenMs) || chosenMs <= Date.now()) {
+      toast.warning('Thời gian hẹn họp 3 bên phải nằm trong tương lai!');
+      return;
+    }
+    const numericScore = Number(proposedTargetScore);
+    if (Number.isNaN(numericScore) || numericScore < 0 || numericScore > 1200) {
+      toast.warning('Điểm mục tiêu đề xuất phải nằm trong thang 0 đến 1200 điểm!');
+      return;
+    }
+    setSubmittingCounseling(true);
+    try {
+      const res = await practiceService.scheduleAlertCounseling(al.alertId, {
+        mentorId: currentUser?.id,
+        counselingDate: new Date(counselingDate).toISOString(),
+        counselingFormat,
+        counselingLocation,
+        proposedTargetScore: numericScore,
+        mentorNotes
+      });
+      toast.success(res?.message || `Đã lưu lịch họp 3 bên cho ${al.studentName}!`);
+      await loadAlertsDashboard(true);
+    } catch (err) {
+      toast.error(err?.message || 'Không thể lưu lịch họp 3 bên lúc này.');
+    } finally {
+      setSubmittingCounseling(false);
+    }
+  };
+
+  const handleInlineManagerResolve = async (e, al) => {
+    e.preventDefault();
+    if (!al || !resolutionNotes.trim() || submittingResolve) return;
+    setSubmittingResolve(true);
+    try {
+      const res = await practiceService.resolveEarlyWarningAlert(al.alertId, {
+        mentorId: currentUser?.id,
+        resolutionNotes: resolutionNotes.trim()
+      });
+      toast.success(res?.message || `Đã lưu biên bản và đóng cảnh báo cho ${al.studentName}!`);
+      setResolutionNotes('');
+      await loadAlertsDashboard(true);
+    } catch (err) {
+      toast.error(err?.message || 'Không thể lưu biên bản lúc này.');
+    } finally {
+      setSubmittingResolve(false);
+    }
+  };
+
+  const selectedManagerAlert = useMemo(
+    () => (selectedManagerAlertId ? alerts.find((a) => a.alertId === selectedManagerAlertId) || null : null),
+    [alerts, selectedManagerAlertId]
+  );
 
   return (
     <>
-      <div className="bg-white rounded-3xl p-6 lg:p-7 border border-slate-200/80 shadow-xs space-y-6">
-        {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-slate-100">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5">
-                <ShieldAlert className="w-3.5 h-3.5" />
-                Theo Dõi Học Sinh Cần Hỗ Trợ
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">
-                Phân quyền: {roleLabel}
-              </span>
+      {isManagerMode ? (() => {
+        const q = managerSearch.trim().toLowerCase();
+        const countUnscheduled = alerts.filter((a) => !a.resolvedAt && !a.counselingDate).length;
+        const countScheduled = alerts.filter((a) => !a.resolvedAt && Boolean(a.counselingDate)).length;
+        const countResolved = alerts.filter((a) => Boolean(a.resolvedAt)).length;
+
+        const filteredManagerAlerts = alerts.filter((a) => {
+          const isRes = Boolean(a.resolvedAt);
+          const hasMeeting = Boolean(a.counselingDate);
+          if (statusFilter === 'UNSCHEDULED' && (isRes || hasMeeting)) return false;
+          if (statusFilter === 'SCHEDULED' && (isRes || !hasMeeting)) return false;
+          if (statusFilter === 'ACTIVE' && isRes) return false;
+          if (statusFilter === 'RESOLVED' && !isRes) return false;
+          if (!q) return true;
+          return (
+            String(a.studentName || '').toLowerCase().includes(q) ||
+            String(a.message || '').toLowerCase().includes(q)
+          );
+        });
+        const pageSize = 8;
+        const totalPages = Math.max(1, Math.ceil(filteredManagerAlerts.length / pageSize));
+        const safePage = Math.min(managerPage, totalPages);
+        const startIdx = (safePage - 1) * pageSize;
+        const endIdx = Math.min(startIdx + pageSize, filteredManagerAlerts.length);
+        const pagedAlerts = filteredManagerAlerts.slice(startIdx, endIdx);
+        const unreadParentMsgs = parentMessages.filter((m) => m.status === 'unread' || !m.reply).length;
+
+        return (
+          <div className="space-y-5">
+            {/* 1. Flat 3-Column Stat Strip (Matches Tab 1 KPI Strip, Zero nested cards) */}
+            <section className="rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200">
+              <div className="p-5 space-y-2">
+                <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
+                  <span>Cảnh báo Cấp 3 (Mức đỏ)</span>
+                  <span className="w-7 h-7 rounded-lg bg-zinc-100 text-zinc-700 inline-flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-4 h-4" />
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[28px] leading-tight font-bold tracking-tight text-zinc-950 tabular-nums">
+                    {kpiStats.total}
+                  </span>
+                  <span className="text-xs text-zinc-600">hồ sơ thuộc cơ sở</span>
+                </div>
+              </div>
+
+              <div className="p-5 space-y-2">
+                <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
+                  <span>Chờ họp 3 bên</span>
+                  <span className="w-7 h-7 rounded-lg bg-rose-50 text-rose-700 inline-flex items-center justify-center shrink-0">
+                    <CalendarClock className="w-4 h-4" />
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[28px] leading-tight font-bold tracking-tight text-rose-700 tabular-nums">
+                    {kpiStats.active}
+                  </span>
+                  <span className="text-xs text-zinc-600">cần triệu tập phụ huynh</span>
+                </div>
+              </div>
+
+              <div className="p-5 space-y-2">
+                <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
+                  <span>Đã họp &amp; Lưu biên bản</span>
+                  <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 inline-flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[28px] leading-tight font-bold tracking-tight text-emerald-700 tabular-nums">
+                    {kpiStats.resolved}
+                  </span>
+                  <span className="text-xs text-zinc-600">đã hoàn tất xử lý</span>
+                </div>
+              </div>
+            </section>
+
+            {/* 2. Unified Case Triage Table (Zero nested cards, >= 12px text, 8/page pagination) */}
+            <section className="rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] overflow-hidden">
+              <div className="px-5 py-4 border-b border-zinc-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-semibold text-zinc-950">
+                    Hồ sơ cảnh báo Cấp 3 ({filteredManagerAlerts.length})
+                  </h2>
+                  <p className="text-xs text-zinc-600 mt-0.5">
+                    Chọn học sinh để mở ngăn chi tiết lập lịch họp 3 bên, xem phản hồi phụ huynh và lưu biên bản.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-zinc-100 text-xs font-medium">
+                    {[
+                      { id: 'ALL', label: `Tất cả (${alerts.length})` },
+                      { id: 'UNSCHEDULED', label: `Chưa đặt lịch (${countUnscheduled})` },
+                      { id: 'SCHEDULED', label: `Đã đặt lịch (${countScheduled})` },
+                      { id: 'RESOLVED', label: `Đã đóng (${countResolved})` }
+                    ].map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => {
+                          setStatusFilter(st.id);
+                          setManagerPage(1);
+                        }}
+                        className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors tabular-nums ${
+                          statusFilter === st.id
+                            ? 'bg-white text-zinc-950 shadow-2xs'
+                            : 'text-zinc-600 hover:text-zinc-950'
+                        }`}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveMessageTarget(null);
+                      setIsMessageModalOpen(true);
+                    }}
+                    className="h-9 px-3.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Hộp thư Phụ huynh</span>
+                    {unreadParentMsgs > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-xs font-semibold tabular-nums">
+                        {unreadParentMsgs}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Flat Search & Class Filter Toolbar */}
+              <div className="px-5 py-3 border-b border-zinc-200 bg-zinc-50/50 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <div className="relative flex-1 max-w-sm">
+                  <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={managerSearch}
+                    onChange={(e) => {
+                      setManagerSearch(e.target.value);
+                      setManagerPage(1);
+                    }}
+                    placeholder="Tìm theo tên học sinh hoặc lý do cảnh báo..."
+                    className="w-full h-9 pl-8 pr-3 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+
+                <select
+                  value={classFilter}
+                  onChange={(e) => {
+                    setClassFilter(e.target.value);
+                    setManagerPage(1);
+                  }}
+                  aria-label="Lọc theo lớp"
+                  className="h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-800 focus:outline-none focus:border-blue-600 cursor-pointer max-w-xs"
+                >
+                  <option value="ALL">Tất cả các lớp cơ sở</option>
+                  {classesList.map((cls) => (
+                    <option key={cls.id || cls.classId} value={cls.id || cls.classId}>
+                      {String(cls.name || cls.className || `Lớp ${cls.code || cls.id}`).replace(/—/g, '·')}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Clean 5-Column Table */}
+              {loading && !dashboardData ? (
+                <div className="py-16 text-center text-xs text-zinc-600">
+                  <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
+                  Đang tải danh sách hồ sơ cảnh báo...
+                </div>
+              ) : filteredManagerAlerts.length === 0 ? (
+                <div className="py-16 px-5 text-center text-sm text-zinc-600">
+                  Không có hồ sơ cảnh báo Cấp 3 nào khớp bộ lọc hiện tại.
+                </div>
+              ) : (
+                <>
+                  <div className={`overflow-x-auto ${totalPages > 1 ? 'min-h-[540px]' : ''}`}>
+                    <table className="w-full text-left border-collapse">
+                      <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-semibold text-zinc-700">
+                        <tr>
+                          <th className="py-3 px-5 min-w-[280px]">Học sinh &amp; Lý do cảnh báo</th>
+                          <th className="py-3 px-4 text-center w-[150px] whitespace-nowrap">Dự kiến / Mục tiêu</th>
+                          <th className="py-3 px-4 text-center w-[150px] whitespace-nowrap">Tự học / Chuyên cần</th>
+                          <th className="py-3 px-4 text-left w-[170px] whitespace-nowrap">Tiến độ họp 3 bên</th>
+                          <th className="py-3 px-5 text-right w-[160px] whitespace-nowrap">Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-200">
+                        {pagedAlerts.map((alert) => {
+                          const isResolved = Boolean(alert.resolvedAt);
+                          const hasScore = alert.currentPredictedScore !== null && alert.currentPredictedScore !== undefined;
+                          const deficit = hasScore
+                            ? (alert.deficitScore ?? Math.max(0, (alert.targetScore || 0) - alert.currentPredictedScore))
+                            : 0;
+                          const initials = String(alert.studentName || 'HS')
+                            .trim()
+                            .split(/\s+/)
+                            .filter(Boolean)
+                            .slice(0, 2)
+                            .map((p) => p[0])
+                            .join('')
+                            .toUpperCase() || 'HS';
+
+                          const meetingMeta = isResolved
+                            ? { dot: 'bg-emerald-600', text: 'text-emerald-700', label: 'Đã lưu biên bản' }
+                            : alert.counselingDate
+                              ? alert.counselingStatus === 'PARENT_CONFIRMED'
+                                ? { dot: 'bg-emerald-600', text: 'text-emerald-700', label: 'Phụ huynh xác nhận' }
+                                : { dot: 'bg-blue-600', text: 'text-blue-700', label: 'Đã đặt lịch họp' }
+                              : { dot: 'bg-rose-600', text: 'text-rose-700', label: 'Chưa đặt lịch họp' };
+
+                          return (
+                            <tr
+                              key={alert.alertId}
+                              onClick={() => openManagerDrawer(alert, 'MEETING')}
+                              className="group bg-white hover:bg-zinc-50/80 transition-colors cursor-pointer"
+                            >
+                              <td className="py-3.5 px-5 align-middle">
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <span className="w-9 h-9 rounded-full bg-rose-50 border border-rose-200/80 text-rose-700 text-xs font-semibold flex items-center justify-center shrink-0">
+                                    {initials}
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-sm font-semibold text-zinc-950 group-hover:text-blue-700 transition-colors truncate">
+                                      {alert.studentName || 'Học sinh V-Eval'}
+                                    </div>
+                                    <p
+                                      title={cleanAlertMessage(alert.message)}
+                                      className="text-xs text-zinc-600 truncate max-w-lg mt-0.5 tabular-nums"
+                                    >
+                                      {summarizeAlertReason(alert)}
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+
+                              <td className="py-3.5 px-4 text-center align-middle tabular-nums whitespace-nowrap">
+                                {hasScore ? (
+                                  <div>
+                                    <div className="text-xs font-semibold text-zinc-950">
+                                      {alert.currentPredictedScore}đ / {alert.targetScore}đ
+                                    </div>
+                                    <div
+                                      className={`text-xs font-medium mt-0.5 ${
+                                        deficit > 0 ? 'text-rose-700' : 'text-emerald-700'
+                                      }`}
+                                    >
+                                      {deficit > 0 ? `Thiếu ${deficit}đ` : 'Đạt mục tiêu'}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="text-xs text-zinc-500">Chưa có dự báo</span>
+                                )}
+                              </td>
+
+                              <td className="py-3.5 px-4 text-center align-middle tabular-nums whitespace-nowrap">
+                                {(() => {
+                                  const studyText = resolveStudyHoursDisplay(alert);
+                                  return (
+                                    <div className="space-y-0.5 text-xs">
+                                      {studyText ? (
+                                        <div className="font-medium text-zinc-900">
+                                          Tự học: {studyText}
+                                        </div>
+                                      ) : null}
+                                      {alert.attendanceRate !== null && alert.attendanceRate !== undefined ? (
+                                        <div
+                                          className={
+                                            alert.attendanceRate < 50
+                                              ? 'text-rose-700 font-medium'
+                                              : 'text-zinc-600'
+                                          }
+                                        >
+                                          Chuyên cần: {alert.attendanceRate}%
+                                        </div>
+                                      ) : null}
+                                      {!studyText && alert.attendanceRate == null && (
+                                        <span className="text-zinc-500">Chưa ghi nhận</span>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
+                              </td>
+
+                              <td className="py-3.5 px-4 align-middle whitespace-nowrap">
+                                <div className={`inline-flex items-center gap-1.5 text-xs font-medium ${meetingMeta.text}`}>
+                                  <span className={`w-2 h-2 rounded-full shrink-0 ${meetingMeta.dot}`} />
+                                  <span>{meetingMeta.label}</span>
+                                </div>
+                                {alert.counselingDate && !isResolved && (
+                                  <div className="text-xs text-zinc-600 mt-0.5 tabular-nums">
+                                    {formatCompactDateTime(alert.counselingDate)}
+                                  </div>
+                                )}
+                              </td>
+
+                              <td className="py-3.5 px-5 text-right align-middle whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openManagerDrawer(alert, 'MEETING');
+                                  }}
+                                  className="h-8 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white group-hover:border-blue-600 group-hover:bg-blue-600 group-hover:text-white text-xs font-medium text-zinc-800 whitespace-nowrap transition-colors cursor-pointer"
+                                >
+                                  <span>Xử lý &amp; Lịch họp</span>
+                                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Pagination Footer */}
+                  {totalPages > 1 && (
+                    <div className="px-5 py-3 border-t border-zinc-200 bg-white flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-600">
+                      <span className="tabular-nums">
+                        Hiển thị <strong className="font-semibold text-zinc-900">{startIdx + 1}–{endIdx}</strong> / {filteredManagerAlerts.length} hồ sơ
+                      </span>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={safePage <= 1}
+                          onClick={() => setManagerPage((p) => Math.max(1, p - 1))}
+                          className="h-8 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                        >
+                          Trước
+                        </button>
+                        <span className="px-2 tabular-nums font-medium text-zinc-800">
+                          Trang {safePage} / {totalPages}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={safePage >= totalPages}
+                          onClick={() => setManagerPage((p) => Math.min(totalPages, p + 1))}
+                          className="h-8 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                        >
+                          Sau
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+
+            {/* 3. Right Slide-Over Case Detail Drawer (Tripartite Meeting + Parent Notes + Minutes) */}
+            {selectedManagerAlert && (() => {
+              const al = selectedManagerAlert;
+              const isResolved = Boolean(al.resolvedAt);
+              const hasScore = al.currentPredictedScore !== null && al.currentPredictedScore !== undefined;
+              const deficit = hasScore
+                ? (al.deficitScore ?? Math.max(0, (al.targetScore || 0) - al.currentPredictedScore))
+                : 0;
+              const studentMsgs = parentMessages.filter((m) => String(m.studentId) === String(al.studentId));
+              const minuteEntries = al.resolutionNotes
+                ? String(al.resolutionNotes).split(/\s*\|\s*/).filter(Boolean)
+                : [];
+
+              return (
+                <div
+                  className="fixed inset-0 z-50 bg-zinc-950/35 backdrop-blur-[1px] flex justify-end"
+                  onClick={() => setSelectedManagerAlertId(null)}
+                >
+                  <div
+                    className="bg-white w-full max-w-xl h-full border-l border-zinc-200 shadow-2xl flex flex-col"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {/* Sticky Drawer Header + Inline Workspace Tabs */}
+                    <div className="px-6 pt-4 pb-0 bg-zinc-50/70 border-b border-zinc-200 shrink-0 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700">
+                            <span className="w-2 h-2 rounded-full bg-rose-600" />
+                            <span>Hồ sơ Cảnh báo Cấp 3</span>
+                          </div>
+                          <h3 className="text-base font-semibold text-zinc-950 mt-0.5 truncate">
+                            {al.studentName}
+                          </h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedManagerAlertId(null)}
+                          aria-label="Đóng"
+                          className="w-8 h-8 rounded-lg hover:bg-zinc-100 text-zinc-600 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1 -mb-px">
+                        {[
+                          { id: 'MEETING', label: 'Hồ sơ & Lịch họp 3 bên' },
+                          { id: 'MINUTES', label: `Biên bản họp (${minuteEntries.length})` }
+                        ].map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setManagerDrawerTab(tab.id)}
+                            className={`px-3 py-2 text-xs font-medium border-b-2 cursor-pointer transition-colors ${
+                              managerDrawerTab === tab.id
+                                ? 'border-blue-600 text-blue-700'
+                                : 'border-transparent text-zinc-600 hover:text-zinc-950'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Scrollable Drawer Body */}
+                    <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 text-xs">
+                      {managerDrawerTab === 'MEETING' ? (
+                        <>
+                          {/* Key Metrics Grid */}
+                          <div className="rounded-xl border border-zinc-200 grid grid-cols-3 divide-x divide-zinc-200 bg-white">
+                            <div className="p-3.5">
+                              <div className="text-zinc-600">Dự kiến / Mục tiêu</div>
+                              <div className="text-sm font-semibold text-zinc-950 mt-1 tabular-nums">
+                                {hasScore ? `${al.currentPredictedScore}đ / ${al.targetScore}đ` : 'Chưa có'}
+                              </div>
+                              {hasScore && (
+                                <div className={`mt-0.5 font-medium ${deficit > 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
+                                  {deficit > 0 ? `Thiếu ${deficit}đ` : 'Đạt mục tiêu'}
+                                </div>
+                              )}
+                            </div>
+                            <div className="p-3.5">
+                              <div className="text-zinc-600">Tự học 7 ngày</div>
+                              <div className="text-sm font-semibold text-zinc-950 mt-1 tabular-nums">
+                                {resolveStudyHoursDisplay(al) || 'Chưa ghi nhận'}
+                              </div>
+                              {al.studyCommitmentPct != null && (
+                                <div className="text-zinc-600 mt-0.5 tabular-nums">Cam kết {al.studyCommitmentPct}%</div>
+                              )}
+                            </div>
+                            <div className="p-3.5">
+                              <div className="text-zinc-600">Chuyên cần lớp</div>
+                              <div className="text-sm font-semibold text-zinc-950 mt-1 tabular-nums">
+                                {al.attendanceRate != null ? `${al.attendanceRate}%` : 'Chưa có'}
+                              </div>
+                              {Number(al.flaggedSubmissionsCount || 0) > 0 && (
+                                <div className="text-rose-700 font-medium mt-0.5">
+                                  {al.flaggedSubmissionsCount} bài vi phạm
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Full Warning Reason (Structured scannable callout) */}
+                          <div className="space-y-2">
+                            <h4 className="text-sm font-semibold text-zinc-950">Nội dung cảnh báo</h4>
+                            <div className="rounded-lg bg-rose-50/50 border-l-2 border-rose-500 px-3.5 py-2.5 space-y-1.5">
+                              {cleanAlertMessage(al.message)
+                                .split(/\s*·\s*|\.\s+/)
+                                .map((s) => s.trim().replace(/\.$/, ''))
+                                .filter(Boolean)
+                                .map((line, idx) => (
+                                  <div key={idx} className="flex items-start gap-2 text-[13px] text-zinc-900 leading-relaxed">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0 mt-2" />
+                                    <span>{line}.</span>
+                                  </div>
+                                ))}
+                            </div>
+                          </div>
+
+                          {/* Teacher Escalation Note */}
+                          {al.escalatedAt && (
+                            <div className="pt-4 border-t border-zinc-200 space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <h4 className="text-sm font-semibold text-zinc-950">Bàn giao từ Giảng viên</h4>
+                                <span className="text-xs text-zinc-600 tabular-nums">
+                                  {formatCompactDateTime(al.escalatedAt)}
+                                </span>
+                              </div>
+                              {al.escalationNotes && (
+                                <p className="text-xs text-zinc-700 leading-relaxed max-w-prose">
+                                  {al.escalationNotes}
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Existing Scheduled Meeting Status */}
+                          {al.counselingDate && (
+                            <div className="p-4 rounded-xl bg-blue-50/50 border border-blue-200/80 space-y-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-semibold text-blue-900">Lịch họp hiện tại</span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                                    al.counselingStatus === 'PARENT_CONFIRMED'
+                                      ? 'bg-emerald-50 text-emerald-700'
+                                      : al.counselingStatus === 'COMPLETED'
+                                        ? 'bg-zinc-100 text-zinc-700'
+                                        : 'bg-amber-50 text-amber-800'
+                                  }`}
+                                >
+                                  {al.counselingStatus === 'PARENT_CONFIRMED'
+                                    ? 'Phụ huynh đã xác nhận'
+                                    : al.counselingStatus === 'COMPLETED'
+                                      ? 'Đã hoàn tất họp'
+                                      : 'Chờ phụ huynh xác nhận'}
+                                </span>
+                              </div>
+                              <div className="text-xs text-zinc-800 tabular-nums">
+                                <strong>{formatCompactDateTime(al.counselingDate)}</strong> ·{' '}
+                                {al.counselingFormat === 'ONLINE' ? 'Trực tuyến' : 'Trực tiếp'} ·{' '}
+                                {al.counselingLocation || 'Cơ sở chính'}
+                              </div>
+                              {al.parentNotes && (
+                                <div className="pt-1.5 border-t border-blue-200/60 text-xs text-emerald-800">
+                                  <strong className="font-semibold">Phản hồi Phụ huynh:</strong> {al.parentNotes}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Inline Schedule Meeting Form (No nested modal needed!) */}
+                          {!isResolved && (
+                            <form
+                              onSubmit={(e) => handleInlineManagerSchedule(e, al)}
+                              className="pt-4 border-t border-zinc-200 space-y-3"
+                            >
+                              <h4 className="text-sm font-semibold text-zinc-950">
+                                {al.counselingDate ? 'Cập nhật lịch họp 3 bên' : 'Lập lịch họp 3 bên mới'}
+                              </h4>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                  <label className="block font-medium text-zinc-700 mb-1">Ngày &amp; giờ hẹn</label>
+                                  <input
+                                    type="datetime-local"
+                                    required
+                                    value={counselingDate}
+                                    onChange={(e) => setCounselingDate(e.target.value)}
+                                    className="w-full h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-blue-600"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block font-medium text-zinc-700 mb-1">Mục tiêu đề xuất (0–1200đ)</label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={1200}
+                                    step={10}
+                                    required
+                                    value={proposedTargetScore}
+                                    onChange={(e) => setProposedTargetScore(e.target.value)}
+                                    className="w-full h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-900 tabular-nums focus:outline-none focus:border-blue-600"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                  <label className="block font-medium text-zinc-700 mb-1">Hình thức họp</label>
+                                  <select
+                                    value={counselingFormat}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setCounselingFormat(val);
+                                      setCounselingLocation(
+                                        val === 'ONLINE'
+                                          ? 'Google Meet trực tuyến (link gửi qua cổng phụ huynh)'
+                                          : 'Phòng tư vấn học đường - Cơ sở chính'
+                                      );
+                                    }}
+                                    className="w-full h-9 px-2.5 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-blue-600"
+                                  >
+                                    <option value="OFFLINE">Trực tiếp tại cơ sở</option>
+                                    <option value="ONLINE">Trực tuyến (Google Meet)</option>
+                                  </select>
+                                </div>
+                                <div>
+                                  <label className="block font-medium text-zinc-700 mb-1">Địa điểm / Link họp</label>
+                                  <input
+                                    type="text"
+                                    required
+                                    value={counselingLocation}
+                                    onChange={(e) => setCounselingLocation(e.target.value)}
+                                    className="w-full h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-blue-600"
+                                  />
+                                </div>
+                              </div>
+
+                              <div>
+                                <label className="block font-medium text-zinc-700 mb-1">Ghi chú gửi Phụ huynh &amp; Giảng viên</label>
+                                <textarea
+                                  rows={2}
+                                  value={mentorNotes}
+                                  onChange={(e) => setMentorNotes(e.target.value)}
+                                  className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-blue-600"
+                                />
+                              </div>
+
+                              <div className="flex justify-end">
+                                <button
+                                  type="submit"
+                                  disabled={submittingCounseling}
+                                  className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                                >
+                                  <CalendarClock className="w-3.5 h-3.5" />
+                                  <span>{submittingCounseling ? 'Đang lưu lịch...' : al.counselingDate ? 'Cập nhật lịch họp' : 'Lưu lịch họp 3 bên'}</span>
+                                </button>
+                              </div>
+                            </form>
+                          )}
+
+                          {/* Parent Messages Shortcut */}
+                          {studentMsgs.length > 0 && (
+                            <div className="pt-4 border-t border-zinc-200">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveMessageTarget({ studentId: al.studentId, studentName: al.studentName });
+                                  setIsMessageModalOpen(true);
+                                }}
+                                className="h-9 px-3.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                              >
+                                <MessageSquare className="w-3.5 h-3.5" />
+                                <span>Xem tin nhắn từ Phụ huynh ({studentMsgs.length})</span>
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          {/* Saved Minutes List */}
+                          <div className="space-y-2">
+                            <h4 className="text-sm font-semibold text-zinc-950">
+                              Lịch sử biên bản xử lý ({minuteEntries.length})
+                            </h4>
+                            {minuteEntries.length === 0 ? (
+                              <p className="text-xs text-zinc-600">Chưa có biên bản họp nào được lưu cho hồ sơ này.</p>
+                            ) : (
+                              <div className="rounded-xl border border-zinc-200 divide-y divide-zinc-200 overflow-hidden">
+                                {minuteEntries.map((entry, idx) => (
+                                  <div key={idx} className="px-4 py-3 text-xs text-zinc-700 leading-relaxed">
+                                    {entry}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Inline Resolve & Save Minutes Form */}
+                          {!isResolved && (
+                            <form
+                              onSubmit={(e) => handleInlineManagerResolve(e, al)}
+                              className="pt-4 border-t border-zinc-200 space-y-3"
+                            >
+                              <h4 className="text-sm font-semibold text-zinc-950">
+                                Ghi nhận biên bản họp &amp; Đóng cảnh báo
+                              </h4>
+
+                              <div className="space-y-1.5">
+                                <div className="text-xs font-medium text-zinc-600">Chọn nhanh mẫu biên bản:</div>
+                                <div className="flex flex-col gap-1.5">
+                                  {QUICK_RESOLUTION_TEMPLATES.map((tpl, i) => (
+                                    <button
+                                      key={i}
+                                      type="button"
+                                      onClick={() => setResolutionNotes(tpl)}
+                                      className="text-left px-3 py-2 rounded-lg border border-zinc-200 bg-zinc-50/70 hover:bg-blue-50/60 hover:border-blue-200 text-xs text-zinc-700 cursor-pointer transition-colors"
+                                    >
+                                      + {tpl}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <div>
+                                <label className="block font-medium text-zinc-700 mb-1">
+                                  Nội dung biên bản can thiệp <span className="text-rose-600">*</span>
+                                </label>
+                                <textarea
+                                  rows={4}
+                                  required
+                                  value={resolutionNotes}
+                                  onChange={(e) => setResolutionNotes(e.target.value)}
+                                  placeholder="Nhập kết luận buổi họp 3 bên và cam kết hỗ trợ học sinh..."
+                                  className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
+                                />
+                              </div>
+
+                              <div className="flex justify-end">
+                                <button
+                                  type="submit"
+                                  disabled={submittingResolve || !resolutionNotes.trim()}
+                                  className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                                >
+                                  <FileCheck2 className="w-3.5 h-3.5" />
+                                  <span>{submittingResolve ? 'Đang lưu...' : 'Lưu biên bản & Đóng cảnh báo'}</span>
+                                </button>
+                              </div>
+                            </form>
+                          )}
+                        </>
+                      )}
+                    </div>
+
+                    {/* Sticky Drawer Footer */}
+                    <div className="px-6 py-3.5 bg-zinc-50 border-t border-zinc-200 flex items-center justify-between gap-2 shrink-0">
+                      {isResolved ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Đã đóng hồ sơ ({new Date(al.resolvedAt).toLocaleDateString('vi-VN')})</span>
+                        </span>
+                      ) : (
+                        <span className="text-xs text-zinc-600">
+                          {managerDrawerTab === 'MEETING' ? 'Bước 1: Đặt lịch họp 3 bên' : 'Bước 2: Lưu biên bản để đóng hồ sơ'}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedManagerAlertId(null)}
+                        className="h-9 px-4 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-800 text-xs font-medium cursor-pointer transition-colors"
+                      >
+                        Đóng
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        );
+      })() : (
+      <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-300/90 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-5">
+        {/* Clean Header with Class Selector beside Title + Single-Line Actions */}
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4 min-w-0">
+            <div className="min-w-0">
+              <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+                Học Sinh Cần Hỗ Trợ &amp; Lịch Tư Vấn
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Theo dõi học sinh cần can thiệp sớm, phản hồi phụ huynh và sắp lịch tư vấn 3 bên.
+              </p>
             </div>
-            <h2 className="text-lg lg:text-xl font-black text-slate-900">
-              Danh Sách Học Sinh Cần Hỗ Trợ & Lịch Tư Vấn
-            </h2>
-            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Theo dõi các học sinh có xu hướng giảm sút hoặc chưa đạt mục tiêu, ghi nhận nội dung hỗ trợ và tổ chức buổi tư vấn (Thầy cô - Học sinh - Phụ huynh) để điều chỉnh kế hoạch học tập.
-            </p>
+
+            <DownwardClassSelect
+              value={classFilter}
+              options={classSelectOptions}
+              classesCount={classesList.length}
+              onChange={(val) => {
+                setClassFilter(val);
+                setCurrentPage(1);
+              }}
+            />
           </div>
 
-          <div className="flex items-center gap-2 self-start lg:self-auto">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
                 setActiveMessageTarget(null);
                 setIsMessageModalOpen(true);
               }}
-              className="px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black flex items-center gap-2 transition-all shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors shadow-xs cursor-pointer whitespace-nowrap"
               title="Xem và phản hồi tin nhắn từ Phụ huynh học sinh"
             >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>Hộp Thư Phụ Huynh</span>
-              {parentMessages.filter((m) => m.status === 'unread' || !m.reply).length > 0 && (
-                <span className="w-2 h-2 rounded-full bg-amber-300 animate-ping" />
+              <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+              <span>Hộp thư Phụ huynh</span>
+              {unreadParentCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-extrabold tabular-nums">
+                  {unreadParentCount}
+                </span>
               )}
             </button>
 
             <button
               type="button"
               onClick={() => loadAlertsDashboard(false)}
-              className="px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black flex items-center gap-2 transition-all shadow-xs cursor-pointer"
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 disabled:opacity-75 text-slate-700 border-2 border-slate-200 hover:border-slate-300 text-xs font-bold transition-colors cursor-pointer disabled:cursor-wait whitespace-nowrap"
+              title="Làm mới danh sách cảnh báo"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Làm mới cảnh báo</span>
+              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? 'animate-spin text-indigo-600' : 'text-slate-500'}`} />
+              <span>{loading ? 'Đang tải...' : 'Làm mới'}</span>
             </button>
           </div>
         </div>
 
-        {/* KPI Summary Cards */}
-        <div className={`grid grid-cols-2 ${isManagerMode ? 'sm:grid-cols-3' : 'sm:grid-cols-3 xl:grid-cols-6'} gap-3.5`}>
-          <div className="p-4 rounded-2xl bg-white border border-rose-200 card-shadow hover:border-rose-400 transition-all">
-            <div className="text-[10px] font-black tracking-wider uppercase text-rose-700">
-              {isManagerMode ? 'Cảnh báo Cấp 3 (Mức Đỏ)' : 'Tổng cảnh báo'}
-            </div>
-            <div className="text-2xl font-black text-rose-600 mt-1">
-              {kpiStats.total}
-            </div>
-            <div className="text-[10px] text-rose-600 font-semibold mt-0.5">
-              {isManagerMode ? 'Thuộc cơ sở phụ trách' : 'Toàn lớp / cơ sở'}
-            </div>
-          </div>
+        {/* Single Full-Width Donut Overview Card: 4 Mutually-Exclusive Segments + Compact Totals on Top-Right */}
+        {(() => {
+          const totalBase =
+            kpiStats.total > 0
+              ? kpiStats.total
+              : isManagerMode
+                ? kpiStats.active + kpiStats.resolved
+                : kpiStats.red + kpiStats.goal + kpiStats.yellow + kpiStats.resolved;
+          const pctOf = (val) => (totalBase > 0 ? Math.round((val / totalBase) * 100) : 0);
 
-          <div className="p-4 rounded-2xl bg-white border border-indigo-200 card-shadow hover:border-indigo-400 transition-all">
-            <div className="text-[10px] font-black tracking-wider uppercase text-indigo-700">
-              {isManagerMode ? 'Chờ Họp 3 Bên' : 'Chờ can thiệp'}
-            </div>
-            <div className="text-2xl font-black text-indigo-700 mt-1">
-              {kpiStats.active}
-            </div>
-            <div className="text-[10px] text-indigo-600 font-semibold mt-0.5">
-              {isManagerMode ? 'Cần triệu tập Phụ huynh' : 'Cần xử lý gấp'}
-            </div>
-          </div>
+          const resolvedPct = pctOf(kpiStats.resolved);
 
-          {!isManagerMode && (
-            <>
-              <div className="p-4 rounded-2xl bg-white border border-rose-200 card-shadow hover:border-rose-400 transition-all">
-                <div className="text-[10px] font-black tracking-wider uppercase text-rose-700">Cảnh báo Đỏ</div>
-                <div className="text-2xl font-black text-rose-600 mt-1">
-                  {kpiStats.red}
+          const donutSlicesRaw = isManagerMode
+            ? [
+                {
+                  id: 'STATUS_ACTIVE',
+                  name: 'Chờ họp 3 bên',
+                  value: kpiStats.active,
+                  color: '#f43f5e'
+                },
+                {
+                  id: 'STATUS_RESOLVED',
+                  name: 'Đã xử lý',
+                  value: kpiStats.resolved,
+                  color: '#10b981'
+                }
+              ]
+            : [
+                { id: 'TYPE_RED', name: 'Cảnh báo Đỏ', value: kpiStats.red, color: '#f43f5e' },
+                { id: 'TYPE_UNREALISTIC_GOAL', name: 'Mục tiêu lệch', value: kpiStats.goal, color: '#9333ea' },
+                { id: 'TYPE_YELLOW', name: 'Nhắc nhở Vàng', value: kpiStats.yellow, color: '#f59e0b' },
+                { id: 'STATUS_RESOLVED', name: 'Đã xử lý', value: kpiStats.resolved, color: '#10b981' }
+              ];
+
+          const activeDonutData = donutSlicesRaw.filter((d) => d.value > 0);
+          const pieData =
+            activeDonutData.length > 0
+              ? activeDonutData
+              : [{ id: 'EMPTY', name: 'Chưa có cảnh báo', value: 1, color: '#e2e8f0' }];
+
+          const applySliceAction = (sliceId) => {
+            if (!sliceId || sliceId === 'EMPTY') return;
+            if (sliceId === 'STATUS_ACTIVE') {
+              setAlertTypeFilter('ALL');
+              setStatusFilter((prev) => (prev === 'ACTIVE' ? 'ALL' : 'ACTIVE'));
+            } else if (sliceId === 'STATUS_RESOLVED') {
+              setAlertTypeFilter('ALL');
+              setStatusFilter((prev) => (prev === 'RESOLVED' ? 'ALL' : 'RESOLVED'));
+            } else if (sliceId.startsWith('TYPE_')) {
+              const typeKey = sliceId.replace('TYPE_', '');
+              const nextType = alertTypeFilter === typeKey ? 'ALL' : typeKey;
+              setAlertTypeFilter(nextType);
+              setStatusFilter('ALL');
+            }
+            setCurrentPage(1);
+          };
+
+          const selectedSliceId = isManagerMode
+            ? statusFilter === 'ACTIVE'
+              ? 'STATUS_ACTIVE'
+              : statusFilter === 'RESOLVED'
+                ? 'STATUS_RESOLVED'
+                : null
+            : alertTypeFilter === 'RED'
+              ? 'TYPE_RED'
+              : alertTypeFilter === 'UNREALISTIC_GOAL'
+                ? 'TYPE_UNREALISTIC_GOAL'
+                : alertTypeFilter === 'YELLOW'
+                  ? 'TYPE_YELLOW'
+                  : statusFilter === 'RESOLVED'
+                    ? 'STATUS_RESOLVED'
+                    : statusFilter === 'ACTIVE'
+                      ? 'STATUS_ACTIVE'
+                      : null;
+
+          const activeFocusId = hoveredSliceId || selectedSliceId;
+
+          const donutCenter = (() => {
+            if (activeFocusId === 'TYPE_RED') {
+              return {
+                main: String(kpiStats.red),
+                label: 'Cảnh báo Đỏ',
+                sub: `${pctOf(kpiStats.red)}%`,
+                valueColor: 'text-rose-600'
+              };
+            }
+            if (activeFocusId === 'TYPE_UNREALISTIC_GOAL') {
+              return {
+                main: String(kpiStats.goal),
+                label: 'Mục tiêu lệch',
+                sub: `${pctOf(kpiStats.goal)}%`,
+                valueColor: 'text-purple-700'
+              };
+            }
+            if (activeFocusId === 'TYPE_YELLOW') {
+              return {
+                main: String(kpiStats.yellow),
+                label: 'Nhắc nhở Vàng',
+                sub: `${pctOf(kpiStats.yellow)}%`,
+                valueColor: 'text-amber-600'
+              };
+            }
+            if (activeFocusId === 'STATUS_RESOLVED') {
+              return {
+                main: String(kpiStats.resolved),
+                label: 'Đã xử lý',
+                sub: `${resolvedPct}%`,
+                valueColor: 'text-emerald-600'
+              };
+            }
+            if (activeFocusId === 'STATUS_ACTIVE') {
+              return {
+                main: String(kpiStats.active),
+                label: isManagerMode ? 'Chờ họp 3 bên' : 'Chờ can thiệp',
+                sub: `${pctOf(kpiStats.active)}%`,
+                valueColor: isManagerMode ? 'text-rose-600' : 'text-indigo-600'
+              };
+            }
+            return {
+              main: `${resolvedPct}%`,
+              label: 'đã xử lý',
+              sub: null,
+              valueColor: 'text-emerald-600'
+            };
+          })();
+
+          const isSliceHighlighted = (sliceId) => {
+            if (!activeFocusId || sliceId === 'EMPTY') return true;
+            if (activeFocusId === 'STATUS_ACTIVE' && !isManagerMode) {
+              return sliceId !== 'STATUS_RESOLVED';
+            }
+            return activeFocusId === sliceId;
+          };
+
+          const overviewMetrics = isManagerMode
+            ? [
+                {
+                  key: 'active',
+                  sliceId: 'STATUS_ACTIVE',
+                  label: 'Chờ họp 3 bên',
+                  value: kpiStats.active,
+                  pct: pctOf(kpiStats.active),
+                  dotColor: '#f43f5e',
+                  valueClass: 'text-rose-600',
+                  isActive: statusFilter === 'ACTIVE',
+                  onClick: () => applySliceAction('STATUS_ACTIVE')
+                },
+                {
+                  key: 'resolved',
+                  sliceId: 'STATUS_RESOLVED',
+                  label: 'Đã xử lý',
+                  value: kpiStats.resolved,
+                  pct: resolvedPct,
+                  dotColor: '#10b981',
+                  valueClass: 'text-emerald-600',
+                  isActive: statusFilter === 'RESOLVED',
+                  onClick: () => applySliceAction('STATUS_RESOLVED')
+                }
+              ]
+            : [
+                {
+                  key: 'red',
+                  sliceId: 'TYPE_RED',
+                  label: 'Cảnh báo Đỏ',
+                  value: kpiStats.red,
+                  pct: pctOf(kpiStats.red),
+                  dotColor: '#f43f5e',
+                  valueClass: 'text-rose-600',
+                  isActive: alertTypeFilter === 'RED',
+                  onClick: () => applySliceAction('TYPE_RED')
+                },
+                {
+                  key: 'goal',
+                  sliceId: 'TYPE_UNREALISTIC_GOAL',
+                  label: 'Mục tiêu lệch',
+                  value: kpiStats.goal,
+                  pct: pctOf(kpiStats.goal),
+                  dotColor: '#9333ea',
+                  valueClass: 'text-purple-700',
+                  isActive: alertTypeFilter === 'UNREALISTIC_GOAL',
+                  onClick: () => applySliceAction('TYPE_UNREALISTIC_GOAL')
+                },
+                {
+                  key: 'yellow',
+                  sliceId: 'TYPE_YELLOW',
+                  label: 'Nhắc nhở Vàng',
+                  value: kpiStats.yellow,
+                  pct: pctOf(kpiStats.yellow),
+                  dotColor: '#f59e0b',
+                  valueClass: 'text-amber-600',
+                  isActive: alertTypeFilter === 'YELLOW',
+                  onClick: () => applySliceAction('TYPE_YELLOW')
+                },
+                {
+                  key: 'resolved',
+                  sliceId: 'STATUS_RESOLVED',
+                  label: 'Đã xử lý',
+                  value: kpiStats.resolved,
+                  pct: resolvedPct,
+                  dotColor: '#10b981',
+                  valueClass: 'text-emerald-600',
+                  isActive: alertTypeFilter === 'ALL' && statusFilter === 'RESOLVED',
+                  onClick: () => applySliceAction('STATUS_RESOLVED')
+                }
+              ];
+
+          const isAllActive = alertTypeFilter === 'ALL' && statusFilter === 'ALL';
+          const isPendingActive = alertTypeFilter === 'ALL' && statusFilter === 'ACTIVE';
+
+          return (
+            <div className="relative bg-white rounded-2xl p-4 sm:p-5 border-2 border-slate-300/90 shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_12px_-2px_rgba(0,0,0,0.07)]">
+              {loading && (
+                <div className="absolute inset-0 z-10 rounded-2xl bg-white/65 backdrop-blur-[1px] flex items-center justify-center">
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border-2 border-slate-200 shadow-[0_6px_16px_-4px_rgba(0,0,0,0.12)] text-xs font-bold text-slate-700">
+                    <Loader2 className="w-4 h-4 animate-spin text-indigo-600 shrink-0" />
+                    <span>Đang tải dữ liệu cảnh báo...</span>
+                  </div>
                 </div>
-                <div className="text-[10px] text-rose-600 font-semibold mt-0.5">Nguy cơ cao</div>
+              )}
+              <div
+                className={`flex flex-col md:flex-row items-center gap-5 sm:gap-6 transition-opacity ${
+                  loading ? 'opacity-45 pointer-events-none' : 'opacity-100'
+                }`}
+              >
+              {/* Interactive Donut Chart: Center dynamically reflects clicked/hovered slice */}
+              <div
+                className="relative w-[164px] h-[164px] shrink-0 flex items-center justify-center"
+                onMouseLeave={() => setHoveredSliceId(null)}
+              >
+                <PieChart width={164} height={164}>
+                  <Pie
+                    data={pieData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={52}
+                    outerRadius={74}
+                    paddingAngle={activeDonutData.length > 1 ? 3 : 0}
+                    cornerRadius={6}
+                    stroke="none"
+                    isAnimationActive={false}
+                    onClick={(entry) => applySliceAction(entry?.id)}
+                    onMouseEnter={(entry) => {
+                      if (entry?.id && entry.id !== 'EMPTY') setHoveredSliceId(entry.id);
+                    }}
+                    onMouseLeave={() => setHoveredSliceId(null)}
+                  >
+                    {pieData.map((entry) => (
+                      <Cell
+                        key={entry.id}
+                        fill={entry.color}
+                        fillOpacity={isSliceHighlighted(entry.id) ? 1 : 0.28}
+                        className={entry.id !== 'EMPTY' ? 'cursor-pointer transition-opacity duration-150' : ''}
+                      />
+                    ))}
+                  </Pie>
+                </PieChart>
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
+                  <span className={`text-2xl font-black leading-none tabular-nums ${donutCenter.valueColor}`}>
+                    {donutCenter.main}
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-600 mt-1 leading-tight">
+                    {donutCenter.label}
+                  </span>
+                  {donutCenter.sub && (
+                    <span className="text-[10px] font-extrabold text-slate-400 mt-0.5 tabular-nums">
+                      {donutCenter.sub}
+                    </span>
+                  )}
+                </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white border border-amber-200 card-shadow hover:border-amber-400 transition-all">
-                <div className="text-[10px] font-black tracking-wider uppercase text-amber-800">Nhắc nhở Vàng</div>
-                <div className="text-2xl font-black text-amber-600 mt-1">
-                  {kpiStats.yellow}
-                </div>
-                <div className="text-[10px] text-amber-700 font-semibold mt-0.5">Chậm tiến độ tuần</div>
-              </div>
+              {/* Subtle Divider */}
+              <div className="hidden md:block w-px self-stretch bg-slate-100 shrink-0" />
 
-              <div className="p-4 rounded-2xl bg-white border border-purple-200 card-shadow hover:border-purple-400 transition-all">
-                <div className="text-[10px] font-black tracking-wider uppercase text-purple-800">Mục tiêu lệch</div>
-                <div className="text-2xl font-black text-purple-700 mt-1">
-                  {kpiStats.goal}
+              {/* Right Side: Compact Totals on Header + 4 Exact Breakdown Items */}
+              <div className="flex-1 w-full space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                    Phân bổ cảnh báo
+                  </span>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {!isManagerMode && (
+                      <button
+                        type="button"
+                        onClick={() => applySliceAction('STATUS_ACTIVE')}
+                        onMouseEnter={() => setHoveredSliceId('STATUS_ACTIVE')}
+                        onMouseLeave={() => setHoveredSliceId(null)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer tabular-nums ${
+                          isPendingActive
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-indigo-50/80 text-indigo-700 border-indigo-200/80 hover:bg-indigo-100/80'
+                        }`}
+                        title="Bao gồm Cảnh báo Đỏ, Mục tiêu lệch và Nhắc nhở Vàng chưa xử lý"
+                      >
+                        <span>Chờ can thiệp:</span>
+                        <strong className="font-black">{kpiStats.active}</strong>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAlertTypeFilter('ALL');
+                        setStatusFilter('ALL');
+                        setCurrentPage(1);
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer tabular-nums ${
+                        isAllActive
+                          ? 'bg-slate-800 text-white border-slate-800'
+                          : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200/80'
+                      }`}
+                      title="Hiển thị toàn bộ cảnh báo"
+                    >
+                      <span>Tổng cảnh báo:</span>
+                      <strong className="font-black">{kpiStats.total}</strong>
+                    </button>
+                  </div>
                 </div>
-                <div className="text-[10px] text-purple-700 font-semibold mt-0.5">Cần điều chỉnh</div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  {overviewMetrics.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={item.onClick}
+                      onMouseEnter={() => setHoveredSliceId(item.sliceId)}
+                      onMouseLeave={() => setHoveredSliceId(null)}
+                      className={`text-left px-3.5 py-2.5 rounded-xl border transition-all cursor-pointer ${
+                        item.isActive
+                          ? 'bg-indigo-50/75 border-indigo-300 shadow-[0_2px_6px_rgba(0,0,0,0.06)]'
+                          : 'bg-slate-50/75 hover:bg-slate-100/80 border-slate-200/80 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: item.dotColor }}
+                        />
+                        <span className="text-xs font-bold text-slate-600 truncate">{item.label}</span>
+                      </div>
+                      <div className="mt-1.5 flex items-baseline justify-between gap-2 tabular-nums">
+                        <span className={`text-xl font-black leading-none ${item.valueClass}`}>{item.value}</span>
+                        <span className="text-[11px] font-bold text-slate-400">{item.pct}%</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Single-Line Filter Toolbar: Level Pills (left) + Status Segmented (right) */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Alert Level Segmented Pills (unified single indigo accent + counts) */}
+          {!isManagerMode ? (
+            <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 bg-indigo-50/55 rounded-2xl border-2 border-indigo-200/80">
+              {[
+                { id: 'ALL', label: 'Tất cả mức độ', count: alertBuckets.ALL?.[statusFilter]?.length ?? 0 },
+                { id: 'RED', label: 'Cảnh báo Đỏ', count: alertBuckets.RED?.[statusFilter]?.length ?? 0 },
+                {
+                  id: 'UNREALISTIC_GOAL',
+                  label: 'Mục tiêu lệch',
+                  count: alertBuckets.UNREALISTIC_GOAL?.[statusFilter]?.length ?? 0
+                },
+                { id: 'YELLOW', label: 'Nhắc nhở Vàng', count: alertBuckets.YELLOW?.[statusFilter]?.length ?? 0 }
+              ].map((item) => {
+                const isActive = alertTypeFilter === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setAlertTypeFilter(item.id);
+                      setCurrentPage(1);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer focus:outline-none whitespace-nowrap ${
+                      isActive
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-indigo-700 hover:bg-white/75'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
+                        isActive ? 'bg-white/20 text-white' : 'bg-white/90 text-indigo-700/80'
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div />
           )}
 
-          <div className="p-4 rounded-2xl bg-white border border-emerald-200 card-shadow hover:border-emerald-400 transition-all">
-            <div className="text-[10px] font-black tracking-wider uppercase text-emerald-700">
-              {isManagerMode ? 'Đã Họp & Lưu Biên Bản' : 'Đã xử lý'}
-            </div>
-            <div className="text-2xl font-black text-emerald-600 mt-1">
-              {kpiStats.resolved}
-            </div>
-            <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">Đã lưu biên bản</div>
-          </div>
-        </div>
-
-        {/* Filter Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90">
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={classFilter}
-              onChange={(e) => setClassFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
-            >
-              <option value="ALL">Tất cả các lớp phụ trách</option>
-              {classesList.map((cls) => (
-                <option key={cls.id || cls.classId} value={cls.id || cls.classId}>
-                  {cls.name || cls.className || `Lớp ${cls.code || cls.id}`}
-                </option>
-              ))}
-            </select>
-
-            {(isManagerMode
-              ? [{ id: 'RED', label: 'Cảnh báo Cấp 3 — Nguy Cơ Cao (Quản lý cơ sở chủ trì Họp 3 bên)' }]
-              : [
-                  { id: 'ALL', label: 'Tất cả mức độ' },
-                  { id: 'RED', label: 'Cảnh báo Đỏ' },
-                  { id: 'UNREALISTIC_GOAL', label: 'Mục tiêu cần hiệu chỉnh' },
-                  { id: 'YELLOW', label: 'Nhắc nhở Vàng' }
-                ]
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setAlertTypeFilter(item.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                  alertTypeFilter === item.id
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1.5">
+          {/* Status Segmented Control */}
+          <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl border-2 border-slate-200/90">
             {[
-              { id: 'ALL', label: 'Tất cả trạng thái' },
-              { id: 'ACTIVE', label: 'Chờ can thiệp' },
-              { id: 'RESOLVED', label: 'Đã đóng' }
-            ].map((st) => (
-              <button
-                key={st.id}
-                type="button"
-                onClick={() => setStatusFilter(st.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                  statusFilter === st.id
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                {st.label}
-              </button>
-            ))}
+              { id: 'ALL', label: 'Tất cả', count: alertBuckets[alertTypeFilter]?.ALL?.length ?? 0 },
+              { id: 'ACTIVE', label: 'Chờ can thiệp', count: alertBuckets[alertTypeFilter]?.ACTIVE?.length ?? 0 },
+              { id: 'RESOLVED', label: 'Đã đóng', count: alertBuckets[alertTypeFilter]?.RESOLVED?.length ?? 0 }
+            ].map((st) => {
+              const isActive = statusFilter === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(st.id);
+                    setCurrentPage(1);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'bg-white text-indigo-950 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>{st.label}</span>
+                  <span
+                    className={`text-[10px] font-extrabold tabular-nums ${
+                      isActive ? 'text-indigo-600' : 'text-slate-400'
+                    }`}
+                  >
+                    ({st.count})
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Alert Cards List */}
-        {loading && !dashboardData ? (
-          <div className="py-10 text-center text-xs text-slate-500 font-semibold">
-            Đang tải danh sách học sinh thuộc diện cảnh báo sớm...
-          </div>
-        ) : alerts.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500 font-bold">
-            Không có học sinh nào nằm trong diện cảnh báo theo bộ lọc hiện tại.
-          </div>
-        ) : (
-          <div className="space-y-3.5">
-            {alerts.map((alert) => {
+        {/* Alert Cards List (fixed min-height + pagination so switching tabs never jumps the page) */}
+        <div className="relative min-h-[760px] flex flex-col justify-between gap-4">
+          {loading && dashboardData && (
+            <div className="absolute inset-0 z-10 rounded-2xl bg-white/60 backdrop-blur-[1px] flex items-start justify-center pt-20">
+              <div className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-white border-2 border-slate-200 shadow-[0_8px_20px_-4px_rgba(0,0,0,0.14)] text-xs font-bold text-slate-700">
+                <Loader2 className="w-4 h-4 animate-spin text-indigo-600 shrink-0" />
+                <span>Đang tải danh sách học sinh cần hỗ trợ...</span>
+              </div>
+            </div>
+          )}
+
+          {loading && !dashboardData ? (
+            <div className="flex-1 flex flex-col items-center justify-center gap-3 py-16 text-center">
+              <Loader2 className="w-7 h-7 animate-spin text-indigo-600" />
+              <span className="text-xs text-slate-500 font-bold">
+                Đang tải danh sách học sinh thuộc diện cảnh báo sớm...
+              </span>
+            </div>
+          ) : alerts.length === 0 ? (
+            <div className="flex-1 flex items-center justify-center p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500 font-bold">
+              Không có học sinh nào nằm trong diện cảnh báo theo bộ lọc hiện tại.
+            </div>
+          ) : (
+            <div className={`space-y-3.5 transition-opacity ${loading ? 'opacity-45 pointer-events-none' : 'opacity-100'}`}>
+              {paginatedAlerts.map((alert) => {
               const meta = ALERT_BADGE_META[alert.alertType] || ALERT_BADGE_META.YELLOW;
               const TierIcon = meta.icon;
               const isResolved = Boolean(alert.resolvedAt);
@@ -584,6 +1931,10 @@ export default function EarlyWarningsMentorPanel({
                       <span className="text-sm font-black text-slate-900">
                         {alert.studentName || 'Học sinh V-Eval'}
                       </span>
+                      <button type="button" onClick={() => setDetailTarget(alert)}
+                        className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50">
+                        Xem chi tiết
+                      </button>
                       {alert.currentPredictedScore !== null && alert.currentPredictedScore !== undefined && (
                         <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">
                           Điểm dự kiến: <strong className="text-indigo-700">{alert.currentPredictedScore}đ</strong> / Mục tiêu:{' '}
@@ -778,9 +2129,72 @@ export default function EarlyWarningsMentorPanel({
                 </div>
               );
             })}
+            </div>
+          )}
+
+          {/* Pagination Bar (always anchored at bottom to prevent layout shift) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs min-h-[42px]">
+            <span className="text-slate-500 font-medium">
+              {alerts.length === 0 ? (
+                <>Hiển thị <strong className="text-slate-800">0</strong> cảnh báo</>
+              ) : (
+                <>
+                  Hiển thị <strong className="text-slate-800">{pageStartIdx}–{pageEndIdx}</strong> /{' '}
+                  <strong className="text-slate-800">{alerts.length}</strong> cảnh báo
+                </>
+              )}
+            </span>
+
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  aria-label="Trang trước"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+
+                {getPaginationTokens(safePage, totalPages).map((token) =>
+                  typeof token === 'string' ? (
+                    <span key={token} className="px-1.5 text-slate-400">
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={token}
+                      type="button"
+                      onClick={() => setCurrentPage(token)}
+                      className={`min-w-[30px] h-[30px] px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                        safePage === token
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {token}
+                    </button>
+                  )
+                )}
+
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  aria-label="Trang sau"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
+      )}
+
+      {detailTarget && <EarlyWarningDetailModal alert={detailTarget} onClose={() => setDetailTarget(null)} />}
 
       {/* MODAL 1: RESOLVE EARLY WARNING INTERVENTION */}
       {resolveTarget && (

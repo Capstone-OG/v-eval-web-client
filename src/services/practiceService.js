@@ -2782,6 +2782,8 @@ export const practiceService = {
       { headers }
     );
     const raw = res.data?.data ?? res.data;
+    // Xóa sạch cache đọc Roadmap & DAG (60s) để chuyển sang Sơ đồ DAG thấy ngay nút vừa thêm ở lần bấm đầu tiên
+    roadmapReadCache.clear();
     emitFlow6Updated({ type: 'prescription_stage_started', skillId, roadmapNodeId: raw?.roadmap_node_id || raw?.roadmapNodeId });
     return {
       roadmapId: raw?.roadmap_id || raw?.roadmapId,
@@ -2794,6 +2796,9 @@ export const practiceService = {
       reopenedCount: Number(raw?.reopened_count ?? raw?.reopenedCount ?? 0),
       attemptNo: Number(raw?.attempt_no ?? raw?.attemptNo ?? 1),
       isTeacherApproved: Boolean(raw?.is_teacher_approved ?? raw?.isTeacherApproved ?? false),
+      domainCode: raw?.domain_code || raw?.domainCode || null,
+      targetNodeLocked: Boolean(raw?.target_node_locked ?? raw?.targetNodeLocked ?? false),
+      recommendedStartNodeId: raw?.recommended_start_node_id || raw?.recommendedStartNodeId || null,
       unmasteredPrerequisites: (raw?.unmastered_prerequisites || raw?.unmasteredPrerequisites || []).map((p) => ({
         skillId: p?.skill_id || p?.skillId,
         skillName: p?.skill_name || p?.skillName || 'Kiến thức nền',
