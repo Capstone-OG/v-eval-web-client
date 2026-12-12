@@ -590,7 +590,7 @@ export default function ExamQuestionStudioTab({
                               !isLocked && onOpenFullStudio?.(activeQuestion, activeQuestion.parentPassageLocalId || null)
                             }
                             title={isLocked ? undefined : 'Nhấn để mở Full Studio chỉnh sửa'}
-                            className={`flex-1 min-w-0 py-0.5 text-sm text-slate-900 ${isLocked ? '' : 'cursor-pointer'}`}
+                            className={`flex-1 min-w-0 overflow-x-auto py-0.5 text-sm text-slate-900 ${isLocked ? '' : 'cursor-pointer'}`}
                           >
                             {activeQuestion.options?.[key] ? (
                               <ExamRichContent text={activeQuestion.options[key]} inline onImageClick={onZoomImage} />

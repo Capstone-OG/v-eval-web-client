@@ -272,6 +272,38 @@ export function normalizeMathString(text) {
   const vietnameseLettersRegex = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
   const vietnameseWordsRegex = /\b(?:suy\s+ra|dựa\s+vào|thu\s+được|phản\s+ứng|hoàn\s+toàn|tác\s+dụng|dung\s+dịch|chất|kết\s+tủa|khí|nhiệt\s+độ|hiệu\s+suất|khối\s+lượng|số\s+mol|gốc\s+acid|gốc\s+alcohol|đồng\s+phân|danh\s+pháp|tính\s+chất|khái\s+niệm|khi\s+thay|thì\s+được|ở\s+nhóm|của|bằng|trong|với|tối\s+đa|liên\s+kết)\b/i;
 
+  // Bọc nhãn điều kiện phản ứng có tiếng Việt / cụm từ nhiều chữ bên trong \xrightarrow{...}, \xleftarrow{...} bằng \text{...}
+  // Ví dụ: \xrightarrow{dpdd, có màng ngăn} -> \xrightarrow{\text{dpdd, có màng ngăn}}
+  const wrapArrowLabel = (label) => {
+    const trimmedLabel = label.trim();
+    if (!trimmedLabel || trimmedLabel.includes('\\text{')) return label;
+    const hasVi = vietnameseLettersRegex.test(trimmedLabel);
+    const hasMultiWord = /[a-zA-Zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]{2,}\s+[a-zA-Zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]{2,}/i.test(trimmedLabel);
+    if (!hasVi && !hasMultiWord) return label;
+    if (!/[\\_^]/.test(trimmedLabel)) {
+      return `\\text{${trimmedLabel}}`;
+    }
+    // Nhãn pha trộn công thức (H_2SO_4, 170^oC) và chữ tiếng Việt (đặc, nóng) -> chỉ bọc các cụm từ có dấu tiếng Việt
+    return trimmedLabel.replace(
+      /([a-zA-Zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]+(?:[\s,]+[a-zA-Zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]+)*)/gi,
+      (seg) => (vietnameseLettersRegex.test(seg) ? `\\text{${seg}}` : seg)
+    );
+  };
+  str = str.replace(/(\\(?:xrightarrow|xleftarrow|xRightarrow|xLeftarrow))(?:\[([^\]]*)\])?\{([^{}]*)\}/g, (m, cmd, opt, body) => {
+    const fixedOpt = opt !== undefined ? `[${wrapArrowLabel(opt)}]` : '';
+    return `${cmd}${fixedOpt}{${wrapArrowLabel(body)}}`;
+  });
+
+  // Bọc chú thích trạng thái/điều kiện hóa học tiếng Việt trong ngoặc đơn ngay trong phương trình/công thức
+  // Ví dụ: 6H_2SO_4(đặc) -> 6H_2SO_4(\text{đặc}), HNO_3(loãng) -> HNO_3(\text{loãng}), H_2SO_4(đặc, nóng) -> H_2SO_4(\text{đặc, nóng})
+  const chemStateRegex = /(?<=[A-Za-z0-9}\]])\s*\(\s*(đặc(?:\s*,?\s*(?:nóng|nguội))?|loãng|rắn|lỏng|khí|hơi|dư|nóng|nguội|khan|ẩm|tinh\s+thể|dung\s+dịch|bão\s+hòa|nguyên\s+chất)\s*\)/gi;
+  str = str.split('\n').map((line) => {
+    if (line.includes('$') || /\\(?:xrightarrow|xleftarrow|rightarrow|longrightarrow|rightleftharpoons|leftrightharpoons)\b/.test(line) || /[A-Z][a-z]?_\d+/.test(line)) {
+      return line.replace(chemStateRegex, '(\\text{$1})');
+    }
+    return line;
+  }).join('\n');
+
   str = str.replace(/\$\$([\s\S]*?)\$\$/g, (match, inner) => {
     const outsideText = inner.replace(/\\text\{[^{}]*\}/g, '').replace(/[_^]\{[^{}]*\}/g, '');
     if (vietnameseWordsRegex.test(outsideText) || (vietnameseLettersRegex.test(outsideText) && /\s+/.test(outsideText.trim()))) {
@@ -340,39 +372,77 @@ export function normalizeMathString(text) {
   str = str.replace(/\r?\n\s*:\s*/g, ': ');
   str = str.replace(/(\*[\s]*\([A-F]\))\r?\n\s*/g, '$1 ');
 
+  // Helper kiểm tra vị trí offset hiện tại có đang nằm sẵn trong khối $...$ hoặc $$...$$ hay không
+  const isInsideMathSpan = (source, offset) => {
+    let inInline = false;
+    let inDisplay = false;
+    for (let i = 0; i < offset; i++) {
+      if (source[i] === '\\') {
+        i++;
+        continue;
+      }
+      if (source[i] === '$') {
+        if (source[i + 1] === '$') {
+          if (!inInline) inDisplay = !inDisplay;
+          i++;
+        } else if (!inDisplay) {
+          inInline = !inInline;
+        }
+      }
+    }
+    return inInline || inDisplay;
+  };
+
   // Nối công thức ester bị ngắt giữa chuỗi C-H và Oxy (kể cả có khoảng trắng hoặc xuống dòng)
-  str = str.replace(/(\$?C_\{?[0-9n\+\-]+\}?H_\{?[0-9a-zA-Z\+\-]+\}?\$?)\s*(?:\r?\n|\s+)\s*(\$?O_\{?[0-9]+\}?\$?)/gi, (m, c, o) => {
+  str = str.replace(/(\$?C_\{?[0-9n\+\-]+\}?H_\{?[0-9a-zA-Z\+\-]+\}?\$?)\s*(?:\r?\n|\s+)\s*(\$?O_\{?[0-9]+\}?\$?)/gi, (m, c, o, offset, fullStr) => {
     const cleanC = c.replace(/\$/g, '');
     const cleanO = o.replace(/\$/g, '');
+    if (isInsideMathSpan(fullStr, offset)) return cleanC + cleanO;
     return '$' + cleanC + cleanO + '$';
   });
 
   // Khắc phục công thức ester dính liền O_2 ngay sau $C_nH_{2n}$ hoặc khoảng trắng e.g. $C_nH_{2n}$O_2 -> $C_nH_{2n}O_2$
-  str = str.replace(/(\$C_\{?[0-9n\+\-]+\}?H_\{?[0-9a-zA-Z\+\-]+\}?)\$\s*(O_\{?[0-9]+\}?)/gi, '$1$2$');
+  str = str.replace(/(\$C_\{?[0-9n\+\-]+\}?H_\{?[0-9a-zA-Z\+\-]+\}?)\$\s*(O_\{?[0-9]+\}?)\$?/gi, '$1$2$');
 
   // Khắc phục công thức ester không có mở $ mà có đóng $ ở O_2 e.g. C_nH_{2n}$O_2 -> $C_nH_{2n}O_2$ hoặc C_nH_{2n}$O_2$ -> $C_nH_{2n}O_2$
-  str = str.replace(/(?<![\$\w])(C_\{?[0-9n\+\-]+\}?H_\{?[0-9a-zA-Z\+\-]+\}?)\$\s*(O_\{?[0-9]+\}?)\$?/gi, '$$$1$2$$');
-  str = str.replace(/(?<![\$\w])(C_\{?[0-9n\+\-]+\}?H_\{?[0-9a-zA-Z\+\-]+\}?)\s*(O_\{?[0-9]+\}?)(?![\$\w])/gi, '$$$1$2$$');
+  str = str.replace(/(?<![\$\w])(C_\{?[0-9n\+\-]+\}?H_\{?[0-9a-zA-Z\+\-]+\}?)\$\s*(O_\{?[0-9]+\}?)\$?/gi, (m, ch, o, offset, fullStr) => {
+    if (isInsideMathSpan(fullStr, offset)) return m;
+    return '$' + ch + o + '$';
+  });
+  str = str.replace(/(?<![\$\w])(C_\{?[0-9n\+\-]+\}?H_\{?[0-9a-zA-Z\+\-]+\}?)\s*(O_\{?[0-9]+\}?)(?![\$\w(])/gi, (m, ch, o, offset, fullStr) => {
+    if (isInsideMathSpan(fullStr, offset)) return ch + o;
+    return '$' + ch + o + '$';
+  });
 
   // Sửa lỗi đóng mở $ bị lỗi trong {arg$} -> {arg}$
   str = str.replace(/\{([^{}\$]+)\$\}/g, '{$1}$');
 
   // Nối công thức hóa học bị ngắt dòng sau dấu nối hóa trị - hoặc = (kể cả có \text{})
-  str = str.replace(/(\$?[A-Za-z0-9_\\\{\}']+[-=])\s*\r?\n\s*(\$?[A-Za-z0-9_\\\{\}']+)/g, (m, part1, part2) => {
+  str = str.replace(/(\$?[A-Za-z0-9_\\\{\}']+[-=])\s*\r?\n\s*(\$?[A-Za-z0-9_\\\{\}']+)/g, (m, part1, part2, offset, fullStr) => {
     const c1 = part1.replace(/\$/g, '');
     const c2 = part2.replace(/\$/g, '');
+    if (isInsideMathSpan(fullStr, offset)) return c1 + c2;
     return '$' + c1 + c2 + '$';
   });
 
   // Nối chuỗi este đa chức bị ngắt dòng nhiều cấp
-  str = str.replace(/([A-Za-z0-9_\\\{\}']+-)\s*\r?\n\s*([A-Za-z0-9_\\\{\}']+-)\s*\r?\n\s*([A-Za-z0-9_\\\{\}']+)/g, '$$$1$2$3$$');
+  str = str.replace(/([A-Za-z0-9_\\\{\}']+-)\s*\r?\n\s*([A-Za-z0-9_\\\{\}']+-)\s*\r?\n\s*([A-Za-z0-9_\\\{\}']+)/g, (m, p1, p2, p3, offset, fullStr) => {
+    if (isInsideMathSpan(fullStr, offset)) return p1 + p2 + p3;
+    return '$' + p1 + p2 + p3 + '$';
+  });
 
   // Nối nhóm ngoặc chỉ số )_2, )_3 bị rớt xuống dòng riêng
   str = str.replace(/([A-Za-z0-9_\\\{\}']+)\s*\r?\n\s*(\)[_0-9]+)/g, '$1$2');
 
   // Sửa điều kiện bất đẳng thức có dấu $ bị đặt nhầm: (n \ge 2$) hoặc ($n$ \ge 4$) hoặc (n \ge 2)
-  str = str.replace(/\(\s*\$?([a-zA-Z])\$?\s*\\(?:ge|le|gt|lt)\s*(\d+)\s*\$?\s*\)/gi, '($$$1 \\ge $2$$)');
-  str = str.replace(/\(\s*([a-zA-Z])\s*\\(?:ge|le|gt|lt)\s*(\d+)\s*\$\s*\)/gi, '($$$1 \\ge $2$$)');
+  str = str.replace(/\(\s*\$?([a-zA-Z])\$?\s*\\(ge|le|gt|lt)\s*(\d+)\s*\$?\s*\)/gi, (m, v, op, num, offset, fullStr) => {
+    if (isInsideMathSpan(fullStr, offset)) return `(${v} \\${op} ${num})`;
+    return `($${v} \\${op} ${num}$)`;
+  });
+  str = str.replace(/\(\s*([a-zA-Z])\s*\\(ge|le|gt|lt)\s*(\d+)\s*\$\s*\)/gi, (m, v, op, num, offset, fullStr) => {
+    if (isInsideMathSpan(fullStr, offset)) return `(${v} \\${op} ${num})`;
+    return `($${v} \\${op} ${num}$)`;
+  });
 
   // Sửa lỗi dấu $ đóng nhầm trước số thập phân: \times$ 0,5 -> \times 0,5$
   str = str.replace(/\\times\s*\$\s*(\d+[,\.]?\d*)/g, '\\times $1$');
@@ -394,7 +464,10 @@ export function normalizeMathString(text) {
   // Dùng VI_WORD_CHAR để tuyệt đối KHÔNG cắt chữ tiếng Việt như "có sẵn gồm" -> "có sẵ$n$ gồm"
   str = str.replace(
     new RegExp(`(?<![\\$${VI_WORD_CHAR}])([amVnxy])\\s+(mol|gam|g|kg|lít|lit|ml)(?![${VI_WORD_CHAR}])`, 'gi'),
-    '$$$1$$ $2'
+    (m, v, unit, offset, fullStr) => {
+      if (isInsideMathSpan(fullStr, offset)) return m;
+      return `$${v}$ ${unit}`;
+    }
   );
 
   // Chuẩn hóa chỉ số dưới tiếng Việt hóa học: k_{gốc} -> k_{\text{gốc}}, m_{dd} -> m_{\text{dd}}
@@ -679,6 +752,9 @@ export function normalizeMathString(text) {
     // Khắc phục triệt để lỗi lồng dấu $ bên trong ngoặc đơn e.g. $($C_{17}H_{35}COO$)_3C_3H_5$
     textChunk = textChunk.replace(/\$\(\$([^\$]+)\$([^\$]*)\$/g, '$($1)$2$');
 
+    // Gộp hai công thức inline vừa được auto-wrap dính sát nhau ($A$$B$ -> $AB$) để không vô tình tạo thành $$ display math
+    textChunk = textChunk.replace(/(?<!\$)\$([^$\r\n]+?)\$\$([^$\r\n]+?)\$(?!\$)/g, '$$$1$2$$');
+
     // Làm sạch lệnh \text{...} và dấu $ lẻ còn sót ngoài vùng công thức $...$
     textChunk = wrapUntouchedMath(textChunk, /\\text\{([^{}]*)\}/g, '$1');
     textChunk = wrapUntouchedMath(textChunk, /(?<!\\)\$/g, '');
@@ -699,7 +775,7 @@ export function normalizeMathString(text) {
  * Everything returned is inline (<span>, <strong>, <em>, <img>) so that text,
  * math, punctuation, and parentheses flow seamlessly on the same line.
  */
-function renderInlineContent(text, keyPrefix = '') {
+function renderInlineContent(text, keyPrefix = '', preferInlineMath = false) {
   if (!text) return null;
   if (typeof text !== 'string') return text;
 
@@ -713,14 +789,14 @@ function renderInlineContent(text, keyPrefix = '') {
       if (bPart.startsWith('***') && bPart.endsWith('***') && bPart.length >= 6) {
         return (
           <strong key={bKey} className="font-extrabold italic">
-            {renderInlineMathAndText(bPart.slice(3, -3), `${bKey}-bi`)}
+            {renderInlineMathAndText(bPart.slice(3, -3), `${bKey}-bi`, preferInlineMath)}
           </strong>
         );
       }
       if (bPart.startsWith('**') && bPart.endsWith('**') && bPart.length >= 4) {
         return (
           <strong key={bKey} className="font-extrabold">
-            {renderInlineMathAndText(bPart.slice(2, -2), `${bKey}-b`)}
+            {renderInlineMathAndText(bPart.slice(2, -2), `${bKey}-b`, preferInlineMath)}
           </strong>
         );
       }
@@ -728,25 +804,25 @@ function renderInlineContent(text, keyPrefix = '') {
         const innerUnderline = bPart.replace(/^<\s*u\b[^>]*>/i, '').replace(/<\s*\/\s*u\s*>$/i, '');
         return (
           <u key={bKey} className="underline decoration-2 decoration-indigo-600 underline-offset-4 font-bold text-slate-900">
-            {renderInlineMathAndText(innerUnderline, `${bKey}-u`)}
+            {renderInlineMathAndText(innerUnderline, `${bKey}-u`, preferInlineMath)}
           </u>
         );
       }
       if (bPart.startsWith('~~') && bPart.endsWith('~~') && bPart.length >= 4) {
         return (
           <s key={bKey} className="line-through text-slate-500">
-            {renderInlineMathAndText(bPart.slice(2, -2), `${bKey}-s`)}
+            {renderInlineMathAndText(bPart.slice(2, -2), `${bKey}-s`, preferInlineMath)}
           </s>
         );
       }
-      return renderInlineMathAndText(bPart, bKey);
+      return renderInlineMathAndText(bPart, bKey, preferInlineMath);
     });
   }
 
-  return renderInlineMathAndText(text, keyPrefix);
+  return renderInlineMathAndText(text, keyPrefix, preferInlineMath);
 }
 
-function renderInlineMathAndText(text, keyPrefix = '') {
+function renderInlineMathAndText(text, keyPrefix = '', preferInlineMath = false) {
   if (!text) return null;
   if (typeof text !== 'string') return text;
 
@@ -758,13 +834,22 @@ function renderInlineMathAndText(text, keyPrefix = '') {
     if (!part) return null;
     const partKey = `${keyPrefix}-m${idx}`;
 
-    // Block math in inline context -> render as inline-block KaTeX
+    // Block math in inline context -> in compact inline mode (e.g. MCQ options), render inline KaTeX so long equations wrap cleanly without scrollbars
     if (part.startsWith('$$') && part.endsWith('$$')) {
       const math = part.slice(2, -2).trim();
       const vietnameseWordsRegex = /\b(?:suy\s+ra|dựa\s+vào|thu\s+được|phản\s+ứng|hoàn\s+toàn|tác\s+dụng|dung\s+dịch|chất|kết\s+tủa|khí|nhiệt\s+độ|hiệu\s+suất|khối\s+lượng|số\s+mol|gốc\s+acid|gốc\s+alcohol|đồng\s+phân|danh\s+pháp|tính\s+chất|khái\s+niệm|khi\s+thay|thì\s+được|ở\s+nhóm|của|bằng|trong|với|tối\s+đa|liên\s+kết)\b/i;
       const outsideText = math.replace(/\\text\{[^{}]*\}/g, '');
       if (vietnameseWordsRegex.test(outsideText) || /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(outsideText)) {
         return <span key={partKey} className="mx-0.5">{math}</span>;
+      }
+      if (preferInlineMath) {
+        return (
+          <span
+            key={partKey}
+            className="inline-math mx-0.5 align-baseline select-all font-serif"
+            dangerouslySetInnerHTML={{ __html: renderKatexHtml(math, false) }}
+          />
+        );
       }
       return (
         <span
@@ -799,6 +884,15 @@ function renderInlineMathAndText(text, keyPrefix = '') {
     // Block math \[...\]
     if (part.startsWith('\\[') && part.endsWith('\\]')) {
       const math = part.slice(2, -2).trim();
+      if (preferInlineMath) {
+        return (
+          <span
+            key={partKey}
+            className="inline-math mx-0.5 align-baseline select-all font-serif"
+            dangerouslySetInnerHTML={{ __html: renderKatexHtml(math, false) }}
+          />
+        );
+      }
       return (
         <span
           key={partKey}
@@ -1304,7 +1398,7 @@ function renderStructuredContent(raw, onEditMathGraph = null) {
  * Designed to preserve natural inline text flow so that formulas, numbers,
  * commas, periods, and parentheses never shatter across separate lines.
  */
-export default function MathText({ text, className = '', onEditMathGraph = null }) {
+export default function MathText({ text, className = '', inline = false, onEditMathGraph = null }) {
   if (!text) return null;
   if (typeof text !== 'string') {
     return <span className={className}>{String(text)}</span>;
@@ -1318,12 +1412,14 @@ export default function MathText({ text, className = '', onEditMathGraph = null 
   const hasCallouts = /###\s*[⚠️💡📌📝📄]/m.test(raw) || /^[⚠️💡📌📝📄]/m.test(raw);
   const hasHeadings = /^(?:#{1,4})\s+/m.test(raw);
   const hasSpecialBlocks = raw.includes('[VARIATION_TABLE]') || raw.includes('[GRAPH:') || raw.includes('[MATH_GRAPH') || raw.includes('[MATH_GRAPH_3D') || raw.includes('[IMAGE_PLACEHOLDER:');
-  const isStructured = hasLinebreaks || hasBlockMath || hasBullets || hasCallouts || hasHeadings || hasSpecialBlocks;
+  const isStructured = inline
+    ? (hasLinebreaks || hasBullets || hasCallouts || hasHeadings || hasSpecialBlocks)
+    : (hasLinebreaks || hasBlockMath || hasBullets || hasCallouts || hasHeadings || hasSpecialBlocks);
 
   if (!isStructured) {
     return (
       <span className={`inline leading-relaxed ${className}`}>
-        {renderInlineContent(raw, 'root')}
+        {renderInlineContent(raw, 'root', inline)}
       </span>
     );
   }

@@ -369,7 +369,7 @@ export default function DirectorExamPaperView({
                 >
                   {key}
                 </span>
-                <div className="flex-1 min-w-0 text-[13.5px] leading-relaxed text-slate-800">
+                <div className="flex-1 min-w-0 overflow-x-auto text-[13.5px] leading-relaxed text-slate-800">
                   {val ? (
                     <ExamRichContent text={val} inline onImageClick={onZoomImage} />
                   ) : (
