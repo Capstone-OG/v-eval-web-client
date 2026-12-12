@@ -4491,6 +4491,11 @@ Validation: `oxlint` passed with 0 errors and 0 warnings on `WeeklyScheduleCalen
 - **UI-Only Resolution**: Added `resolveProfileSkillMetrics` and `resolveProfileGroupAveragePct` in [`src/utils/diagnosticDisplay.js`](../src/utils/diagnosticDisplay.js) and wired them into [`src/components/diagnostic/DiagnosticSkillProfile.jsx`](../src/components/diagnostic/DiagnosticSkillProfile.jsx) without altering Backend `pL0` persistence.
 - **Verification**: Added regression tests in [`tests/diagnosticDisplay.test.js`](../tests/diagnosticDisplay.test.js); `node --test` passed **241/241** (`0` failed, `0` skipped), targeted `npx oxlint --quiet` reported **0 errors**, and `npm run build` (`vite build`) succeeded in **3.12s**.
 
+## [12/12/2026] Parent Dashboard Visual Analytics & Zero-Placeholder Hardening (`ParentDashboardView`)
+- **Data Normalization (`src/utils/parentDashboardAnalytics.js`)**: Eliminated misleading `0 / 1200` and `0 - 0` displays when `getMyForecast` returns empty defaults (`calculationSource: 'NONE'`), scaled diagnostic scores consistently onto the 1200-point V-ACT scale, and mapped `radarCompetency`, `recentMockExams`, and `streakAnalytics.weeklyActivityDays` into visual-ready datasets.
+- **Visual Upgrade (`src/components/dashboard/ParentDashboardView.jsx`)**: Streamlined repeated child header chrome, promoted critical Level-3 alerts above the fold, added KPI target progress bars + SVG readiness ring gauge + 7-day study strip, embedded two Recharts visualizations (`BarChart` for 4 competency domains and `AreaChart` with target `ReferenceLine` for exam score trends), and added benchmark markers (`70`) and status badges to the 3 learning pillars.
+- **Verification**: Added unit coverage in [`tests/parentDashboardAnalytics.test.js`](../tests/parentDashboardAnalytics.test.js); full `node --test` suite passed **247/247** (`0` failed, `0` skipped), targeted `npx oxlint --quiet` reported **0 errors**, and `npm run build` (`vite build`) succeeded in **1.92s**.
+
 ## [06/12/2026] Merge develop 4fd39f8 into TNhan/branch
 
 - Resolved documentation-only conflicts by preserving both branches updates. Retained read-only linked parent details and shared child selection; accepted incoming micro-group persistence, schedule and teacher dashboard updates.
