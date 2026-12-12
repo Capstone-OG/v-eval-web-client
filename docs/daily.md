@@ -6,6 +6,7 @@
   - Khắc phục tình trạng `childForecast` trả về `0` và `"0 - 0"` che lấp điểm ước lượng thật hoặc hiển thị `0 / 1200` làm phụ huynh hiểu nhầm; chuẩn hóa điểm thô `24/30` của bài khảo sát lên thang `/1200` ở cả biểu đồ xu hướng và danh sách lịch sử thi; bóc bỏ tiền tố lặp ở cảnh báo để hiển thị trọn câu không bị `truncate`.
 - **Tái Thiết Kế Trực Quan ([ParentDashboardView.jsx](../src/components/dashboard/ParentDashboardView.jsx))**:
   - Tinh gọn banner đồng hành đầu trang (hiển thị ngữ cảnh `Lớp · Mục tiêu /1200đ · Trường`, phân cấp nút chính `Nhắn Tin Giáo Viên` và nút phụ `Thêm con`), đưa cảnh báo Mức 3 lên dải viền nhấn trái dịu mắt (`border-l-4 border-l-rose-500`) không bị cắt chữ.
+  - Nén gọn mật độ chiều cao 4 thẻ KPI (`p-3.5 sm:p-4`, icon inline, Ring Gauge `w-11 h-11`, 7 chấm `CN..T7` cùng hàng streak) và chỉnh biểu đồ `h-44` kèm padding `XAxis` (sửa cắt nhãn ngày phải) để toàn bộ 4 thẻ KPI + 2 biểu đồ lọt gọn `above-the-fold` trên 1 màn hình laptop.
   - Bổ sung thanh tiến độ mục tiêu, **Donut Ring Gauge SVG** (`Mức Độ Sẵn Sàng Thi`), dải **7 chấm chuyên cần theo ngày (`T2..CN`)** từ `weeklyActivityDays`, tên chặng hiện tại (`currentMilestoneTitle`) và 2 biểu đồ `recharts` (**Biểu Đồ Năng Lực 4 Miền** & **Xu Hướng Điểm Qua Các Đợt Thi**).
   - Bổ sung badge ngưỡng + vạch mốc `70` tại khối `Đánh Giá 3 Mặt Học Tập`.
 - **Kiểm Thử**: Bổ sung [parentDashboardAnalytics.test.js](../tests/parentDashboardAnalytics.test.js); `node --test` (`src` + `tests`) **248/248 pass**, `npx oxlint --quiet` **0 errors**, `vite build` **1.77s**.

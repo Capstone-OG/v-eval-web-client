@@ -608,7 +608,7 @@ export default function ParentDashboardView({
       ? currentChild.teacherContactPhone
       : 'Chưa có';
 
-  const ringRadius = 22;
+  const ringRadius = 17;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - readinessGauge.score / 100);
   const criticalAlertSummary = formatParentAlertSummary(criticalAlert);
@@ -619,11 +619,11 @@ export default function ParentDashboardView({
     !String(currentChild.school).startsWith('Cơ sở ');
 
   return (
-    <div className="space-y-4 animate-fade">
+    <div className="space-y-3 animate-fade">
       {/* ========================================================================= */}
-      {/* TẦNG 1 — HỒ SƠ ĐỒNG HÀNH TINH GỌN + HÀNH ĐỘNG PHÂN CẤP RÕ RÀNG            */}
+      {/* TẦNG 1 — HỒ SƠ ĐỒNG HÀNH SIÊU GỌN + HÀNH ĐỘNG PHÂN CẤP RÕ RÀNG            */}
       {/* ========================================================================= */}
-      <div className="bg-white rounded-3xl px-5 py-4 border border-slate-200/80 shadow-xs space-y-3">
+      <div className="bg-white rounded-2xl px-4 py-3 border border-slate-200/80 shadow-xs space-y-2.5">
         {children.length > 1 && (
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
             <span id="parent-child-selector-label" className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
@@ -737,14 +737,14 @@ export default function ParentDashboardView({
 
       {showLinkPanel && renderStudentLinkingCenter()}
 
-      {/* DẢI NHẮC CẢNH BÁO NGHIÊM TRỌNG — VIỀN NHẤN TRÁI THANH THOÁT, KHÔNG CẮT CHỮ */}
+      {/* DẢI NHẮC CẢNH BÁO NGHIÊM TRỌNG — GỌN ĐỂ CHỪA KHÔNG GIAN CHO BIỂU ĐỒ */}
       {criticalAlert && (
-        <div className="px-4 py-3 rounded-2xl bg-white border border-rose-200/80 border-l-4 border-l-rose-500 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-start gap-2.5 min-w-0">
-            <span className="mt-0.5 px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-black uppercase shrink-0">
+        <div className="px-3.5 py-2 rounded-2xl bg-white border border-rose-200/80 border-l-4 border-l-rose-500 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-xs">
+          <div className="flex items-start sm:items-center gap-2 min-w-0">
+            <span className="mt-0.5 sm:mt-0 px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-black uppercase shrink-0">
               Cần chú ý
             </span>
-            <p className="text-xs text-slate-700 leading-relaxed">
+            <p className="text-[11.5px] text-slate-700 leading-snug">
               <strong className="font-extrabold text-slate-900">{criticalAlertSummary.headline}: </strong>
               <span>{criticalAlertSummary.detail}</span>
             </p>
@@ -752,7 +752,7 @@ export default function ParentDashboardView({
           <button
             type="button"
             onClick={onNavigateWarnings}
-            className="px-3.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold shrink-0 cursor-pointer transition-colors self-start sm:self-center"
+            className="px-3 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold shrink-0 cursor-pointer transition-colors self-start sm:self-center"
           >
             {criticalAlert.counselingDate ? 'Xem Lịch Họp 3 Bên' : 'Họp 3 Bên'}
           </button>
@@ -782,166 +782,149 @@ export default function ParentDashboardView({
       )}
 
       {/* ========================================================================= */}
-      {/* TẦNG 2 — 4 THẺ CHỈ SỐ CÓ THANH ĐO & ĐỒNG HỒ TRỰC QUAN                      */}
+      {/* TẦNG 2 — 4 THẺ CHỈ SỐ GỌN TỐI ĐA ĐỂ HIỂN THỊ CÙNG BIỂU ĐỒ TRÊN 1 MÀN HÌNH */}
       {/* ========================================================================= */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Thẻ 1: Điểm Thi Dự Kiến */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-              Điểm Thi Dự Kiến
+        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              <TrendingUp className="w-3.5 h-3.5 text-blue-600" />
+              <span>Điểm Dự Kiến</span>
             </span>
-            <div className="w-8 h-8 rounded-xl flex items-center justify-center bg-blue-50 text-blue-600 border border-blue-100">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl font-black text-blue-700 tabular-nums">
-                {projectedScore !== null ? projectedScore : '--'}
+            {probability !== null && (
+              <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100 text-[10px] font-extrabold tabular-nums">
+                Đạt {probability.toFixed(0)}%
               </span>
-              <span className="text-xs font-bold text-slate-400">/ 1200 điểm</span>
-            </div>
-
-            {projectedScore !== null && targetScore ? (
-              <div className="space-y-1">
-                <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-500"
-                    style={{ width: `${Math.min(100, probability ?? 0)}%` }}
-                  />
-                </div>
-                <p className="text-[11px] text-slate-500 font-medium">
-                  {ciLower !== null && ciUpper !== null
-                    ? <>Khoảng tin cậy 95%: <strong className="text-slate-700">{ciLower} – {ciUpper}đ</strong></>
-                    : pointsRemaining > 0
-                      ? <>Còn <strong className="text-blue-700">{pointsRemaining}đ</strong> tới mục tiêu</>
-                      : 'Đã chạm ngưỡng mục tiêu'}
-                </p>
-              </div>
-            ) : (
-              <p className="text-[11px] text-slate-500 font-medium">
-                {ciLower !== null && ciUpper !== null
-                  ? <>Khoảng tin cậy 95%: <strong className="text-slate-700">{ciLower} – {ciUpper}đ</strong></>
-                  : 'Đang chờ thêm bài thi khảo sát để dự báo chính xác'}
-              </p>
             )}
           </div>
 
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-            <span className="text-slate-500">Mục tiêu {targetScore ? `${targetScore}đ` : 'chưa đặt'}:</span>
-            <span className="font-extrabold text-blue-600">
-              {probability !== null ? `Đạt ${probability.toFixed(1)}%` : 'Chờ dữ liệu'}
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-2xl font-black text-blue-700 tabular-nums leading-none">
+              {projectedScore !== null ? projectedScore : '--'}
             </span>
+            <span className="text-[11px] font-bold text-slate-400">/ 1200đ</span>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-blue-500 to-indigo-600 rounded-full transition-all duration-500"
+                style={{ width: `${Math.min(100, probability ?? 0)}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between gap-1 text-[10.5px] text-slate-500 font-medium">
+              <span className="truncate">
+                {ciLower !== null && ciUpper !== null
+                  ? <>Tin cậy: <strong className="text-slate-700">{ciLower}–{ciUpper}đ</strong></>
+                  : pointsRemaining > 0
+                    ? <>Còn <strong className="text-blue-700">{pointsRemaining}đ</strong></>
+                    : 'Chờ bài khảo thí'}
+              </span>
+              <span className="shrink-0 text-slate-400 font-semibold">
+                MT: {targetScore ? `${targetScore}đ` : '--'}
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Thẻ 2: Mức Độ Sẵn Sàng Thi (Ring Gauge SVG) */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-              Mức Độ Sẵn Sàng Thi
+        {/* Thẻ 2: Mức Độ Sẵn Sàng Thi (Ring Gauge SVG gọn) */}
+        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              <Award className="w-3.5 h-3.5 text-amber-600" />
+              <span>Sẵn Sàng Thi</span>
             </span>
-            <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${tierInfo.badgeCls}`}>
-              <Award className="w-4 h-4" />
-            </div>
+            <span className="text-[10px] font-semibold text-slate-400">An toàn ≥ 65</span>
           </div>
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-2">
             <div>
               <div className="flex items-baseline gap-1">
-                <span className={`text-3xl font-black tabular-nums ${tierInfo.scoreCls}`}>
+                <span className={`text-2xl font-black tabular-nums leading-none ${tierInfo.scoreCls}`}>
                   {readinessValue.toFixed(1)}
                 </span>
-                <span className="text-xs font-bold text-slate-400">/ 100</span>
+                <span className="text-[11px] font-bold text-slate-400">/ 100</span>
               </div>
-              <p className="text-[11px] text-slate-500 mt-1 font-medium leading-snug">
-                {tierInfo.statusText}
-              </p>
+              <span className={`mt-1.5 inline-block px-2 py-0.5 rounded-full border text-[10px] font-extrabold ${tierInfo.badgeCls}`}>
+                {tierInfo.label}
+              </span>
             </div>
 
-            <div className="relative w-14 h-14 shrink-0 flex items-center justify-center">
-              <svg className="w-14 h-14 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
+            <div className="relative w-11 h-11 shrink-0 flex items-center justify-center">
+              <svg className="w-11 h-11 -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
                 <circle
-                  cx="28"
-                  cy="28"
+                  cx="22"
+                  cy="22"
                   r={ringRadius}
                   fill="none"
                   stroke={readinessGauge.track}
-                  strokeWidth="6"
+                  strokeWidth="5"
                 />
                 <circle
-                  cx="28"
-                  cy="28"
+                  cx="22"
+                  cy="22"
                   r={ringRadius}
                   fill="none"
                   stroke={readinessGauge.stroke}
-                  strokeWidth="6"
+                  strokeWidth="5"
                   strokeLinecap="round"
                   strokeDasharray={ringCircumference}
                   strokeDashoffset={ringOffset}
                 />
               </svg>
-              <span className="absolute text-[10px] font-black text-slate-700 tabular-nums">
+              <span className="absolute text-[9.5px] font-black text-slate-700 tabular-nums">
                 {Math.round(readinessGauge.score)}%
               </span>
             </div>
           </div>
-
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-            <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[11px] font-extrabold ${tierInfo.badgeCls}`}>
-              {tierInfo.label}
-            </span>
-            <span className="text-[10px] font-semibold text-slate-400">An toàn ≥ 65</span>
-          </div>
         </div>
 
-        {/* Thẻ 3: Thời Gian Học + Lịch Chuyên Cần 7 Ngày */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between">
+        {/* Thẻ 3: Thời Gian Học + Lịch Chuyên Cần 7 Ngày gọn */}
+        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-2">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
               Thời Gian Học
             </span>
-            <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-[10px] font-extrabold text-slate-600">
+            <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg text-[10px] font-extrabold text-slate-600">
               <button
                 type="button"
                 onClick={() => setDaysMode(7)}
                 className={`px-1.5 py-0.5 rounded-md cursor-pointer ${daysMode === 7 ? 'bg-white shadow-xs text-blue-700' : ''}`}
               >
-                7 ngày
+                7n
               </button>
               <button
                 type="button"
                 onClick={() => setDaysMode(30)}
                 className={`px-1.5 py-0.5 rounded-md cursor-pointer ${daysMode === 30 ? 'bg-white shadow-xs text-blue-700' : ''}`}
               >
-                30 ngày
+                30n
               </button>
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl font-black text-indigo-600 tabular-nums">
-                {studyHours.toFixed(1)}
-              </span>
-              <span className="text-xs font-bold text-slate-400">/ {recommendedHours} giờ</span>
-            </div>
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-2xl font-black text-indigo-600 tabular-nums leading-none">
+              {studyHours.toFixed(1)}
+            </span>
+            <span className="text-[11px] font-bold text-slate-400">/ {recommendedHours} giờ</span>
+          </div>
 
-            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div className="space-y-1.5">
+            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
               <div
                 className="h-full bg-indigo-600 rounded-full transition-all duration-500"
                 style={{ width: `${studyProgressPct}%` }}
               />
             </div>
 
-            {/* 7 chấm chuyên cần T2..CN */}
-            <div className="flex items-center justify-between gap-1 pt-0.5" title="Nhật ký hoạt động 7 ngày gần nhất">
-              {weeklyStrip.days.map((day) => (
-                <div key={day.key} className="flex flex-col items-center gap-0.5">
+            <div className="flex items-center justify-between gap-1.5" title="Nhật ký hoạt động 7 ngày gần nhất">
+              <div className="flex items-center gap-0.5">
+                {weeklyStrip.days.map((day) => (
                   <span
-                    className={`w-5 h-5 rounded-md flex items-center justify-center text-[9px] font-black border ${
+                    key={day.key}
+                    className={`w-4 h-4 rounded-sm flex items-center justify-center text-[8px] font-black border ${
                       day.active
                         ? 'bg-emerald-500 border-emerald-600 text-white'
                         : day.isToday
@@ -951,61 +934,56 @@ export default function ParentDashboardView({
                   >
                     {day.label}
                   </span>
-                </div>
-              ))}
+                ))}
+              </div>
+              <span className="text-[10.5px] font-extrabold text-amber-600 flex items-center gap-0.5 shrink-0">
+                <Flame className="w-3 h-3 fill-amber-500" />
+                <span>{discipline.currentStreak || 0} ngày</span>
+              </span>
             </div>
-          </div>
-
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-            <span className="text-slate-500">7 ngày qua ({weeklyStrip.activeCount}/7 buổi):</span>
-            <span className="font-extrabold text-amber-600 flex items-center gap-1">
-              <Flame className="w-3.5 h-3.5 fill-amber-500" />
-              <span>{discipline.currentStreak || 0} ngày liên tục</span>
-            </span>
           </div>
         </div>
 
         {/* Thẻ 4: Tiến Độ Lộ Trình Cá Nhân */}
-        <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-              Lộ Trình Cá Nhân
+        <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex flex-col justify-between space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              <Target className="w-3.5 h-3.5 text-teal-600" />
+              <span>Lộ Trình Học</span>
             </span>
-            <div className="w-8 h-8 rounded-xl flex items-center justify-center bg-teal-50 text-teal-600 border border-teal-100">
-              <Target className="w-4 h-4" />
-            </div>
+            <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-100 text-[10px] font-extrabold tabular-nums">
+              {skillsProgressPct}%
+            </span>
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl font-black text-teal-600 tabular-nums">
-                {completedSkills} / {totalSkills}
-              </span>
-              <span className="text-xs font-bold text-slate-400">kỹ năng</span>
-            </div>
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-2xl font-black text-teal-600 tabular-nums leading-none">
+              {completedSkills} / {totalSkills}
+            </span>
+            <span className="text-[11px] font-bold text-slate-400">kỹ năng</span>
+          </div>
 
-            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div className="space-y-1.5">
+            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
               <div
                 className="h-full bg-teal-600 rounded-full transition-all duration-500"
                 style={{ width: `${skillsProgressPct}%` }}
               />
             </div>
 
-            <p className="text-[11px] text-slate-500 font-medium line-clamp-1" title={currentMilestoneTitle || `Đã làm chủ ${skillsProgressPct}% mục tiêu`}>
-              {currentMilestoneTitle || `Đã làm chủ ${skillsProgressPct}% mục tiêu`}
-            </p>
-          </div>
-
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-            <span className="font-bold text-teal-700">{skillsProgressPct}% hoàn thành</span>
-            <button
-              type="button"
-              onClick={onNavigateResults}
-              className="text-blue-600 font-extrabold hover:underline flex items-center gap-1 cursor-pointer"
-            >
-              <span>Xem chi tiết</span>
-              <ChevronRight className="w-3 h-3" />
-            </button>
+            <div className="flex items-center justify-between gap-2 text-[10.5px]">
+              <span className="text-slate-500 font-medium truncate" title={currentMilestoneTitle || `Đã làm chủ ${skillsProgressPct}%`}>
+                {currentMilestoneTitle || `Đã làm chủ ${skillsProgressPct}% mục tiêu`}
+              </span>
+              <button
+                type="button"
+                onClick={onNavigateResults}
+                className="text-blue-600 font-extrabold hover:underline flex items-center gap-0.5 cursor-pointer shrink-0"
+              >
+                <span>Chi tiết</span>
+                <ChevronRight className="w-3 h-3" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1013,33 +991,33 @@ export default function ParentDashboardView({
       {/* ========================================================================= */}
       {/* TẦNG 2.5 — BIỂU ĐỒ TRỰC QUAN NĂNG LỰC 4 MIỀN & XU HƯỚNG ĐIỂM SỐ          */}
       {/* ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Biểu đồ 1: Năng lực 4 miền ĐGNL */}
-        <div className="lg:col-span-6 bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
-          <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+        <div className="lg:col-span-6 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
             <div>
-              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-blue-600" />
                 <span>Biểu Đồ Năng Lực 4 Miền Kiến Thức</span>
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                So sánh độ thành thạo hiện tại của con so với ngưỡng mục tiêu (%).
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Độ thành thạo hiện tại của con so với ngưỡng mục tiêu (%).
               </p>
             </div>
             {weakestDomain && weakestDomain.studentScore < weakestDomain.targetScore && (
-              <span className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-extrabold shrink-0">
+              <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-extrabold shrink-0">
                 Ưu tiên bù: {weakestDomain.shortLabel}
               </span>
             )}
           </div>
 
           {domainChartData.length === 0 ? (
-            <div className="h-56 flex items-center justify-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+            <div className="h-44 flex items-center justify-center text-xs text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
               Chưa có dữ liệu năng lực theo 4 miền.
             </div>
           ) : (
-            <div className="space-y-3">
-              <div className="h-56 w-full">
+            <div className="space-y-2">
+              <div className="h-44 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={domainChartData}
@@ -1099,14 +1077,14 @@ export default function ParentDashboardView({
         </div>
 
         {/* Biểu đồ 2: Xu hướng điểm số qua các bài thi */}
-        <div className="lg:col-span-6 bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-4">
-          <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+        <div className="lg:col-span-6 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
             <div>
-              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-indigo-600" />
                 <span>Xu Hướng Điểm Qua Các Đợt Thi</span>
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-[11px] text-slate-500 mt-0.5">
                 Quy đổi điểm thực tế về thang ĐGNL 1200 so với mục tiêu {targetScore ? `${targetScore}đ` : '900đ'}.
               </p>
             </div>
@@ -1120,7 +1098,7 @@ export default function ParentDashboardView({
           </div>
 
           {examSeries.chartData.length === 0 ? (
-            <div className="h-56 flex flex-col items-center justify-center text-center px-6 bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-1.5">
+            <div className="h-44 flex flex-col items-center justify-center text-center px-6 bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-1.5">
               <FileText className="w-6 h-6 text-slate-300" />
               <p className="text-xs font-bold text-slate-600">Chưa có bài khảo sát hoặc thi thử nào</p>
               <p className="text-[11px] text-slate-400">
@@ -1128,10 +1106,10 @@ export default function ParentDashboardView({
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
-              <div className="h-56 w-full">
+            <div className="space-y-2">
+              <div className="h-44 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={examSeries.chartData} margin={{ top: 10, right: 16, left: -8, bottom: 4 }}>
+                  <AreaChart data={examSeries.chartData} margin={{ top: 10, right: 24, left: -8, bottom: 4 }}>
                     <defs>
                       <linearGradient id="parentScoreGradient" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.28} />
@@ -1139,7 +1117,11 @@ export default function ParentDashboardView({
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                    <XAxis dataKey="label" tick={{ fill: '#64748b', fontSize: 11, fontWeight: 600 }} />
+                    <XAxis
+                      dataKey="label"
+                      padding={{ left: 16, right: 24 }}
+                      tick={{ fill: '#64748b', fontSize: 11, fontWeight: 600 }}
+                    />
                     <YAxis domain={[0, 1200]} ticks={[0, 300, 600, 900, 1200]} tick={{ fill: '#64748b', fontSize: 11 }} />
                     <Tooltip
                       formatter={(value) => [`${value} / 1200 điểm`, 'Điểm quy đổi']}
