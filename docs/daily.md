@@ -7,9 +7,10 @@
 - **Tái Thiết Kế Trực Quan ([ParentDashboardView.jsx](../src/components/dashboard/ParentDashboardView.jsx))**:
   - Tinh gọn banner đồng hành đầu trang (hiển thị ngữ cảnh `Lớp · Mục tiêu /1200đ · Trường`, phân cấp nút chính `Nhắn Tin Giáo Viên` và nút phụ `Thêm con`), đưa cảnh báo Mức 3 lên dải viền nhấn trái dịu mắt (`border-l-4 border-l-rose-500`) không bị cắt chữ.
   - Nén gọn mật độ chiều cao 4 thẻ KPI (`p-3.5 sm:p-4`, icon inline, Ring Gauge `w-11 h-11`, 7 chấm `CN..T7` cùng hàng streak) và chỉnh biểu đồ `h-44` kèm padding `XAxis` (sửa cắt nhãn ngày phải) để toàn bộ 4 thẻ KPI + 2 biểu đồ lọt gọn `above-the-fold` trên 1 màn hình laptop.
+  - Tái cấu trúc tầng dưới: bỏ card `Hồ sơ học tập` bị lặp, đưa `Hủy liên kết` xuống chân trang, gỡ tag kỹ thuật `[TIER_3_CRITICAL...]` khỏi cảnh báo và gom thành list gọn, thu `Bài thi gần đây` còn 1 dòng/bài, nâng cấp cột phải thành **Cấu Thành Sẵn Sàng Thi (`50% / 35% / 15%`)** kèm **Gợi ý đồng hành tuần này** (`buildWeeklyCompanionTip`).
   - Bổ sung thanh tiến độ mục tiêu, **Donut Ring Gauge SVG** (`Mức Độ Sẵn Sàng Thi`), dải **7 chấm chuyên cần theo ngày (`T2..CN`)** từ `weeklyActivityDays`, tên chặng hiện tại (`currentMilestoneTitle`) và 2 biểu đồ `recharts` (**Biểu Đồ Năng Lực 4 Miền** & **Xu Hướng Điểm Qua Các Đợt Thi**).
   - Bổ sung badge ngưỡng + vạch mốc `70` tại khối `Đánh Giá 3 Mặt Học Tập`.
-- **Kiểm Thử**: Bổ sung [parentDashboardAnalytics.test.js](../tests/parentDashboardAnalytics.test.js); `node --test` (`src` + `tests`) **248/248 pass**, `npx oxlint --quiet` **0 errors**, `vite build` **1.77s**.
+- **Kiểm Thử**: Bổ sung [parentDashboardAnalytics.test.js](../tests/parentDashboardAnalytics.test.js); `node --test` (`src` + `tests`) **248/248 pass**, `npx oxlint --quiet` **0 errors**, `vite build` **1.82s**.
 
 ---
 

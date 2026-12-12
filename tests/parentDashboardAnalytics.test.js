@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildWeeklyCompanionTip,
   formatParentAlertSummary,
   getPillarStatusBadge,
   getReadinessGaugeMetrics,
@@ -157,5 +158,23 @@ test('formatParentAlertSummary strips redundant warning prefixes without truncat
     summary.detail,
     'Học sinh ghi nhận thời lượng tự học tuần chỉ đạt 1.0 giờ (dưới định mức tối thiểu 10h/tuần), chỉ số sẵn sàng thấp.'
   );
+
+  const bracketSummary = formatParentAlertSummary({
+    alertType: 'RED',
+    message: '[TIER_3_CRITICAL - Tự động nâng cấp do quá hạn 7 ngày] Cảnh báo tiến độ (Mức Vàng): Thời lượng tự học tuần này chỉ đạt 9.8h / 12h khuyến nghị.'
+  });
+  assert.equal(
+    bracketSummary.detail,
+    'Thời lượng tự học tuần này chỉ đạt 9.8h / 12h khuyến nghị.'
+  );
+
+  const tip = buildWeeklyCompanionTip({
+    readiness: { normalizedThetaScore: 60, skillCoverageScore: 45.3, consistencyScore: 49.9 },
+    weakestDomain: { shortLabel: 'KHTN', studentScore: 40, targetScore: 72 },
+    studyHours: 1,
+    recommendedHours: 10
+  });
+  assert.match(tip, /10 giờ\/tuần/);
+  assert.match(tip, /KHTN/);
 });
 

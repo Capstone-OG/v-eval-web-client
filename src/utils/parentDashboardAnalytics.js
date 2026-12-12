@@ -261,7 +261,7 @@ export function getPillarStatusBadge(value = 0) {
 }
 
 /**
- * Clean repeated severity prefixes from backend alert messages so top banners never cut off or duplicate "Cảnh báo...".
+ * Clean repeated severity prefixes and internal bracket tags from alert messages for natural Vietnamese parent display.
  */
 export function formatParentAlertSummary(alert = null) {
   if (!alert) return { headline: '', detail: '' };
@@ -269,11 +269,23 @@ export function formatParentAlertSummary(alert = null) {
   const rawTitle = String(alert.title || '').trim();
   const rawBody = String(alert.message || alert.description || '').trim();
 
-  const cleanedBody = rawBody
-    .replace(/^(cảnh báo học tập\s*(mức\s*\d+)?\s*[-–:]?\s*)/i, '')
-    .replace(/^(cảnh báo nguy cơ cao\s*(\([^)]*\))?\s*[-–:]?\s*)/i, '')
-    .replace(/^(cảnh báo mức\s*(đỏ|vàng)\s*[-–:]?\s*)/i, '')
-    .trim();
+  let cleanedBody = rawBody;
+  for (let i = 0; i < 4; i++) {
+    const next = cleanedBody
+      .replace(/^\[[^\]]+\]\s*/i, '')
+      .replace(/^(cảnh báo học tập\s*(mức\s*\d+)?\s*(\([^)]*\))?\s*[-–:]?\s*)/i, '')
+      .replace(/^(cảnh báo tiến độ\s*(\([^)]*\))?\s*[-–:]?\s*)/i, '')
+      .replace(/^(cảnh báo nguy cơ cao\s*(\([^)]*\))?\s*[-–:]?\s*)/i, '')
+      .replace(/^(cảnh báo nguy cơ\s*(\([^)]*\))?\s*[-–:]?\s*)/i, '')
+      .replace(/^(cảnh báo mức\s*(đỏ|vàng)\s*[-–:]?\s*)/i, '')
+      .trim();
+    if (next === cleanedBody) break;
+    cleanedBody = next;
+  }
+
+  if (cleanedBody.length > 0) {
+    cleanedBody = cleanedBody.charAt(0).toUpperCase() + cleanedBody.slice(1);
+  }
 
   const isRed =
     String(alert.alertType || '').toUpperCase() === 'RED' ||
@@ -283,5 +295,43 @@ export function formatParentAlertSummary(alert = null) {
     headline: rawTitle || (isRed ? 'Cảnh báo học tập Mức 3' : 'Lưu ý học tập'),
     detail: cleanedBody || rawBody
   };
+}
+
+/**
+ * Derive a single actionable weekly focus tip for parents from readiness pillars, study hours, and weakest domain.
+ */
+export function buildWeeklyCompanionTip({
+  readiness = {},
+  weakestDomain = null,
+  studyHours = 0,
+  recommendedHours = 10
+} = {}) {
+  const actions = [];
+  const thetaScore = Number(readiness.normalizedThetaScore || 0);
+  const coverageScore = Number(readiness.skillCoverageScore || 0);
+  const consistencyScore = Number(readiness.consistencyScore || 0);
+
+  if (studyHours < recommendedHours * 0.5) {
+    actions.push(`nhắc con tăng thời lượng tự học lên tối thiểu ${recommendedHours} giờ/tuần`);
+  } else if (consistencyScore < 60) {
+    actions.push('duy trì nhịp làm bài đều 20–30 phút mỗi ngày');
+  }
+
+  if (weakestDomain && weakestDomain.studentScore < weakestDomain.targetScore) {
+    actions.push(`ưu tiên ôn bù mảng ${weakestDomain.shortLabel} (${weakestDomain.studentScore}%)`);
+  } else if (coverageScore < 60) {
+    actions.push('mở rộng độ phủ sang các chuyên đề còn thiếu');
+  }
+
+  if (actions.length === 0 && thetaScore < 65) {
+    actions.push('luyện thêm đề tổng hợp để tăng tốc độ phản xạ');
+  }
+
+  if (actions.length === 0) {
+    return 'Phong độ của con đang ổn định. Phụ huynh tiếp tục động viên con giữ vững nhịp luyện đề mục tiêu.';
+  }
+
+  const combined = actions.join(' và ');
+  return `Tuần này phụ huynh nên ${combined}.`;
 }
 
