@@ -369,8 +369,7 @@ export function useExamWorkspaceController({ onNavigateTab, enableClipboardPaste
           source: 'database',
           isPublished: Boolean(examSummary?.isPublished)
         });
-        const enriched = openExam(normalized, { unsaved: false, navigateTo, subView });
-        toast.success(`Đã nạp đề thi "${enriched.title}" từ Database!`);
+        openExam(normalized, { unsaved: false, navigateTo, subView });
       } catch (err) {
         toast.error(err?.message || 'Lỗi tải chi tiết đề thi từ Database.');
       } finally {

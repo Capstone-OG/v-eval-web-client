@@ -14,6 +14,7 @@ import {
   Sparkles,
   PlayCircle,
   CheckCircle2,
+  ArrowLeft,
   ArrowRight,
   Layers,
   Share2,
@@ -21,6 +22,7 @@ import {
   Award,
   Check,
   X,
+  ChevronLeft,
   ChevronRight,
   ChevronDown,
   ChevronUp,
@@ -449,6 +451,7 @@ export default function CurriculumExplorerView({
   const [expandedLessons, setExpandedLessons] = useState({});
   const [selectedPattern, setSelectedPattern] = useState(null);
   const [selectedLessonPreview, setSelectedLessonPreview] = useState(null);
+  const [chapterPage, setChapterPage] = useState(1);
 
   const formatPatternLevelLabel = (pat) => {
     const raw = String(pat?.level || '').trim();
@@ -924,36 +927,11 @@ export default function CurriculumExplorerView({
 
   const initSelection = (domain) => {
     if (!domain) return;
-    const chaps = domain.chapters || [];
-    let firstChap = null;
-    let firstLes = null;
-    let firstPat = null;
-
-    for (const c of chaps) {
-      for (const l of (c.lessons || [])) {
-        if ((l.patterns || []).length > 0) {
-          firstChap = c;
-          firstLes = l;
-          firstPat = l.patterns[0];
-          break;
-        }
-      }
-      if (firstPat) break;
-    }
-
-    if (firstChap && firstLes && firstPat) {
-      setExpandedChapters({ [firstChap.chapterId]: true });
-      setExpandedLessons({ [firstLes.lessonId]: true });
-      setSelectedPattern({ ...firstPat, _parentLesson: firstLes, _parentChapter: firstChap });
-    } else if (chaps[0]) {
-      setExpandedChapters({ [chaps[0].chapterId]: true });
-      setExpandedLessons(chaps[0].lessons?.[0] ? { [chaps[0].lessons[0].lessonId]: true } : {});
-      setSelectedPattern(null);
-    } else {
-      setExpandedChapters({});
-      setExpandedLessons({});
-      setSelectedPattern(null);
-    }
+    setExpandedChapters({});
+    setExpandedLessons({});
+    setSelectedPattern(null);
+    setSelectedLessonPreview(null);
+    setChapterPage(1);
   };
 
   const currentDomain = domains.find(d => d.id === activeDomainId) || domains[0] || { chapters: [], skills: [] };
@@ -1178,17 +1156,90 @@ export default function CurriculumExplorerView({
     return result;
   }, [chapters, selectedGrade, selectedAcademicYear, selectedSubSubject, selectedBloomFilter, domainKey, searchQuery]);
 
-  // Đếm số lượng chương theo từng khối lớp để hiển thị trên Tab chọn nhanh
-  const gradeCounts = useMemo(() => {
-    const counts = { all: chapters.length, '12': 0, '11': 0, '10': 0 };
-    chapters.forEach(chap => {
-      const text = `${chap.name} ${chap.description || ''} ${(chap.lessons || []).map(l => l.name).join(' ')}`;
-      const g = detectGrade(text, '12');
-      if (counts[g] !== undefined) counts[g]++;
-      else counts['12']++;
+  const visibleDomains = useMemo(() => {
+    return domains.filter((d) => {
+      const t = (d.title || d.name || '').toLowerCase();
+      return !t.includes('tổng hợp') || domains.length <= 4;
+    });
+  }, [domains]);
+
+  const getDomainChapters = (dom) => {
+    if (!dom) return [];
+    if (dom.chapters && dom.chapters.length > 0) return dom.chapters;
+    if (dom.skills && dom.skills.length > 0) {
+      return [{
+        chapterId: `chap-core-${dom.domainCode || dom.id}`,
+        name: `Chuyên đề Cốt lõi: ${dom.title}`,
+        lessons: dom.skills.map((s) => ({ lessonId: s.skillId, name: s.name, patterns: [s] }))
+      }];
+    }
+    return [];
+  };
+
+  // Bước 1: Đếm tổng số chương theo từng khối lớp trên toàn bộ 4 miền năng lực
+  const allDomainGradeCounts = useMemo(() => {
+    const counts = { all: 0, '12': 0, '11': 0, '10': 0 };
+    visibleDomains.forEach((dom) => {
+      getDomainChapters(dom).forEach((chap) => {
+        counts.all += 1;
+        const text = `${chap.name} ${chap.description || ''} ${(chap.lessons || []).map(l => l.name).join(' ')}`;
+        const g = detectGrade(text, '12');
+        if (counts[g] !== undefined) counts[g] += 1;
+        else counts['12'] += 1;
+      });
     });
     return counts;
-  }, [chapters]);
+  }, [visibleDomains]);
+
+  // Bước 2: Đếm số chương & bài học của từng miền năng lực theo khối lớp đang chọn
+  const domainStatsByGrade = useMemo(() => {
+    const map = {};
+    visibleDomains.forEach((dom) => {
+      let list = getDomainChapters(dom);
+      if (selectedGrade !== 'all') {
+        list = list.filter((chap) => {
+          const text = `${chap.name} ${chap.description || ''} ${(chap.lessons || []).map(l => l.name).join(' ')}`;
+          return detectGrade(text) === selectedGrade;
+        });
+      }
+      if (selectedAcademicYear !== 'all') {
+        list = list.filter((chap) => detectAcademicYear(`${chap.name} ${chap.description || ''}`) === selectedAcademicYear);
+      }
+      const lessonCount = list.reduce((sum, c) => sum + (c.lessons?.length || 0), 0);
+      map[dom.id] = { chapterCount: list.length, lessonCount };
+    });
+    return map;
+  }, [visibleDomains, selectedGrade, selectedAcademicYear]);
+
+  // Bước 3: Đếm số chương theo từng phân môn trong miền & khối lớp đang chọn
+  const subSubjectCounts = useMemo(() => {
+    let base = chapters;
+    if (selectedGrade !== 'all') {
+      base = base.filter((chap) => {
+        const text = `${chap.name} ${chap.description || ''} ${(chap.lessons || []).map(l => l.name).join(' ')}`;
+        return detectGrade(text) === selectedGrade;
+      });
+    }
+    if (selectedAcademicYear !== 'all') {
+      base = base.filter((chap) => detectAcademicYear(`${chap.name} ${chap.description || ''}`) === selectedAcademicYear);
+    }
+    const counts = {};
+    subSubjectsList.forEach((subj) => {
+      counts[subj.id] = subj.id === 'all'
+        ? base.length
+        : base.filter((chap) => matchesSubSubject(chap, subj.id, domainKey)).length;
+    });
+    return counts;
+  }, [chapters, selectedGrade, selectedAcademicYear, subSubjectsList, domainKey]);
+
+  const getDomainIcon = (dom) => {
+    const key = getDomainKey(dom);
+    if (key === 'DOM_MATH') return Calculator;
+    if (key === 'LANGUAGE') return Languages;
+    if (key === 'NATURAL_SCIENCES') return FlaskConical;
+    if (key === 'SOCIAL_SCIENCES') return Landmark;
+    return BookOpen;
+  };
 
   // Helper to get Mastery percentage for a Pattern
   const getPatternMastery = (pattern) => {
@@ -2230,114 +2281,378 @@ export default function CurriculumExplorerView({
   const hasActiveFilters =
     selectedGrade !== 'all' || selectedBloomFilter !== 'all' || selectedSubSubject !== 'all' || Boolean(searchQuery.trim());
   const isDirectorOrManager = role === 'director' || role === 'manager' || embeddedInDirectorWorkspace;
+  const CHAPTERS_PER_PAGE = 6;
+  const totalChapterPages = Math.max(1, Math.ceil(filteredChapters.length / CHAPTERS_PER_PAGE));
+  const safeChapterPage = Math.min(chapterPage, totalChapterPages);
+  const chapterStartOffset = (safeChapterPage - 1) * CHAPTERS_PER_PAGE;
+  const paginatedChapters = filteredChapters.slice(chapterStartOffset, chapterStartOffset + CHAPTERS_PER_PAGE);
+  const chapterStartIdx = filteredChapters.length === 0 ? 0 : chapterStartOffset + 1;
+  const chapterEndIdx = Math.min(chapterStartOffset + CHAPTERS_PER_PAGE, filteredChapters.length);
+  const getChapterPageTokens = (current, total) => {
+    if (total <= 5) return Array.from({ length: total }, (_, idx) => idx + 1);
+    const tokens = [1];
+    const start = Math.max(2, current - 1);
+    const end = Math.min(total - 1, current + 1);
+    if (start > 2) tokens.push('ellipsis-left');
+    for (let p = start; p <= end; p += 1) tokens.push(p);
+    if (end < total - 1) tokens.push('ellipsis-right');
+    tokens.push(total);
+    return tokens;
+  };
+
+  const isDetailScreenOpen = Boolean(selectedPattern || selectedLessonPreview?.lesson);
 
   return (
     <div className="@container w-full min-w-0 max-w-full space-y-4 pb-10">
-      {/* 1. KHỐI ĐIỀU HƯỚNG 4 MIỀN + THANH LỌC HỢP NHẤT */}
-      <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        {!embeddedInDirectorWorkspace && (
-          <div className="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
-                Khung Chương Trình & Dàn Kiến Thức Chuẩn
-              </h1>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Hệ thống hóa tri thức chuẩn SGK GDPT 2018, phương pháp giải & ngân hàng câu hỏi V-ACT
-              </p>
-            </div>
+      {isDetailScreenOpen ? (
+        /* =====================================================================
+           MÀN HÌNH 2: CHI TIẾT DẠNG BÀI / BÀI HỌC TOÀN CHIỀU NGANG
+           ===================================================================== */
+        <div className="space-y-4">
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedPattern(null);
+                setSelectedLessonPreview(null);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-300/90 hover:border-slate-400 shadow-[0_4px_12px_-3px_rgba(71,85,105,0.2)] text-slate-700 text-xs font-semibold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Quay lại danh sách chương</span>
+            </button>
           </div>
-        )}
 
-        {/* Dải 4 Miền Tri Thức Chuẩn (đồng bộ phong cách ngang gọn với Sơ đồ DAG Kỹ năng) */}
-        <div className="px-4 sm:px-5 border-b border-slate-200 flex items-center gap-1 overflow-x-auto scrollbar-none">
-          {domains
-            .filter(d => {
-              const t = (d.title || d.name || '').toLowerCase();
-              return !t.includes('tổng hợp') || domains.length <= 4;
-            })
-            .map((domain) => {
-              const visual = getDomainVisuals(domain);
-              const isActive = domain.id === activeDomainId;
+          {selectedPattern ? (
+            <UnifiedNodeDetailView
+              selectedPattern={selectedPattern}
+              parentLesson={selectedPattern._parentLesson || null}
+              parentChapter={selectedPattern._parentChapter || null}
+              matchedSgkChunks={getMatchedChunksForPattern(selectedPattern, selectedPattern._parentLesson || null, selectedPattern._parentChapter || null)}
+              activeSourceIds={activeSourceIds}
+              onOpenStudio={isReadOnly ? undefined : ((pat) => handleOpenStudio(pat, selectedPattern._parentChapter, selectedPattern._parentLesson))}
+              onOpenQuickEdit={isReadOnly ? undefined : ((pat) => handleOpenEditModal(pat))}
+              onLaunchAdaptiveQuiz={role === 'student' ? ((pat) => handleLaunchAdaptiveQuiz(pat)) : undefined}
+              onSelectPattern={(pat) => setSelectedPattern(pat)}
+              instructorMode={!isReadOnly && instructorMode}
+              showPracticeAction={role === 'student'}
+            />
+          ) : (
+            <div className="bg-white rounded-2xl border-2 border-slate-300/90 shadow-[0_14px_36px_-8px_rgba(71,85,105,0.26),0_6px_16px_-4px_rgba(71,85,105,0.16)] p-5 sm:p-6 space-y-5">
+              {/* Header tổng quan bài học */}
+              <div className="pb-4 border-b-2 border-slate-200 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap text-xs font-medium text-slate-500">
+                    <span>{selectedLessonPreview.chapter?.name || 'Chương học'}</span>
+                    {selectedLessonPreview.hasSgk && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border-2 border-emerald-200/80 text-[11px] font-semibold">
+                        <Check className="w-3 h-3" />
+                        Đã khớp SGK
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="text-lg font-bold text-slate-900 leading-snug">
+                    {selectedLessonPreview.lesson.name}
+                  </h2>
+                </div>
 
-              return (
-                <button
-                  key={domain.id}
-                  type="button"
-                  onClick={() => setActiveDomainId(domain.id)}
-                  className={`relative px-3.5 py-3 text-xs flex items-center gap-2 shrink-0 transition-colors cursor-pointer ${
-                    isActive ? 'text-slate-900 font-bold' : 'text-slate-500 hover:text-slate-800 font-medium'
-                  }`}
-                >
-                  <span className={`w-2 h-2 rounded-full shrink-0 ${isActive ? visual.dot : 'bg-slate-300'}`} />
-                  <span className="whitespace-nowrap">{domain.title}</span>
-                  {isActive && (
-                    <span className={`absolute left-2.5 right-2.5 bottom-0 h-[2.5px] rounded-full ${visual.activeBar}`} />
-                  )}
-                </button>
-              );
-            })}
-        </div>
-
-        {/* Thanh tìm kiếm + lọc Khối lớp / Độ khó / Phân môn + thao tác biên soạn */}
-        <div className="px-4 sm:px-5 py-3 bg-slate-50/60 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {/* Cụm trái: Tìm kiếm + Khối lớp + Độ khó */}
-            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
-              <div className="relative flex-1 min-w-[200px] max-w-xs">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Tìm chương, bài học, dạng bài..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full h-8 pl-8 pr-7 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors"
-                />
-                {searchQuery && (
+                {!isReadOnly && (
                   <button
                     type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    onClick={() => handleOpenCreatePatternModal(selectedLessonPreview.lesson.lessonId, selectedLessonPreview.lesson.name)}
+                    className="min-h-[36px] px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 border-2 border-blue-600 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 shadow-xs cursor-pointer transition-colors"
                   >
-                    <X className="w-3 h-3" />
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Thêm dạng bài</span>
                   </button>
                 )}
               </div>
 
-              {/* Khối lớp (1 chỗ duy nhất) */}
-              <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/70 border border-slate-200">
+              {selectedLessonPreview.sgkChunks?.length > 0 && (
+                <div className="p-4 rounded-xl bg-emerald-50/40 border-2 border-emerald-200/80 space-y-1.5">
+                  <div className="text-xs font-bold text-emerald-800">
+                    Tổng quan trích từ SGK
+                  </div>
+                  <p className="text-xs text-slate-700 leading-relaxed line-clamp-5">
+                    {String(selectedLessonPreview.sgkChunks[0]?.content || selectedLessonPreview.sgkChunks[0]?.text || '')
+                      .replace(/#+\s*/g, '')
+                      .replace(/\*\*/g, '')}
+                  </p>
+                </div>
+              )}
+
+              <div className="space-y-3">
+                <div className="text-xs font-bold text-slate-800">
+                  Các dạng bài trong bài học ({selectedLessonPreview.lesson.patterns?.length || 0})
+                </div>
+                {(selectedLessonPreview.lesson.patterns || []).length === 0 ? (
+                  <div className="p-6 rounded-xl bg-slate-50 border-2 border-dashed border-slate-200 text-center text-xs text-slate-500">
+                    Chưa có dạng bài nào trong bài học này.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {(selectedLessonPreview.lesson.patterns || []).map((pat, pIdx) => (
+                      <button
+                        key={pat.patternId || pIdx}
+                        type="button"
+                        onClick={() =>
+                          setSelectedPattern({
+                            ...pat,
+                            _parentLesson: selectedLessonPreview.lesson,
+                            _parentChapter: selectedLessonPreview.chapter
+                          })
+                        }
+                        className="group w-full text-left p-4 rounded-xl border-2 border-slate-200 hover:border-blue-300 bg-white hover:bg-blue-50/30 shadow-[0_3px_10px_-3px_rgba(71,85,105,0.14)] transition-all flex items-center justify-between gap-3 cursor-pointer"
+                      >
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="text-sm font-semibold text-slate-900 group-hover:text-blue-700 leading-snug transition-colors">
+                            {pat.name}
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-slate-500">
+                            <span className="px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-[11px]">
+                              {formatPatternLevelLabel(pat)}
+                            </span>
+                            {pat.questionCount > 0 && (
+                              <span className="tabular-nums">{pat.questionCount} câu hỏi</span>
+                            )}
+                          </div>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        /* =====================================================================
+           MÀN HÌNH 1: KHUNG THỐNG NHẤT VIỀN 2PX + SHADOW XÁM
+           CHỌN LỚP -> 4 MIỀN NĂNG LỰC (DẢI LIỀN KHỐI) -> PHÂN MÔN -> CHƯƠNG
+           ===================================================================== */
+        <div className="bg-white rounded-2xl border-2 border-slate-300/90 shadow-[0_14px_36px_-8px_rgba(71,85,105,0.26),0_6px_16px_-4px_rgba(71,85,105,0.16)] overflow-hidden">
+          {/* BƯỚC 1: CHỌN KHỐI LỚP */}
+          <div className="px-4 sm:px-6 py-4 border-b-2 border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Khối lớp
+              </span>
+              <div
+                className="inline-flex items-center p-1 rounded-xl bg-slate-100 border-2 border-slate-200"
+                role="group"
+                aria-label="Chọn khối lớp"
+              >
                 {[
-                  { id: 'all', label: 'Tất cả', count: gradeCounts.all },
-                  { id: '12', label: 'Lớp 12', count: gradeCounts['12'] },
-                  { id: '11', label: 'Lớp 11', count: gradeCounts['11'] },
-                  { id: '10', label: 'Lớp 10', count: gradeCounts['10'] }
-                ].map(g => {
+                  { id: 'all', label: 'Tất cả khối', count: allDomainGradeCounts.all },
+                  { id: '12', label: 'Lớp 12', count: allDomainGradeCounts['12'] },
+                  { id: '11', label: 'Lớp 11', count: allDomainGradeCounts['11'] },
+                  { id: '10', label: 'Lớp 10', count: allDomainGradeCounts['10'] }
+                ].map((g) => {
                   const isActive = selectedGrade === g.id;
                   return (
                     <button
                       key={g.id}
                       type="button"
-                      onClick={() => setSelectedGrade(g.id)}
-                      className={`h-7 px-2.5 rounded-md text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer ${
+                      onClick={() => {
+                        setSelectedGrade(g.id);
+                        setExpandedChapters({});
+                        setChapterPage(1);
+                      }}
+                      className={`min-h-[32px] px-3 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
                         isActive
-                          ? 'bg-white text-slate-900 shadow-2xs'
+                          ? 'bg-blue-600 text-white shadow-[0_2px_8px_-2px_rgba(37,99,235,0.45)]'
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
                       <span>{g.label}</span>
-                      <span className={`text-[10px] tabular-nums ${isActive ? 'text-blue-600' : 'text-slate-400'}`}>
+                      <span className={`text-[11px] tabular-nums ${isActive ? 'text-white/80' : 'text-slate-400'}`}>
                         {g.count}
                       </span>
                     </button>
                   );
                 })}
               </div>
+            </div>
 
-              {/* Độ khó nhận thức */}
+            {/* Cụm phải: Thao tác Director/Manager hoặc tóm tắt khung */}
+            {!isReadOnly ? (
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsImportModalOpen(true)}
+                  className="min-h-[36px] px-3.5 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-900 text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+                  title="Tải file PDF/DOCX SGK để AI bóc tách Chương, Bài và Dạng bài"
+                >
+                  <Wand2 className="w-3.5 h-3.5 text-blue-600" />
+                  <span>AI Bóc tách SGK</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleOpenStudio(selectedPattern)}
+                  className="min-h-[36px] px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 border-2 border-blue-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
+                  title="Mở toàn màn hình Studio biên soạn sư phạm, đồ thị minh họa và xem thử học sinh"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Mở Studio</span>
+                </button>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border-2 border-slate-200 text-xs text-slate-600 font-medium tabular-nums">
+                <span>{selectedGrade === 'all' ? 'Toàn cấp THPT (10–12)' : `Chương trình Lớp ${selectedGrade}`}</span>
+                <span className="text-slate-300">·</span>
+                <span className="font-bold text-slate-800">
+                  {allDomainGradeCounts[selectedGrade] ?? allDomainGradeCounts.all} chương
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* BƯỚC 2: 4 MIỀN NĂNG LỰC (4 THẺ TÁCH RỘNG, VIỀN 2PX + SHADOW RÕ NÉT) */}
+          <div className="px-4 sm:px-6 py-4 border-b-2 border-slate-200 bg-slate-50/55 space-y-3">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-0.5">
+              Miền năng lực
+            </div>
+            <div
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5"
+              role="tablist"
+              aria-label="4 miền năng lực"
+            >
+              {visibleDomains.map((domain) => {
+                const isActive = domain.id === activeDomainId;
+                const DomainIcon = getDomainIcon(domain);
+                const stats = domainStatsByGrade[domain.id] || { chapterCount: 0, lessonCount: 0 };
+
+                return (
+                  <button
+                    key={domain.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      setActiveDomainId(domain.id);
+                      setChapterPage(1);
+                    }}
+                    className={`group text-left p-3.5 rounded-xl border-2 transition-all flex items-center gap-3 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
+                      isActive
+                        ? 'bg-blue-600 border-blue-600 text-white shadow-[0_12px_26px_-6px_rgba(37,99,235,0.45),0_4px_10px_-3px_rgba(37,99,235,0.28)] -translate-y-0.5'
+                        : 'bg-white border-slate-200 hover:border-slate-300 shadow-[0_8px_20px_-6px_rgba(71,85,105,0.20),0_3px_8px_-2px_rgba(71,85,105,0.12)] hover:shadow-[0_10px_24px_-6px_rgba(71,85,105,0.26),0_4px_10px_-3px_rgba(71,85,105,0.16)] hover:-translate-y-0.5'
+                    }`}
+                  >
+                    <span
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                        isActive
+                          ? 'bg-white/20 text-white border border-white/25'
+                          : 'bg-slate-100 text-slate-500 border border-slate-200/80 group-hover:bg-slate-200/70 group-hover:text-slate-700'
+                      }`}
+                    >
+                      <DomainIcon className="w-[18px] h-[18px]" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div
+                        className={`text-[13px] leading-snug truncate transition-colors ${
+                          isActive ? 'font-bold text-white' : 'font-semibold text-slate-700 group-hover:text-slate-900'
+                        }`}
+                      >
+                        {domain.title}
+                      </div>
+                      <div
+                        className={`text-xs mt-0.5 tabular-nums truncate ${
+                          isActive ? 'font-medium text-blue-100' : 'text-slate-400'
+                        }`}
+                      >
+                        {stats.chapterCount} chương · {stats.lessonCount} bài học
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* BƯỚC 3: CHI TIẾT TỪNG PHÂN MÔN (KHÔNG SCROLLBAR, PHÂN CẤP RÕ RÀNG) */}
+          {subSubjectsList.length > 1 && (
+            <div
+              className="px-4 sm:px-6 py-3.5 border-b-2 border-slate-200 bg-white flex flex-wrap items-center gap-2"
+              role="tablist"
+              aria-label="Chi tiết phân môn"
+            >
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+                Phân môn
+              </span>
+              {subSubjectsList.map((subj) => {
+                const isActive = selectedSubSubject === subj.id;
+                const count = subSubjectCounts[subj.id] ?? 0;
+                return (
+                  <button
+                    key={subj.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      setSelectedSubSubject(subj.id);
+                      setExpandedChapters({});
+                      setChapterPage(1);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap inline-flex items-center gap-1.5 border-2 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
+                      isActive
+                        ? 'bg-blue-600 border-blue-600 text-white font-bold shadow-[0_4px_12px_-3px_rgba(37,99,235,0.45)]'
+                        : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900 font-semibold'
+                    }`}
+                  >
+                    <span>{subj.name}</span>
+                    <span
+                      className={`text-[11px] tabular-nums ${
+                        isActive ? 'text-white/85 font-semibold' : 'text-slate-400 font-medium'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* THANH TÌM KIẾM + LỌC ĐỘ KHÓ + ĐIỀU KHIỂN DANH SÁCH CHƯƠNG */}
+          <div className="px-4 sm:px-6 py-3 border-b-2 border-slate-200 bg-slate-50/55 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+              <div className="relative flex-1 min-w-[200px] max-w-sm">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Tìm chương, bài học, dạng bài..."
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setChapterPage(1);
+                  }}
+                  className="w-full min-h-[36px] pl-8 pr-8 bg-white border-2 border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/15 focus:border-blue-500 transition-all"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setChapterPage(1);
+                    }}
+                    aria-label="Xóa từ khóa"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
               <select
                 value={selectedBloomFilter}
-                onChange={(e) => setSelectedBloomFilter(e.target.value)}
+                onChange={(e) => {
+                  setSelectedBloomFilter(e.target.value);
+                  setChapterPage(1);
+                }}
                 aria-label="Lọc theo mức độ nhận thức"
-                className="h-8 px-2.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer"
+                className="min-h-[36px] px-3 rounded-xl bg-white border-2 border-slate-200 hover:border-slate-300 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/15 focus:border-blue-500 cursor-pointer"
               >
                 <option value="all">Mọi độ khó</option>
                 <option value="1">Nhận biết</option>
@@ -2354,532 +2669,409 @@ export default function CurriculumExplorerView({
                     setSelectedBloomFilter('all');
                     setSelectedSubSubject('all');
                     setSearchQuery('');
+                    setExpandedChapters({});
+                    setChapterPage(1);
                   }}
-                  className="h-8 px-2.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 text-xs font-medium border border-slate-200 flex items-center gap-1 cursor-pointer"
+                  className="min-h-[36px] px-3 rounded-xl bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 text-xs font-semibold border-2 border-slate-200 flex items-center gap-1 cursor-pointer transition-colors"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3.5 h-3.5" />
                   <span>Đặt lại</span>
                 </button>
               )}
             </div>
 
-            {/* Cụm phải: Thao tác Director/Manager */}
-            {!isReadOnly && (
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsImportModalOpen(true)}
-                  className="h-8 px-3 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 hover:text-slate-900 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                  title="Tải file PDF/DOCX SGK để AI bóc tách Chương, Bài và Dạng bài"
-                >
-                  <Wand2 className="w-3.5 h-3.5 text-blue-600" />
-                  <span>AI Bóc tách SGK</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleOpenStudio(selectedPattern)}
-                  className="h-8 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                  title="Mở toàn màn hình Studio biên soạn sư phạm, đồ thị minh họa và xem thử học sinh"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Mở Studio</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Hàng phân môn gọn (chỉ hiện khi miền hiện tại có nhiều phân môn) */}
-          {subSubjectsList.length > 1 && (
-            <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-slate-200/70">
-              <span className="text-[11px] font-medium text-slate-500 mr-1">Phân môn:</span>
-              {subSubjectsList.map(subj => {
-                const isActive = selectedSubSubject === subj.id;
-                return (
-                  <button
-                    key={subj.id}
-                    type="button"
-                    onClick={() => setSelectedSubSubject(subj.id)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                      isActive
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-                    }`}
-                  >
-                    {subj.name}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* 2. KHÔNG GIAN CHÍNH 2 CỘT: CÂY TRI THỨC SGK 3 CẤP (TRÁI) | CHI TIẾT DẠNG BÀI (PHẢI) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Cột trái: Cây Chương -> Bài học -> Dạng bài (5 cột) */}
-        <div className="min-w-0 lg:col-span-5 bg-white rounded-2xl border border-slate-200 flex flex-col lg:sticky lg:top-4 lg:max-h-[calc(100vh-110px)] overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <h2 className="text-xs font-bold text-slate-900 truncate">Cấu trúc SGK 4 tầng</h2>
-              <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold tabular-nums">
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs font-semibold text-slate-500 tabular-nums px-1">
                 {filteredChapters.length} chương
               </span>
-            </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  const anyOpen = Object.values(expandedChapters).some(Boolean);
-                  if (anyOpen) {
-                    setExpandedChapters({});
-                  } else {
-                    const all = {};
-                    filteredChapters.forEach(c => { all[c.chapterId] = true; });
-                    setExpandedChapters(all);
-                  }
-                }}
-                className="text-[11px] text-slate-500 hover:text-slate-900 font-semibold cursor-pointer"
-              >
-                {Object.values(expandedChapters).some(Boolean) ? 'Thu gọn' : 'Mở tất cả'}
-              </button>
+              {paginatedChapters.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const anyPageOpen = paginatedChapters.some((c) => Boolean(expandedChapters[c.chapterId]));
+                    if (anyPageOpen) {
+                      setExpandedChapters({});
+                    } else {
+                      const next = {};
+                      paginatedChapters.forEach((c) => { next[c.chapterId] = true; });
+                      setExpandedChapters(next);
+                    }
+                  }}
+                  className="min-h-[34px] px-3 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-slate-300 text-xs text-slate-700 font-semibold cursor-pointer transition-colors"
+                >
+                  {paginatedChapters.some((c) => Boolean(expandedChapters[c.chapterId])) ? 'Thu gọn tất cả' : 'Mở tất cả trang này'}
+                </button>
+              )}
 
               {!isReadOnly && (
                 <button
                   type="button"
                   onClick={handleOpenCreateChapterModal}
-                  className="h-7 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer"
+                  className="min-h-[34px] px-3 rounded-xl bg-blue-600 hover:bg-blue-700 border-2 border-blue-600 text-white text-xs font-semibold flex items-center gap-1 shadow-xs transition-colors cursor-pointer"
                   title="Thêm một Chương mới vào miền tri thức này"
                 >
-                  <Plus className="w-3 h-3" />
-                  <span>Chương</span>
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Thêm chương</span>
                 </button>
               )}
             </div>
           </div>
 
-          <div className="p-2.5 space-y-1.5 overflow-y-auto flex-1 min-h-0 scrollbar-thin">
-            {filteredChapters.length === 0 ? (
-              <div className="py-12 px-4 text-center space-y-1.5">
-                <div className="text-xs font-semibold text-slate-700">Không có chương phù hợp bộ lọc</div>
-                <p className="text-[11px] text-slate-500">Thử đổi khối lớp, phân môn hoặc từ khóa tìm kiếm.</p>
-              </div>
-            ) : (
-              filteredChapters.map((chap, chapIdx) => {
-                const isChapExpanded = Boolean(expandedChapters[chap.chapterId]);
-                const chapSgkChunks = getMatchedChunksForChapter(chap);
-                const hasChapSgk = chapSgkChunks.length > 0;
-                const chapNum = String(chapIdx + 1).padStart(2, '0');
+          {filteredChapters.length === 0 ? (
+            <div className="py-16 px-5 text-center space-y-1.5">
+              <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+              <div className="text-sm font-semibold text-slate-700">Không có chương phù hợp bộ lọc</div>
+              <p className="text-xs text-slate-500">Thử chọn khối lớp khác, phân môn khác hoặc xóa từ khóa tìm kiếm.</p>
+            </div>
+          ) : (
+            <>
+              <div className="divide-y-2 divide-slate-200/80">
+                {paginatedChapters.map((chap, chapIdx) => {
+                  const isChapExpanded = Boolean(expandedChapters[chap.chapterId]);
+                  const chapSgkChunks = getMatchedChunksForChapter(chap);
+                  const hasChapSgk = chapSgkChunks.length > 0;
+                  const chapNum = String(chapterStartOffset + chapIdx + 1).padStart(2, '0');
+                  const totalPatternsInChap = (chap.lessons || []).reduce(
+                    (acc, l) => acc + (l.patterns?.length || 0),
+                    0
+                  );
 
-                return (
-                  <div
-                    key={chap.chapterId}
-                    className={`rounded-xl border overflow-hidden transition-colors ${
-                      isChapExpanded ? 'border-slate-300 bg-white' : 'border-slate-200/80 bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    {/* Tầng 2: Chương */}
-                    <div
-                      onClick={() => toggleChapter(chap.chapterId)}
-                      className={`px-3 py-2.5 flex items-center justify-between gap-2 cursor-pointer transition-colors group/chap ${
-                        isChapExpanded ? 'bg-slate-50/90 border-b border-slate-200/80' : 'hover:bg-slate-50/70'
-                      }`}
-                    >
-                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                        <span
-                          className={`mt-0.5 font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-md shrink-0 tabular-nums ${
-                            hasChapSgk
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
-                        >
-                          {chapNum}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <h3 className="text-xs font-semibold text-slate-900 leading-snug truncate">
+                  return (
+                    <div key={chap.chapterId} className="bg-white">
+                      {/* Dòng Chương phẳng, thoáng, phân cách 2px rõ nét */}
+                      <div
+                        onClick={() => toggleChapter(chap.chapterId)}
+                        className={`px-4 sm:px-6 py-4 flex items-center justify-between gap-4 cursor-pointer transition-colors group/chap ${
+                          isChapExpanded ? 'bg-blue-50/35' : 'hover:bg-slate-50/80'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                          <span
+                            className={`w-9 h-9 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 tabular-nums transition-colors ${
+                              isChapExpanded
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-slate-100 text-slate-600 border-2 border-slate-200 group-hover/chap:border-slate-300 group-hover/chap:text-slate-900'
+                            }`}
+                          >
+                            {chapNum}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <h3 className={`text-[14px] font-bold leading-snug truncate transition-colors ${isChapExpanded ? 'text-blue-700' : 'text-slate-900'}`}>
                               {chap.name}
                             </h3>
+                            <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-2 tabular-nums">
+                              <span>{chap.lessons?.length || 0} bài học</span>
+                              <span className="text-slate-300">·</span>
+                              <span>{totalPatternsInChap} dạng bài</span>
+                              {hasChapSgk && (
+                                <>
+                                  <span className="text-slate-300">·</span>
+                                  <span className="inline-flex items-center gap-1 text-slate-500 font-medium">
+                                    <Check className="w-3 h-3 text-emerald-600" />
+                                    Khớp SGK
+                                  </span>
+                                </>
+                              )}
+                            </div>
                           </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2 tabular-nums">
-                            <span>{chap.lessons?.length || 0} bài học</span>
-                            {hasChapSgk && (
-                              <span className="text-emerald-700 font-medium flex items-center gap-0.5">
-                                <Check className="w-3 h-3" />
-                                SGK
-                              </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {!isReadOnly && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenCreateLessonModal(chap);
+                              }}
+                              title="Thêm Bài học mới vào chương này"
+                              className="opacity-0 group-hover/chap:opacity-100 focus:opacity-100 px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 border-2 border-slate-200 hover:border-blue-300 text-slate-700 hover:text-blue-700 text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" />
+                              <span>Bài</span>
+                            </button>
+                          )}
+
+                          {!isReadOnly && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteChapter(chap);
+                              }}
+                              disabled={deletingNodeId === chap.chapterId}
+                              title="Xóa chương này và toàn bộ bài học, dạng bài bên trong"
+                              className="opacity-0 group-hover/chap:opacity-100 focus:opacity-100 p-1.5 rounded-lg bg-white hover:bg-rose-50 border-2 border-slate-200 hover:border-rose-200 text-slate-400 hover:text-rose-600 transition-all disabled:opacity-50 cursor-pointer"
+                            >
+                              {deletingNodeId === chap.chapterId ? (
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin text-rose-500" />
+                              ) : (
+                                <Trash2 className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          )}
+
+                          <span
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                              isChapExpanded
+                                ? 'bg-blue-100/70 text-blue-600'
+                                : 'text-slate-400 group-hover/chap:text-slate-700 group-hover/chap:bg-slate-100'
+                            }`}
+                          >
+                            {isChapExpanded ? (
+                              <ChevronDown className="w-4 h-4" />
+                            ) : (
+                              <ChevronRight className="w-4 h-4" />
                             )}
-                          </div>
+                          </span>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
-                        {!isReadOnly && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleOpenCreateLessonModal(chap);
-                            }}
-                            title="Thêm Bài học mới vào chương này"
-                            className="opacity-0 group-hover/chap:opacity-100 focus:opacity-100 px-2 py-1 rounded-md bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-200 text-slate-600 hover:text-blue-700 text-[10.5px] font-semibold flex items-center gap-0.5 transition-all cursor-pointer"
-                          >
-                            <Plus className="w-3 h-3" />
-                            <span>Bài</span>
-                          </button>
-                        )}
+                      {/* Danh sách Bài học gọn gàng (bấm bài học để xổ các dạng bài 1 dòng) */}
+                      {isChapExpanded && (
+                        <div className="px-4 sm:px-6 pb-5 pt-3.5 bg-slate-50/70 border-t-2 border-slate-100">
+                          {(chap.lessons || []).length === 0 ? (
+                            <div className="p-5 rounded-xl bg-white border-2 border-dashed border-slate-200 text-center text-xs text-slate-500 space-y-0.5">
+                              <div className="font-semibold text-slate-700">Chưa có bài học trong chương này</div>
+                              {!isReadOnly && (
+                                <div className="text-[11px] text-slate-400">Di chuột lên tiêu đề chương và chọn + Bài để thêm.</div>
+                              )}
+                            </div>
+                          ) : (
+                            <div className="space-y-2.5">
+                              {(chap.lessons || []).map((les) => {
+                                const patterns = les.patterns || [];
+                                const isLesExpanded =
+                                  Boolean(expandedLessons[les.lessonId]) ||
+                                  Boolean(searchQuery.trim()) ||
+                                  selectedBloomFilter !== 'all';
 
-                        {!isReadOnly && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteChapter(chap);
-                            }}
-                            disabled={deletingNodeId === chap.chapterId}
-                            title="Xóa chương này và toàn bộ bài học, dạng bài bên trong"
-                            className="opacity-0 group-hover/chap:opacity-100 focus:opacity-100 p-1 rounded-md bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-400 hover:text-rose-600 transition-all disabled:opacity-50 cursor-pointer"
-                          >
-                            {deletingNodeId === chap.chapterId ? (
-                              <RefreshCw className="w-3 h-3 animate-spin text-rose-500" />
-                            ) : (
-                              <Trash2 className="w-3 h-3" />
-                            )}
-                          </button>
-                        )}
-
-                        {isChapExpanded ? (
-                          <ChevronDown className="w-4 h-4 text-slate-400 ml-0.5" />
-                        ) : (
-                          <ChevronRight className="w-4 h-4 text-slate-400 ml-0.5" />
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Tầng 3: Bài học */}
-                    {isChapExpanded && (
-                      <div className="p-2 pl-3 space-y-1 bg-white">
-                        {(chap.lessons || []).length === 0 ? (
-                          <div className="p-3.5 rounded-lg bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500 space-y-0.5">
-                            <div className="font-semibold text-slate-700">Chưa có bài học trong chương này</div>
-                            <div className="text-[11px] text-slate-400">Di chuột lên tiêu đề chương và chọn + Bài để thêm.</div>
-                          </div>
-                        ) : (
-                          (chap.lessons || []).map((les) => {
-                            const isLesExpanded = Boolean(expandedLessons[les.lessonId]);
-                            const lesSgkChunks = getMatchedChunksForLesson(les, chap);
-                            const hasLesSgk = lesSgkChunks.length > 0;
-                            const isLessonSelected = selectedLessonPreview?.lesson?.lessonId === les.lessonId && !selectedPattern;
-
-                            return (
-                              <div
-                                key={les.lessonId}
-                                className="rounded-lg border border-transparent overflow-hidden"
-                              >
-                                <div
-                                  onClick={() => {
-                                    toggleLesson(les.lessonId);
-                                    setSelectedPattern(null);
-                                    setSelectedLessonPreview({
-                                      lesson: les,
-                                      chapter: chap,
-                                      hasSgk: hasLesSgk,
-                                      sgkChunks: lesSgkChunks
-                                    });
-                                  }}
-                                  title={les.name}
-                                  className={`px-2.5 py-2 rounded-lg flex items-center justify-between gap-2 cursor-pointer transition-colors group/les ${
-                                    isLessonSelected
-                                      ? 'bg-blue-50/80 text-blue-900'
-                                      : 'hover:bg-slate-50 text-slate-800'
-                                  }`}
-                                >
-                                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                                    <span
-                                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                        hasLesSgk ? 'bg-emerald-500' : 'bg-slate-300'
+                                return (
+                                  <div
+                                    key={les.lessonId}
+                                    className={`rounded-xl border-2 bg-white overflow-hidden transition-all shadow-[0_4px_12px_-4px_rgba(71,85,105,0.14)] ${
+                                      isLesExpanded ? 'border-blue-300' : 'border-slate-200 hover:border-slate-300'
+                                    }`}
+                                  >
+                                    {/* Dòng tiêu đề Bài học tinh gọn (1 dòng) */}
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleLesson(les.lessonId)}
+                                      aria-expanded={isLesExpanded}
+                                      className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500/30 ${
+                                        isLesExpanded
+                                          ? 'bg-blue-50/45 border-b-2 border-slate-100'
+                                          : 'hover:bg-slate-50/80'
                                       }`}
-                                      title={hasLesSgk ? 'Đã nạp học liệu SGK' : 'Chưa nạp học liệu SGK'}
-                                    />
-                                    <span className="text-xs font-semibold truncate">
-                                      {les.name}
-                                    </span>
-                                  </div>
-
-                                  <div className="flex items-center gap-1.5 shrink-0">
-                                    <span className="text-[10.5px] font-medium text-slate-400 tabular-nums">
-                                      {les.patterns?.length || 0} dạng
-                                    </span>
-                                    {isLesExpanded ? (
-                                      <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                                    ) : (
-                                      <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-                                    )}
-                                  </div>
-                                </div>
-
-                                {/* Tầng 4: Dạng bài / Kỹ năng lá */}
-                                {isLesExpanded && (
-                                  <div className="ml-3 pl-2.5 py-1 space-y-1 border-l border-slate-200">
-                                    {(les.patterns || []).length === 0 ? (
-                                      <div className="p-2.5 rounded-lg bg-slate-50 border border-dashed border-slate-200 text-center text-[11px] text-slate-500">
-                                        Chưa có dạng bài nào.
+                                    >
+                                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                        <span
+                                          className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
+                                            isLesExpanded ? 'bg-blue-600' : 'bg-slate-300'
+                                          }`}
+                                        />
+                                        <span
+                                          className={`text-[13.5px] font-bold truncate transition-colors ${
+                                            isLesExpanded ? 'text-blue-700' : 'text-slate-800'
+                                          }`}
+                                        >
+                                          {les.name}
+                                        </span>
                                       </div>
-                                    ) : (
-                                      (les.patterns || []).map((pat) => {
-                                        const isSelected = selectedPattern?.patternId === pat.patternId;
-                                        const mastery = isDirectorOrManager ? undefined : getPatternMastery(pat);
-                                        const isSevere = mastery !== undefined && mastery <= 10;
-                                        const isWeak = mastery !== undefined && mastery < 60;
-                                        const isGood = mastery !== undefined && mastery >= 60;
-                                        const patSgkChunks = getMatchedChunksForPattern(pat, les, chap);
-                                        const hasPatSgk = patSgkChunks.length > 0;
 
-                                        return (
-                                          <div
-                                            key={pat.patternId}
-                                            onClick={() => setSelectedPattern({ ...pat, _parentLesson: les, _parentChapter: chap })}
-                                            className={`px-2.5 py-2 rounded-lg border text-left cursor-pointer transition-colors group ${
-                                              isSelected
-                                                ? 'bg-blue-50/90 border-blue-400 text-blue-950'
-                                                : 'bg-white border-transparent hover:bg-slate-50 hover:border-slate-200 text-slate-700'
-                                            }`}
-                                          >
-                                            <div className="flex items-start justify-between gap-2">
-                                              <div className="min-w-0 flex-1">
-                                                <div
-                                                  className={`text-xs leading-snug line-clamp-2 ${
-                                                    isSelected ? 'font-bold text-blue-950' : 'font-medium text-slate-800 group-hover:text-slate-950'
-                                                  }`}
-                                                >
-                                                  {pat.name}
-                                                </div>
-                                                <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                                                  <span className="text-[10.5px] font-medium text-slate-500">
-                                                    {formatPatternLevelLabel(pat)}
+                                      <div className="flex items-center gap-2 shrink-0">
+                                        <span
+                                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums transition-colors ${
+                                            isLesExpanded
+                                              ? 'bg-blue-100/80 text-blue-700'
+                                              : 'bg-slate-100 text-slate-600'
+                                          }`}
+                                        >
+                                          {patterns.length} dạng bài
+                                        </span>
+                                        {isLesExpanded ? (
+                                          <ChevronDown className="w-4 h-4 text-blue-600" />
+                                        ) : (
+                                          <ChevronRight className="w-4 h-4 text-slate-400" />
+                                        )}
+                                      </div>
+                                    </button>
+
+                                    {/* Danh sách Dạng bài dạng 1 dòng thoáng mắt (chỉ hiện khi mở bài học) */}
+                                    {isLesExpanded && (
+                                      <div className="divide-y divide-slate-100 bg-white">
+                                        {patterns.length === 0 ? (
+                                          <div className="py-4 px-4 text-center text-xs text-slate-400">
+                                            Chưa có dạng bài nào trong bài học này.
+                                          </div>
+                                        ) : (
+                                          patterns.map((pat, pIdx) => {
+                                            const mastery = isDirectorOrManager ? undefined : getPatternMastery(pat);
+                                            const isSevere = mastery !== undefined && mastery <= 10;
+                                            const isWeak = mastery !== undefined && mastery < 60;
+                                            const isGood = mastery !== undefined && mastery >= 60;
+
+                                            return (
+                                              <div
+                                                key={pat.patternId}
+                                                onClick={() =>
+                                                  setSelectedPattern({
+                                                    ...pat,
+                                                    _parentLesson: les,
+                                                    _parentChapter: chap
+                                                  })
+                                                }
+                                                role="button"
+                                                tabIndex={0}
+                                                onKeyDown={(e) => {
+                                                  if (e.key === 'Enter' || e.key === ' ') {
+                                                    e.preventDefault();
+                                                    setSelectedPattern({
+                                                      ...pat,
+                                                      _parentLesson: les,
+                                                      _parentChapter: chap
+                                                    });
+                                                  }
+                                                }}
+                                                className="group/pat px-4 py-2.5 hover:bg-blue-50/45 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                                              >
+                                                <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                                  <span className="text-xs font-semibold text-slate-400 tabular-nums w-5 shrink-0">
+                                                    {pIdx + 1}.
                                                   </span>
-                                                  {hasPatSgk && (
-                                                    <span className="text-[10.5px] font-semibold text-emerald-700">
-                                                      · SGK
-                                                    </span>
-                                                  )}
+                                                  <span
+                                                    title={pat.name}
+                                                    className="text-[13px] font-medium text-slate-800 group-hover/pat:text-blue-700 truncate transition-colors"
+                                                  >
+                                                    {pat.name}
+                                                  </span>
+                                                </div>
+
+                                                <div className="flex items-center gap-2 shrink-0">
                                                   {isSevere && (
-                                                    <span className="text-[10.5px] font-semibold text-rose-600">
-                                                      · Cần bổ trợ ({mastery}%)
+                                                    <span className="text-[11px] text-rose-600 font-semibold hidden sm:inline">
+                                                      Cần bổ trợ ({mastery}%)
                                                     </span>
                                                   )}
                                                   {!isSevere && isWeak && (
-                                                    <span className="text-[10.5px] font-semibold text-amber-700">
-                                                      · Cần củng cố ({mastery}%)
+                                                    <span className="text-[11px] text-amber-700 font-semibold hidden sm:inline">
+                                                      Cần củng cố ({mastery}%)
                                                     </span>
                                                   )}
                                                   {isGood && (
-                                                    <span className="text-[10.5px] font-semibold text-emerald-700">
-                                                      · Đã vững ({mastery}%)
+                                                    <span className="text-[11px] text-emerald-700 font-semibold hidden sm:inline">
+                                                      Đã vững ({mastery}%)
                                                     </span>
                                                   )}
+
+                                                  <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80 text-slate-600 text-[11px] font-medium whitespace-nowrap">
+                                                    {formatPatternLevelLabel(pat)}
+                                                  </span>
+
+                                                  {!isReadOnly && (
+                                                    <>
+                                                      <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                          e.stopPropagation();
+                                                          handleOpenStudio(pat, chap, les);
+                                                        }}
+                                                        title="Mở Studio biên soạn dạng bài này"
+                                                        className="opacity-0 group-hover/pat:opacity-100 focus:opacity-100 px-2 py-0.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[10.5px] font-semibold cursor-pointer transition-opacity"
+                                                      >
+                                                        Studio
+                                                      </button>
+                                                      <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                          e.stopPropagation();
+                                                          handleOpenEditModal(pat);
+                                                        }}
+                                                        title="Sửa nhanh dạng bài này"
+                                                        className="opacity-0 group-hover/pat:opacity-100 focus:opacity-100 p-1 rounded-md bg-white border border-slate-200 hover:border-slate-300 text-slate-500 hover:text-slate-800 cursor-pointer transition-opacity"
+                                                      >
+                                                        <Pencil className="w-3 h-3" />
+                                                      </button>
+                                                    </>
+                                                  )}
+                                                  <ChevronRight className="w-4 h-4 text-slate-300 group-hover/pat:text-blue-600 transition-all group-hover/pat:translate-x-0.5" />
                                                 </div>
                                               </div>
-
-                                              {!isReadOnly && (
-                                                <div
-                                                  className={`flex items-center gap-1 shrink-0 transition-opacity ${
-                                                    isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                                                  }`}
-                                                >
-                                                  <button
-                                                    type="button"
-                                                    onClick={(e) => {
-                                                      e.stopPropagation();
-                                                      handleOpenStudio(pat, chap, les);
-                                                    }}
-                                                    title="Mở Studio biên soạn dạng bài này"
-                                                    className="px-1.5 py-0.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-semibold cursor-pointer"
-                                                  >
-                                                    Studio
-                                                  </button>
-                                                  <button
-                                                    type="button"
-                                                    onClick={(e) => {
-                                                      e.stopPropagation();
-                                                      handleOpenEditModal(pat);
-                                                    }}
-                                                    title="Sửa nhanh dạng bài này"
-                                                    className="p-1 rounded-md bg-white border border-slate-200 hover:border-slate-300 text-slate-500 hover:text-slate-800 cursor-pointer"
-                                                  >
-                                                    <Pencil className="w-3 h-3" />
-                                                  </button>
-                                                </div>
-                                              )}
-                                            </div>
-                                          </div>
-                                        );
-                                      })
+                                            );
+                                          })
+                                        )}
+                                      </div>
                                     )}
                                   </div>
-                                )}
-                              </div>
-                            );
-                          })
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {/* Cột phải: Chi tiết dạng bài hoặc tổng quan bài học (7 cột) */}
-        <div className="min-w-0 lg:col-span-7">
-          {selectedPattern ? (
-            <UnifiedNodeDetailView
-              selectedPattern={selectedPattern}
-              parentLesson={selectedPattern._parentLesson || null}
-              parentChapter={selectedPattern._parentChapter || null}
-              matchedSgkChunks={getMatchedChunksForPattern(selectedPattern, selectedPattern._parentLesson || null, selectedPattern._parentChapter || null)}
-              activeSourceIds={activeSourceIds}
-              onOpenStudio={isReadOnly ? undefined : ((pat) => handleOpenStudio(pat, selectedPattern._parentChapter, selectedPattern._parentLesson))}
-              onOpenQuickEdit={isReadOnly ? undefined : ((pat) => handleOpenEditModal(pat))}
-              onLaunchAdaptiveQuiz={(pat) => handleLaunchAdaptiveQuiz(pat)}
-              onSelectPattern={(pat) => setSelectedPattern(pat)}
-              instructorMode={!isReadOnly && instructorMode}
-            />
-          ) : selectedLessonPreview?.lesson ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5">
-              {/* Header tổng quan bài học */}
-              <div className="pb-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap text-[11px] font-medium text-slate-500">
-                    <span>{selectedLessonPreview.chapter?.name || 'Chương học'}</span>
-                    {selectedLessonPreview.hasSgk && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 font-semibold">
-                        <Check className="w-3 h-3" />
-                        Đã khớp SGK
-                      </span>
-                    )}
-                  </div>
-                  <h2 className="text-[17px] font-bold text-slate-900 leading-snug">
-                    {selectedLessonPreview.lesson.name}
-                  </h2>
-                </div>
-
-                {!isReadOnly && (
-                  <button
-                    type="button"
-                    onClick={() => handleOpenCreatePatternModal(selectedLessonPreview.lesson.lessonId, selectedLessonPreview.lesson.name)}
-                    className="h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Thêm dạng bài</span>
-                  </button>
-                )}
-              </div>
-
-              {/* Tóm tắt nội dung tổng quát bài học */}
-              {selectedLessonPreview.sgkChunks?.length > 0 && (
-                <div className="p-4 rounded-xl bg-emerald-50/40 border border-emerald-200/80 space-y-1.5">
-                  <div className="text-xs font-semibold text-emerald-800">
-                    Tổng quan trích từ SGK
-                  </div>
-                  <p className="text-xs text-slate-700 leading-relaxed line-clamp-5">
-                    {String(selectedLessonPreview.sgkChunks[0]?.content || selectedLessonPreview.sgkChunks[0]?.text || '')
-                      .replace(/#+\s*/g, '')
-                      .replace(/\*\*/g, '')}
-                  </p>
-                </div>
-              )}
-
-              {/* Danh sách các dạng bài bên trong bài học */}
-              <div className="space-y-2.5">
-                <div className="text-xs font-bold text-slate-800">
-                  Các dạng bài trong bài học ({selectedLessonPreview.lesson.patterns?.length || 0})
-                </div>
-                {(selectedLessonPreview.lesson.patterns || []).length === 0 ? (
-                  <div className="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
-                    Chưa có dạng bài nào trong bài học này.
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {(selectedLessonPreview.lesson.patterns || []).map((pat, pIdx) => (
-                      <button
-                        key={pat.patternId || pIdx}
-                        type="button"
-                        onClick={() =>
-                          setSelectedPattern({
-                            ...pat,
-                            _parentLesson: selectedLessonPreview.lesson,
-                            _parentChapter: selectedLessonPreview.chapter
-                          })
-                        }
-                        className="w-full text-left p-3.5 rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/30 transition-colors flex items-center justify-between gap-3 cursor-pointer"
-                      >
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="text-xs font-semibold text-slate-900 leading-snug">
-                            {pat.name}
-                          </div>
-                          <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">
-                              {formatPatternLevelLabel(pat)}
-                            </span>
-                            {pat.questionCount > 0 && (
-                              <span className="tabular-nums">{pat.questionCount} câu hỏi</span>
-                            )}
-                          </div>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
-                        <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                      </button>
-                    ))}
-                  </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Thanh phân trang Chương */}
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-t-2 border-slate-200 bg-slate-50/40 text-xs">
+                <span className="text-slate-500 tabular-nums">
+                  Hiển thị <strong className="font-semibold text-slate-800">{chapterStartIdx}–{chapterEndIdx}</strong> trên{' '}
+                  <strong className="font-semibold text-slate-800">{filteredChapters.length}</strong> chương
+                </span>
+
+                {totalChapterPages > 1 && (
+                  <nav aria-label="Phân trang danh sách chương" className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={safeChapterPage <= 1}
+                      onClick={() => setChapterPage((p) => Math.max(1, p - 1))}
+                      aria-label="Trang trước"
+                      className="w-7 h-7 inline-flex items-center justify-center rounded-lg border-2 border-slate-200 bg-white hover:bg-slate-50 shadow-2xs text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+
+                    {getChapterPageTokens(safeChapterPage, totalChapterPages).map((token) =>
+                      typeof token === 'string' ? (
+                        <span key={token} className="px-1.5 text-slate-400 select-none">
+                          …
+                        </span>
+                      ) : (
+                        <button
+                          key={token}
+                          type="button"
+                          onClick={() => setChapterPage(token)}
+                          aria-current={safeChapterPage === token ? 'page' : undefined}
+                          className={`min-w-[28px] h-7 px-2 rounded-lg text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
+                            safeChapterPage === token
+                              ? 'bg-blue-600 border-2 border-blue-600 text-white shadow-2xs'
+                              : 'bg-white border-2 border-slate-200 text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          {token}
+                        </button>
+                      )
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={safeChapterPage >= totalChapterPages}
+                      onClick={() => setChapterPage((p) => Math.min(totalChapterPages, p + 1))}
+                      aria-label="Trang sau"
+                      className="w-7 h-7 inline-flex items-center justify-center rounded-lg border-2 border-slate-200 bg-white hover:bg-slate-50 shadow-2xs text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </nav>
                 )}
               </div>
-            </div>
-          ) : (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-4">
-              <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
-                <BookOpen className="w-6 h-6" />
-              </div>
-              <div className="space-y-1">
-                <div className="text-sm font-bold text-slate-900">
-                  Chọn bài học hoặc dạng bài để xem chi tiết
-                </div>
-                <div className="text-xs text-slate-500 max-w-md mx-auto">
-                  Nhấp vào một mục ở cây cấu trúc SGK bên trái để xem lý thuyết trọng tâm, phương pháp giải và câu hỏi luyện tập.
-                </div>
-              </div>
-              {chapters.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const firstChap = chapters[0];
-                    const firstLes = firstChap.lessons?.[0];
-                    if (firstChap) {
-                      setExpandedChapters(prev => ({ ...prev, [firstChap.chapterId]: true }));
-                    }
-                    if (firstLes) {
-                      setExpandedLessons(prev => ({ ...prev, [firstLes.lessonId]: true }));
-                      if (firstLes.patterns?.[0]) {
-                        setSelectedPattern({
-                          ...firstLes.patterns[0],
-                          _parentLesson: firstLes,
-                          _parentChapter: firstChap
-                        });
-                      }
-                    }
-                  }}
-                  className="h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                >
-                  <span>Mở dạng bài đầu tiên</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
+            </>
           )}
         </div>
-
-      </div>
+      )}
 
       {/* 4. MODAL LUYỆN TẬP 5 CÂU CỦNG CỐ (API 19 TEST RUNNER) */}
       {quizModal}

@@ -8,10 +8,7 @@ import {
   Plus,
   Trash2,
   Sparkles,
-  Layers,
   Edit3,
-  BookMarked,
-  Target,
   Check,
   Clock,
   ChevronRight,
@@ -21,15 +18,14 @@ import {
   FileText,
   Save,
   Compass,
-  Columns,
   HelpCircle,
   Lightbulb,
-  Filter,
   RefreshCw,
   Send,
   History,
   Eye,
-  AlertCircle
+  Search,
+  X
 } from 'lucide-react';
 import aiService from '../../services/aiService';
 import contentService from '../../services/contentService';
@@ -72,13 +68,28 @@ import {
 } from './textbookStateBridge';
 
 const BLOOM_LEVELS = [
-  { level: 1, label: 'Nhận biết', shortLabel: 'Nhận biết', color: 'bg-slate-100 text-slate-700 border-slate-300' },
-  { level: 2, label: 'Thông hiểu', shortLabel: 'Thông hiểu', color: 'bg-emerald-50 text-emerald-700 border-emerald-300' },
-  { level: 3, label: 'Vận dụng cơ bản', shortLabel: 'VD cơ bản', color: 'bg-teal-50 text-teal-700 border-teal-300' },
-  { level: 4, label: 'Vận dụng cao', shortLabel: 'VD cao', color: 'bg-sky-50 text-sky-700 border-sky-300' },
-  { level: 5, label: 'Đánh giá', shortLabel: 'Đánh giá', color: 'bg-amber-50 text-amber-700 border-amber-300' },
-  { level: 6, label: 'Sáng tạo', shortLabel: 'Sáng tạo', color: 'bg-purple-50 text-purple-700 border-purple-300' }
+  { level: 1, label: 'Nhận biết', shortLabel: 'Nhận biết', color: 'bg-slate-100 text-slate-700 border-slate-200' },
+  { level: 2, label: 'Thông hiểu', shortLabel: 'Thông hiểu', color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  { level: 3, label: 'Vận dụng cơ bản', shortLabel: 'VD cơ bản', color: 'bg-slate-100 text-slate-700 border-slate-300' },
+  { level: 4, label: 'Vận dụng cao', shortLabel: 'VD cao', color: 'bg-emerald-50 text-emerald-800 border-emerald-300' },
+  { level: 5, label: 'Đánh giá', shortLabel: 'Đánh giá', color: 'bg-slate-100 text-slate-800 border-slate-300' },
+  { level: 6, label: 'Sáng tạo', shortLabel: 'Sáng tạo', color: 'bg-emerald-50 text-emerald-900 border-emerald-300' }
 ];
+
+const CHAPTERS_PER_PAGE = 6;
+const EXERCISES_PER_PAGE = 5;
+
+const getPaginationTokens = (current, total) => {
+  if (total <= 5) return Array.from({ length: total }, (_, idx) => idx + 1);
+  const tokens = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) tokens.push('ellipsis-left');
+  for (let p = start; p <= end; p += 1) tokens.push(p);
+  if (end < total - 1) tokens.push('ellipsis-right');
+  tokens.push(total);
+  return tokens;
+};
 
 const SGK_CACHE_TTL_MS = 3 * 60 * 1000;
 const SGK_SOURCES_LS_KEY = 'veval_sgk_sources_cache_v1';
@@ -136,20 +147,20 @@ function CleanTextbookRenderer({ content }) {
       );
     } else if (line.startsWith('### ')) {
       blocks.push(
-        <div key={idx} className="mt-4 mb-2 border-l-4 border-emerald-600 bg-emerald-50/50 px-3.5 py-2 rounded-r-xl text-sm font-black text-emerald-950">
+        <div key={idx} className="mt-4 mb-2 border-l-4 border-emerald-600 bg-emerald-50/55 px-3.5 py-2 rounded-r-xl text-sm font-bold text-slate-900">
           <MathText text={line.slice(4).trim()} />
         </div>
       );
     } else if (line.startsWith('#### ')) {
       blocks.push(
-        <h4 key={idx} className="mt-3 mb-1 text-sm font-extrabold text-slate-900">
+        <h4 key={idx} className="mt-3 mb-1 text-sm font-bold text-slate-900">
           <MathText text={line.slice(5).trim()} />
         </h4>
       );
     } else if (line.startsWith('> ')) {
       const qText = line.slice(2).replace(/^#{1,4}\s+/, '').trim();
       blocks.push(
-        <div key={idx} className="my-2 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-sm text-amber-950 leading-relaxed">
+        <div key={idx} className="my-2 rounded-xl border-2 border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 leading-relaxed">
           <MathText text={qText} />
         </div>
       );
@@ -250,9 +261,13 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
   const [selectedLessonIdx, setSelectedLessonIdx] = useState(initCtx.selectedLessonIdx || 0);
   const [selectedPatternIdx, setSelectedPatternIdx] = useState(initCtx.selectedPatternIdx || 0);
 
-  // Tree view expansion state
-  const [expandedChapters, setExpandedChapters] = useState({ 0: true, 1: true });
-  const [expandedLessons, setExpandedLessons] = useState({ '0_0': true });
+  // Tree view expansion & 2-screen navigation state
+  const [expandedChapters, setExpandedChapters] = useState({});
+  const [expandedLessons, setExpandedLessons] = useState({});
+  const [isDetailScreenOpen, setIsDetailScreenOpen] = useState(false);
+  const [tocSearchQuery, setTocSearchQuery] = useState('');
+  const [chapterPage, setChapterPage] = useState(1);
+  const [exercisePage, setExercisePage] = useState(1);
 
   // Theory & Method editing state
   const [isEditingTheory, setIsEditingTheory] = useState(false);
@@ -1378,11 +1393,13 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
       return;
     }
     if (preferredSection === 'METHOD') {
+      setIsDetailScreenOpen(true);
       setActiveContentTab('method');
       setEditedMethod(rev?.proposedMethod || officialMethodContent || '');
       setDraftChangeSummary(rev?.changeSummary || '');
       setIsEditingMethod(true);
     } else {
+      setIsDetailScreenOpen(true);
       setActiveContentTab('theory');
       setEditedTheory(rev?.proposedTheory || officialTheoryContent || '');
       setDraftChangeSummary(rev?.changeSummary || '');
@@ -1665,20 +1682,20 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
     const sTypes = [...new Set(pageChunks.map(c => c.sectionType).filter(Boolean))];
 
     return (
-      <div key={pageNum} className="flex-1 bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 flex flex-col min-h-[360px]">
-        <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-slate-100 flex-wrap gap-2">
+      <div key={pageNum} className="flex-1 bg-white rounded-xl border-2 border-slate-200 shadow-[0_4px_12px_-4px_rgba(71,85,105,0.14)] p-4 flex flex-col min-h-[340px]">
+        <div className="flex items-center justify-between pb-2.5 mb-3 border-b-2 border-slate-100 flex-wrap gap-2">
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-lg bg-emerald-700 text-white font-black text-xs shadow-2xs">
+            <span className="px-2.5 py-0.5 rounded-lg bg-emerald-600 text-white font-bold text-xs shadow-2xs">
               Trang {pageNum}
             </span>
-            <span className="text-[11px] font-bold text-slate-600">
+            <span className="text-[11px] font-semibold text-slate-600 tabular-nums">
               {pageChunks.length} khối nội dung
             </span>
           </div>
           {sTypes.length > 0 && (
             <div className="flex items-center gap-1 flex-wrap">
               {sTypes.map((st, i) => (
-                <span key={i} className="text-[9.5px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                <span key={i} className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">
                   {st}
                 </span>
               ))}
@@ -1690,18 +1707,18 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
           {pageChunks.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-center p-8 text-slate-400">
               <FileText className="w-8 h-8 text-slate-300 mb-2 stroke-[1.5]" />
-              <p className="text-xs font-bold text-slate-600">Trang {pageNum}</p>
+              <p className="text-xs font-semibold text-slate-600">Trang {pageNum}</p>
               <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
                 Trang bài tập, sơ đồ hình ảnh lớn hoặc chưa có đoạn text bóc tách qua Vision AI.
               </p>
             </div>
           ) : (
             pageChunks.map((chunk, cIdx) => (
-              <div key={chunk.chunkId || cIdx} className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-1.5">
-                <div className="flex items-center justify-between text-[10px] text-slate-500 font-medium">
-                  <span className="font-bold text-slate-700">Đoạn #{chunk.chunkIndex || cIdx + 1}</span>
+              <div key={chunk.chunkId || cIdx} className="p-3 rounded-xl bg-slate-50/80 border-2 border-slate-200/80 space-y-1.5">
+                <div className="flex items-center justify-between text-[10.5px] text-slate-500 font-medium">
+                  <span className="font-semibold text-slate-700">Đoạn #{chunk.chunkIndex || cIdx + 1}</span>
                   {chunk.patternName && (
-                    <span className="text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
+                    <span className="text-emerald-700 font-semibold bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                       {chunk.patternName}
                     </span>
                   )}
@@ -1717,1393 +1734,1419 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
     );
   };
 
+  // Dữ liệu lọc & phân trang cho Màn hình 1 (Mục lục Chương) và Tab Câu hỏi
+  const normalizedTocQuery = tocSearchQuery.trim().toLowerCase();
+  const filteredIndexedChapters = validChapters
+    .map((ch, originalIdx) => {
+      const lessons = (ch.lessons || [])
+        .map((les, lesIdx) => ({ les, lesIdx }))
+        .filter(({ les }) => !isNonPedagogical(les.title));
+
+      if (!normalizedTocQuery) {
+        return { ch, originalIdx, lessons };
+      }
+
+      const matchChap = (ch.title || '').toLowerCase().includes(normalizedTocQuery);
+      const matchedLessons = lessons.filter(({ les }) => {
+        if ((les.title || '').toLowerCase().includes(normalizedTocQuery)) return true;
+        return (les.patterns || [])
+          .filter((p) => !isNonPedagogical(p.name))
+          .some((p) => (p.name || '').toLowerCase().includes(normalizedTocQuery));
+      });
+
+      if (matchChap) return { ch, originalIdx, lessons };
+      if (matchedLessons.length > 0) return { ch, originalIdx, lessons: matchedLessons };
+      return null;
+    })
+    .filter(Boolean);
+
+  const totalChapterPages = Math.max(1, Math.ceil(filteredIndexedChapters.length / CHAPTERS_PER_PAGE));
+  const safeChapterPage = Math.min(chapterPage, totalChapterPages);
+  const chapterStartOffset = (safeChapterPage - 1) * CHAPTERS_PER_PAGE;
+  const paginatedChapters = filteredIndexedChapters.slice(chapterStartOffset, chapterStartOffset + CHAPTERS_PER_PAGE);
+  const chapterStartIdx = filteredIndexedChapters.length === 0 ? 0 : chapterStartOffset + 1;
+  const chapterEndIdx = Math.min(chapterStartOffset + CHAPTERS_PER_PAGE, filteredIndexedChapters.length);
+
+  const totalExercisePages = Math.max(1, Math.ceil(displayedExercises.length / EXERCISES_PER_PAGE));
+  const safeExercisePage = Math.min(exercisePage, totalExercisePages);
+  const exerciseStartOffset = (safeExercisePage - 1) * EXERCISES_PER_PAGE;
+  const paginatedExercises = displayedExercises.slice(exerciseStartOffset, exerciseStartOffset + EXERCISES_PER_PAGE);
+  const exerciseStartIdx = displayedExercises.length === 0 ? 0 : exerciseStartOffset + 1;
+  const exerciseEndIdx = Math.min(exerciseStartOffset + EXERCISES_PER_PAGE, displayedExercises.length);
+
+  const pendingReviewCount = revisionQueue.filter((q) => q.status === 'PENDING_REVIEW').length;
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
-      {/* 1. TOP HEADER ĐIỀU HƯỚNG */}
-      <header className="bg-white border-b border-emerald-200 px-6 py-3 flex items-center justify-between flex-wrap gap-3 sticky top-0 z-20 shadow-xs">
-        <div className="flex items-center gap-3">
-          {onBack && (
+    <div className="w-full min-w-0 max-w-full space-y-4 pb-10 text-slate-900 font-sans">
+      {isDetailScreenOpen && activeLesson && !isNonPedagogical(activeLesson.title) ? (
+        /* =====================================================================
+           MÀN HÌNH 2: CHI TIẾT DẠNG BÀI / BÀI HỌC SGK TOÀN CHIỀU NGANG
+           ===================================================================== */
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <button
               type="button"
-              onClick={onBack}
-              className="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              onClick={() => {
+                setIsDetailScreenOpen(false);
+                setIsEditingTheory(false);
+                setIsEditingMethod(false);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-300/90 hover:border-slate-400 shadow-[0_4px_12px_-3px_rgba(71,85,105,0.2)] text-slate-700 text-xs font-semibold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Quay lại</span>
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Quay lại mục lục SGK</span>
             </button>
-          )}
-          <div>
-            <h1 className="text-base font-black text-emerald-950 flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-emerald-600" />
-              <span>Sách Giáo Khoa Chuẩn (GDPT 2018)</span>
-            </h1>
-            <p className="text-[11px] text-slate-500 font-medium">
-              Cây mục lục chuẩn hóa, lý thuyết thuần chuyên sâu và nội dung bóc tách đa trang
-            </p>
-          </div>
-        </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          {isReadOnly ? (
-            <>
-              <div className="px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs font-bold flex items-center gap-2 shadow-2xs">
-                <BookOpen className="w-3.5 h-3.5 text-emerald-700" />
-                <span>Tra cứu SGK chuẩn GDPT 2018</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setRevisionModalTab('my-drafts');
-                  setRevisionModalOpen(true);
-                }}
-                className="px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
-              >
-                <Edit3 className="w-3.5 h-3.5 text-amber-700" />
-                <span>Đề xuất của tôi ({myDrafts.length})</span>
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  setQueueFilter('PENDING_REVIEW');
-                  setRevisionModalTab('queue');
-                  setRevisionModalOpen(true);
-                }}
-                title="Kiểm duyệt các bản nháp chỉnh sửa SGK do Giảng viên gửi lên"
-                className="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
-              >
-                <Clock className="w-3.5 h-3.5 text-amber-700" />
-                <span>Duyệt đề xuất SGK</span>
-                {revisionQueue.filter((q) => q.status === 'PENDING_REVIEW').length > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black">
-                    {revisionQueue.filter((q) => q.status === 'PENDING_REVIEW').length}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setRevisionModalTab('history');
-                  setRevisionModalOpen(true);
-                }}
-                title="Xem lịch sử các phiên bản cũ đã lưu (ARCHIVED) và khôi phục nếu cần"
-                className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
-              >
-                <History className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Lịch sử phiên bản</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={syncingCurriculum || validChapters.length === 0}
-                onClick={handleSyncToCurriculum}
-                title="Đẩy toàn bộ Lý thuyết, Phương pháp & Câu hỏi SGK hiện tại vào CSDL Khung Chương Trình & Dàn Kiến Thức"
-                className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50 transition-all"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${syncingCurriculum ? 'animate-spin' : ''}`} />
-                <span>{syncingCurriculum ? 'Đang đồng bộ...' : 'Đồng Bộ Khung CT'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleResetToStandardGdpt}
-                title="Đồng bộ cấu trúc GDPT 2018"
-                className="px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
-              >
-                <Compass className="w-3.5 h-3.5 text-teal-600" />
-                <span>Chuẩn Hóa GDPT 2018</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigateTab && onNavigateTab('ingest')}
-                title="Chuyển sang trang nạp & bóc tách SGK mới"
-                className="px-3 py-1.5 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 text-emerald-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
-              >
-                <span>Sang Trang Nạp SGK</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleOpenStudio()}
-                title="Mở Studio biên soạn bài học & câu hỏi cho dạng bài đang chọn"
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>Mở Studio Biên Soạn</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSkeleton(prev => ({ ...prev, isVersionLocked: !prev.isVersionLocked }))}
-                className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
-                  isLocked
-                    ? 'bg-amber-50 border-amber-300 text-amber-800 ring-2 ring-amber-100'
-                    : 'bg-white border-emerald-200 text-emerald-800 hover:bg-emerald-50'
-                }`}
-              >
-                {isLocked ? <Lock className="w-3.5 h-3.5 text-amber-600" /> : <Unlock className="w-3.5 h-3.5 text-emerald-600" />}
-                <span>{isLocked ? `Đã Khóa (${skeleton.versionTag})` : `Mở Khóa (${skeleton.versionTag})`}</span>
-              </button>
-            </>
-          )}
-        </div>
-      </header>
-
-      {/* THÂN TRANG */}
-      <div className="px-6 py-4 space-y-4">
-        {/* 2. KHỐI TIÊU ĐỀ CƠ BẢN CỦA SGK (CHIỀU NGANG BẰNG 2 KHỐI BÊN DƯỚI CỘNG LẠI) */}
-        <div className="w-full rounded-3xl bg-gradient-to-r from-emerald-50/90 via-white to-teal-50/60 border border-emerald-200/90 p-5 shadow-xs flex flex-col gap-4">
-          {/* Hàng 1: Tiêu đề cuốn sách, tập tin nguồn, trạng thái và bộ chọn SGK */}
-          <div className="flex items-center justify-between flex-wrap gap-4 border-b border-emerald-100 pb-3.5">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-11 h-11 rounded-2xl bg-emerald-700 text-white flex items-center justify-center shrink-0 shadow-xs">
-                <BookOpen className="w-6 h-6" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base sm:text-lg font-black text-emerald-950 truncate">
-                    Sách Giáo Khoa {skeleton.subjectName} Lớp {skeleton.grade} – Bộ {skeleton.bookEdition}
-                  </h2>
-                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-black inline-flex items-center gap-1 border ${
-                    skeleton.status === 'ACCEPTED'
-                      ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                      : 'bg-amber-100 text-amber-800 border-amber-300'
-                  }`}>
-                    {skeleton.status === 'ACCEPTED' ? <CheckCircle2 className="w-3 h-3 text-emerald-700" /> : <Clock className="w-3 h-3 text-amber-700" />}
-                    <span>{skeleton.status === 'ACCEPTED' ? 'Đã duyệt SGK Chuẩn' : 'Chờ review (Pending)'}</span>
-                  </span>
-                </div>
-                <div className="text-xs text-slate-500 font-medium flex items-center gap-2 mt-0.5 flex-wrap">
-                  <span className="font-semibold text-slate-700">Tập tin nguồn:</span>
-                  <span className="font-mono text-emerald-800 font-bold">{skeleton.fileName || 'SGK Chuẩn GDPT 2018 (Hệ thống)'}</span>
-                  <span>•</span>
-                  <span>Niên khóa: <strong className="text-slate-800">{skeleton.versionTag}</strong></span>
-                  <span>•</span>
-                  <span>Tổng số trang: <strong className="text-emerald-900">{totalBookPages} trang</strong></span>
-                </div>
-              </div>
-            </div>
-
-            {/* Bộ chọn phiên bản SGK theo đúng Môn học & Khối lớp đang lọc */}
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-2xl border border-emerald-200 shadow-2xs">
-                <span className="text-xs font-black text-slate-700 shrink-0">Phiên bản SGK:</span>
-                <select
-                  value={selectedSourceId}
-                  onChange={e => handleSelectSource(e.target.value)}
-                  className="px-2.5 py-1 rounded-xl border border-emerald-300 bg-emerald-50/50 text-xs font-bold text-emerald-950 max-w-xs truncate cursor-pointer outline-none"
-                >
-                  {filteredSourcesForSubjectGrade.length === 0 ? (
-                    <option value="">-- Chưa nạp bản SGK cho {skeleton.subjectName} Lớp {skeleton.grade} --</option>
-                  ) : (
-                    filteredSourcesForSubjectGrade.map(s => (
-                      <option key={s.sourceId} value={s.sourceId}>
-                        {s.fileName} ({s.totalPages} trang)
-                      </option>
-                    ))
-                  )}
-                </select>
-              </div>
-
-              {selectedSourceId && !isReadOnly && (
+              {isReadOnly ? (
                 <button
                   type="button"
-                  onClick={handleDeleteBook}
-                  title="Xóa cuốn sách này khỏi kho CSDL"
-                  className="px-3 py-1.5 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all hover:scale-105"
+                  onClick={() => {
+                    setRevisionModalTab('my-drafts');
+                    setRevisionModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-300/90 hover:border-slate-400 shadow-[0_4px_12px_-3px_rgba(71,85,105,0.16)] text-slate-700 text-xs font-semibold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
                 >
-                  <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                  <span>Xóa sách</span>
+                  <Edit3 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Đề xuất của tôi ({myDrafts.length})</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRevisionModalTab('history');
+                    setRevisionModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-300/90 text-slate-700 text-xs font-semibold transition-all cursor-pointer"
+                >
+                  <History className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Lịch sử phiên bản</span>
                 </button>
               )}
             </div>
           </div>
 
-          {/* Hàng 2: Lưới thông số nhanh và bộ lọc Môn học / Khối lớp (map trực tiếp sang bản SGK tương ứng) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-            <div className="p-2.5 rounded-2xl bg-white border border-emerald-200/90">
-              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 block mb-0.5">Môn học</span>
-              <select
-                value={normalizeSubjectKey(skeleton.subjectCode)}
-                onChange={e => handleChangeSubjectOrGrade(e.target.value, skeleton.grade)}
-                className="w-full text-xs font-bold text-emerald-950 bg-transparent outline-none cursor-pointer"
-              >
-                {SUBJECT_OPTIONS.map(s => (
-                  <option key={s.code} value={s.code}>{s.name}</option>
-                ))}
-              </select>
-            </div>
-
-            <div className="p-2.5 rounded-2xl bg-white border border-emerald-200/90">
-              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 block mb-0.5">Khối lớp</span>
-              <select
-                value={skeleton.grade}
-                onChange={e => handleChangeSubjectOrGrade(skeleton.subjectCode, Number(e.target.value))}
-                className="w-full text-xs font-bold text-emerald-950 bg-transparent outline-none cursor-pointer"
-              >
-                <option value={10}>Lớp 10</option>
-                <option value={11}>Lớp 11</option>
-                <option value={12}>Lớp 12</option>
-              </select>
-            </div>
-
-            <div className="p-2.5 rounded-2xl bg-white border border-slate-200/90">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">Bộ sách</span>
-              <input
-                disabled={isLocked}
-                value={skeleton.bookEdition}
-                onChange={e => setSkeleton(prev => ({ ...prev, bookEdition: e.target.value }))}
-                placeholder="Cánh Diều..."
-                className="w-full text-xs font-bold text-slate-900 bg-transparent outline-none"
-              />
-            </div>
-
-            <div className="p-2.5 rounded-2xl bg-white border border-slate-200/90">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">Niên khóa</span>
-              <input
-                disabled={isLocked}
-                value={skeleton.versionTag}
-                onChange={e => setSkeleton(prev => ({ ...prev, versionTag: e.target.value }))}
-                placeholder="2025-2026"
-                className="w-full text-xs font-mono font-bold text-slate-900 bg-transparent outline-none"
-              />
-            </div>
-
-            <div className="p-2.5 rounded-2xl bg-white border border-slate-200/90">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">Quy mô cấu trúc</span>
-              <span className="text-xs font-bold text-slate-900">
-                {validChapters.length} Chương • {totalLessonsInBook} Bài
-              </span>
-            </div>
-
-            <div className="p-2.5 rounded-2xl bg-white border border-slate-200/90">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">Dạng bài & OCR</span>
-              <span className="text-xs font-bold text-emerald-800">
-                {totalPatternsInBook} Dạng • {sourceChunks.length} Chunks
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* 3. KHÔNG GIAN SƯ PHẠM 2 CỘT: CÂY MỤC LỤC BÊN TRÁI & NỘI DUNG LÝ THUYẾT + SGK PARSE BÊN PHẢI */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-0">
-          {/* CỘT BÊN TRÁI: CÂY MỤC LỤC CẤU TRÚC SÁCH PHÂN CẤP (CHO PHÉP THU GỌN NHƯ SIDEBAR) */}
-          {isTocCollapsed ? (
-            <div className="lg:col-span-1 bg-white rounded-3xl border border-emerald-200/80 p-3 shadow-xs flex flex-col items-center gap-4 transition-all">
-              <button
-                type="button"
-                onClick={() => setIsTocCollapsed(false)}
-                title="Mở rộng mục lục SGK"
-                className="p-2.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-pointer transition-all shadow-2xs hover:scale-105"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-              <div className="text-[11px] font-black uppercase tracking-wider text-emerald-900 [writing-mode:vertical-lr] rotate-180 select-none py-2 flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5" />
-                <span>Mục Lục SGK ({validChapters.length} Chương)</span>
-              </div>
-            </div>
-          ) : (
-            <div className="lg:col-span-4 bg-white rounded-3xl border border-emerald-200/80 p-4 shadow-xs flex flex-col gap-3 transition-all">
-              <div className="flex items-center justify-between border-b border-emerald-100 pb-2.5">
-                <div className="flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-emerald-600" />
-                  <div>
-                    <h2 className="text-xs font-black uppercase tracking-wider text-emerald-950">
-                      Mục Lục Cấu Trúc SGK ({validChapters.length} Chương)
-                    </h2>
-                    <span className="text-[10px] text-slate-400 font-medium">Chương ▾ Bài học ▾ Dạng bài</span>
-                  </div>
+          {/* THẺ CHI TIẾT CHÍNH (VIỀN 2PX + SHADOW XÁM ĐỒNG BỘ) */}
+          <div className="bg-white rounded-2xl border-2 border-slate-300/90 shadow-[0_14px_36px_-8px_rgba(71,85,105,0.26),0_6px_16px_-4px_rgba(71,85,105,0.16)] overflow-hidden">
+            {/* HEADER DẠNG BÀI */}
+            <div className="px-5 sm:px-6 py-4 border-b-2 border-slate-200 bg-white flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex items-center gap-1.5 flex-wrap text-xs font-medium text-slate-500">
+                  <span className="truncate max-w-[260px]">
+                    {cleanPrefix(activeChapter?.title, 'chapter') || activeChapter?.title}
+                  </span>
+                  <span className="text-slate-300">/</span>
+                  <span className="text-slate-700 font-semibold truncate max-w-[260px]">
+                    {cleanPrefix(activeLesson?.title, 'lesson') || activeLesson?.title}
+                  </span>
+                  <span className="text-slate-300">·</span>
+                  <span className="tabular-nums">Trang {activeLesson.pageStart}–{activeLesson.pageEnd}</span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  {!isLocked && !isReadOnly && (
+
+                <h2 className="text-lg sm:text-xl font-bold text-slate-900 leading-snug tracking-tight">
+                  {activePattern
+                    ? `Dạng ${selectedPatternIdx + 1}: ${cleanPrefix(activePattern.name, 'pattern') || activePattern.name}`
+                    : `Bài ${activeLesson.lessonNumber || selectedLessonIdx + 1}: ${cleanPrefix(activeLesson.title, 'lesson') || activeLesson.title}`}
+                </h2>
+
+                <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                  {activePattern && (() => {
+                    const patBloom = BLOOM_LEVELS.find(b => b.level === (activePattern.bloomLevel || 2)) || BLOOM_LEVELS[1];
+                    return (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border-2 border-emerald-200/80 text-[11px] font-semibold">
+                        {patBloom.label}
+                      </span>
+                    );
+                  })()}
+
+                  {activeVersionNumber > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-700 border-2 border-slate-200 text-[11px] font-semibold tabular-nums">
+                      <History className="w-3 h-3 text-slate-500" />
+                      <span>Phiên bản v{activeVersionNumber}</span>
+                    </span>
+                  )}
+
+                  {isReadOnly ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-slate-50 text-slate-600 border-2 border-slate-200 text-[11px] font-semibold">
+                      {(activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED') ? (
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                      ) : (
+                        <Clock className="w-3 h-3 text-slate-500" />
+                      )}
+                      <span>{(activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED') ? 'Đã duyệt' : 'Chờ duyệt'}</span>
+                    </span>
+                  ) : (
                     <button
                       type="button"
-                      onClick={handleAddNewChapter}
-                      className="px-2 py-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold flex items-center gap-1 cursor-pointer border border-emerald-200"
+                      onClick={() => toggleLessonStatus(activeLesson)}
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border-2 border-slate-200 text-[11px] font-semibold cursor-pointer transition-colors"
                     >
-                      <Plus className="w-3 h-3" /> Thêm chương
+                      {(activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED') ? (
+                        <Check className="w-3 h-3 text-emerald-600" />
+                      ) : (
+                        <Clock className="w-3 h-3 text-slate-500" />
+                      )}
+                      <span>{(activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED') ? 'Đã duyệt' : 'Chờ duyệt'}</span>
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => setIsTocCollapsed(true)}
-                    title="Thu gọn thanh mục lục"
-                    className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer transition-colors"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
+
+                  <span className="text-xs text-slate-500 font-medium tabular-nums">
+                    {displayedExercises.length} câu hỏi
+                  </span>
                 </div>
               </div>
 
-            {/* Danh sách các Chương & Bài học (Mở rộng tự nhiên theo toàn bộ danh sách chương) */}
-            <div className="space-y-3 pr-1">
-              {validChapters.map((ch, cIdx) => {
-                const isChapterExpanded = expandedChapters[cIdx] !== false;
-                const isChapterActive = cIdx === selectedChapterIdx;
-                const lessonsInChapter = (ch.lessons || []).filter(l => !isNonPedagogical(l.title));
-                const totalPatterns = lessonsInChapter.reduce((acc, l) => acc + (l.patterns?.filter(p => !isNonPedagogical(p.name)).length || 0), 0);
+              <div className="flex items-center gap-2 shrink-0">
+                {!isReadOnly && (
+                  <button
+                    type="button"
+                    disabled={enrichingKnowledge}
+                    onClick={() => handleAiEnrichTheory(selectedPatternIdx)}
+                    title="AI sinh & mở rộng lý thuyết, phương pháp giải chuyên sâu chuẩn GDPT 2018"
+                    className="min-h-[38px] px-3.5 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all disabled:opacity-50"
+                  >
+                    <Sparkles className={`w-3.5 h-3.5 text-emerald-600 ${enrichingKnowledge ? 'animate-spin' : ''}`} />
+                    <span>{enrichingKnowledge ? 'Đang phân tích...' : 'AI Mở rộng'}</span>
+                  </button>
+                )}
 
-                return (
-                  <div key={cIdx} className="rounded-2xl border border-slate-300/80 overflow-hidden bg-slate-100/70 shadow-2xs">
-                    {/* Header Chương */}
-                    <div
+                {isReadOnly ? (
+                  !isLocked && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openTeacherRevisionStudio(
+                          activeContentTab === 'method'
+                            ? 'method'
+                            : activeContentTab === 'questions'
+                            ? 'questions'
+                            : 'theory'
+                        )
+                      }
+                      className="min-h-[38px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 border-2 border-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-[0_4px_12px_-3px_rgba(5,150,105,0.45)] transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+                      title="Mở Studio trực quan để đề xuất chỉnh sửa Lý thuyết, Ví dụ & Câu hỏi bài tập"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>{myDraftForTarget ? 'Sửa bản nháp trong Studio' : 'Chỉnh sửa trong Studio'}</span>
+                    </button>
+                  )
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenStudio()}
+                    className="min-h-[38px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 border-2 border-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-[0_4px_12px_-3px_rgba(5,150,105,0.45)] transition-all"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Mở Studio</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* 3 TAB SƯ PHẠM (BỎ SỐ 1/2/3, ĐỒNG BỘ XANH DƯƠNG CHỮ TRẮNG) */}
+            <div className="px-5 sm:px-6 py-3.5 border-b-2 border-slate-200 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2" role="tablist">
+                {[
+                  { id: 'theory', label: 'Lý thuyết & Công thức', icon: BookOpen },
+                  { id: 'method', label: 'Ví dụ & Phương pháp', icon: Lightbulb },
+                  { id: 'questions', label: 'Câu hỏi & Bài tập', icon: FileText, count: displayedExercises.length }
+                ].map((tab) => {
+                  const isActive = activeContentTab === tab.id;
+                  const TabIcon = tab.icon;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
                       onClick={() => {
-                        setSelectedChapterIdx(cIdx);
-                        setSelectedLessonIdx(0);
-                        setSelectedPatternIdx(0);
+                        setActiveContentTab(tab.id);
+                        setExercisePage(1);
                       }}
-                      className={`p-3 flex items-center justify-between gap-2 cursor-pointer transition-all ${
-                        isChapterActive
-                          ? 'bg-emerald-100/80 border-b border-emerald-200 text-emerald-950'
-                          : 'hover:bg-slate-200/70 text-slate-900'
+                      className={`px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 border-2 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
+                        isActive
+                          ? 'bg-emerald-600 border-emerald-600 text-white shadow-[0_4px_12px_-3px_rgba(5,150,105,0.45)]'
+                          : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900 shadow-2xs'
                       }`}
                     >
-                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setExpandedChapters(prev => ({ ...prev, [cIdx]: !isChapterExpanded }));
-                          }}
-                          className="p-1 rounded-md hover:bg-emerald-200/60 text-emerald-900 cursor-pointer"
+                      <TabIcon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{tab.label}</span>
+                      {tab.count !== undefined && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                            isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                          }`}
                         >
-                          {isChapterExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-                        </button>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[10px] font-black uppercase text-white bg-emerald-700 px-1.5 py-0.5 rounded shadow-2xs shrink-0">
-                              C.{ch.chapterNumber || cIdx + 1}
-                            </span>
-                            <span className="text-xs sm:text-[13px] font-black truncate text-slate-900">
-                              {cleanPrefix(ch.title, 'chapter') || ch.title}
-                            </span>
-                          </div>
-                          <div className="text-[10px] text-slate-500 font-medium mt-0.5">
-                            {lessonsInChapter.length} bài • {totalPatterns} dạng • Tr.{ch.pageStart}–{ch.pageEnd}
-                          </div>
+                          {tab.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {!isLocked && activeContentTab === 'theory' && !isEditingTheory && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isReadOnly) {
+                      openTeacherRevisionStudio('theory');
+                    } else {
+                      setEditedTheory(officialTheoryContent);
+                      setIsEditingTheory(true);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-emerald-700 cursor-pointer transition-colors"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>
+                    {isReadOnly
+                      ? (myDraftForTarget ? 'Sửa Lý thuyết (Studio)' : 'Đề xuất sửa Lý thuyết (Studio)')
+                      : 'Chỉnh sửa nhanh'}
+                  </span>
+                </button>
+              )}
+              {!isLocked && activeContentTab === 'method' && !isEditingMethod && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isReadOnly) {
+                      openTeacherRevisionStudio('method');
+                    } else {
+                      setEditedMethod(officialMethodContent || '');
+                      setIsEditingMethod(true);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-emerald-700 cursor-pointer transition-colors"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>
+                    {isReadOnly
+                      ? (myDraftForTarget ? 'Sửa Ví dụ & PP (Studio)' : 'Đề xuất sửa Ví dụ & PP (Studio)')
+                      : 'Chỉnh sửa nhanh'}
+                  </span>
+                </button>
+              )}
+              {!isLocked && activeContentTab === 'questions' && isReadOnly && (
+                <button
+                  type="button"
+                  onClick={() => openTeacherRevisionStudio('questions')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-emerald-700 cursor-pointer transition-colors"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>{myDraftForTarget ? 'Sửa Câu hỏi (Studio)' : 'Đề xuất sửa Câu hỏi (Studio)'}</span>
+                </button>
+              )}
+            </div>
+
+            {/* BANNER BẢN NHÁP CỦA GIẢNG VIÊN (NẾU CÓ) */}
+            {isReadOnly && myDraftForTarget && ['DRAFT', 'PENDING_REVIEW', 'REJECTED'].includes(String(myDraftForTarget.status).toUpperCase()) && (
+              <div className="mx-5 sm:mx-6 mt-5 rounded-xl border-2 border-emerald-200 bg-emerald-50/55 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${getRevisionStatusMeta(myDraftForTarget.status).badgeClass}`}>
+                      {getRevisionStatusMeta(myDraftForTarget.status).label}
+                    </span>
+                    <span className="font-semibold text-slate-800">
+                      {isShowingDraftPreview
+                        ? 'Bạn đang xem trước bản nháp của mình (chưa áp dụng lên SGK chính thức).'
+                        : 'Bạn đang có bản nháp chỉnh sửa chưa duyệt cho mục này; hiện vẫn hiển thị SGK chính thức.'}
+                    </span>
+                  </div>
+                  {myDraftForTarget.reviewNotes && (
+                    <p className="text-rose-700 font-medium">
+                      Góp ý của GĐ Học thuật: {myDraftForTarget.reviewNotes}
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMyDraft((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border-2 border-slate-200 hover:border-slate-300 text-slate-700 font-semibold cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>{isShowingDraftPreview ? 'Về bản chính thức' : 'Xem thử bản nháp'}</span>
+                  </button>
+                  {['DRAFT', 'REJECTED'].includes(String(myDraftForTarget.status).toUpperCase()) && (
+                    <button
+                      type="button"
+                      disabled={revisionActionBusyId === myDraftForTarget.revisionId}
+                      onClick={() => handleSubmitDraftFromModal(myDraftForTarget)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 border-2 border-emerald-600 text-white font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Gửi GĐ duyệt</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* NỘI DUNG TỪNG TAB */}
+            <div className="p-5 sm:p-6">
+              {/* TAB: LÝ THUYẾT & CÔNG THỨC */}
+              {activeContentTab === 'theory' && (
+                <div>
+                  {isEditingTheory ? (
+                    <div className="space-y-3 p-4 rounded-xl bg-slate-50 border-2 border-slate-200">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                          <Edit3 className="w-4 h-4 text-emerald-600" />
+                          <span>Chỉnh sửa lý thuyết dạng bài / bài học</span>
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setIsEditingTheory(false)}
+                            className="px-3 py-1.5 rounded-xl bg-white border-2 border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                          >
+                            Hủy
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleSaveTheory}
+                            className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 border-2 border-emerald-600 text-xs font-semibold text-white cursor-pointer shadow-xs flex items-center gap-1"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>Lưu lý thuyết</span>
+                          </button>
                         </div>
                       </div>
+                      <textarea
+                        rows={12}
+                        value={editedTheory}
+                        onChange={e => setEditedTheory(e.target.value)}
+                        placeholder="Nhập nội dung lý thuyết định nghĩa, định luật, nguyên lý vận hành..."
+                        className="w-full p-4 rounded-xl border-2 border-slate-200 bg-white text-xs font-mono leading-relaxed outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  ) : (
+                    <CleanTextbookRenderer content={effectiveTheoryContent} />
+                  )}
+                </div>
+              )}
 
-                      {!isLocked && !isReadOnly && (
+              {/* TAB: VÍ DỤ & PHƯƠNG PHÁP GIẢI */}
+              {activeContentTab === 'method' && (
+                <div>
+                  {isEditingMethod ? (
+                    <div className="space-y-3 p-4 rounded-xl bg-slate-50 border-2 border-slate-200">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                          <Edit3 className="w-4 h-4 text-emerald-600" />
+                          <span>Chỉnh sửa ví dụ &amp; phương pháp giải</span>
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setIsEditingMethod(false)}
+                            className="px-3 py-1.5 rounded-xl bg-white border-2 border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer"
+                          >
+                            Hủy
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleSaveMethod}
+                            className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 border-2 border-emerald-600 text-xs font-semibold text-white cursor-pointer shadow-xs flex items-center gap-1"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>Lưu phương pháp</span>
+                          </button>
+                        </div>
+                      </div>
+                      <textarea
+                        rows={10}
+                        value={editedMethod}
+                        onChange={e => setEditedMethod(e.target.value)}
+                        placeholder="Nhập các bước giải: Bước 1: ..., Bước 2: ..., Bước 3: ..."
+                        className="w-full p-4 rounded-xl border-2 border-slate-200 bg-white text-xs font-mono leading-relaxed outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  ) : effectiveMethodContent && effectiveMethodContent.trim() ? (
+                    <CleanTextbookRenderer content={effectiveMethodContent} />
+                  ) : (
+                    <div className="p-8 rounded-xl bg-slate-50 border-2 border-dashed border-slate-200 text-center space-y-2.5">
+                      <Lightbulb className="w-7 h-7 text-slate-400 mx-auto" />
+                      <div className="text-sm font-bold text-slate-800">Chưa có ví dụ &amp; phương pháp giải riêng cho dạng bài này</div>
+                      <p className="text-xs text-slate-500 max-w-md mx-auto">
+                        {isReadOnly
+                          ? 'Bạn có thể mở Studio để đề xuất bổ sung ví dụ & phương pháp giải và gửi Giám đốc Học thuật phê duyệt.'
+                          : 'Bấm nút bên dưới để AI sinh ngay ví dụ mẫu kèm lời giải chi tiết bám sát SGK GDPT 2018.'}
+                      </p>
+                      {isReadOnly ? (
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleAddNewLessonToChapter(cIdx);
-                          }}
-                          title="Thêm bài học vào chương này"
-                          className="p-1 rounded-md bg-white border border-slate-200 hover:bg-emerald-50 text-slate-600 hover:text-emerald-800 cursor-pointer shadow-2xs"
+                          onClick={() => openTeacherRevisionStudio('method')}
+                          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 border-2 border-emerald-600 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
                         >
-                          <Plus className="w-3 h-3" />
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Đề xuất bổ sung phương pháp</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={enrichingKnowledge}
+                          onClick={() => handleAiEnrichTheory(selectedPatternIdx)}
+                          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 border-2 border-emerald-600 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Sinh Ví Dụ &amp; Phương Pháp Bằng AI</span>
                         </button>
                       )}
                     </div>
+                  )}
+                </div>
+              )}
 
-                    {/* Danh sách Bài học con (Thụt lùi vô trong, tách layer màu và có border riêng) */}
-                    {isChapterExpanded && (
-                      <div className="p-2.5 bg-slate-50/60 border-t border-slate-200/90 space-y-2">
-                        {lessonsInChapter.map((les, lIdx) => {
-                          const isLessonActive = isChapterActive && lIdx === selectedLessonIdx;
-                          const isLessonExpanded = expandedLessons[`${cIdx}_${lIdx}`] !== false;
-                          const patterns = (les.patterns || []).filter(p => !isNonPedagogical(p.name));
+              {/* TAB: NGÂN HÀNG CÂU HỎI & BÀI TẬP SGK (CÓ PHÂN TRANG) */}
+              {activeContentTab === 'questions' && (
+                <div className="space-y-4">
+                  {/* Thanh lọc phạm vi & độ khó */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b-2 border-slate-100">
+                    <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border-2 border-slate-200">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExerciseFilterScope('pattern');
+                          setExercisePage(1);
+                        }}
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                          exerciseFilterScope === 'pattern'
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Dạng đang xem ({effectivePatternExercises.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExerciseFilterScope('lesson');
+                          setExercisePage(1);
+                        }}
+                        className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                          exerciseFilterScope === 'lesson'
+                            ? 'bg-emerald-600 text-white shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Cả bài ({effectiveLessonExercises.length})
+                      </button>
+                    </div>
+
+                    {effectiveLessonExercises.length > 0 && (
+                      <div className="flex items-center gap-1.5 flex-wrap text-xs">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedBloomFilter(0);
+                            setExercisePage(1);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border-2 ${
+                            selectedBloomFilter === 0
+                              ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                              : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                          }`}
+                        >
+                          Tất cả ({exerciseFilterScope === 'pattern' ? effectivePatternExercises.length : effectiveLessonExercises.length})
+                        </button>
+                        {BLOOM_LEVELS.map(b => {
+                          const count = (exerciseFilterScope === 'pattern' ? effectivePatternExercises : effectiveLessonExercises).filter(ex => (ex.bloomLevel || 2) === b.level).length;
+                          if (count === 0) return null;
+                          return (
+                            <button
+                              key={b.level}
+                              type="button"
+                              onClick={() => {
+                                setSelectedBloomFilter(b.level);
+                                setExercisePage(1);
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border-2 ${
+                                selectedBloomFilter === b.level
+                                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                              }`}
+                            >
+                              {b.label} ({count})
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {displayedExercises.length === 0 ? (
+                    <div className="p-8 rounded-xl bg-slate-50 border-2 border-dashed border-slate-200 text-center flex flex-col items-center gap-2.5">
+                      <HelpCircle className="w-7 h-7 text-slate-300" />
+                      <div className="max-w-md space-y-1">
+                        <h4 className="text-xs font-bold text-slate-800">
+                          {activeLessonExercises.length === 0
+                            ? 'Chưa có bài tập nào được lưu cho mục này'
+                            : 'Không có bài tập phù hợp bộ lọc hiện tại'}
+                        </h4>
+                        <p className="text-xs text-slate-500">
+                          {activeLessonExercises.length === 0
+                            ? 'Bạn có thể mở Studio để đề xuất bổ sung câu hỏi bài tập mới.'
+                            : 'Thử chọn cấp độ khác hoặc xem toàn bộ câu hỏi trong bài.'}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="space-y-3.5">
+                        {paginatedExercises.map((ex, idx) => {
+                          const globalIdx = exerciseStartOffset + idx;
+                          const bloomInfo = BLOOM_LEVELS.find(b => b.level === (ex.bloomLevel || 2)) || BLOOM_LEVELS[1];
+                          const isSolutionExpanded = !!expandedExerciseSolutions[ex.id || globalIdx];
 
                           return (
                             <div
-                              key={lIdx}
-                              className={`ml-3.5 rounded-xl transition-all ${
-                                isLessonActive
-                                  ? 'bg-emerald-50/90 border-2 border-emerald-500 shadow-xs ring-2 ring-emerald-100'
-                                  : 'bg-white hover:bg-slate-50 border border-slate-200/90 shadow-2xs'
-                              }`}
+                              key={ex.id || globalIdx}
+                              className="p-4 sm:p-5 rounded-xl bg-white border-2 border-slate-200 hover:border-slate-300 shadow-[0_4px_12px_-4px_rgba(71,85,105,0.14)] transition-all flex flex-col gap-3"
                             >
-                              {/* Thanh Bài học */}
-                              <div
-                                onClick={() => {
-                                  setSelectedChapterIdx(cIdx);
-                                  setSelectedLessonIdx(lIdx);
-                                  setSelectedPatternIdx(0);
-                                }}
-                                className="p-2 flex items-center justify-between gap-1.5 cursor-pointer"
-                              >
-                                <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setExpandedLessons(prev => ({ ...prev, [`${cIdx}_${lIdx}`]: !isLessonExpanded }));
-                                    }}
-                                    className="p-0.5 rounded hover:bg-slate-200/60 text-slate-500 cursor-pointer"
-                                  >
-                                    {isLessonExpanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-                                  </button>
-                                  <BookMarked className={`w-3.5 h-3.5 shrink-0 ${isLessonActive ? 'text-emerald-700' : 'text-slate-400'}`} />
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex items-center gap-1">
-                                      <span className="text-[9px] font-bold text-emerald-800 bg-emerald-100/70 px-1 rounded shrink-0">
-                                        B.{les.lessonNumber || lIdx + 1}
-                                      </span>
-                                      {/* Chữ của bài học nhỏ hơn chữ của chương */}
-                                      <span className={`text-[11px] leading-snug truncate ${isLessonActive ? 'font-black text-emerald-950' : 'font-semibold text-slate-800'}`}>
-                                        {cleanPrefix(les.title, 'lesson') || les.title}
-                                      </span>
-                                    </div>
-                                    <div className="text-[9.5px] text-slate-500 flex items-center gap-1.5 mt-0.5">
-                                      <span>{patterns.length} dạng</span>
-                                      <span>•</span>
-                                      <span>Tr.{les.pageStart}–{les.pageEnd}</span>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <div className="flex items-center gap-1 shrink-0">
-                                  <span className={`px-1.5 py-0.2 rounded text-[8.5px] font-bold ${
-                                    les.status === 'ACCEPTED' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                                  }`}>
-                                    {les.status === 'ACCEPTED' ? '✓' : '⏳'}
+                              <div className="flex items-center justify-between flex-wrap gap-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="px-2.5 py-0.5 rounded-lg bg-emerald-600 text-white text-[11px] font-bold tabular-nums">
+                                    Câu {globalIdx + 1}
                                   </span>
-                                  {!isLocked && !isReadOnly && (
-                                    <button
-                                      type="button"
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleAddNewPatternToLesson(cIdx, lIdx);
-                                      }}
-                                      title="Thêm dạng bài"
-                                      className="p-1 rounded bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-800 cursor-pointer"
-                                    >
-                                      <Plus className="w-2.5 h-2.5" />
-                                    </button>
+                                  <span className="px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-semibold">
+                                    {bloomInfo.label}
+                                  </span>
+                                  {ex.patternName && (
+                                    <span className="px-2 py-0.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 text-[11px] font-medium">
+                                      {cleanPrefix(ex.patternName, 'pattern')}
+                                    </span>
                                   )}
                                 </div>
+
+                                {ex.sourcePage && (
+                                  <span className="text-[11px] font-medium text-slate-400 tabular-nums">
+                                    Trang {ex.sourcePage}
+                                  </span>
+                                )}
                               </div>
 
-                              {/* Dạng bài con bên trong bài học (Thụt lùi tiếp vào trong) */}
-                              {isLessonExpanded && patterns.length > 0 && (
-                                <div className="ml-5 mr-1 mb-2 pt-1 border-t border-slate-100 space-y-1">
-                                  {patterns.map((pat, pIdx) => {
-                                    const isPatternActive = isLessonActive && pIdx === selectedPatternIdx;
-                                    const bloomMeta = BLOOM_LEVELS.find(b => b.level === pat.bloomLevel) || BLOOM_LEVELS[1];
+                              <div className="text-sm font-medium text-slate-900 leading-relaxed">
+                                <MathText text={ex.stem} />
+                              </div>
+
+                              {ex.options && ex.options.length > 0 && (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
+                                  {ex.options.map((opt, optIdx) => {
+                                    const isCorrect = optIdx === ex.correctIndex;
+                                    const letter = String.fromCharCode(65 + optIdx);
                                     return (
                                       <div
-                                        key={pIdx}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          setSelectedChapterIdx(cIdx);
-                                          setSelectedLessonIdx(lIdx);
-                                          setSelectedPatternIdx(pIdx);
-                                        }}
-                                        className={`p-1.5 rounded-lg flex items-center justify-between gap-1 cursor-pointer text-[10px] transition-colors ${
-                                          isPatternActive
-                                            ? 'bg-emerald-600 text-white font-bold shadow-2xs'
-                                            : 'hover:bg-slate-100 text-slate-700'
+                                        key={optIdx}
+                                        className={`p-3 rounded-xl border-2 text-xs transition-all flex items-start gap-2.5 ${
+                                          isCorrect
+                                            ? 'bg-emerald-50/70 border-emerald-300 text-emerald-950 font-semibold'
+                                            : 'bg-slate-50/50 border-slate-200 text-slate-800'
                                         }`}
                                       >
-                                        <div className="flex items-center gap-1 min-w-0 flex-1">
-                                          <Target className={`w-3 h-3 shrink-0 ${isPatternActive ? 'text-emerald-100' : 'text-emerald-600'}`} />
-                                          <span className="truncate">
-                                            Dạng {pIdx + 1}: {cleanPrefix(pat.name, 'pattern') || pat.name}
-                                          </span>
-                                        </div>
-                                        <button
-                                          type="button"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            const nextLevel = ((pat.bloomLevel || 2) % 6) + 1;
-                                            setSkeleton(prev => {
-                                              const chapters = [...prev.chapters];
-                                              const ch = { ...chapters[cIdx] };
-                                              const lessons = [...ch.lessons];
-                                              const les = { ...lessons[lIdx] };
-                                              const patterns = [...(les.patterns || [])];
-                                              patterns[pIdx] = { ...patterns[pIdx], bloomLevel: nextLevel };
-                                              les.patterns = patterns;
-                                              lessons[lIdx] = les;
-                                              ch.lessons = lessons;
-                                              chapters[cIdx] = ch;
-                                              return { ...prev, chapters };
-                                            });
-                                            const nextBloom = BLOOM_LEVELS.find(b => b.level === nextLevel) || BLOOM_LEVELS[1];
-                                            toast.success(`Đã đổi Dạng ${pIdx + 1} sang mức ${nextBloom.label}!`);
-                                          }}
-                                          title={`Nhấn để đổi mức độ nhận thức (hiện tại: ${bloomMeta.label})`}
-                                          className={`px-1.5 py-0.5 rounded text-[8.5px] font-bold cursor-pointer hover:ring-2 hover:ring-amber-300 transition-all shrink-0 ${
-                                            isPatternActive ? 'bg-white/20 text-white' : bloomMeta.color
+                                        <span
+                                          className={`w-5 h-5 rounded-md flex items-center justify-center text-[10.5px] font-bold shrink-0 ${
+                                            isCorrect
+                                              ? 'bg-emerald-600 text-white'
+                                              : 'bg-white border border-slate-200 text-slate-600'
                                           }`}
                                         >
-                                          {bloomMeta.shortLabel} ▾
-                                        </button>
+                                          {letter}
+                                        </span>
+                                        <div className="flex-1 leading-snug">
+                                          <MathText text={opt} />
+                                        </div>
+                                        {isCorrect && (
+                                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                                        )}
                                       </div>
                                     );
                                   })}
+                                </div>
+                              )}
+
+                              {ex.solution && (
+                                <div className="pt-2.5 border-t-2 border-slate-100">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setExpandedExerciseSolutions(prev => ({
+                                        ...prev,
+                                        [ex.id || globalIdx]: !prev[ex.id || globalIdx]
+                                      }))
+                                    }
+                                    className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 flex items-center gap-1.5 cursor-pointer transition-colors"
+                                  >
+                                    <Lightbulb className="w-3.5 h-3.5" />
+                                    <span>{isSolutionExpanded ? 'Thu gọn lời giải' : 'Xem lời giải chi tiết'}</span>
+                                    {isSolutionExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                                  </button>
+
+                                  {isSolutionExpanded && (
+                                    <div className="mt-2.5 p-3.5 rounded-xl bg-slate-50 border-2 border-slate-200 text-xs text-slate-800 leading-relaxed">
+                                      <MathText text={ex.solution} />
+                                    </div>
+                                  )}
                                 </div>
                               )}
                             </div>
                           );
                         })}
                       </div>
-                    )}
+
+                      {/* Phân trang câu hỏi */}
+                      {displayedExercises.length > EXERCISES_PER_PAGE && (
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-3.5 border-t-2 border-slate-100 text-xs">
+                          <span className="text-slate-500 tabular-nums">
+                            Hiển thị <strong className="font-semibold text-slate-800">{exerciseStartIdx}–{exerciseEndIdx}</strong> trên{' '}
+                            <strong className="font-semibold text-slate-800">{displayedExercises.length}</strong> câu hỏi
+                          </span>
+                          <nav aria-label="Phân trang câu hỏi SGK" className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={safeExercisePage <= 1}
+                              onClick={() => setExercisePage(p => Math.max(1, p - 1))}
+                              aria-label="Trang trước"
+                              className="w-7 h-7 inline-flex items-center justify-center rounded-lg border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              <ChevronLeft className="w-3.5 h-3.5" />
+                            </button>
+                            {getPaginationTokens(safeExercisePage, totalExercisePages).map((token) =>
+                              typeof token === 'string' ? (
+                                <span key={token} className="px-1.5 text-slate-400 select-none">…</span>
+                              ) : (
+                                <button
+                                  key={token}
+                                  type="button"
+                                  onClick={() => setExercisePage(token)}
+                                  className={`min-w-[28px] h-7 px-2 rounded-lg text-xs font-semibold tabular-nums cursor-pointer ${
+                                    safeExercisePage === token
+                                      ? 'bg-emerald-600 border-2 border-emerald-600 text-white shadow-2xs'
+                                      : 'bg-white border-2 border-slate-200 text-slate-700 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  {token}
+                                </button>
+                              )
+                            )}
+                            <button
+                              type="button"
+                              disabled={safeExercisePage >= totalExercisePages}
+                              onClick={() => setExercisePage(p => Math.min(totalExercisePages, p + 1))}
+                              aria-label="Trang sau"
+                              className="w-7 h-7 inline-flex items-center justify-center rounded-lg border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                            >
+                              <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                          </nav>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* PHẦN BÓC TÁCH TỪ SGK GỐC (OCR) THU GỌN DƯỚI CÙNG */}
+            <div className="border-t-2 border-slate-200 bg-slate-50/40">
+              <button
+                type="button"
+                onClick={() => setIsOcrDropdownOpen(prev => !prev)}
+                className="w-full px-5 sm:px-6 py-3.5 hover:bg-slate-100/70 flex items-center justify-between gap-3 text-left cursor-pointer transition-colors"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <FileText className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="text-xs font-bold text-slate-800 truncate">
+                    Nội dung bóc tách từ SGK gốc (OCR)
+                  </span>
+                  <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600 text-[11px] font-semibold tabular-nums shrink-0">
+                    {sourceChunks.length} đoạn trích
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 shrink-0">
+                  <span>{isOcrDropdownOpen ? 'Thu gọn' : 'Mở rộng'}</span>
+                  {isOcrDropdownOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                </div>
+              </button>
+
+              {isOcrDropdownOpen && (
+                <div className="px-5 sm:px-6 pb-5 pt-3 border-t-2 border-slate-100 bg-white space-y-4">
+                  <div className="flex items-center justify-between flex-wrap gap-3 pb-3 border-b-2 border-slate-100">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setOcrScope('lesson')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border-2 transition-all cursor-pointer ${
+                          ocrScope === 'lesson'
+                            ? 'bg-emerald-600 border-emerald-600 text-white shadow-2xs'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        Bài học này (Tr. {activeLesson?.pageStart || 1}–{activeLesson?.pageEnd || 1})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOcrScope('book')}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border-2 transition-all cursor-pointer ${
+                          ocrScope === 'book'
+                            ? 'bg-emerald-600 border-emerald-600 text-white shadow-2xs'
+                            : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        Toàn cuốn sách ({totalBookPages} trang)
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={safeCurrentPage <= minOcrPage}
+                        onClick={handlePrevOcrPage}
+                        title="Trang trước"
+                        className="p-1.5 rounded-lg border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <div className="px-3 py-1 rounded-lg bg-slate-100 text-xs font-bold text-slate-800 tabular-nums">
+                        {pageSize === 2
+                          ? `Trang ${safeCurrentPage}–${Math.min(safeCurrentPage + 1, maxOcrPage)} / ${maxOcrPage}`
+                          : `Trang ${safeCurrentPage} / ${maxOcrPage}`}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={safeCurrentPage >= maxOcrPage - (pageSize - 1)}
+                        onClick={handleNextOcrPage}
+                        title="Trang tiếp theo"
+                        className="p-1.5 rounded-lg border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
+
+                  <div className={`grid gap-4 ${pageSize === 2 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
+                    {renderOcrPageCard(safeCurrentPage)}
+                    {pageSize === 2 && safeCurrentPage + 1 <= maxOcrPage && renderOcrPageCard(safeCurrentPage + 1)}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* =====================================================================
+           MÀN HÌNH 1: KHUNG THỐNG NHẤT VIỀN 2PX + SHADOW XÁM
+           CHỌN KHỐI LỚP -> CHỌN MÔN HỌC -> THÔNG TIN SÁCH & MỤC LỤC SGK
+           ===================================================================== */
+        <div className="bg-white rounded-2xl border-2 border-slate-300/90 shadow-[0_14px_36px_-8px_rgba(71,85,105,0.26),0_6px_16px_-4px_rgba(71,85,105,0.16)] overflow-hidden">
+          {/* BƯỚC 1: CHỌN KHỐI LỚP + HÀNH ĐỘNG ĐỀ XUẤT / QUẢN TRỊ */}
+          <div className="px-4 sm:px-6 py-4 border-b-2 border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Khối lớp
+              </span>
+              <div
+                className="inline-flex items-center p-1 rounded-xl bg-slate-100 border-2 border-slate-200"
+                role="group"
+                aria-label="Chọn khối lớp SGK"
+              >
+                {[12, 11, 10].map((gradeNum) => {
+                  const isActive = Number(skeleton.grade) === gradeNum;
+                  return (
+                    <button
+                      key={gradeNum}
+                      type="button"
+                      onClick={() => {
+                        handleChangeSubjectOrGrade(skeleton.subjectCode, gradeNum);
+                        setExpandedChapters({});
+                        setExpandedLessons({});
+                        setChapterPage(1);
+                      }}
+                      className={`min-h-[32px] px-3.5 rounded-lg text-xs font-semibold transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
+                        isActive
+                          ? 'bg-emerald-600 text-white shadow-[0_2px_8px_-2px_rgba(5,150,105,0.45)]'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      Lớp {gradeNum}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              {isReadOnly ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRevisionModalTab('my-drafts');
+                    setRevisionModalOpen(true);
+                  }}
+                  className="min-h-[36px] px-3.5 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-900 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Đề xuất của tôi ({myDrafts.length})</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQueueFilter('PENDING_REVIEW');
+                      setRevisionModalTab('queue');
+                      setRevisionModalOpen(true);
+                    }}
+                    className="min-h-[34px] px-3 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Clock className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Duyệt đề xuất</span>
+                    {pendingReviewCount > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">
+                        {pendingReviewCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRevisionModalTab('history');
+                      setRevisionModalOpen(true);
+                    }}
+                    className="min-h-[34px] px-3 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <History className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Lịch sử</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={syncingCurriculum || validChapters.length === 0}
+                    onClick={handleSyncToCurriculum}
+                    className="min-h-[34px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 border-2 border-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${syncingCurriculum ? 'animate-spin' : ''}`} />
+                    <span>{syncingCurriculum ? 'Đang đồng bộ...' : 'Đồng bộ Khung CT'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleResetToStandardGdpt}
+                    className="min-h-[34px] px-3 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Compass className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Chuẩn hóa GDPT</span>
+                  </button>
+
+                  {onNavigateTab && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab('ingest')}
+                      className="min-h-[34px] px-3 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+                    >
+                      Trang nạp SGK
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenStudio()}
+                    className="min-h-[34px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 border-2 border-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Mở Studio Biên Soạn</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSkeleton(prev => ({ ...prev, isVersionLocked: !prev.isVersionLocked }))}
+                    className={`min-h-[34px] px-3 rounded-xl border-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-all ${
+                      isLocked
+                        ? 'bg-slate-100 border-slate-300 text-slate-800'
+                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {isLocked ? <Lock className="w-3.5 h-3.5 text-slate-600" /> : <Unlock className="w-3.5 h-3.5 text-slate-500" />}
+                    <span>{isLocked ? 'Đã khóa' : 'Mở khóa'}</span>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* BƯỚC 2: CHỌN MÔN HỌC (ĐỒNG BỘ XANH DƯƠNG CHỮ TRẮNG, VIỀN 2PX + SHADOW) */}
+          <div className="px-4 sm:px-6 py-4 border-b-2 border-slate-200 bg-slate-50/55 space-y-2.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-0.5">
+              Môn học
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5" role="tablist" aria-label="Chọn môn học SGK">
+              {SUBJECT_OPTIONS.map((subj) => {
+                const isActive = normalizeSubjectKey(skeleton.subjectCode) === subj.code;
+                return (
+                  <button
+                    key={subj.code}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => {
+                      handleChangeSubjectOrGrade(subj.code, skeleton.grade);
+                      setExpandedChapters({});
+                      setExpandedLessons({});
+                      setChapterPage(1);
+                    }}
+                    className={`px-4 py-2 rounded-xl text-xs border-2 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
+                      isActive
+                        ? 'bg-emerald-600 border-emerald-600 text-white font-bold shadow-[0_8px_18px_-5px_rgba(5,150,105,0.45)] -translate-y-0.5'
+                        : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700 hover:text-slate-900 font-semibold shadow-[0_4px_12px_-4px_rgba(71,85,105,0.16)]'
+                    }`}
+                  >
+                    {subj.name}
+                  </button>
                 );
               })}
             </div>
           </div>
-        )}
 
-        {/* CỘT BÊN PHẢI: LÝ THUYẾT CHUẨN, CÂU HỎI BÀI TẬP & NỘI DUNG SGK PARSE */}
-        <div className={`${isTocCollapsed ? 'lg:col-span-11' : 'lg:col-span-8'} flex flex-col gap-5 min-h-0 transition-all`}>
-          {!activeLesson || isNonPedagogical(activeLesson.title) ? (
-            <div className="bg-white rounded-3xl border border-emerald-200/80 p-12 text-center text-slate-400 text-xs">
-              Vui lòng chọn bài học từ mục lục bên trái để xem lý thuyết và tri thức SGK.
+          {/* THÔNG TIN CUỐN SGK ĐANG MỞ + CHỌN PHIÊN BẢN */}
+          <div className="px-4 sm:px-6 py-4 border-b-2 border-slate-200 bg-white flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-[0_4px_10px_-2px_rgba(5,150,105,0.45)]">
+                <BookOpen className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-sm sm:text-[15px] font-bold text-slate-900 truncate">
+                    Sách Giáo Khoa {skeleton.subjectName} Lớp {skeleton.grade} – Bộ {skeleton.bookEdition}
+                  </h2>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-semibold">
+                    {skeleton.status === 'ACCEPTED' ? (
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                    ) : (
+                      <Clock className="w-3 h-3 text-slate-500" />
+                    )}
+                    <span>{skeleton.status === 'ACCEPTED' ? 'Đã duyệt' : 'Chờ duyệt'}</span>
+                  </span>
+                </div>
+                <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-2 tabular-nums">
+                  <span>Niên khóa {skeleton.versionTag}</span>
+                  <span className="text-slate-300">·</span>
+                  <span>{totalBookPages} trang</span>
+                  <span className="text-slate-300">·</span>
+                  <span>{validChapters.length} chương</span>
+                  <span className="text-slate-300">·</span>
+                  <span>{totalLessonsInBook} bài học</span>
+                  <span className="text-slate-300">·</span>
+                  <span>{totalPatternsInBook} dạng bài</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <select
+                value={selectedSourceId}
+                onChange={e => {
+                  handleSelectSource(e.target.value);
+                  setExpandedChapters({});
+                  setExpandedLessons({});
+                  setChapterPage(1);
+                }}
+                aria-label="Chọn phiên bản SGK"
+                className="min-h-[36px] px-3 rounded-xl border-2 border-slate-200 hover:border-slate-300 bg-white text-xs font-semibold text-slate-800 max-w-xs truncate cursor-pointer outline-none focus:border-emerald-500"
+              >
+                {filteredSourcesForSubjectGrade.length === 0 ? (
+                  <option value="">SGK chuẩn GDPT {skeleton.subjectName} Lớp {skeleton.grade}</option>
+                ) : (
+                  filteredSourcesForSubjectGrade.map(s => (
+                    <option key={s.sourceId} value={s.sourceId}>
+                      {s.fileName} ({s.totalPages} trang)
+                    </option>
+                  ))
+                )}
+              </select>
+
+              {selectedSourceId && !isReadOnly && (
+                <button
+                  type="button"
+                  onClick={handleDeleteBook}
+                  title="Xóa cuốn sách này khỏi kho CSDL"
+                  className="min-h-[36px] px-3 rounded-xl bg-white hover:bg-rose-50 border-2 border-slate-200 hover:border-rose-200 text-rose-600 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Xóa sách</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* THANH TÌM KIẾM MỤC LỤC + ĐIỀU KHIỂN CHƯƠNG */}
+          <div className="px-4 sm:px-6 py-3 border-b-2 border-slate-200 bg-slate-50/55 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="relative flex-1 min-w-[200px] max-w-sm">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                placeholder="Tìm chương, bài học, dạng bài trong sách..."
+                value={tocSearchQuery}
+                onChange={(e) => {
+                  setTocSearchQuery(e.target.value);
+                  setChapterPage(1);
+                }}
+                className="w-full min-h-[36px] pl-8 pr-8 bg-white border-2 border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/15 focus:border-emerald-500 transition-all"
+              />
+              {tocSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTocSearchQuery('');
+                    setChapterPage(1);
+                  }}
+                  aria-label="Xóa từ khóa"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs font-semibold text-slate-500 tabular-nums px-1">
+                {filteredIndexedChapters.length} chương
+              </span>
+
+              {paginatedChapters.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const anyOpen = paginatedChapters.some(({ originalIdx }) => Boolean(expandedChapters[originalIdx]));
+                    if (anyOpen) {
+                      setExpandedChapters({});
+                    } else {
+                      const next = {};
+                      paginatedChapters.forEach(({ originalIdx }) => { next[originalIdx] = true; });
+                      setExpandedChapters(next);
+                    }
+                  }}
+                  className="min-h-[34px] px-3 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-slate-300 text-xs text-slate-700 font-semibold cursor-pointer transition-colors"
+                >
+                  {paginatedChapters.some(({ originalIdx }) => Boolean(expandedChapters[originalIdx])) ? 'Thu gọn tất cả' : 'Mở tất cả trang này'}
+                </button>
+              )}
+
+              {!isLocked && !isReadOnly && (
+                <button
+                  type="button"
+                  onClick={handleAddNewChapter}
+                  className="min-h-[34px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 border-2 border-emerald-600 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Thêm chương</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* DANH SÁCH CHƯƠNG -> BÀI HỌC (1 DÒNG) -> DẠNG BÀI (1 DÒNG) */}
+          {filteredIndexedChapters.length === 0 ? (
+            <div className="py-16 px-5 text-center space-y-1.5">
+              <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+              <div className="text-sm font-semibold text-slate-700">Chưa có chương phù hợp trong cuốn SGK này</div>
+              <p className="text-xs text-slate-500">Thử đổi khối lớp, môn học hoặc xóa từ khóa tìm kiếm.</p>
             </div>
           ) : (
             <>
-              {/* 1. KHỐI TIÊU ĐỀ DẠNG BÀI */}
-              <div className="bg-white rounded-3xl border border-emerald-200/80 p-5 shadow-xs">
-                {/* Header bài học với Breadcrumb & Các nút thao tác tinh gọn */}
-                <div className="flex items-center justify-between flex-wrap gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-[11px] text-slate-500 font-semibold mb-1">
-                      {isTocCollapsed && (
-                        <button
-                          type="button"
-                          onClick={() => setIsTocCollapsed(false)}
-                          className="mr-1 px-2 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                          title="Mở rộng mục lục SGK"
-                        >
-                          <ChevronRight className="w-3 h-3" /> Mục lục
-                        </button>
-                      )}
-                      <span className="text-emerald-700 font-bold">{cleanPrefix(activeChapter?.title, 'chapter') || activeChapter?.title}</span>
-                      <span>›</span>
-                      <span>{cleanPrefix(activeLesson?.title, 'lesson') || activeLesson?.title}</span>
-                      <span>›</span>
-                      <span>Trang {activeLesson.pageStart}–{activeLesson.pageEnd}</span>
-                    </div>
+              <div className="divide-y-2 divide-slate-200/80">
+                {paginatedChapters.map(({ ch, originalIdx: cIdx, lessons: lessonsInChapter }) => {
+                  const isChapExpanded = Boolean(expandedChapters[cIdx]) || Boolean(normalizedTocQuery);
+                  const chapNum = String(ch.chapterNumber || cIdx + 1).padStart(2, '0');
+                  const totalPatterns = lessonsInChapter.reduce(
+                    (acc, { les }) => acc + (les.patterns?.filter(p => !isNonPedagogical(p.name)).length || 0),
+                    0
+                  );
 
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="text-base sm:text-lg font-black text-emerald-950">
-                        {activePattern
-                          ? `Dạng ${selectedPatternIdx + 1}: ${cleanPrefix(activePattern.name, 'pattern') || activePattern.name}`
-                          : `Bài ${activeLesson.lessonNumber || selectedLessonIdx + 1}: ${cleanPrefix(activeLesson.title, 'lesson') || activeLesson.title}`}
-                      </h2>
-                      {activePattern && (() => {
-                        const patBloom = BLOOM_LEVELS.find(b => b.level === (activePattern.bloomLevel || 2)) || BLOOM_LEVELS[1];
-                        return (
-                          <span className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold border ${patBloom.color}`}>
-                            {patBloom.label}
-                          </span>
-                        );
-                      })()}
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10.5px] font-bold">
-                        {validPatterns.length} Dạng bài
-                      </span>
-                      {activeVersionNumber > 0 && (
-                        <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[10.5px] font-bold inline-flex items-center gap-1">
-                          <History className="w-3 h-3" />
-                          <span>Phiên bản v{activeVersionNumber}</span>
-                        </span>
-                      )}
-                      {isReadOnly ? (
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold inline-flex items-center gap-1 ${
-                            (activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED')
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {(activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED') ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                          <span>{(activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED') ? 'Đã duyệt' : 'Chờ duyệt'}</span>
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => toggleLessonStatus(activeLesson)}
-                          className={`px-2 py-0.5 rounded-md text-[10.5px] font-bold cursor-pointer inline-flex items-center gap-1 ${
-                            (activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED')
-                              ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                              : 'bg-amber-100 text-amber-800 hover:bg-amber-200'
-                          }`}
-                        >
-                          {(activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED') ? <Check className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                          <span>{(activePattern ? activePattern.status === 'ACCEPTED' : activeLesson.status === 'ACCEPTED') ? 'Đã duyệt' : 'Chờ duyệt'}</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {/* NÚT AI MỞ RỘNG & SINH LÝ THUYẾT & PHƯƠNG PHÁP (Chỉ Giám đốc Học thuật) */}
-                    {!isReadOnly && (
-                      <button
-                        type="button"
-                        disabled={enrichingKnowledge}
-                        onClick={() => handleAiEnrichTheory(selectedPatternIdx)}
-                        title="AI sinh & mở rộng lý thuyết, phương pháp giải chuyên sâu chuẩn GDPT 2018"
-                        className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs hover:scale-105 transition-all disabled:opacity-50"
-                      >
-                        <Sparkles className={`w-3.5 h-3.5 ${enrichingKnowledge ? 'animate-spin' : ''}`} />
-                        <span>{enrichingKnowledge ? 'Đang phân tích...' : '✨ AI Mở Rộng Dạng Này'}</span>
-                      </button>
-                    )}
-
-                    {/* Nút mở Studio biên soạn (Director) / Studio đề xuất chỉnh sửa 3 phần (Teacher) */}
-                    {isReadOnly ? (
-                      !isLocked && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openTeacherRevisionStudio(
-                              activeContentTab === 'method'
-                                ? 'method'
-                                : activeContentTab === 'questions'
-                                ? 'questions'
-                                : 'theory'
-                            )
-                          }
-                          className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
-                          title="Mở Studio trực quan để đề xuất chỉnh sửa cả 3 phần: Lý thuyết, Ví dụ & Câu hỏi bài tập"
-                        >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>{myDraftForTarget ? 'Sửa bản nháp trong Studio' : 'Mở Studio Đề Xuất (3 Phần)'}</span>
-                        </button>
-                      )
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleOpenStudio()}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                        <span>Mở Studio</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* MODERN 3-TAB STUDIO BAR (Đơn giản, hiện đại, không cuộn lồng nhau) */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-2xs">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setActiveContentTab('theory')}
-                    className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
-                      activeContentTab === 'theory'
-                        ? 'bg-emerald-700 text-white shadow-xs'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    <BookOpen className="w-4 h-4" />
-                    <span>1. Lý Thuyết &amp; Công Thức</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveContentTab('method')}
-                    className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
-                      activeContentTab === 'method'
-                        ? 'bg-amber-600 text-white shadow-xs'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    <Lightbulb className="w-4 h-4" />
-                    <span>2. Ví Dụ &amp; Phương Pháp</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveContentTab('questions')}
-                    className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
-                      activeContentTab === 'questions'
-                        ? 'bg-blue-600 text-white shadow-xs'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    <FileText className="w-4 h-4" />
-                    <span>3. Câu Hỏi &amp; Bài Tập</span>
-                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
-                      activeContentTab === 'questions' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-                    }`}>
-                      {displayedExercises.length}
-                    </span>
-                  </button>
-                </div>
-
-                {!isLocked && activeContentTab === 'theory' && !isEditingTheory && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isReadOnly) {
-                        openTeacherRevisionStudio('theory');
-                      } else {
-                        setEditedTheory(officialTheoryContent);
-                        setIsEditingTheory(true);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer"
-                  >
-                    <Edit3 className="w-3.5 h-3.5 text-emerald-700" />
-                    <span>
-                      {isReadOnly
-                        ? (myDraftForTarget ? 'Sửa Lý thuyết (Studio)' : 'Đề xuất sửa Lý thuyết (Studio)')
-                        : 'Chỉnh sửa'}
-                    </span>
-                  </button>
-                )}
-                {!isLocked && activeContentTab === 'method' && !isEditingMethod && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isReadOnly) {
-                        openTeacherRevisionStudio('method');
-                      } else {
-                        setEditedMethod(officialMethodContent || '');
-                        setIsEditingMethod(true);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer"
-                  >
-                    <Edit3 className="w-3.5 h-3.5 text-amber-600" />
-                    <span>
-                      {isReadOnly
-                        ? (myDraftForTarget ? 'Sửa Ví dụ & PP (Studio)' : 'Đề xuất sửa Ví dụ & PP (Studio)')
-                        : 'Chỉnh sửa'}
-                    </span>
-                  </button>
-                )}
-                {!isLocked && activeContentTab === 'questions' && isReadOnly && (
-                  <button
-                    type="button"
-                    onClick={() => openTeacherRevisionStudio('questions')}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 text-xs font-bold text-blue-800 cursor-pointer"
-                  >
-                    <Edit3 className="w-3.5 h-3.5 text-blue-700" />
-                    <span>{myDraftForTarget ? 'Sửa Câu hỏi (Studio)' : 'Đề xuất sửa Câu hỏi (Studio)'}</span>
-                  </button>
-                )}
-              </div>
-
-              {/* BANNER TRẠNG THÁI BẢN NHÁP / PHIÊN BẢN CHÍNH THỨC (HIỂN THỊ TRÊN CẢ 3 TAB) */}
-              {isReadOnly && myDraftForTarget && ['DRAFT', 'PENDING_REVIEW', 'REJECTED'].includes(String(myDraftForTarget.status).toUpperCase()) && (
-                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="space-y-0.5 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${getRevisionStatusMeta(myDraftForTarget.status).badgeClass}`}>
-                        {getRevisionStatusMeta(myDraftForTarget.status).label}
-                      </span>
-                      <span className="font-bold text-slate-800">
-                        {isShowingDraftPreview
-                          ? 'Bạn đang xem trước bản nháp của riêng mình (chưa áp dụng lên SGK chính thức).'
-                          : 'Bạn đang có bản nháp chỉnh sửa chưa duyệt cho mục này; màn hình hiện vẫn hiển thị SGK chính thức.'}
-                      </span>
-                    </div>
-                    {myDraftForTarget.reviewNotes && (
-                      <p className="text-rose-700 font-medium">
-                        Góp ý của GĐ Học thuật: {myDraftForTarget.reviewNotes}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewMyDraft((v) => !v)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 font-bold hover:bg-amber-100 cursor-pointer"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      {isShowingDraftPreview ? 'Về bản SGK chính thức' : 'Xem thử bản nháp'}
-                    </button>
-                    {['DRAFT', 'REJECTED'].includes(String(myDraftForTarget.status).toUpperCase()) && (
-                      <button
-                        type="button"
-                        disabled={revisionActionBusyId === myDraftForTarget.revisionId}
-                        onClick={() => handleSubmitDraftFromModal(myDraftForTarget)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                        Gửi GĐ duyệt
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 1: LÝ THUYẾT & CÔNG THỨC (Full-height, Zero nested scrollbar) */}
-              {activeContentTab === 'theory' && (
-              <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs">
-                {isEditingTheory ? (
-                      <div className="space-y-3 p-4 rounded-2xl bg-emerald-50/40 border border-emerald-300">
-                        {isReadOnly && (
-                          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 flex items-start gap-2">
-                            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                            <span>
-                              <strong>Chế độ Bản nháp Giảng viên:</strong> Nội dung bạn sửa sẽ chỉ lưu thành bản nháp riêng hoặc gửi lên Giám đốc Học thuật duyệt — tuyệt đối không ghi đè ngay lên tài liệu SGK chính thức.
-                            </span>
-                          </div>
-                        )}
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
-                            <Edit3 className="w-4 h-4 text-emerald-600" />
-                            {isReadOnly
-                              ? 'Soạn bản nháp chỉnh sửa lý thuyết (gửi Giám đốc Học thuật duyệt)'
-                              : 'Chỉnh sửa lý thuyết dạng bài / bài học'}
-                          </span>
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setIsEditingTheory(false)}
-                              className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
-                            >
-                              Hủy
-                            </button>
-                            {isReadOnly ? (
-                              <>
-                                <button
-                                  type="button"
-                                  disabled={savingDraft}
-                                  onClick={() => handleSaveTeacherDraft('THEORY', false)}
-                                  className="px-3 py-1 rounded-xl bg-white border border-emerald-300 hover:bg-emerald-50 text-xs font-bold text-emerald-800 cursor-pointer flex items-center gap-1 disabled:opacity-50"
-                                >
-                                  <Save className="w-3.5 h-3.5" /> Lưu bản nháp
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={savingDraft}
-                                  onClick={() => handleSaveTeacherDraft('THEORY', true)}
-                                  className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-xs font-bold text-white cursor-pointer shadow-xs flex items-center gap-1 disabled:opacity-50"
-                                >
-                                  <Send className="w-3.5 h-3.5" /> Gửi GĐ Học thuật duyệt
-                                </button>
-                              </>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={handleSaveTheory}
-                                className="px-3 py-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-xs font-bold text-white cursor-pointer shadow-xs flex items-center gap-1"
-                              >
-                                <Save className="w-3.5 h-3.5" /> Lưu lý thuyết
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        {isReadOnly && (
-                          <input
-                            type="text"
-                            value={draftChangeSummary}
-                            onChange={(e) => setDraftChangeSummary(e.target.value)}
-                            placeholder="Tóm tắt ngắn gọn nội dung bạn đề xuất chỉnh sửa (ví dụ: Bổ sung công thức chuẩn & ví dụ minh họa)..."
-                            className="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white text-xs text-slate-800 outline-none focus:ring-2 focus:ring-emerald-400"
-                          />
-                        )}
-                        <textarea
-                          rows={12}
-                          value={editedTheory}
-                          onChange={e => setEditedTheory(e.target.value)}
-                          placeholder="Nhập nội dung lý thuyết định nghĩa, định luật, nguyên lý vận hành..."
-                          className="w-full p-4 rounded-xl border border-emerald-300 bg-white text-xs font-mono leading-relaxed outline-none focus:ring-2 focus:ring-emerald-400"
-                        />
-                      </div>
-                    ) : (
-                      <CleanTextbookRenderer content={effectiveTheoryContent} />
-                    )}
-              </div>
-              )}
-
-              {/* TAB 2: VÍ DỤ & PHƯƠNG PHÁP GIẢI (Full-height, Zero nested scrollbar) */}
-              {activeContentTab === 'method' && (
-              <div className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs">
-                {isEditingMethod ? (
-                      <div className="space-y-3 p-4 rounded-2xl bg-amber-50/40 border border-amber-300">
-                        {isReadOnly && (
-                          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 flex items-start gap-2">
-                            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                            <span>
-                              <strong>Chế độ Bản nháp Giảng viên:</strong> Thay đổi chỉ lưu thành bản nháp riêng hoặc gửi lên Giám đốc Học thuật phê duyệt.
-                            </span>
-                          </div>
-                        )}
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-black text-amber-950 flex items-center gap-1.5">
-                            <Edit3 className="w-4 h-4 text-amber-600" />
-                            {isReadOnly
-                              ? 'Soạn bản nháp chỉnh sửa ví dụ & phương pháp (gửi GĐ Học thuật duyệt)'
-                              : 'Chỉnh sửa ví dụ & phương pháp giải'}
-                          </span>
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setIsEditingMethod(false)}
-                              className="px-3 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
-                            >
-                              Hủy
-                            </button>
-                            {isReadOnly ? (
-                              <>
-                                <button
-                                  type="button"
-                                  disabled={savingDraft}
-                                  onClick={() => handleSaveTeacherDraft('METHOD', false)}
-                                  className="px-3 py-1 rounded-xl bg-white border border-amber-300 hover:bg-amber-50 text-xs font-bold text-amber-900 cursor-pointer flex items-center gap-1 disabled:opacity-50"
-                                >
-                                  <Save className="w-3.5 h-3.5" /> Lưu bản nháp
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={savingDraft}
-                                  onClick={() => handleSaveTeacherDraft('METHOD', true)}
-                                  className="px-3 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-bold text-white cursor-pointer shadow-xs flex items-center gap-1 disabled:opacity-50"
-                                >
-                                  <Send className="w-3.5 h-3.5" /> Gửi GĐ Học thuật duyệt
-                                </button>
-                              </>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={handleSaveMethod}
-                                className="px-3 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-xs font-bold text-white cursor-pointer shadow-xs flex items-center gap-1"
-                              >
-                                <Save className="w-3.5 h-3.5" /> Lưu phương pháp
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        {isReadOnly && (
-                          <input
-                            type="text"
-                            value={draftChangeSummary}
-                            onChange={(e) => setDraftChangeSummary(e.target.value)}
-                            placeholder="Tóm tắt ngắn gọn lý do chỉnh sửa phương pháp giải..."
-                            className="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white text-xs text-slate-800 outline-none focus:ring-2 focus:ring-amber-400"
-                          />
-                        )}
-                        <textarea
-                          rows={10}
-                          value={editedMethod}
-                          onChange={e => setEditedMethod(e.target.value)}
-                          placeholder="Nhập các bước giải: Bước 1: ..., Bước 2: ..., Bước 3: ..."
-                          className="w-full p-4 rounded-xl border border-amber-300 bg-white text-xs font-mono leading-relaxed outline-none focus:ring-2 focus:ring-amber-400"
-                        />
-                      </div>
-                    ) : effectiveMethodContent && effectiveMethodContent.trim() ? (
-                      <CleanTextbookRenderer content={effectiveMethodContent} />
-                    ) : (
-                      <div className="p-8 rounded-2xl bg-amber-50/40 border border-dashed border-amber-300 text-center space-y-2.5">
-                        <Lightbulb className="w-7 h-7 text-amber-500 mx-auto" />
-                        <div className="text-sm font-bold text-slate-800">Chưa có ví dụ &amp; phương pháp giải riêng cho dạng bài này</div>
-                        <p className="text-xs text-slate-500 max-w-md mx-auto">
-                          {isReadOnly
-                            ? 'Bạn có thể tạo bản nháp bổ sung ví dụ & phương pháp giải và gửi Giám đốc Học thuật phê duyệt.'
-                            : 'Bấm nút bên dưới để AI sinh ngay ví dụ mẫu kèm lời giải chi tiết bám sát SGK GDPT 2018.'}
-                        </p>
-                        {isReadOnly ? (
-                          <button
-                            type="button"
-                            onClick={() => openTeacherRevisionStudio('method')}
-                            className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-all"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                            <span>Đề xuất bổ sung phương pháp bằng Studio</span>
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={enrichingKnowledge}
-                            onClick={() => handleAiEnrichTheory(selectedPatternIdx)}
-                            className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-all disabled:opacity-50"
-                          >
-                            <Sparkles className="w-3.5 h-3.5" />
-                            <span>Sinh Ví Dụ &amp; Phương Pháp Bằng AI</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-              </div>
-              )}
-
-                {/* TAB 3: NGÂN HÀNG CÂU HỎI & BÀI TẬP SGK */}
-                {activeContentTab === 'questions' && (
-                <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-2xs flex flex-col gap-4">
-                  {/* Header Section */}
-                  <div className="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-slate-100">
-                    <div className="flex items-center gap-3">
-                      <span className="w-6 h-6 rounded-lg bg-emerald-700 text-white flex items-center justify-center text-xs font-black shadow-xs">
-                        3
-                      </span>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-emerald-950">
-                            Khối 3: Ngân Hàng Câu Hỏi & Bài Tập SGK
-                          </h3>
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10.5px] font-bold">
-                            {displayedExercises.length} câu hỏi
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                          {activePattern ? `Dạng ${selectedPatternIdx + 1}: ${cleanPrefix(activePattern.name, 'pattern') || activePattern.name}` : `Bài ${activeLesson.lessonNumber || selectedLessonIdx + 1}: ${cleanPrefix(activeLesson.title, 'lesson') || activeLesson.title}`} • Phân hóa theo mức độ nhận thức (Nhận biết – Sáng tạo)
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Scope & Action buttons */}
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {/* Tab Filter: Bài này vs Dạng đang chọn */}
-                      <div className="flex items-center bg-slate-100 p-1 rounded-xl">
-                        <button
-                          type="button"
-                          onClick={() => setExerciseFilterScope('lesson')}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                            exerciseFilterScope === 'lesson'
-                              ? 'bg-white text-emerald-900 shadow-2xs'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          Cả bài ({effectiveLessonExercises.length})
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setExerciseFilterScope('pattern')}
-                          className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                            exerciseFilterScope === 'pattern'
-                              ? 'bg-white text-emerald-900 shadow-2xs'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          {activePattern ? cleanPrefix(activePattern.name, 'pattern') : 'Dạng bài'} ({effectivePatternExercises.length})
-                        </button>
-                      </div>
-
-                      {isReadOnly && !isLocked && (
-                        <button
-                          type="button"
-                          onClick={() => openTeacherRevisionStudio('questions')}
-                          className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all"
-                          title="Mở Studio soạn & đề xuất chỉnh sửa câu hỏi bài tập"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                          <span>Soạn / Đề xuất Câu hỏi (Studio)</span>
-                        </button>
-                      )}
-
-                      {onNavigateTab && !isReadOnly && (
-                        <button
-                          type="button"
-                          onClick={() => onNavigateTab('ingest')}
-                          className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all"
-                          title="Chuyển sang trang Nạp SGK để AI sinh câu hỏi mới"
-                        >
-                          <Sparkles className="w-3.5 h-3.5 text-emerald-700" />
-                          <span>Sinh thêm ở Trang Nạp</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Bloom Level Filters (nếu có câu hỏi) */}
-                  {effectiveLessonExercises.length > 0 && (
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-                      <span className="text-[11px] font-bold text-slate-400 mr-1 flex items-center gap-1">
-                        <Filter className="w-3 h-3" /> Lọc cấp độ:
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedBloomFilter(0)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
-                          selectedBloomFilter === 0
-                            ? 'bg-emerald-700 text-white border-emerald-700 shadow-2xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  return (
+                    <div key={cIdx} className="bg-white">
+                      {/* Dòng Chương */}
+                      <div
+                        onClick={() => setExpandedChapters(prev => ({ ...prev, [cIdx]: !prev[cIdx] }))}
+                        className={`px-4 sm:px-6 py-4 flex items-center justify-between gap-4 cursor-pointer transition-colors group/chap ${
+                          isChapExpanded ? 'bg-emerald-50/35' : 'hover:bg-slate-50/80'
                         }`}
                       >
-                        Tất cả ({exerciseFilterScope === 'pattern' ? effectivePatternExercises.length : effectiveLessonExercises.length})
-                      </button>
-                      {BLOOM_LEVELS.map(b => {
-                        const count = (exerciseFilterScope === 'pattern' ? effectivePatternExercises : effectiveLessonExercises).filter(ex => (ex.bloomLevel || 2) === b.level).length;
-                        if (count === 0) return null;
-                        return (
-                          <button
-                            key={b.level}
-                            type="button"
-                            onClick={() => setSelectedBloomFilter(b.level)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
-                              selectedBloomFilter === b.level
-                                ? 'bg-emerald-700 text-white border-emerald-700 shadow-2xs'
-                                : `${b.color} hover:opacity-80`
+                        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                          <span
+                            className={`w-9 h-9 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 tabular-nums transition-colors ${
+                              isChapExpanded
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-slate-100 text-slate-600 border-2 border-slate-200 group-hover/chap:border-slate-300 group-hover/chap:text-slate-900'
                             }`}
                           >
-                            {b.label} ({count})
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Exercise List or Empty State */}
-                  {displayedExercises.length === 0 ? (
-                    <div className="p-8 rounded-2xl bg-slate-50/80 border border-dashed border-slate-300 text-center flex flex-col items-center gap-3">
-                      <div className="p-3 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200">
-                        <HelpCircle className="w-6 h-6" />
-                      </div>
-                      <div className="max-w-md">
-                        <h4 className="text-xs font-bold text-slate-800">
-                          {activeLessonExercises.length === 0
-                            ? 'Chưa có bài tập nào được lưu cho bài học này'
-                            : 'Không có bài tập nào phù hợp với bộ lọc hiện tại'}
-                        </h4>
-                        <p className="text-[11px] text-slate-500 mt-1">
-                          {activeLessonExercises.length === 0
-                            ? 'Bài tập được đồng bộ tự động theo ID tài liệu dưới CSDL. Bạn có thể sang Trang Nạp SGK để AI tự động sinh câu hỏi theo chuẩn Bloom L1–L6.'
-                            : 'Hãy thử chọn cấp độ Bloom khác hoặc xem tất cả bài tập trong bài.'}
-                        </p>
-                      </div>
-                      {isReadOnly && !isLocked && (
-                        <button
-                          type="button"
-                          onClick={() => openTeacherRevisionStudio('questions')}
-                          className="mt-1 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs transition-all"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                          <span>Đề xuất bổ sung câu hỏi bằng Studio</span>
-                        </button>
-                      )}
-                      {effectiveLessonExercises.length === 0 && onNavigateTab && !isReadOnly && (
-                        <button
-                          type="button"
-                          onClick={() => onNavigateTab('ingest')}
-                          className="mt-1 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs transition-all hover:scale-105"
-                        >
-                          <Sparkles className="w-4 h-4" />
-                          <span>Đến Trang Nạp SGK để sinh câu hỏi</span>
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="space-y-4">
-                      {displayedExercises.map((ex, exIdx) => {
-                        const bloomInfo = BLOOM_LEVELS.find(b => b.level === (ex.bloomLevel || 2)) || BLOOM_LEVELS[1];
-                        const isSolutionExpanded = !!expandedExerciseSolutions[ex.id || exIdx];
-
-                        return (
-                          <div
-                            key={ex.id || exIdx}
-                            className="p-5 rounded-2xl bg-slate-50/70 border border-slate-200/90 shadow-2xs hover:border-emerald-300 transition-all flex flex-col gap-3"
-                          >
-                            {/* Card Top: Number, Bloom Badge, Pattern info */}
-                            <div className="flex items-center justify-between flex-wrap gap-2">
-                              <div className="flex items-center gap-2">
-                                <span className="w-6 h-6 rounded-lg bg-emerald-800 text-white text-[11px] font-black flex items-center justify-center shadow-2xs">
-                                  {exIdx + 1}
-                                </span>
-                                <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${bloomInfo.color}`}>
-                                  {bloomInfo.label}
-                                </span>
-                                {ex.patternName && (
-                                  <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 text-[10.5px] font-medium">
-                                    {cleanPrefix(ex.patternName, 'pattern')}
-                                  </span>
-                                )}
-                              </div>
-
-                              {ex.sourcePage && (
-                                <span className="text-[10px] font-medium text-slate-400">
-                                  Nguồn: Trang {ex.sourcePage}
-                                </span>
+                            {chapNum}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <h3 className={`text-[14px] font-bold leading-snug truncate transition-colors ${isChapExpanded ? 'text-emerald-700' : 'text-slate-900'}`}>
+                              {cleanPrefix(ch.title, 'chapter') || ch.title}
+                            </h3>
+                            <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-2 tabular-nums">
+                              <span>{lessonsInChapter.length} bài học</span>
+                              <span className="text-slate-300">·</span>
+                              <span>{totalPatterns} dạng bài</span>
+                              {(ch.pageStart || ch.pageEnd) && (
+                                <>
+                                  <span className="text-slate-300">·</span>
+                                  <span>Tr. {ch.pageStart}–{ch.pageEnd}</span>
+                                </>
                               )}
                             </div>
+                          </div>
+                        </div>
 
-                            {/* Question Stem */}
-                            <div className="text-[12.5px] font-medium text-slate-900 leading-relaxed pl-1">
-                              <MathText text={ex.stem} />
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {!isLocked && !isReadOnly && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleAddNewLessonToChapter(cIdx);
+                              }}
+                              title="Thêm bài học vào chương này"
+                              className="opacity-0 group-hover/chap:opacity-100 focus:opacity-100 px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 border-2 border-slate-200 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer"
+                            >
+                              <Plus className="w-3 h-3" />
+                              <span>Bài</span>
+                            </button>
+                          )}
+
+                          <span
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                              isChapExpanded
+                                ? 'bg-emerald-100/70 text-emerald-600'
+                                : 'text-slate-400 group-hover/chap:text-slate-700 group-hover/chap:bg-slate-100'
+                            }`}
+                          >
+                            {isChapExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Danh sách Bài học bên trong Chương (gọn 1 dòng, bấm để xổ Dạng bài) */}
+                      {isChapExpanded && (
+                        <div className="px-4 sm:px-6 pb-5 pt-3.5 bg-slate-50/70 border-t-2 border-slate-100">
+                          {lessonsInChapter.length === 0 ? (
+                            <div className="p-5 rounded-xl bg-white border-2 border-dashed border-slate-200 text-center text-xs text-slate-500">
+                              Chưa có bài học trong chương này.
                             </div>
+                          ) : (
+                            <div className="space-y-2.5">
+                              {lessonsInChapter.map(({ les, lesIdx: lIdx }) => {
+                                const patterns = (les.patterns || []).filter(p => !isNonPedagogical(p.name));
+                                const lessonKey = `${cIdx}_${lIdx}`;
+                                const isLesExpanded = Boolean(expandedLessons[lessonKey]) || Boolean(normalizedTocQuery);
 
-                            {/* Options A, B, C, D */}
-                            {ex.options && ex.options.length > 0 && (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                                {ex.options.map((opt, optIdx) => {
-                                  const isCorrect = optIdx === ex.correctIndex;
-                                  const letter = String.fromCharCode(65 + optIdx);
-                                  return (
-                                    <div
-                                      key={optIdx}
-                                      className={`p-2.5 rounded-xl border text-xs transition-all flex items-start gap-2 ${
-                                        isCorrect
-                                          ? 'bg-emerald-50/90 border-emerald-300 text-emerald-950 font-bold ring-1 ring-emerald-400/50 shadow-2xs'
-                                          : 'bg-white border-slate-200/90 text-slate-800'
+                                return (
+                                  <div
+                                    key={lIdx}
+                                    className={`rounded-xl border-2 bg-white overflow-hidden transition-all shadow-[0_4px_12px_-4px_rgba(71,85,105,0.14)] ${
+                                      isLesExpanded ? 'border-emerald-300' : 'border-slate-200 hover:border-slate-300'
+                                    }`}
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (patterns.length === 0) {
+                                          setSelectedChapterIdx(cIdx);
+                                          setSelectedLessonIdx(lIdx);
+                                          setSelectedPatternIdx(0);
+                                          setExercisePage(1);
+                                          setIsDetailScreenOpen(true);
+                                        } else {
+                                          setExpandedLessons(prev => ({ ...prev, [lessonKey]: !prev[lessonKey] }));
+                                        }
+                                      }}
+                                      aria-expanded={isLesExpanded}
+                                      className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500/30 ${
+                                        isLesExpanded
+                                          ? 'bg-emerald-50/45 border-b-2 border-slate-100'
+                                          : 'hover:bg-slate-50/80'
                                       }`}
                                     >
-                                      <span
-                                        className={`w-5 h-5 rounded-md flex items-center justify-center text-[10.5px] font-black shrink-0 ${
-                                          isCorrect
-                                            ? 'bg-emerald-700 text-white'
-                                            : 'bg-slate-100 text-slate-600'
-                                        }`}
-                                      >
-                                        {letter}
-                                      </span>
-                                      <div className="flex-1 leading-snug">
-                                        <MathText text={opt} />
+                                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                        <span
+                                          className={`w-2 h-2 rounded-full shrink-0 transition-colors ${
+                                            isLesExpanded ? 'bg-emerald-600' : 'bg-slate-300'
+                                          }`}
+                                        />
+                                        <span className={`text-[13.5px] font-bold truncate transition-colors ${isLesExpanded ? 'text-emerald-700' : 'text-slate-800'}`}>
+                                          Bài {les.lessonNumber || lIdx + 1}: {cleanPrefix(les.title, 'lesson') || les.title}
+                                        </span>
                                       </div>
-                                      {isCorrect && (
-                                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                                      )}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
 
-                            {/* Solution toggle & display */}
-                            {ex.solution && (
-                              <div className="pt-2 border-t border-slate-200/70">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setExpandedExerciseSolutions(prev => ({
-                                      ...prev,
-                                      [ex.id || exIdx]: !prev[ex.id || exIdx]
-                                    }))
-                                  }
-                                  className="text-[11px] font-bold text-amber-800 hover:text-amber-900 flex items-center gap-1.5 cursor-pointer transition-colors"
-                                >
-                                  <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
-                                  <span>{isSolutionExpanded ? 'Thu gọn lời giải' : 'Xem phương pháp & lời giải chi tiết'}</span>
-                                  {isSolutionExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                                </button>
+                                      <div className="flex items-center gap-2 shrink-0">
+                                        {(les.pageStart || les.pageEnd) && (
+                                          <span className="text-[11px] text-slate-400 font-medium tabular-nums hidden sm:inline">
+                                            Tr. {les.pageStart}–{les.pageEnd}
+                                          </span>
+                                        )}
+                                        <span
+                                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold tabular-nums transition-colors ${
+                                            isLesExpanded
+                                              ? 'bg-emerald-100/80 text-emerald-700'
+                                              : 'bg-slate-100 text-slate-600'
+                                          }`}
+                                        >
+                                          {patterns.length} dạng bài
+                                        </span>
+                                        {isLesExpanded ? (
+                                          <ChevronDown className="w-4 h-4 text-emerald-600" />
+                                        ) : (
+                                          <ChevronRight className="w-4 h-4 text-slate-400" />
+                                        )}
+                                      </div>
+                                    </button>
 
-                                {isSolutionExpanded && (
-                                  <div className="mt-2 p-3.5 rounded-xl bg-amber-50/60 border border-amber-200 text-xs text-amber-950 leading-relaxed shadow-2xs">
-                                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 block mb-1">
-                                      💡 Hướng Dẫn Giải Chi Tiết:
-                                    </span>
-                                    <MathText text={ex.solution} />
+                                    {isLesExpanded && patterns.length > 0 && (
+                                      <div className="divide-y divide-slate-100 bg-white">
+                                        {patterns.map((pat, pIdx) => {
+                                          const bloomMeta = BLOOM_LEVELS.find(b => b.level === pat.bloomLevel) || BLOOM_LEVELS[1];
+                                          const patTitle = cleanPrefix(pat.name, 'pattern') || pat.name;
+                                          return (
+                                            <div
+                                              key={pIdx}
+                                              onClick={() => {
+                                                setSelectedChapterIdx(cIdx);
+                                                setSelectedLessonIdx(lIdx);
+                                                setSelectedPatternIdx(pIdx);
+                                                setActiveContentTab('theory');
+                                                setExercisePage(1);
+                                                setIsDetailScreenOpen(true);
+                                              }}
+                                              role="button"
+                                              tabIndex={0}
+                                              onKeyDown={(e) => {
+                                                if (e.key === 'Enter' || e.key === ' ') {
+                                                  e.preventDefault();
+                                                  setSelectedChapterIdx(cIdx);
+                                                  setSelectedLessonIdx(lIdx);
+                                                  setSelectedPatternIdx(pIdx);
+                                                  setActiveContentTab('theory');
+                                                  setExercisePage(1);
+                                                  setIsDetailScreenOpen(true);
+                                                }
+                                              }}
+                                              className="group/pat px-4 py-2.5 hover:bg-emerald-50/45 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                                            >
+                                              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                                <span className="text-xs font-semibold text-slate-400 tabular-nums w-5 shrink-0">
+                                                  {pIdx + 1}.
+                                                </span>
+                                                <span
+                                                  title={patTitle}
+                                                  className="text-[13px] font-medium text-slate-800 group-hover/pat:text-emerald-700 truncate transition-colors"
+                                                >
+                                                  {patTitle}
+                                                </span>
+                                              </div>
+
+                                              <div className="flex items-center gap-2 shrink-0">
+                                                {!isLocked && (
+                                                  <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                      e.stopPropagation();
+                                                      setSelectedChapterIdx(cIdx);
+                                                      setSelectedLessonIdx(lIdx);
+                                                      setSelectedPatternIdx(pIdx);
+                                                      if (isReadOnly) {
+                                                        setTeacherStudioState({ open: true, initialSection: 'theory' });
+                                                      } else {
+                                                        handleOpenStudio(pat);
+                                                      }
+                                                    }}
+                                                    title="Chỉnh sửa dạng bài này trong Studio"
+                                                    className="px-2.5 py-0.5 rounded-lg bg-emerald-50 hover:bg-emerald-600 border border-emerald-200 hover:border-emerald-600 text-emerald-700 hover:text-white text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                                  >
+                                                    <Edit3 className="w-3 h-3" />
+                                                    <span>Studio</span>
+                                                  </button>
+                                                )}
+                                                <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80 text-slate-600 text-[11px] font-medium whitespace-nowrap">
+                                                  {bloomMeta.shortLabel}
+                                                </span>
+                                                <ChevronRight className="w-4 h-4 text-slate-300 group-hover/pat:text-emerald-600 transition-all group-hover/pat:translate-x-0.5" />
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
                                   </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+                  );
+                })}
+              </div>
+
+              {/* Thanh phân trang Chương */}
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-t-2 border-slate-200 bg-slate-50/40 text-xs">
+                <span className="text-slate-500 tabular-nums">
+                  Hiển thị <strong className="font-semibold text-slate-800">{chapterStartIdx}–{chapterEndIdx}</strong> trên{' '}
+                  <strong className="font-semibold text-slate-800">{filteredIndexedChapters.length}</strong> chương
+                </span>
+
+                {totalChapterPages > 1 && (
+                  <nav aria-label="Phân trang chương SGK" className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={safeChapterPage <= 1}
+                      onClick={() => setChapterPage((p) => Math.max(1, p - 1))}
+                      aria-label="Trang trước"
+                      className="w-7 h-7 inline-flex items-center justify-center rounded-lg border-2 border-slate-200 bg-white hover:bg-slate-50 shadow-2xs text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+
+                    {getPaginationTokens(safeChapterPage, totalChapterPages).map((token) =>
+                      typeof token === 'string' ? (
+                        <span key={token} className="px-1.5 text-slate-400 select-none">…</span>
+                      ) : (
+                        <button
+                          key={token}
+                          type="button"
+                          onClick={() => setChapterPage(token)}
+                          aria-current={safeChapterPage === token ? 'page' : undefined}
+                          className={`min-w-[28px] h-7 px-2 rounded-lg text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
+                            safeChapterPage === token
+                              ? 'bg-emerald-600 border-2 border-emerald-600 text-white shadow-2xs'
+                              : 'bg-white border-2 border-slate-200 text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          {token}
+                        </button>
+                      )
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={safeChapterPage >= totalChapterPages}
+                      onClick={() => setChapterPage((p) => Math.min(totalChapterPages, p + 1))}
+                      aria-label="Trang sau"
+                      className="w-7 h-7 inline-flex items-center justify-center rounded-lg border-2 border-slate-200 bg-white hover:bg-slate-50 shadow-2xs text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </nav>
                 )}
-
-                {/* 4. KHỐI 4: NỘI DUNG SGK PARSE RA (DROPDOWN BẢNG BIỂU & OCR TỪNG TRANG) */}
-                <div className="rounded-3xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs">
-                  {/* Header Dropdown Toggle */}
-                  <div
-                    onClick={() => setIsOcrDropdownOpen(prev => !prev)}
-                    className="p-4 bg-slate-50/90 hover:bg-slate-100/90 border-b border-slate-200 flex items-center justify-between cursor-pointer transition-colors"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="w-6 h-6 rounded-lg bg-teal-700 text-white flex items-center justify-center text-xs font-black shadow-xs">
-                        4
-                      </span>
-                      <div>
-                        <h3 className="text-xs font-black uppercase tracking-wider text-slate-900 flex items-center gap-2">
-                          <span>Khối 4: Nội Dung Bóc Tách Từ SGK Gốc (OCR)</span>
-                          <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[10px] font-bold">
-                            {sourceChunks.length} Đoạn Trích OCR
-                          </span>
-                        </h3>
-                        <p className="text-[11px] text-slate-500 font-medium">
-                          Bóc tách từng trang sách gốc qua Vision AI (công thức KaTeX, bảng số liệu, hình vẽ)
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-slate-600">
-                        {isOcrDropdownOpen ? 'Thu gọn' : 'Mở rộng'}
-                      </span>
-                      {isOcrDropdownOpen ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
-                    </div>
-                  </div>
-
-                  {/* Thân Dropdown chứa bộ phân trang con */}
-                  {isOcrDropdownOpen && (
-                    <div className="p-4 space-y-4">
-                      {/* Thanh điều khiển phân trang con với mũi tên trái/phải < > */}
-                      <div className="flex items-center justify-between flex-wrap gap-3 pb-3 border-b border-slate-100">
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setOcrScope('lesson')}
-                            className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                              ocrScope === 'lesson'
-                                ? 'bg-emerald-700 text-white shadow-2xs'
-                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                            }`}
-                          >
-                            Bài học này (Trang {activeLesson?.pageStart || 1}–{activeLesson?.pageEnd || 1})
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setOcrScope('book')}
-                            className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                              ocrScope === 'book'
-                                ? 'bg-emerald-700 text-white shadow-2xs'
-                                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                            }`}
-                          >
-                            Toàn cuốn sách ({totalBookPages} trang)
-                          </button>
-                        </div>
-
-                        {/* Mũi tên trái phải < > */}
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={safeCurrentPage <= minOcrPage}
-                            onClick={handlePrevOcrPage}
-                            title="Trang trước"
-                            className="p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed shadow-2xs"
-                          >
-                            <ChevronLeft className="w-4 h-4" />
-                          </button>
-
-                          <div className="px-3 py-1 rounded-xl bg-slate-100 text-xs font-black text-slate-800">
-                            {pageSize === 2 ? (
-                              <span>
-                                Trang {safeCurrentPage} & {Math.min(safeCurrentPage + 1, maxOcrPage)} / {maxOcrPage}
-                              </span>
-                            ) : (
-                              <span>
-                                Trang {safeCurrentPage} / {maxOcrPage}
-                              </span>
-                            )}
-                          </div>
-
-                          <button
-                            type="button"
-                            disabled={safeCurrentPage >= maxOcrPage - (pageSize - 1)}
-                            onClick={handleNextOcrPage}
-                            title="Trang tiếp theo"
-                            className="p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed shadow-2xs"
-                          >
-                            <ChevronRight className="w-4 h-4" />
-                          </button>
-
-                          {/* Huy hiệu chế độ xem 1 trang hoặc 2 trang */}
-                          <div className="hidden sm:flex items-center gap-1 text-[10.5px] font-bold text-slate-500 pl-2 border-l border-slate-200">
-                            <Columns className="w-3.5 h-3.5 text-slate-400" />
-                            <span>{pageSize === 2 ? '2 Trang (Mục lục / Sidebar thu gọn)' : '1 Trang (Mục lục mở)'}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Hiển thị các trang con: 2 trang nếu sidebar đóng, 1 trang nếu sidebar mở */}
-                      <div className={`grid gap-4 ${pageSize === 2 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'}`}>
-                        {renderOcrPageCard(safeCurrentPage)}
-                        {pageSize === 2 && safeCurrentPage + 1 <= maxOcrPage && renderOcrPageCard(safeCurrentPage + 1)}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
+              </div>
+            </>
+          )}
         </div>
-      </div>
+      )}
 
       {/* TEACHER FULL-SCREEN REVISION STUDIO OVERLAY (3 PHẦN: LÝ THUYẾT, VÍ DỤ & PHƯƠNG PHÁP, CÂU HỎI & BÀI TẬP) */}
       {isReadOnly && teacherStudioState.open && activeLesson && (() => {
