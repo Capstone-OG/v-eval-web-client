@@ -2782,6 +2782,8 @@ export const practiceService = {
       { headers }
     );
     const raw = res.data?.data ?? res.data;
+    // Xóa sạch cache đọc Roadmap & DAG (60s) để chuyển sang Sơ đồ DAG thấy ngay nút vừa thêm ở lần bấm đầu tiên
+    roadmapReadCache.clear();
     emitFlow6Updated({ type: 'prescription_stage_started', skillId, roadmapNodeId: raw?.roadmap_node_id || raw?.roadmapNodeId });
     return {
       roadmapId: raw?.roadmap_id || raw?.roadmapId,
@@ -2794,6 +2796,9 @@ export const practiceService = {
       reopenedCount: Number(raw?.reopened_count ?? raw?.reopenedCount ?? 0),
       attemptNo: Number(raw?.attempt_no ?? raw?.attemptNo ?? 1),
       isTeacherApproved: Boolean(raw?.is_teacher_approved ?? raw?.isTeacherApproved ?? false),
+      domainCode: raw?.domain_code || raw?.domainCode || null,
+      targetNodeLocked: Boolean(raw?.target_node_locked ?? raw?.targetNodeLocked ?? false),
+      recommendedStartNodeId: raw?.recommended_start_node_id || raw?.recommendedStartNodeId || null,
       unmasteredPrerequisites: (raw?.unmastered_prerequisites || raw?.unmasteredPrerequisites || []).map((p) => ({
         skillId: p?.skill_id || p?.skillId,
         skillName: p?.skill_name || p?.skillName || 'Kiến thức nền',
@@ -3398,27 +3403,6 @@ export const practiceService = {
 
   async deleteCourse(courseId) {
     const res = (await apiClient.delete(`/api/practice/courses/${courseId}`)).data;
-    return res?.value || res?.data || res;
-  },
-
-  async getPromotionRecommendations({ campusId = null, teacherId = null, studentId = null, status = 'PENDING' } = {}) {
-    const params = {};
-    if (campusId) params.campusId = campusId;
-    if (teacherId) params.teacherId = teacherId;
-    if (studentId) params.studentId = studentId;
-    if (status) params.status = status;
-    const res = (await apiClient.get('/api/practice/classes/promotion-recommendations', { params })).data;
-    return Array.isArray(res) ? res : Array.isArray(res?.value) ? res.value : Array.isArray(res?.data) ? res.data : [];
-  },
-
-  async reviewPromotionRecommendation(recommendationId, { decision, targetClassId = null, reviewNotes = null }) {
-    const res = (
-      await apiClient.post(`/api/practice/classes/promotion-recommendations/${encodeURIComponent(recommendationId)}/review`, {
-        decision,
-        targetClassId: targetClassId || null,
-        reviewNotes: reviewNotes || null
-      })
-    ).data;
     return res?.value || res?.data || res;
   },
 

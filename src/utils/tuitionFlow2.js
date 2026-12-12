@@ -1,6 +1,6 @@
 /**
  * Pure helpers cho Luồng 2: Mục tiêu điểm V-ACT, Báo giá học phí theo số buổi còn lại (trừ thẳng buổi đã qua),
- * Ngưỡng đóng cổng 30% tiến độ, Dự kiến phân nhóm K-Means & Duyệt nâng nhóm Nâng cao > 80%.
+ * Ngưỡng đóng cổng 30% tiến độ và Dự kiến phân nhóm K-Means.
  */
 
 export const DEFAULT_TARGET_SCORE = 850;
@@ -162,12 +162,4 @@ export function formatPayableSessionsSummary(data) {
     return `${payable} / ${total} buổi (đã trừ ${passed} buổi qua)`;
   }
   return `${payable} buổi`;
-}
-
-export function normalizePromotionList(raw) {
-  if (Array.isArray(raw)) return raw;
-  if (Array.isArray(raw?.value)) return raw.value;
-  if (Array.isArray(raw?.data)) return raw.data;
-  if (Array.isArray(raw?.items)) return raw.items;
-  return [];
 }

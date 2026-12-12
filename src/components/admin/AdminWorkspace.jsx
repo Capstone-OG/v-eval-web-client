@@ -3,25 +3,13 @@ import {
   Activity,
   RefreshCw,
   Search,
-  ShieldCheck,
   Building2,
   Users,
-  Settings,
-  Sparkles,
   BarChart3,
-  MapPin,
-  Phone,
-  Server,
-  Database,
-  HardDrive,
-  Cpu,
-  Layers,
-  ArrowRight,
   AlertTriangle,
   Download,
 } from 'lucide-react';
 import AdminDashboard from './AdminDashboard';
-import SettingsConsole from './SettingsConsole';
 import AccountProvisioningView from './AccountProvisioningView';
 import { userService } from '../../services/userService';
 import RoleInformationModal from './RoleInformationModal';
@@ -50,17 +38,10 @@ const SECTIONS = [
     icon: Building2,
   },
   {
-    id: 'system_settings',
-    label: 'Cấu hình hệ thống',
-    shortLabel: 'Cấu hình',
-    desc: 'Thiết lập tham số nền tảng, định mức token AI Mentor và chế độ bảo trì.',
-    icon: Settings,
-  },
-  {
     id: 'operations',
     label: 'Giám sát & Sao lưu',
     shortLabel: 'Giám sát & Ops',
-    desc: 'Theo dõi độ sẵn sàng microservices, telemetry vi dịch vụ và bản sao lưu dữ liệu.',
+    desc: 'Theo dõi độ sẵn sàng dịch vụ, độ trễ phản hồi và bản sao lưu dữ liệu.',
     icon: Activity,
   },
 ];
@@ -298,12 +279,7 @@ export default function AdminWorkspace({ activeTab, currentUser, onNavigate }) {
         </div>
       )}
 
-      {/* 5. System Settings Tab - Synchronized with Page 1 & 2 */}
-      {currentSection.id === 'system_settings' && (
-        <SettingsConsole />
-      )}
-
-      {/* 6. Operations & Monitoring Tab - Synchronized with Page 1 & 2 */}
+      {/* 4. Operations & Monitoring Tab */}
       {currentSection.id === 'operations' && (
         <div className="space-y-7 animate-fade">
           {/* Light White Header Banner (Distilled) */}
@@ -366,43 +342,37 @@ export default function AdminWorkspace({ activeTab, currentUser, onNavigate }) {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[
               {
-                name: 'API Gateway (Ocelot / YARP)',
-                endpoint: 'http://localhost:5000',
+                name: 'API Gateway (YARP)',
                 uptime: '99.99%',
                 latency: '12ms',
                 desc: 'Định tuyến lưu lượng truy cập và giới hạn tần suất',
               },
               {
                 name: 'Identity & IAM Service',
-                endpoint: 'http://localhost:5001',
                 uptime: '99.98%',
                 latency: '18ms',
                 desc: 'Xác thực JWT, mã hóa bcrypt và phân quyền RBAC',
               },
               {
                 name: 'Content & Question Bank Service',
-                endpoint: 'http://localhost:5002',
                 uptime: '99.95%',
                 latency: '24ms',
                 desc: 'Ngân hàng câu hỏi, đồ thị DAG và chuẩn Bloom',
               },
               {
                 name: 'Adaptive Practice Engine',
-                endpoint: 'http://localhost:5003',
                 uptime: '99.96%',
                 latency: '21ms',
-                desc: 'Thuật toán CAT, IRT 3PL và luyện tập thích ứng ZPD',
+                desc: 'Thuật toán CAT, IRT 2PL và luyện tập thích ứng ZPD',
               },
               {
                 name: 'AI Socratic Mentor Service',
-                endpoint: 'http://localhost:8000',
                 uptime: '99.92%',
                 latency: '58ms',
                 desc: 'Đối thoại Socratic & bóc tách học liệu',
               },
               {
                 name: 'PostgreSQL Database & Redis',
-                endpoint: 'localhost:5432 / 6379',
                 uptime: '100.0%',
                 latency: '2ms',
                 desc: 'Cơ sở dữ liệu quan hệ ACID và bộ đệm phân tán',
@@ -417,7 +387,6 @@ export default function AdminWorkspace({ activeTab, currentUser, onNavigate }) {
                   <span className="text-[11px] font-bold text-emerald-700 shrink-0">Online</span>
                 </div>
 
-                <p className="font-mono text-xs text-slate-600">{srv.endpoint}</p>
                 <p className="text-xs text-slate-600 leading-relaxed">{srv.desc}</p>
 
                 <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">

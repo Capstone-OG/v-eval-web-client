@@ -3,6 +3,7 @@ import ConnectedRoadmapPage from './ConnectedRoadmapPage';
 export default function StudentRoadmapWorkspace({
   viewMode = 'map',
   initialNodeId = null,
+  dagFocus = null,
   onOpenPlarNode,
   onBackToRoadmap,
   onNavigateDiagnostic,
@@ -14,6 +15,7 @@ export default function StudentRoadmapWorkspace({
     <ConnectedRoadmapPage
       viewMode={viewMode}
       initialNodeId={initialNodeId}
+      dagFocus={dagFocus}
       onOpenPlarNode={onOpenPlarNode}
       onBackToRoadmap={onBackToRoadmap}
       onNavigateDiagnostic={onNavigateDiagnostic}
