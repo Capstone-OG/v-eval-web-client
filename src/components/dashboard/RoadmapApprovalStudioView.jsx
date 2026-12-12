@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { practiceService } from '../../services/practiceService';
 import { contentService } from '../../services/contentService';
+import MathText from '../common/MathText';
 
 const STATUS_META = {
   DRAFT_PENDING_TEACHER: {
@@ -50,7 +51,21 @@ const STATUS_META = {
 const QUEUE_PAGE_SIZE = 8;
 const NODES_PAGE_SIZE = 8;
 
-const formatDate = (val) => (val ? new Date(val).toLocaleString('vi-VN') : '—');
+const formatDateParts = (val) => {
+  if (!val) return { date: '—', time: '' };
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return { date: '—', time: '' };
+  const pad = (n) => String(n).padStart(2, '0');
+  return {
+    date: `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`,
+    time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
+  };
+};
+
+const formatDate = (val) => {
+  const { date, time } = formatDateParts(val);
+  return time ? `${time} · ${date}` : date;
+};
 
 function getInitials(name = '') {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
@@ -93,10 +108,10 @@ function PaginationBar({ currentPage, totalPages, startIdx, endIdx, totalItems, 
   return (
     <nav
       aria-label={ariaLabel}
-      className="px-5 py-3 border-t border-slate-100 bg-white flex flex-wrap items-center justify-between gap-3"
+      className="px-5 py-3 border-t border-zinc-200 bg-white flex flex-wrap items-center justify-between gap-3"
     >
-      <span className="text-xs text-slate-500 tabular-nums">
-        Hiển thị <strong className="font-semibold text-slate-800">{startIdx + 1}–{endIdx}</strong> / {totalItems} {unitLabel}
+      <span className="text-xs text-zinc-600 tabular-nums">
+        Hiển thị <strong className="font-semibold text-zinc-900">{startIdx + 1}–{endIdx}</strong> / {totalItems} {unitLabel}
       </span>
 
       <div className="inline-flex items-center gap-1">
@@ -105,14 +120,14 @@ function PaginationBar({ currentPage, totalPages, startIdx, endIdx, totalItems, 
           disabled={currentPage <= 1}
           onClick={() => onChange(currentPage - 1)}
           aria-label="Trang trước"
-          className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
 
         {getPaginationTokens(currentPage, totalPages).map((token) =>
           typeof token === 'string' ? (
-            <span key={token} className="w-7 text-center text-xs text-slate-400 select-none">
+            <span key={token} className="w-7 text-center text-xs text-zinc-500 select-none">
               …
             </span>
           ) : (
@@ -123,8 +138,8 @@ function PaginationBar({ currentPage, totalPages, startIdx, endIdx, totalItems, 
               onClick={() => onChange(token)}
               className={`inline-flex items-center justify-center min-w-8 h-8 px-2 rounded-lg border text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
                 token === currentPage
-                  ? 'border-slate-900 bg-slate-900 text-white shadow-2xs'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  ? 'border-blue-600 bg-blue-600 text-white'
+                  : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950'
               }`}
             >
               {token}
@@ -137,7 +152,7 @@ function PaginationBar({ currentPage, totalPages, startIdx, endIdx, totalItems, 
           disabled={currentPage >= totalPages}
           onClick={() => onChange(currentPage + 1)}
           aria-label="Trang sau"
-          className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center w-8 h-8 rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
         >
           <ChevronRight className="w-4 h-4" />
         </button>
@@ -496,134 +511,136 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
     const pagedEditNodes = filteredEditNodes.slice(nodeStartIdx, nodeEndIdx);
 
     return (
-      <div ref={rootRef} className="space-y-4 animate-fade-in">
-        {/* Top Action & Context Header */}
-        <section className="rounded-2xl border border-slate-200/90 bg-white px-4 sm:px-5 py-4 shadow-xs">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex items-start sm:items-center gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={handleBackToQueue}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:text-slate-950 transition-colors cursor-pointer shrink-0"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                <span>Quay lại</span>
-              </button>
+      <div ref={rootRef} className="space-y-5 w-full pb-12">
+        {/* Flat coss-style Detail Page Header */}
+        <header className="pb-5 border-b border-zinc-200 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="space-y-2 min-w-0">
+            <button
+              type="button"
+              onClick={handleBackToQueue}
+              className="inline-flex items-center gap-1 text-xs font-medium text-zinc-600 hover:text-zinc-950 transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Quay lại danh sách lộ trình</span>
+            </button>
 
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-base sm:text-lg font-black text-slate-900 truncate">
-                    {selectedQueueItem?.studentName || 'Lộ trình học sinh'}
-                  </h1>
-                  <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${statusBadge.cls}`}>
-                    {statusBadge.label}
-                  </span>
-                </div>
-                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500 tabular-nums">
-                  {selectedQueueItem?.diagnosticCorrect != null && (
-                    <span>
-                      Đầu vào{' '}
-                      <strong className="font-semibold text-slate-800">
-                        {selectedQueueItem.diagnosticCorrect}/{selectedQueueItem.diagnosticTotal || 30} câu
-                      </strong>
-                    </span>
-                  )}
-                  <span>
-                    Đang bật <strong className="font-semibold text-emerald-700">{activeNodeCount}</strong>
-                  </span>
-                  <span>
-                    Đã ẩn <strong className="font-semibold text-slate-700">{prunedNodeCount}</strong>
-                  </span>
-                  {detail?.completedMilestones != null && (
-                    <span>
-                      Hoàn thành <strong className="font-semibold text-blue-700">{detail.completedMilestones}</strong>
-                    </span>
-                  )}
-                </div>
-              </div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-2xl font-semibold tracking-tight text-zinc-950 truncate">
+                {selectedQueueItem?.studentName || 'Lộ trình học sinh'}
+              </h1>
+              <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusBadge.cls}`}>
+                {statusBadge.label}
+              </span>
             </div>
 
-            {/* Right: Target Score + Primary Actions always within reach */}
-            {!detailLoading && detail && (
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {canTeacherEdit ? (
-                  <>
-                    <label className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs font-semibold text-slate-600">
-                      <span>Mục tiêu</span>
-                      <input
-                        type="number"
-                        min={400}
-                        max={1200}
-                        step={10}
-                        value={editTargetScore}
-                        onChange={(e) => setEditTargetScore(e.target.value)}
-                        className="w-16 rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-xs font-black text-blue-700 tabular-nums focus:border-blue-500 focus:outline-none"
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={() => handleTeacherSave(false)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 cursor-pointer disabled:opacity-50 transition-colors"
-                    >
-                      <Save className="w-3.5 h-3.5" />
-                      <span>Lưu nháp</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={() => handleTeacherSave(true)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-blue-600/20 cursor-pointer disabled:opacity-50 transition-colors"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>{actionBusy ? 'Đang gửi...' : 'Gửi Quản lý cơ sở duyệt'}</span>
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <span className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 tabular-nums">
-                      Mục tiêu <strong className="font-black text-blue-700">{detail.targetScore ?? selectedQueueItem?.targetScore ?? '—'}</strong>
-                    </span>
-                    <button
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={() => handleApproverDecision({ approve: false })}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 cursor-pointer disabled:opacity-50 transition-colors"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      <span>Trả lại GV sửa</span>
-                    </button>
-                    {isManager && detail.status !== 'PENDING_DIRECTOR_APPROVAL' && (
-                      <button
-                        type="button"
-                        disabled={actionBusy}
-                        onClick={() => handleApproverDecision({ escalateToDirector: true })}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 px-3.5 py-2 text-xs font-bold text-indigo-700 cursor-pointer disabled:opacity-50 transition-colors"
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                        <span>Chuyển Giám đốc</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={() => handleApproverDecision({ approve: true })}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-blue-600/20 cursor-pointer disabled:opacity-50 transition-colors"
-                    >
-                      <UserCheck className="w-3.5 h-3.5" />
-                      <span>{actionBusy ? 'Đang xử lý...' : 'Phê duyệt & Kích hoạt'}</span>
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-zinc-600 tabular-nums">
+              {selectedQueueItem?.diagnosticCorrect != null && (
+                <span>
+                  Đầu vào{' '}
+                  <strong className="font-semibold text-zinc-900">
+                    {selectedQueueItem.diagnosticCorrect}/{selectedQueueItem.diagnosticTotal || 30} câu
+                  </strong>
+                </span>
+              )}
+              <span className="text-zinc-300">·</span>
+              <span>
+                Đang bật <strong className="font-semibold text-emerald-700">{activeNodeCount}</strong>
+              </span>
+              <span className="text-zinc-300">·</span>
+              <span>
+                Đã ẩn <strong className="font-semibold text-zinc-800">{prunedNodeCount}</strong>
+              </span>
+              {detail?.completedMilestones != null && (
+                <>
+                  <span className="text-zinc-300">·</span>
+                  <span>
+                    Hoàn thành <strong className="font-semibold text-blue-700">{detail.completedMilestones}</strong>
+                  </span>
+                </>
+              )}
+            </div>
           </div>
-        </section>
+
+          {/* Right: Target Score + Primary Actions */}
+          {!detailLoading && detail && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {canTeacherEdit ? (
+                <>
+                  <label className="inline-flex items-center gap-1.5 h-9 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-medium text-zinc-700">
+                    <span>Mục tiêu</span>
+                    <input
+                      type="number"
+                      min={400}
+                      max={1200}
+                      step={10}
+                      value={editTargetScore}
+                      onChange={(e) => setEditTargetScore(e.target.value)}
+                      className="w-16 rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-xs font-semibold text-blue-700 tabular-nums focus:bg-white focus:border-blue-600 focus:outline-none"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    onClick={() => handleTeacherSave(false)}
+                    className="h-9 px-3.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                  >
+                    <Save className="w-3.5 h-3.5 text-zinc-600" />
+                    <span>Lưu nháp</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    onClick={() => handleTeacherSave(true)}
+                    className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{actionBusy ? 'Đang gửi...' : 'Gửi Quản lý cơ sở duyệt'}</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="h-9 px-3 rounded-lg border border-zinc-200 bg-zinc-50 inline-flex items-center gap-1 text-xs font-medium text-zinc-700 tabular-nums">
+                    Mục tiêu <strong className="font-semibold text-blue-700">{detail.targetScore ?? selectedQueueItem?.targetScore ?? '—'}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    onClick={() => handleApproverDecision({ approve: false })}
+                    className="h-9 px-3.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Trả lại GV sửa</span>
+                  </button>
+                  {isManager && detail.status !== 'PENDING_DIRECTOR_APPROVAL' && (
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={() => handleApproverDecision({ escalateToDirector: true })}
+                      className="h-9 px-3.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                    >
+                      <Send className="w-3.5 h-3.5 text-zinc-600" />
+                      <span>Chuyển Giám đốc</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    onClick={() => handleApproverDecision({ approve: true })}
+                    className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                  >
+                    <UserCheck className="w-3.5 h-3.5" />
+                    <span>{actionBusy ? 'Đang xử lý...' : 'Phê duyệt & Kích hoạt'}</span>
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </header>
 
         {/* Action Feedback Banner */}
         {actionBanner && (
           <div
-            className={`rounded-2xl border px-4 py-3 text-xs font-semibold flex items-center gap-2 ${
+            className={`rounded-xl border px-4 py-3 text-xs font-medium flex items-center gap-2 ${
               actionBanner.type === 'success'
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                 : 'border-rose-200 bg-rose-50 text-rose-700'
@@ -639,22 +656,22 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
         )}
 
         {detailLoading ? (
-          <div className="rounded-2xl border border-slate-200/90 bg-white py-20 text-center text-xs text-slate-500">
+          <div className="rounded-xl border border-zinc-200 bg-white py-20 text-center text-xs text-zinc-600">
             <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
             Đang tải chi tiết lộ trình...
           </div>
         ) : !detail ? (
-          <div className="rounded-2xl border border-slate-200/90 bg-white py-16 text-center text-xs text-slate-500">
+          <div className="rounded-xl border border-zinc-200 bg-white py-16 text-center text-xs text-zinc-600">
             Không tìm thấy dữ liệu lộ trình.
           </div>
         ) : (
           <>
-            {/* Separated Revision Request Banner (when Manager/Director returned roadmap to Teacher) */}
+            {/* Separated Revision Request Banner */}
             {revisionFeedback && (
-              <div className="rounded-2xl border border-amber-200/90 bg-amber-50/70 px-4 py-3 flex items-start gap-2.5 text-xs text-amber-950">
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 flex items-start gap-2.5 text-xs text-amber-950">
                 <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold">Phản hồi yêu cầu chỉnh sửa: </span>
+                  <span className="font-semibold">Phản hồi yêu cầu chỉnh sửa: </span>
                   <span>{revisionFeedback}</span>
                 </div>
               </div>
@@ -662,25 +679,25 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
 
             {/* Teacher Note visible to Manager/Director */}
             {isApprover && detail.prunedReason && (
-              <div className="rounded-2xl border border-blue-200/80 bg-blue-50/50 px-4 py-3 text-xs text-slate-800">
-                <span className="font-bold text-blue-800">Ghi chú từ Giảng viên: </span>
+              <div className="rounded-xl border border-blue-200 bg-blue-50/50 px-4 py-3 text-xs text-zinc-800">
+                <span className="font-semibold text-blue-800">Ghi chú từ Giảng viên: </span>
                 <span>{detail.prunedReason}</span>
               </div>
             )}
 
             {/* Full-Width Paginated Milestone List Card */}
-            <section className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+            <section className="rounded-xl border border-zinc-200 bg-white overflow-hidden">
               {/* List Header Toolbar */}
-              <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <div className="px-5 py-4 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
-                  <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
-                    Danh sách chặng học
-                    <span className="ml-1.5 text-sm font-bold text-slate-500 tabular-nums">
+                  <h2 className="text-base font-semibold text-zinc-950">
+                    Danh sách chặng học{' '}
+                    <span className="text-sm font-medium text-zinc-600 tabular-nums">
                       ({editNodes.length})
                     </span>
                   </h2>
 
-                  <div className="inline-flex items-center rounded-xl bg-slate-100/90 p-0.5 text-xs">
+                  <div className="inline-flex items-center gap-1 rounded-lg bg-zinc-100 p-1 text-xs">
                     {[
                       { id: 'ALL', label: `Tất cả (${editNodes.length})` },
                       { id: 'ACTIVE', label: `Đang bật (${activeNodeCount})` },
@@ -693,10 +710,10 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
                           setNodeFilter(f.id);
                           setNodesPage(1);
                         }}
-                        className={`rounded-lg px-2.5 py-1 font-medium transition-all cursor-pointer ${
+                        className={`rounded-md px-2.5 py-1 font-medium transition-colors cursor-pointer ${
                           nodeFilter === f.id
-                            ? 'bg-white text-slate-900 font-semibold shadow-2xs'
-                            : 'text-slate-500 hover:text-slate-800'
+                            ? 'bg-white text-zinc-950 shadow-2xs'
+                            : 'text-zinc-700 hover:text-zinc-950'
                         }`}
                       >
                         {f.label}
@@ -706,8 +723,8 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
-                  <div className="relative w-56">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <div className="relative w-60">
+                    <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
                       value={nodeSearch}
@@ -715,8 +732,8 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
                         setNodeSearch(e.target.value);
                         setNodesPage(1);
                       }}
-                      placeholder="Lọc nhanh chặng / môn..."
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-8 pr-7 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-blue-400 focus:outline-none transition-colors"
+                      placeholder="Lọc nhanh chặng hoặc môn..."
+                      className="w-full h-9 rounded-lg border border-zinc-200 bg-white pl-8 pr-7 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-blue-600 focus:outline-none transition-colors"
                     />
                     {nodeSearch && (
                       <button
@@ -726,7 +743,7 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
                           setNodesPage(1);
                         }}
                         aria-label="Xóa từ khóa"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-zinc-500 hover:text-zinc-800 cursor-pointer"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -737,10 +754,10 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
                     <button
                       type="button"
                       onClick={() => setSkillPickerOpen((v) => !v)}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      className={`h-9 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                         skillPickerOpen
                           ? 'border-blue-600 bg-blue-600 text-white'
-                          : 'border-blue-200 bg-blue-50/60 text-blue-700 hover:bg-blue-100'
+                          : 'border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-100'
                       }`}
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -754,23 +771,25 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
 
               {/* Pending Added Skills Chips */}
               {canTeacherEdit && pendingAddSkillIds.length > 0 && (
-                <div className="px-4 sm:px-5 py-2.5 bg-emerald-50/50 border-b border-emerald-100 flex flex-wrap items-center gap-2 text-xs">
+                <div className="px-5 py-2.5 bg-emerald-50/60 border-b border-emerald-200 flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-semibold text-emerald-800">Sẽ thêm khi lưu:</span>
                   {pendingAddSkillIds.map((sid) => {
                     const sk = curriculumById.get(sid);
                     return (
                       <span
                         key={sid}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-white px-2.5 py-0.5 text-xs font-medium text-emerald-800"
                       >
-                        <span className="max-w-[220px] truncate">{sk?.skillName || sid}</span>
+                        <span className="max-w-[220px] truncate">
+                          <MathText text={sk?.skillName || sid} />
+                        </span>
                         <button
                           type="button"
                           onClick={() =>
                             setPendingAddSkillIds((prev) => prev.filter((id) => id !== sid))
                           }
                           aria-label="Bỏ kỹ năng này"
-                          className="text-emerald-500 hover:text-rose-600 cursor-pointer"
+                          className="text-emerald-700 hover:text-rose-700 cursor-pointer"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -782,47 +801,49 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
 
               {/* Inline Skill Picker Drawer */}
               {canTeacherEdit && skillPickerOpen && (
-                <div className="px-4 sm:px-5 py-3.5 bg-slate-50/80 border-b border-slate-200/80 space-y-2.5">
+                <div className="px-5 py-3.5 bg-zinc-50 border-b border-zinc-200 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="relative flex-1 max-w-md">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
                         value={skillSearch}
                         onChange={(e) => setSkillSearch(e.target.value)}
-                        placeholder="Tìm kỹ năng / dạng bài trong khung SGK để thêm..."
-                        className="w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+                        placeholder="Tìm kỹ năng hoặc dạng bài trong khung SGK..."
+                        className="w-full h-9 rounded-lg border border-zinc-200 bg-white pl-8 pr-3 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-blue-600 focus:outline-none"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={() => setSkillPickerOpen(false)}
-                      className="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+                      className="text-xs font-medium text-zinc-600 hover:text-zinc-950 cursor-pointer"
                     >
                       Đóng
                     </button>
                   </div>
 
-                  <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+                  <div className="max-h-48 overflow-y-auto rounded-xl border border-zinc-200 bg-white divide-y divide-zinc-200">
                     {availableSkillsToAdd.map((sk) => (
-                      <div key={sk.skillId} className="px-3.5 py-2 flex items-center justify-between gap-3 text-xs">
+                      <div key={sk.skillId} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
                         <div className="min-w-0">
-                          <div className="font-semibold text-slate-800 truncate">{sk.skillName}</div>
-                          <div className="text-[11px] text-slate-400 truncate">
+                          <div className="font-semibold text-zinc-900 truncate">
+                            <MathText text={sk.skillName} />
+                          </div>
+                          <div className="text-xs text-zinc-600 truncate mt-0.5">
                             {[sk.domainName, sk.chapterName].filter(Boolean).join(' · ')}
                           </div>
                         </div>
                         <button
                           type="button"
                           onClick={() => setPendingAddSkillIds((prev) => [...prev, sk.skillId])}
-                          className="shrink-0 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-600 hover:text-white hover:border-blue-600 text-blue-700 px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer"
+                          className="shrink-0 h-8 px-2.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-600 hover:text-white hover:border-blue-600 text-blue-700 text-xs font-medium transition-colors cursor-pointer"
                         >
                           + Thêm
                         </button>
                       </div>
                     ))}
                     {availableSkillsToAdd.length === 0 && (
-                      <div className="py-4 text-center text-xs text-slate-400">
+                      <div className="py-5 text-center text-xs text-zinc-600">
                         Không tìm thấy kỹ năng phù hợp.
                       </div>
                     )}
@@ -830,14 +851,14 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
                 </div>
               )}
 
-              {/* Milestone Rows — airy open rows with crisp visible dividers and fixed min-height */}
+              {/* Milestone Rows — flat divide-y, >= 12px text, WCAG AA contrast */}
               <div className="min-h-[528px] flex flex-col bg-white">
                 {pagedEditNodes.length === 0 ? (
-                  <div className="flex-1 flex items-center justify-center py-12 text-center text-xs text-slate-500">
+                  <div className="flex-1 flex items-center justify-center py-12 text-center text-sm text-zinc-600">
                     Không có chặng học nào phù hợp bộ lọc hiện tại.
                   </div>
                 ) : (
-                  <div className="divide-y-[1.5px] divide-slate-300 border-b-[1.5px] border-slate-300">
+                  <div className="divide-y divide-zinc-200 border-b border-zinc-200">
                     {pagedEditNodes.map((n) => {
                       const realIdx = editNodes.findIndex((item) => item.nodeId === n.nodeId);
                       return (
@@ -845,15 +866,15 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
                           key={n.nodeId}
                           className={`min-h-[66px] px-5 py-3.5 flex items-center justify-between gap-4 text-xs transition-colors ${
                             n._pruned
-                              ? 'bg-slate-50/90 opacity-60'
-                              : 'bg-white even:bg-slate-50/35 hover:bg-blue-50/35'
+                              ? 'bg-zinc-50/80 opacity-65'
+                              : 'bg-white hover:bg-zinc-50/70'
                           }`}
                         >
                           <div className="flex items-start gap-3 min-w-0 flex-1">
                             <span
-                              className={`mt-0.5 inline-flex items-center justify-center min-w-7 h-6 px-1.5 rounded-md text-[11px] font-bold tabular-nums shrink-0 ${
+                              className={`mt-0.5 inline-flex items-center justify-center min-w-7 h-6 px-1.5 rounded-md text-xs font-semibold tabular-nums shrink-0 ${
                                 n._pruned
-                                  ? 'bg-slate-200/80 text-slate-500'
+                                  ? 'bg-zinc-200 text-zinc-700'
                                   : 'bg-blue-50 text-blue-700'
                               }`}
                             >
@@ -862,38 +883,38 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span
-                                  className={`text-[13.5px] font-semibold leading-snug line-clamp-1 ${
-                                    n._pruned ? 'line-through text-slate-500' : 'text-slate-900'
+                                  className={`text-sm font-medium leading-snug line-clamp-1 ${
+                                    n._pruned ? 'line-through text-zinc-600' : 'text-zinc-950'
                                   }`}
                                   title={n.skillName}
                                 >
-                                  {n.skillName}
+                                  <MathText text={n.skillName} />
                                 </span>
                                 {n.assessmentStatus === 'WEAK' && !n._pruned && (
-                                  <span className="rounded-md bg-rose-50 text-rose-600 px-1.5 py-0.5 text-[10px] font-bold shrink-0">
+                                  <span className="rounded-md bg-rose-50 text-rose-700 px-2 py-0.5 text-xs font-medium shrink-0">
                                     Ưu tiên
                                   </span>
                                 )}
                                 {n._pruned && (
-                                  <span className="rounded-md bg-slate-200 text-slate-600 px-1.5 py-0.5 text-[10px] font-semibold shrink-0">
+                                  <span className="rounded-md bg-zinc-200 text-zinc-700 px-2 py-0.5 text-xs font-medium shrink-0">
                                     Đã ẩn
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[11.5px] text-slate-400 truncate mt-0.5">
+                              <div className="text-xs text-zinc-600 truncate mt-0.5">
                                 {[n.subjectName, n.chapterName].filter(Boolean).join(' · ') || n.domainName}
                               </div>
                             </div>
                           </div>
 
                           {canTeacherEdit && (
-                            <div className="flex items-center gap-1 shrink-0">
+                            <div className="flex items-center gap-1.5 shrink-0">
                               <button
                                 type="button"
                                 disabled={realIdx <= 0}
                                 onClick={() => moveNode(n.nodeId, -1)}
                                 title="Đưa lên ưu tiên trước"
-                                className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
                               >
                                 <ArrowUp className="w-3.5 h-3.5" />
                               </button>
@@ -902,7 +923,7 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
                                 disabled={realIdx < 0 || realIdx >= editNodes.length - 1}
                                 onClick={() => moveNode(n.nodeId, 1)}
                                 title="Đẩy xuống sau"
-                                className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                className="p-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
                               >
                                 <ArrowDown className="w-3.5 h-3.5" />
                               </button>
@@ -910,13 +931,13 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
                                 type="button"
                                 onClick={() => togglePruneNode(n.nodeId)}
                                 title={n._pruned ? 'Khôi phục chặng này' : 'Ẩn / cắt tỉa chặng này'}
-                                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer transition-colors ${
+                                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
                                   n._pruned
                                     ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                                    : 'border-slate-200 bg-white text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700'
+                                    : 'border-zinc-200 bg-white text-zinc-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700'
                                 }`}
                               >
-                                {n._pruned ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                                {n._pruned ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                                 <span>{n._pruned ? 'Hiện' : 'Ẩn'}</span>
                               </button>
                             </div>
@@ -940,10 +961,10 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
               />
             </section>
 
-            {/* Clean Minimal Pedagogical / Decision Note Card */}
-            <section className="rounded-2xl border border-slate-200/90 bg-white px-4 sm:px-5 py-4 shadow-xs space-y-2">
+            {/* Clean Decision Note Card */}
+            <section className="rounded-xl border border-zinc-200 bg-white px-5 py-4 space-y-2">
               <label className="block space-y-2">
-                <span className="text-xs font-bold text-slate-800">
+                <span className="text-xs font-semibold text-zinc-900">
                   {canTeacherEdit
                     ? 'Ghi chú sư phạm của Giảng viên (gửi kèm lên Quản lý cơ sở)'
                     : 'Nhận xét / Lý do phê duyệt (hoặc trả Giảng viên chỉnh sửa)'}
@@ -959,7 +980,7 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
                       ? 'Ví dụ: Đã đẩy các chặng yếu từ bài đầu vào lên trước, ẩn bớt dạng học sinh đã nắm vững...'
                       : 'Ví dụ: Đồng ý lộ trình đã tinh chỉnh, kích hoạt cho học sinh bắt đầu học tuần này...'
                   }
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-blue-400 focus:outline-none transition-colors"
+                  className="w-full rounded-lg border border-zinc-200 bg-white px-3.5 py-2.5 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-blue-600 focus:outline-none transition-colors"
                 />
               </label>
             </section>
@@ -979,251 +1000,256 @@ export default function RoadmapApprovalStudioView({ mode = 'teacher', campusId =
   const pagedQueue = filteredQueue.slice(queueStartIdx, queueEndIdx);
 
   return (
-    <div ref={rootRef} className="space-y-4 animate-fade-in">
-      {/* Compact Header & Toolbar Card */}
-      <section className="rounded-2xl border border-slate-200/90 bg-white px-4 sm:px-5 py-4 shadow-xs space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-xs ${
-                isDirector
-                  ? 'bg-indigo-600'
-                  : isManager
-                    ? 'bg-blue-600'
-                    : 'bg-blue-600'
-              }`}
-            >
-              {isApprover ? <ShieldCheck className="w-5 h-5" /> : <ClipboardCheck className="w-5 h-5" />}
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight truncate">
-                {isDirector
-                  ? 'Phê duyệt lộ trình (Liên cơ sở)'
-                  : isManager
-                    ? 'Phê duyệt lộ trình học sinh'
-                    : 'Duyệt lộ trình học sinh'}
-              </h1>
-              <p className="text-xs text-slate-500 mt-0.5 truncate">
-                {isDirector
-                  ? 'Duyệt các ca ngoại lệ được Quản lý cơ sở chuyển lên và hậu kiểm lộ trình đã kích hoạt.'
-                  : isManager
-                    ? 'Phê duyệt lộ trình của học sinh tại cơ sở để kích hoạt hoặc chuyển ngoại lệ lên Giám đốc.'
-                    : 'Rà soát bản nháp lộ trình sau bài đầu vào 30 câu, tinh chỉnh thứ tự chặng rồi gửi Quản lý cơ sở duyệt.'}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={loadQueue}
-            disabled={queueLoading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${queueLoading ? 'animate-spin' : ''}`} />
-            <span>Làm mới</span>
-          </button>
+    <div ref={rootRef} className="space-y-5 w-full pb-12">
+      {/* Flat coss-style Page Header (Matches Tab 1 & Tab 2) */}
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-zinc-200">
+        <div className="space-y-1 min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-950">
+            {isDirector
+              ? 'Phê duyệt lộ trình (Liên cơ sở)'
+              : isManager
+                ? 'Phê duyệt lộ trình học sinh'
+                : 'Duyệt lộ trình học sinh'}
+          </h1>
+          <p className="text-sm text-zinc-600">
+            {isDirector
+              ? 'Duyệt các ca ngoại lệ được Quản lý cơ sở chuyển lên và hậu kiểm lộ trình đã kích hoạt.'
+              : isManager
+                ? 'Phê duyệt lộ trình của học sinh tại cơ sở để kích hoạt hoặc chuyển ngoại lệ lên Giám đốc.'
+                : 'Rà soát bản nháp lộ trình sau bài đầu vào 30 câu, tinh chỉnh thứ tự chặng rồi gửi Quản lý cơ sở duyệt.'}
+          </p>
         </div>
 
-        {/* Status Tabs (Blue Theme) + Search */}
-        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-          <div
-            role="tablist"
-            aria-label="Trạng thái lộ trình"
-            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-blue-200/80 bg-blue-50/70 p-1"
-          >
-            {statusTabs.map((tab) => {
-              const active = statusTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setStatusTab(tab.key);
-                    setQueuePage(1);
-                  }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition-all cursor-pointer ${
-                    active
-                      ? 'bg-blue-600 text-white font-bold shadow-sm shadow-blue-600/20'
-                      : 'text-blue-900/70 font-semibold hover:bg-white/70 hover:text-blue-700'
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`rounded-md px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums ${
-                      active
-                        ? 'bg-white/20 text-white'
-                        : 'bg-white text-blue-700 border border-blue-200/70'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        <button
+          type="button"
+          onClick={loadQueue}
+          disabled={queueLoading}
+          className="h-9 px-3.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors shrink-0 self-start sm:self-auto"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 text-zinc-600 ${queueLoading ? 'animate-spin' : ''}`} />
+          <span>Làm mới</span>
+        </button>
+      </header>
 
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={queueSearch}
-              onChange={(e) => {
-                setQueueSearch(e.target.value);
-                setQueuePage(1);
-              }}
-              placeholder="Tìm theo tên học sinh..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-8 pr-7 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-blue-400 focus:outline-none transition-colors"
-            />
-            {queueSearch && (
+      {/* Clean Underline Sub-Tabs + Search Bar (Matches Tab 2) */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-zinc-200">
+        <nav
+          role="tablist"
+          aria-label="Trạng thái lộ trình"
+          className="flex items-center gap-1 -mb-px overflow-x-auto"
+        >
+          {statusTabs.map((tab) => {
+            const active = statusTab === tab.key;
+            return (
               <button
+                key={tab.key}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => {
-                  setQueueSearch('');
+                  setStatusTab(tab.key);
                   setQueuePage(1);
                 }}
-                aria-label="Xóa tìm kiếm"
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                className={`px-3.5 py-2.5 text-sm font-medium border-b-2 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors ${
+                  active
+                    ? 'border-blue-600 text-blue-700'
+                    : 'border-transparent text-zinc-600 hover:text-zinc-950 hover:border-zinc-300'
+                }`}
               >
-                <X className="w-3.5 h-3.5" />
+                <span>{tab.label}</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums ${
+                    active
+                      ? 'bg-blue-50 text-blue-700'
+                      : 'bg-zinc-100 text-zinc-700'
+                  }`}
+                >
+                  {tab.count}
+                </span>
               </button>
-            )}
-          </div>
+            );
+          })}
+        </nav>
+
+        <div className="relative w-full lg:w-64 pb-2.5 lg:pb-1.5">
+          <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-[18px] lg:top-[18px] -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={queueSearch}
+            onChange={(e) => {
+              setQueueSearch(e.target.value);
+              setQueuePage(1);
+            }}
+            placeholder="Tìm theo tên học sinh..."
+            className="w-full h-9 rounded-lg border border-zinc-200 bg-white pl-8 pr-7 text-xs text-zinc-900 placeholder:text-zinc-500 focus:border-blue-600 focus:outline-none transition-colors"
+          />
+          {queueSearch && (
+            <button
+              type="button"
+              onClick={() => {
+                setQueueSearch('');
+                setQueuePage(1);
+              }}
+              aria-label="Xóa tìm kiếm"
+              className="absolute right-2 top-[18px] -translate-y-1/2 p-0.5 text-zinc-500 hover:text-zinc-800 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
-      </section>
+      </div>
 
       {queueError && (
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
           {queueError}
         </div>
       )}
 
-      {/* Full-Width Paginated Queue List — airy open rows with crisp dividers (no box-in-box) */}
-      <section className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-        <div className="px-5 py-4 border-b-[1.5px] border-slate-300 bg-slate-50/60 flex items-center justify-between gap-2">
-          <h2 className="text-base font-extrabold text-slate-900 tracking-tight">
+      {/* Full-Width Paginated Queue List — Flat coss.com/ui Surface */}
+      <section className="rounded-xl border border-zinc-200 bg-white overflow-hidden">
+        <div className="px-5 py-4 border-b border-zinc-200 flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-zinc-950">
             Danh sách lộ trình{' '}
-            <span className="text-sm font-bold text-slate-500 tabular-nums">({filteredQueue.length})</span>
+            <span className="text-sm font-medium text-zinc-600 tabular-nums">({filteredQueue.length})</span>
           </h2>
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-zinc-600">
             Chọn một học sinh để mở trang rà soát chi tiết
           </span>
         </div>
 
         {queueLoading ? (
-          <div className="py-16 text-center text-xs text-slate-500">
+          <div className="py-16 text-center text-xs text-zinc-600">
             <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
             Đang tải danh sách lộ trình...
           </div>
         ) : filteredQueue.length === 0 ? (
           <div className="py-16 px-4 text-center space-y-1.5">
-            <div className="text-sm font-bold text-slate-700">
+            <div className="text-sm font-semibold text-zinc-800">
               Chưa có lộ trình nào ở trạng thái này
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-zinc-600">
               Khi học sinh hoàn thành bài thi đầu vào 30 câu, bản nháp sẽ tự xuất hiện tại đây.
             </p>
           </div>
         ) : (
           <>
-            <div className={`bg-white flex flex-col ${totalQueuePages > 1 ? 'min-h-[640px]' : ''}`}>
-              <div className="divide-y-[1.5px] divide-slate-300 border-b-[1.5px] border-slate-300">
-              {pagedQueue.map((item) => {
-                const badge = STATUS_META[item.status] || {
-                  label: item.status,
-                  cls: 'bg-slate-100 text-slate-700 border-slate-200',
-                };
-                const needsRevision = isApproverFeedbackNote(item.reviewNote);
-                const actionLabel =
-                  !isApprover && item.status === 'DRAFT_PENDING_TEACHER'
-                    ? 'Rà soát'
-                    : isApprover &&
-                        (item.status === 'PENDING_MANAGER_APPROVAL' ||
-                          item.status === 'PENDING_DIRECTOR_APPROVAL')
-                      ? 'Xem & Duyệt'
-                      : 'Xem chi tiết';
+            <div className={`bg-white overflow-x-auto ${totalQueuePages > 1 ? 'min-h-[590px]' : ''}`}>
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-semibold text-zinc-700">
+                  <tr>
+                    <th className="py-3 px-5 min-w-[300px]">Học sinh & Ghi chú</th>
+                    <th className="py-3 px-4 text-center w-[104px]">Đầu vào</th>
+                    <th className="py-3 px-4 text-center w-[104px]">Mục tiêu</th>
+                    <th className="py-3 px-4 text-center w-[112px]">Chặng học</th>
+                    <th className="py-3 px-4 text-right w-[124px] whitespace-nowrap">Cập nhật</th>
+                    <th className="py-3 px-5 text-right w-[168px] whitespace-nowrap">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-200">
+                  {pagedQueue.map((item) => {
+                    const badge = STATUS_META[item.status] || {
+                      label: item.status,
+                      cls: 'bg-zinc-100 text-zinc-700 border-zinc-200',
+                    };
+                    const needsRevision = isApproverFeedbackNote(item.reviewNote);
+                    const actionLabel =
+                      !isApprover && item.status === 'DRAFT_PENDING_TEACHER'
+                        ? 'Rà soát'
+                        : isApprover &&
+                            (item.status === 'PENDING_MANAGER_APPROVAL' ||
+                              item.status === 'PENDING_DIRECTOR_APPROVAL')
+                          ? 'Xem & Duyệt'
+                          : 'Xem chi tiết';
+                    const updated = formatDateParts(item.updatedAt);
 
-                return (
-                  <div
-                    key={item.roadmapId}
-                    onClick={() => handleOpenDetail(item.roadmapId)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleOpenDetail(item.roadmapId);
-                      }
-                    }}
-                    className="group px-5 py-4 bg-white even:bg-slate-50/40 hover:bg-blue-50/40 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                      <div className="w-10 h-10 rounded-full bg-blue-50 border border-blue-200/80 text-blue-700 text-xs font-bold flex items-center justify-center shrink-0">
-                        {getInitials(item.studentName)}
-                      </div>
+                    return (
+                      <tr
+                        key={item.roadmapId}
+                        onClick={() => handleOpenDetail(item.roadmapId)}
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleOpenDetail(item.roadmapId);
+                          }
+                        }}
+                        className="group bg-white hover:bg-zinc-50/80 transition-colors cursor-pointer"
+                      >
+                        <td className="py-3.5 px-5 align-middle">
+                          <div className="flex items-start gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-full bg-blue-50 border border-blue-200/80 text-blue-700 text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">
+                              {getInitials(item.studentName)}
+                            </div>
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-semibold text-zinc-950 group-hover:text-blue-700 transition-colors truncate">
+                                  {item.studentName}
+                                </span>
+                                <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${badge.cls}`}>
+                                  {badge.label}
+                                </span>
+                              </div>
+                              {item.reviewNote && (
+                                <p
+                                  title={item.reviewNote}
+                                  className={`text-xs flex items-center gap-1.5 max-w-xl ${
+                                    needsRevision ? 'text-amber-700 font-medium' : 'text-zinc-600'
+                                  }`}
+                                >
+                                  {needsRevision && <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />}
+                                  <span className="truncate">{item.reviewNote}</span>
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </td>
 
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <h3 className="text-[15px] font-bold text-slate-900 group-hover:text-blue-700 transition-colors truncate">
-                            {item.studentName}
-                          </h3>
-                          <span className={`rounded-full border px-2 py-0.5 text-[10.5px] font-semibold ${badge.cls}`}>
-                            {badge.label}
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-slate-500 tabular-nums">
-                          {item.diagnosticCorrect != null && (
-                            <span>
-                              Đầu vào{' '}
-                              <strong className="font-semibold text-slate-700">
-                                {item.diagnosticCorrect}/{item.diagnosticTotal || 30} câu
-                              </strong>
+                        <td className="py-3.5 px-4 text-center align-middle tabular-nums">
+                          {item.diagnosticCorrect != null ? (
+                            <span className="text-sm font-semibold text-zinc-900">
+                              {item.diagnosticCorrect}/{item.diagnosticTotal || 30}
                             </span>
+                          ) : (
+                            <span className="text-xs text-zinc-500">—</span>
                           )}
-                          <span className="text-slate-300">·</span>
-                          <span>
-                            Mục tiêu <strong className="font-semibold text-blue-700">{item.targetScore}</strong>
-                          </span>
-                          <span className="text-slate-300">·</span>
-                          <span>
-                            <strong className="font-semibold text-emerald-700">{item.activeMilestones}</strong> chặng
-                          </span>
-                          <span className="text-slate-300 hidden sm:inline">·</span>
-                          <span className="text-slate-400">
-                            {formatDate(item.updatedAt)}
-                          </span>
-                        </div>
+                        </td>
 
-                        {item.reviewNote && (
-                          <p
-                            className={`text-xs truncate max-w-2xl pt-0.5 flex items-center gap-1.5 ${
-                              needsRevision ? 'text-amber-700 font-medium' : 'text-slate-400'
-                            }`}
+                        <td className="py-3.5 px-4 text-center align-middle tabular-nums">
+                          <span className="text-sm font-semibold text-blue-700">
+                            {item.targetScore ?? '—'}
+                          </span>
+                        </td>
+
+                        <td className="py-3.5 px-4 text-center align-middle tabular-nums">
+                          <span className="text-sm font-semibold text-zinc-900">
+                            {item.activeMilestones}
+                          </span>
+                          <span className="text-xs text-zinc-600 ml-1">chặng</span>
+                        </td>
+
+                        <td className="py-3.5 px-4 text-right align-middle tabular-nums">
+                          <div className="text-xs font-medium text-zinc-800">{updated.date}</div>
+                          {updated.time && <div className="text-xs text-zinc-600 mt-0.5">{updated.time}</div>}
+                        </td>
+
+                        <td className="py-3.5 px-5 text-right align-middle whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenDetail(item.roadmapId);
+                            }}
+                            className="h-8 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white group-hover:border-blue-600 group-hover:bg-blue-600 group-hover:text-white text-xs font-medium text-zinc-800 whitespace-nowrap transition-colors cursor-pointer"
                           >
-                            {needsRevision && <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" />}
-                            <span className="truncate">{item.reviewNote}</span>
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleOpenDetail(item.roadmapId);
-                      }}
-                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white group-hover:border-blue-600 group-hover:bg-blue-600 group-hover:text-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors cursor-pointer self-start sm:self-center"
-                    >
-                      <span>{actionLabel}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                );
-              })}
-              </div>
+                            <span>{actionLabel}</span>
+                            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
 
             <PaginationBar

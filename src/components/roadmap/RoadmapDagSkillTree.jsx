@@ -344,10 +344,20 @@ const LAYER_GAP = 68;
 const ROW_GAP = 20;
 const CANVAS_PAD = 40;
 
+const mapDomainCodeToDagKey = (code) => {
+  const norm = String(code || '').trim().toUpperCase();
+  if (norm === 'DOM_MATH' || norm === 'MATH') return 'MATH';
+  if (norm === 'DOM_LANG' || norm === 'LANG') return 'LANG';
+  if (norm === 'DOM_NAT_SCI' || norm === 'NAT_SCI') return 'NAT_SCI';
+  if (norm === 'DOM_SOC_SCI' || norm === 'SOC_SCI') return 'SOC_SCI';
+  return null;
+};
+
 export default function RoadmapDagSkillTree({
   nodes = [],
   studentId = null,
   selectedNodeId = null,
+  dagFocus = null,
   onSelectNode,
   onStudySkill,
   searchQuery = '',
@@ -361,15 +371,29 @@ export default function RoadmapDagSkillTree({
       onStudySkill(sk);
     }
   }, [onSelectNode, onStudySkill]);
-  const [dagMode, setDagMode] = useState('curriculum');
-  const [activeDomain, setActiveDomain] = useState('MATH');
+  const [dagMode, setDagMode] = useState(() => (dagFocus?.ts ? 'personal' : 'curriculum'));
+  const [activeDomain, setActiveDomain] = useState(() => mapDomainCodeToDagKey(dagFocus?.domainCode) || 'MATH');
   const [activeChapterKey, setActiveChapterKey] = useState(null);
+  const [dagReloadTick, setDagReloadTick] = useState(0);
   const [dagData, setDagData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [backendFallback, setBackendFallback] = useState(false);
 
   const [inspectedId, setInspectedId] = useState(null);
   const [hoveredId, setHoveredId] = useState(null);
+  const pendingFocusRef = useRef(dagFocus?.ts ? { skillId: dagFocus.skillId, nodeId: dagFocus.nodeId } : null);
+
+  useEffect(() => {
+    if (!dagFocus?.ts) return;
+    setDagMode('personal');
+    setActiveChapterKey(null);
+    const mappedDomain = mapDomainCodeToDagKey(dagFocus.domainCode);
+    if (mappedDomain) {
+      setActiveDomain(mappedDomain);
+    }
+    pendingFocusRef.current = { skillId: dagFocus.skillId, nodeId: dagFocus.nodeId };
+    setDagReloadTick((t) => t + 1);
+  }, [dagFocus?.ts, dagFocus?.domainCode, dagFocus?.skillId, dagFocus?.nodeId]);
 
   // Lazy-fetched skills inside the currently selected Chapter (so Level 1 Inspector shows ALL real skills grouped by Lesson!)
   const [chapterSkillsPreview, setChapterSkillsPreview] = useState({ key: null, loading: false, items: [] });
@@ -395,7 +419,8 @@ export default function RoadmapDagSkillTree({
           studentId,
           domain: activeDomain,
           chapterKey: dagMode === 'curriculum' ? activeChapterKey : null,
-          mode: dagMode
+          mode: dagMode,
+          forceRefresh: dagReloadTick > 0 || Boolean(pendingFocusRef.current)
         });
         if (cancelled) return;
         setDagData(res);
@@ -415,7 +440,7 @@ export default function RoadmapDagSkillTree({
     };
     loadDag();
     return () => { cancelled = true; };
-  }, [studentId, activeDomain, activeChapterKey, dagMode, nodes]);
+  }, [studentId, activeDomain, activeChapterKey, dagMode, nodes, dagReloadTick]);
 
   const effectiveDomain = activeDomain || dagData?.activeDomain || 'MATH';
   const currentDomainMeta = DOMAIN_GROUPS.find((g) => g.key === effectiveDomain) || DOMAIN_GROUPS[0];
@@ -775,6 +800,27 @@ export default function RoadmapDagSkillTree({
       setInspectedId(null);
     }
   }, [graph, inspectedId]);
+
+  // Auto-focus & highlight node when navigating from Knapsack Prescription to Personal DAG
+  useEffect(() => {
+    if (loading || !pendingFocusRef.current || graph.kind !== 'skill') return;
+    const { skillId, nodeId } = pendingFocusRef.current;
+    const target = graph.nodes.find(
+      (n) => (skillId && n.id === skillId) || (nodeId && n.data?.roadmapNodeId === nodeId)
+    );
+    if (!target) return;
+    pendingFocusRef.current = null;
+    setInspectedId(target.id);
+    const vp = viewportRef.current;
+    if (vp) {
+      const rect = vp.getBoundingClientRect();
+      const targetZoom = 1;
+      const centerX = Math.round(rect.width / 2 - (target.x + target.w / 2) * targetZoom);
+      const centerY = Math.round(rect.height / 2 - (target.y + target.h / 2) * targetZoom);
+      setZoom(targetZoom);
+      setPan({ x: Math.min(24, centerX), y: Math.min(24, centerY) });
+    }
+  }, [loading, graph]);
 
   const handleFitView = useCallback(() => {
     const vp = viewportRef.current;
@@ -1204,7 +1250,7 @@ export default function RoadmapDagSkillTree({
                             : isDone
                               ? `Đã đạt${d.stepOrder > 0 ? ` · #${d.stepOrder}` : ''}`
                               : (d.isPrescriptionBoost || String(d.sourceType || '').toUpperCase() === 'PRESCRIPTION')
-                                ? `⚡ Toa bù điểm${d.stepOrder > 0 ? ` · #${d.stepOrder}` : ''}`
+                                ? `Toa bù điểm${d.stepOrder > 0 ? ` · #${d.stepOrder}` : ''}`
                                 : d.priorityRole === 'CORE'
                                   ? `Ưu tiên${d.stepOrder > 0 ? ` · #${d.stepOrder}` : ''}`
                                   : d.priorityRole === 'PREREQ'
@@ -1220,7 +1266,7 @@ export default function RoadmapDagSkillTree({
                             title={`${d.prescriptionSkills} dạng bài từ Toa bù điểm`}
                             className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[8.5px] font-black uppercase tracking-tight shrink-0"
                           >
-                            ⚡ Bù điểm
+                            Bù điểm
                           </span>
                         )}
                         {graph.kind === 'chapter' && !Number(d.prescriptionSkills || 0) && d.prioritySkills > 0 && (

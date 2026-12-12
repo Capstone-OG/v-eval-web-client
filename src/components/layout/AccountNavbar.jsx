@@ -58,8 +58,7 @@ const TAB_ICON_MAP = {
   settings: { icon: Settings, color: 'from-slate-600 to-slate-800', label: 'Cài đặt tài khoản' },
   user_roles: { icon: ShieldCheck, color: 'from-purple-600 to-indigo-700', label: 'Vai trò & Phân quyền' },
   campuses: { icon: Building2, color: 'from-amber-500 to-orange-600', label: 'Cơ sở đào tạo' },
-  system_settings: { icon: Sparkles, color: 'from-indigo-500 to-violet-600', label: 'Cấu hình hệ thống' },
-  operations: { icon: Activity, color: 'from-rose-500 to-red-600', label: 'Giám sát & Ops' },
+  operations: { icon: Activity, color: 'from-rose-500 to-red-600', label: 'Giám sát & Sao lưu' },
   provision: { icon: Users, color: 'from-emerald-500 to-teal-600', label: 'Cấp tài khoản' },
 };
 
