@@ -43,6 +43,7 @@ import TeacherSubmissionHistoryView from './components/dashboard/TeacherSubmissi
 import CampusManagerDashboardView from './components/dashboard/CampusManagerDashboardView';
 import AcademicManagerDashboardView from './components/dashboard/AcademicManagerDashboardView';
 import PostExamOutcomeReportPanel from './components/dashboard/PostExamOutcomeReportPanel';
+import DirectorCurriculumDagView from './components/curriculum/DirectorCurriculumDagView';
 import AiTutorModerationView from './components/dashboard/AiTutorModerationView';
 import RoadmapApprovalStudioView from './components/dashboard/RoadmapApprovalStudioView';
 import LearningAnalyticsView from './components/dashboard/LearningAnalyticsView';
@@ -201,6 +202,7 @@ export default function App() {
   // Check existing token in localStorage to restore session
   const [mobileNavigation, setMobileNavigation] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const greetedUserRef = useRef(null);
   const closeNavigation = useCallback(() => setMobileNavigation(false), []);
   const [currentUser, setCurrentUser] = useState(() =>
     authService.isAuthenticated() ? authService.getCurrentUser() : null
@@ -211,6 +213,7 @@ export default function App() {
     authService.isAuthenticated() ? 'dashboard' : 'landing'
   );
   const [authInitialMode, setAuthInitialMode] = useState('login');
+  const [directorCurriculumMode, setDirectorCurriculumMode] = useState('dag'); // 'dag' | 'textbook'
 
   // Role State ('student' | 'parent' | 'teacher' | 'manager' | 'admin')
   const [role, setRole] = useState(() => {
@@ -233,6 +236,25 @@ export default function App() {
     } catch { /* ignore */ }
     return defaultTab;
   });
+
+  useEffect(() => {
+    if (appView !== 'dashboard' || !currentUser) {
+      greetedUserRef.current = null;
+      return;
+    }
+    if (role === 'student' || role === 'parent' || role === 'manager' || role === 'admin') {
+      return;
+    }
+    const uid = currentUser.userId || currentUser.id || currentUser.email || role;
+    const key = `${role}:${uid}`;
+    if (greetedUserRef.current === key) return;
+    greetedUserRef.current = key;
+
+    toast.info(accountGreeting(role, currentUser), {
+      title: 'Chào mừng trở lại',
+      duration: 4000
+    });
+  }, [appView, role, currentUser]);
 
   // Tự động thu gọn sidebar khi vào Kho Đề / Phân Tích Đề / Studio / Sơ đồ Lộ trình DAG để tối đa không gian làm việc
   useEffect(() => {
@@ -984,6 +1006,63 @@ export default function App() {
           />
         );
       }
+      if (role === 'director' || isDirector) {
+        return (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl border border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
+                  Quản lý Khung Chương trình V-ACT 2026
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Chuyển đổi giữa cấu trúc Sách giáo khoa 4 tầng và Sơ đồ DAG kỹ năng theo quan hệ tiên quyết thực tế.
+                </p>
+              </div>
+              <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/90">
+                <button
+                  type="button"
+                  onClick={() => setDirectorCurriculumMode('textbook')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    directorCurriculumMode === 'textbook'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Theo Sách giáo khoa
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDirectorCurriculumMode('dag')}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    directorCurriculumMode === 'dag'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Sơ đồ DAG Kỹ năng
+                </button>
+              </div>
+            </div>
+
+            {directorCurriculumMode === 'dag' ? (
+              <DirectorCurriculumDagView
+                onSwitchToTextbook={() => setDirectorCurriculumMode('textbook')}
+              />
+            ) : (
+              <CurriculumExplorerView
+                role={role}
+                embeddedInDirectorWorkspace
+                currentUser={currentUser}
+                latestDiagnosticResult={latestDiagnosticResult}
+                onNavigateTuition={() => setActiveTab('tuition')}
+                onNavigateDiagnostic={() => setActiveTab('diagnostic')}
+                onStartTopicQuiz={handleOpenAdaptiveQuiz}
+                onOpenAiTutorWithContext={handleOpenAiTutorWithQuestion}
+              />
+            )}
+          </div>
+        );
+      }
       return (
         <CurriculumExplorerView
           role={role === 'parent' ? 'student' : role}
@@ -1100,6 +1179,10 @@ export default function App() {
           onStartAdaptiveQuiz={handleOpenAdaptiveQuiz}
           onOpenZPD={handleOpenAdaptiveQuiz}
           onOpenRoadmap={() => setActiveTab('roadmap')}
+          onOpenPlarNode={(nodeId) => {
+            setSelectedPlarNodeId(nodeId);
+            setActiveTab('adaptive-practice');
+          }}
           onOpenHistory={() => setActiveTab('history')}
           onOpenAiTutor={() => {
             setAiTutorInitialContext(null);
@@ -1308,7 +1391,7 @@ export default function App() {
               latestDiagnosticResult={latestDiagnosticResult} portalMetrics={portalMetrics} />}
 
             {/* Main Role Portal Content Column */}
-              <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto">
+              <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto [scrollbar-gutter:stable]">
                 {/* Top Role-Aware Navbar */}
                 <Navbar
                   role={role}
@@ -1327,9 +1410,6 @@ export default function App() {
 
                 {/* Main Workspace Container */}
                 <main className="min-w-0 flex-1 p-4 sm:p-6 w-full max-w-full">
-                  {role !== 'student' && role !== 'parent' && role !== 'manager' && role !== 'admin' && activeTab === currentPortal.defaultTab && (
-                    <h1 className="mb-5 text-xl font-bold tracking-tight text-slate-900">{accountGreeting(role, currentUser)}</h1>
-                  )}
                   {renderRolePortalContent()}
                 </main>
               </div>

@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
   Building2,
   Users,
@@ -33,6 +32,7 @@ import { contentService } from '../../services/contentService';
 import { toast } from '../../context/ToastContext';
 import { ClassMicroGroupsModal } from '../modals';
 import EarlyWarningsMentorPanel from './EarlyWarningsMentorPanel';
+import DirectorPageOverviewHeader from './DirectorPageOverviewHeader';
 
 const DOMAIN_ORDER = [
   { code: 'DOM_LANG', short: 'Ngôn ngữ', name: 'Sử dụng Ngôn ngữ', icon: BookOpen, color: 'blue' },
@@ -82,29 +82,6 @@ export default function CampusManagerDashboardView({
   // Core Flow 5 API 5: Campus Comparative Heatmap state
   const [campusHeatmap, setCampusHeatmap] = useState(null);
   const [heatmapLoading, setHeatmapLoading] = useState(true);
-
-  // Dynamic banner rotating tips
-  const tips = isDirectorMode
-    ? [
-        'Quản trị Đồ thị Tri thức DAG 4 tầng và chuẩn hóa trọng số 4 miền ĐGNL V-ACT 2026.',
-        'Kiểm duyệt chất lượng Gia sư AI và phê duyệt câu hỏi sinh bởi AI Bloom.',
-        'Quản lý Kho Sách giáo khoa chuẩn & Học liệu RAG phục vụ toàn bộ hệ thống cơ sở.',
-        'Giám sát chất lượng đào tạo và mức độ làm chủ 4 miền liên cơ sở theo thời gian thực.'
-      ]
-    : [
-        'Đối sánh hiệu năng đào tạo 4 miền ĐGNL giữa các lớp trong cùng cơ sở.',
-        'Giám sát quy mô học viên, sĩ số lớp học và tỷ lệ làm chủ kỹ năng trên toàn hệ thống.',
-        'Theo dõi sát sao các lớp có tỷ lệ học sinh yếu cao để hỗ trợ học thuật kịp thời.',
-        'Quản trị tập trung tài khoản cán bộ, giảng viên và điều phối đa cơ sở.'
-      ];
-  const [tipIdx, setTipIdx] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setTipIdx((prev) => (prev + 1) % tips.length);
-    }, 4000);
-    return () => clearInterval(timer);
-  }, [tips.length]);
 
   // Real teachers from Backend User Service
   const [teachers, setTeachers] = useState([]);
@@ -158,10 +135,20 @@ export default function CampusManagerDashboardView({
       contentService.getMockExams().catch(() => [])
     ]).then(([skillsRes, examsRes]) => {
       if (!mounted) return;
-      const skillsArr = Array.isArray(skillsRes) ? skillsRes : skillsRes?.items || skillsRes?.data || [];
+      const skillsArr = Array.isArray(skillsRes) ? skillsRes : skillsRes?.domains || skillsRes?.items || skillsRes?.data || [];
+      let leafSkillsCount = 0;
+      skillsArr.forEach((dom) => {
+        if (Array.isArray(dom?.chapters) && dom.chapters.length > 0) {
+          dom.chapters.forEach((ch) => {
+            (ch.lessons || []).forEach((les) => {
+              leafSkillsCount += (les.patterns || []).length;
+            });
+          });
+        }
+      });
       const examsArr = Array.isArray(examsRes) ? examsRes : examsRes?.items || examsRes?.data || [];
       setCurriculumStats({
-        skillsCount: skillsArr.length,
+        skillsCount: leafSkillsCount || skillsArr.length,
         examsCount: examsArr.length
       });
     });
@@ -372,164 +359,120 @@ export default function CampusManagerDashboardView({
 
   return (
     <div className="space-y-6 animate-fade w-full pb-12 font-sans">
-      {/* 1. Top Flagship Hero Banner (Identical Royal Blue-Indigo Theme as Student Portal) */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-700 via-indigo-700 to-blue-900 text-white p-6 lg:p-8 shadow-xl border border-blue-600/30">
-        {/* Ambient Glowing Orbs */}
-        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-80 h-80 rounded-full bg-[#FACC15]/15 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 -mb-16 w-60 h-60 rounded-full bg-cyan-400/15 blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8">
-          {/* Left Column: Greeting, Dynamic Sliding Tips, Chips & Actions */}
-          <div className="space-y-4 max-w-2xl flex-1">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 text-[#FACC15] text-xs font-bold uppercase tracking-wider">
-              {isDirectorMode ? (
-                <>
-                  <Crown className="w-4 h-4 text-[#FACC15]" />
-                  <span>Cổng Giám Đốc Học Thuật Liên Cơ Sở • Chuẩn V-ACT 2026</span>
-                </>
-              ) : (
-                <>
-                  <Building2 className="w-4 h-4 text-[#FACC15]" />
-                  <span>Giám Sát Đa Cơ Sở • Quản Trị Hệ Thống</span>
-                </>
-              )}
+      {/* 1. Architectural Split-Panel Overview Header */}
+      <DirectorPageOverviewHeader
+        icon={isDirectorMode ? Crown : Building2}
+        accent="blue"
+        title={
+          isDirectorMode
+            ? `Chào mừng ${currentUser?.fullName || 'Giám Đốc Học Thuật'}`
+            : `Điều phối cơ sở — ${currentUser?.fullName || 'Quản Trị Hệ Thống'}`
+        }
+        subtitle={
+          isDirectorMode
+            ? 'Giám sát chất lượng đào tạo liên cơ sở, đồ thị khung chương trình V-ACT 2026 và kiểm duyệt học thuật.'
+            : 'Đối sánh hiệu năng 4 miền giữa các lớp trong cơ sở, theo dõi sĩ số và điều phối giảng viên.'
+        }
+        statusTag={
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" aria-hidden="true" />
+            {campusesList.length} cơ sở
+          </span>
+        }
+        metrics={[
+          {
+            label: 'Làm chủ TB',
+            value: `${overallCampusMasteryPct}%`,
+            tone: overallCampusMasteryPct >= 65 ? 'emerald' : 'amber'
+          },
+          {
+            label: 'Lớp hoạt động',
+            value: `${classesList.length} lớp`,
+            tone: 'blue'
+          },
+          {
+            label: 'Tổng học viên',
+            value: `${totalCampusStudents} em`,
+            tone: 'neutral'
+          }
+        ]}
+        actions={
+          isDirectorMode ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onNavigateTab?.('roadmap')}
+                className="inline-flex items-center justify-center px-4 min-h-[40px] rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 cursor-pointer"
+              >
+                <span>Quản lý Khung Chương trình</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab?.('ai_moderation')}
+                className="inline-flex items-center justify-center px-4 min-h-[40px] rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1 cursor-pointer"
+              >
+                <span>Kiểm duyệt Gia sư AI</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowCreateStaffModal(true)}
+                className="inline-flex items-center justify-center gap-2 px-4 min-h-[40px] rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition-colors cursor-pointer"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>Cấp tài khoản Cán bộ / GV</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleAutoClusterThematic}
+                disabled={clusteringLoading}
+                className="inline-flex items-center justify-center gap-2 px-4 min-h-[40px] rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Sparkles className={`w-4 h-4 text-blue-600 ${clusteringLoading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>{clusteringLoading ? 'Đang phân cụm K-Means...' : 'Tự động gom cụm AI'}</span>
+              </button>
+            </>
+          )
+        }
+        aside={
+          <>
+            <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+              <span>{isDirectorMode ? 'Phạm vi giám sát' : 'Cơ sở điều phối'}</span>
+              <span className="text-slate-600 font-medium">Chuẩn V-ACT 2026</span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white leading-tight font-sans">
-              Chào mừng {currentUser?.fullName || (isDirectorMode ? 'Giám Đốc Học Thuật' : 'Quản Trị Hệ Thống')}!
-            </h1>
-
-            {/* Dynamic Animated Sliding Tip */}
-            <div className="min-h-[44px] py-1 flex items-center overflow-hidden">
-              <AnimatePresence mode="wait">
-                <motion.p
-                  key={tipIdx}
-                  initial={{ y: 16, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  exit={{ y: -16, opacity: 0 }}
-                  transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-                  className="text-sm text-slate-200 font-semibold leading-relaxed flex items-center gap-2"
-                >
-                  <Sparkles className="w-4 h-4 text-[#FACC15] shrink-0 animate-pulse" />
-                  <span>{tips[tipIdx]}</span>
-                </motion.p>
-              </AnimatePresence>
+            <div className="space-y-1.5">
+              <label htmlFor="director-campus-select" className="sr-only">
+                {isDirectorMode ? 'Cơ sở đang giám sát' : 'Cơ sở đang điều phối'}
+              </label>
+              <select
+                id="director-campus-select"
+                value={selectedCampus}
+                onChange={(e) => setSelectedCampus(e.target.value)}
+                className="w-full min-h-[40px] rounded-xl bg-white border border-slate-300 px-3 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 cursor-pointer"
+              >
+                {isDirectorMode && (
+                  <option value="ALL">
+                    Tất cả các cơ sở ({campusesList.length} cơ sở)
+                  </option>
+                )}
+                {campusesList.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
             </div>
 
-            {/* Quick Status Chips */}
-            <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold pt-1">
-              <span className="flex items-center gap-1.5 font-extrabold text-slate-950 bg-[#FACC15] px-3 py-1.5 rounded-xl shadow-sm">
-                <TrendingUp className="w-3.5 h-3.5 text-slate-950" />
-                Làm chủ TB: <strong className="font-black">{overallCampusMasteryPct}% BKT</strong>
-              </span>
-
-              <span className="flex items-center gap-1.5 text-emerald-200 bg-emerald-500/20 px-3 py-1.5 rounded-xl border border-emerald-400/30 font-bold">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
-                Lớp hoạt động: <strong className="text-white font-extrabold">{classesList.length} Lớp</strong>
-              </span>
-
-              <span className="flex items-center gap-1.5 text-slate-200 bg-white/10 px-3 py-1.5 rounded-xl border border-white/10">
-                <Users className="w-3.5 h-3.5 text-cyan-300" />
-                Tổng học viên: <strong className="text-white font-extrabold">{totalCampusStudents} em</strong>
-              </span>
+            <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs">
+              <span className="text-slate-600 font-medium">Quy chuẩn sĩ số</span>
+              <strong className="text-slate-900 font-semibold tabular-nums">Trần ≤ 20 HS / lớp</strong>
             </div>
-
-            {/* Action Buttons */}
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              {isDirectorMode ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab?.('roadmap')}
-                    className="flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#FACC15] text-slate-950 font-black text-xs hover:bg-[#eab308] transition-all shadow-xl shadow-yellow-500/10 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-                  >
-                    <Network className="w-4 h-4" />
-                    <span>Quản Lý Khung Chương Trình (DAG)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onNavigateTab?.('ai_moderation')}
-                    className="flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/25 backdrop-blur-md text-white font-bold text-xs transition-all hover:scale-[1.02] cursor-pointer"
-                  >
-                    <Bot className="w-4 h-4 text-[#FACC15]" />
-                    <span>Kiểm Duyệt Gia Sư AI</span>
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setShowCreateStaffModal(true)}
-                    className="flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-[#FACC15] text-slate-950 font-black text-xs hover:bg-[#eab308] transition-all shadow-xl shadow-yellow-500/10 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Cấp tài khoản Cán bộ / GV mới</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleAutoClusterThematic}
-                    disabled={clusteringLoading}
-                    className="flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/25 backdrop-blur-md text-white font-bold text-xs transition-all hover:scale-[1.02] cursor-pointer disabled:opacity-50"
-                  >
-                    <Sparkles className={`w-4 h-4 text-[#FACC15] ${clusteringLoading ? 'animate-spin' : ''}`} />
-                    <span>{clusteringLoading ? 'Đang phân cụm K-Means...' : 'Tự Động Gom Cụm AI K-Means'}</span>
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Right Column: Campus Operational Monitor Highlight Card */}
-          <div className="relative shrink-0 w-full sm:w-72 lg:w-80 group">
-            <div className="absolute -inset-1 rounded-3xl bg-gradient-to-r from-[#FACC15]/30 to-cyan-400/30 blur-lg opacity-40 group-hover:opacity-70 transition-opacity pointer-events-none" />
-
-            <div className="relative bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-4 shadow-2xl space-y-3 transition-all duration-500 transform group-hover:scale-[1.02]">
-              <div className="flex items-center justify-between pb-2 border-b border-white/10">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FACC15] flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5" />
-                  <span>{isDirectorMode ? 'Giám Sát Liên Cơ Sở' : 'Điều Phối Cơ Sở'}</span>
-                </span>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold flex items-center gap-1">
-                  ● {campusesList.length} Cơ sở
-                </span>
-              </div>
-
-              {/* Campus Selector Dropdown inside Glass Box */}
-              <div className="space-y-1.5">
-                <label className="text-[11px] font-semibold text-slate-300">
-                  {isDirectorMode ? 'Cơ sở đang giám sát:' : 'Cơ sở đang điều phối:'}
-                </label>
-                <div className="bg-slate-900/60 border border-white/20 rounded-xl px-3 py-2 flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-cyan-300 shrink-0" />
-                  <select
-                    value={selectedCampus}
-                    onChange={(e) => setSelectedCampus(e.target.value)}
-                    className="w-full bg-transparent text-white font-bold text-xs focus:outline-none cursor-pointer truncate"
-                  >
-                    {isDirectorMode && (
-                      <option value="ALL" className="text-slate-900 font-bold bg-white">
-                        Tất cả các cơ sở ({campusesList.length} cơ sở)
-                      </option>
-                    )}
-                    {campusesList.map((c) => (
-                      <option key={c.id} value={c.id} className="text-slate-900 font-semibold bg-white">
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="p-2.5 rounded-2xl bg-slate-900/40 border border-white/10 flex items-center justify-between text-xs font-bold text-slate-200">
-                <span>Quy chuẩn lớp học:</span>
-                <span className="text-[#FACC15]">Trần ≤ 20 HS / Lớp</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Success Notification Alert */}
       {createdNotice && (
@@ -643,57 +586,43 @@ export default function CampusManagerDashboardView({
                 id: 'ai_moderation',
                 title: 'Kiểm duyệt Gia sư AI',
                 desc: 'Rà soát báo cáo sai lệch, kiểm duyệt phản hồi Socratic & bẫy tư duy.',
-                icon: Bot,
-                cls: 'from-blue-600 to-indigo-600',
                 btnCls: 'text-blue-700'
               },
               {
                 id: 'roadmap',
                 title: 'Quản lý Khung Chương trình',
                 desc: 'Quản trị Đồ thị Tri thức DAG 4 tầng, trọng số miền & học liệu chuẩn.',
-                icon: Network,
-                cls: 'from-purple-600 to-indigo-700',
-                btnCls: 'text-purple-700'
+                btnCls: 'text-blue-700'
               },
               {
                 id: 'textbook-standard',
                 title: 'Sách giáo khoa (SGK)',
                 desc: 'Quản lý SGK chuẩn, nạp tài liệu vào kho RAG và Studio biên soạn.',
-                icon: BookOpen,
-                cls: 'from-emerald-500 to-teal-700',
                 btnCls: 'text-emerald-700'
               },
               {
                 id: 'exam-bank',
                 title: 'Đề thi & AI Bloom',
                 desc: 'Kho đề khảo thí, Parse PDF AI Bloom và Studio biên soạn đề thi.',
-                icon: FileSpreadsheet,
-                cls: 'from-indigo-500 to-blue-700',
-                btnCls: 'text-indigo-700'
+                btnCls: 'text-blue-700'
               }
-            ].map((pillar) => {
-              const PillarIcon = pillar.icon;
-              return (
-                <button
-                  key={pillar.id}
-                  type="button"
-                  onClick={() => onNavigateTab?.(pillar.id)}
-                  className="text-left bg-white rounded-2xl p-5 border border-slate-200/80 hover:border-indigo-300 hover:shadow-md transition-all flex flex-col justify-between gap-3 cursor-pointer group"
-                >
-                  <div className="space-y-2.5">
-                    <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${pillar.cls} text-white flex items-center justify-center shadow-sm`}>
-                      <PillarIcon className="w-5 h-5" />
-                    </div>
-                    <h3 className="text-sm font-black text-slate-900">{pillar.title}</h3>
-                    <p className="text-xs text-slate-500 leading-relaxed">{pillar.desc}</p>
-                  </div>
-                  <div className={`text-xs font-extrabold flex items-center justify-between pt-2 border-t border-slate-100 ${pillar.btnCls}`}>
-                    <span>Mở phân hệ</span>
-                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                  </div>
-                </button>
-              );
-            })}
+            ].map((pillar) => (
+              <button
+                key={pillar.id}
+                type="button"
+                onClick={() => onNavigateTab?.(pillar.id)}
+                className="text-left bg-white rounded-2xl p-5 border border-slate-200/80 hover:border-blue-300 hover:shadow-sm transition-all flex flex-col justify-between gap-3 cursor-pointer group"
+              >
+                <div className="space-y-1.5">
+                  <h3 className="text-sm font-bold text-slate-900">{pillar.title}</h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">{pillar.desc}</p>
+                </div>
+                <div className={`text-xs font-bold flex items-center justify-between pt-2.5 border-t border-slate-100 ${pillar.btnCls}`}>
+                  <span>Mở phân hệ</span>
+                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                </div>
+              </button>
+            ))}
           </div>
         </>
       ) : (
@@ -835,13 +764,10 @@ export default function CampusManagerDashboardView({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                <BarChart3 className="w-5 h-5 text-blue-600" />
-                <span>
-                  {isDirectorMode
-                    ? 'Giám Sát Chất Lượng Đào Tạo 4 Miền Theo Cơ Sở'
-                    : 'Bản Đồ Nhiệt So Sánh Năng Lực 4 Miền Cấp Cơ Sở'}
-                </span>
+              <h2 className="text-lg font-black text-slate-900">
+                {isDirectorMode
+                  ? 'Giám Sát Chất Lượng Đào Tạo 4 Miền Theo Cơ Sở'
+                  : 'Bản Đồ Nhiệt So Sánh Năng Lực 4 Miền Cấp Cơ Sở'}
               </h2>
               {isDirectorMode && (
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-purple-50 border-purple-200 text-purple-700">
@@ -880,8 +806,6 @@ export default function CampusManagerDashboardView({
         {campusHeatmap?.domainAverages?.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {campusHeatmap.domainAverages.map((dom) => {
-              const meta = DOMAIN_ORDER.find((d) => d.code === dom.domainCode) || DOMAIN_ORDER[0];
-              const DomainIcon = meta.icon;
               const pct = normalizeMasteryPct(dom.averageMastery);
               const isWeak = pct < 60;
 
@@ -895,11 +819,8 @@ export default function CampusManagerDashboardView({
                   }`}
                 >
                   <div className="flex items-center justify-between text-xs font-extrabold text-slate-800 mb-2">
-                    <span className="flex items-center gap-2 truncate">
-                      <DomainIcon className={`w-4 h-4 ${isWeak ? 'text-amber-600' : 'text-blue-600'}`} />
-                      <span>{dom.domainName}</span>
-                    </span>
-                    <span className={`text-sm font-black ${isWeak ? 'text-amber-700' : 'text-blue-700'}`}>
+                    <span className="truncate">{dom.domainName}</span>
+                    <span className={`text-sm font-black tabular-nums ${isWeak ? 'text-amber-700' : 'text-blue-700'}`}>
                       {pct}%
                     </span>
                   </div>
@@ -930,9 +851,8 @@ export default function CampusManagerDashboardView({
         {isDirectorMode && selectedCampus === 'ALL' && allCampusSummaries.length > 0 && !heatmapLoading && (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-indigo-600" />
-                <span>Đối Sánh Chất Lượng Giữa Các Cơ Sở ({allCampusSummaries.length} cơ sở)</span>
+              <h3 className="text-sm font-black text-slate-900">
+                Đối Sánh Chất Lượng Giữa Các Cơ Sở ({allCampusSummaries.length} cơ sở)
               </h3>
               <span className="text-[11px] font-semibold text-slate-500">
                 Bấm &quot;Xem lớp cơ sở này&quot; để lọc sâu từng cơ sở
@@ -1011,12 +931,9 @@ export default function CampusManagerDashboardView({
         <div className="space-y-3">
           {isDirectorMode && (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                <Layers className="w-4 h-4 text-blue-600" />
-                <span>
-                  Chi Tiết Chất Lượng Từng Lớp Học ({(campusHeatmap?.classComparisons || []).length} lớp
-                  {selectedCampus === 'ALL' ? ' trên tất cả cơ sở' : ''})
-                </span>
+              <h3 className="text-sm font-black text-slate-900">
+                Chi Tiết Chất Lượng Từng Lớp Học ({(campusHeatmap?.classComparisons || []).length} lớp
+                {selectedCampus === 'ALL' ? ' trên tất cả cơ sở' : ''})
               </h3>
               {selectedCampus !== 'ALL' && (
                 <button
@@ -1065,14 +982,12 @@ export default function CampusManagerDashboardView({
                       <td className="p-4">
                         <div className="font-black text-slate-900 text-sm">{cls.className}</div>
                         {selectedCampus === 'ALL' && cls._campusName && (
-                          <div className="inline-flex items-center gap-1 px-2 py-0.5 mt-1 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">
-                            <Building2 className="w-3 h-3" />
-                            <span>{cls._campusName}</span>
+                          <div className="inline-block px-2 py-0.5 mt-1 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">
+                            {cls._campusName}
                           </div>
                         )}
-                        <div className="text-[11px] text-slate-500 font-medium mt-0.5 flex items-center gap-1.5">
-                          <UserCheck className="w-3.5 h-3.5 text-slate-400" />
-                          <span>GV: <strong className="text-slate-700">{cls.teacherName}</strong></span>
+                        <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                          GV: <strong className="text-slate-700">{cls.teacherName}</strong>
                         </div>
                       </td>
                       <td className="p-3.5 text-center">

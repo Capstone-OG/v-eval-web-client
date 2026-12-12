@@ -41,35 +41,33 @@ export default function SettingsConsole() {
 
   return (
     <div className="space-y-6 animate-fade">
-      <section className="rounded-3xl border border-indigo-900/60 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 p-6 text-white shadow-xl lg:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-5">
-          <div className="space-y-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-300">
-              <Settings size={14} /> CẤU HÌNH HỆ THỐNG
-            </span>
-            <h1 className="text-2xl font-black sm:text-3xl">Cấu hình & Kết nối AI</h1>
-            <p className="max-w-3xl text-sm leading-relaxed text-slate-300">
-              Kiểm tra kết nối các mô hình AI dùng để nhận diện tài liệu và bóc tách nội dung OCR.
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 lg:p-6 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">Cấu hình & Kết nối AI</h1>
+            <p className="text-xs sm:text-sm text-slate-600">
+              Kiểm tra kết nối các mô hình AI dùng để nhận diện tài liệu và OCR.
             </p>
           </div>
-          <button type="button" onClick={checkConnection} disabled={isChecking}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-xs font-bold text-white transition-colors hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60">
-            <RefreshCw size={16} className={isChecking ? 'animate-spin' : ''} />
-            {isChecking ? 'Đang kiểm tra kết nối…' : 'Kiểm tra kết nối AI'}
+          <button
+            type="button"
+            onClick={checkConnection}
+            disabled={isChecking}
+            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60 cursor-pointer"
+          >
+            <RefreshCw size={14} className={isChecking ? 'animate-spin' : ''} />
+            {isChecking ? 'Đang kiểm tra…' : 'Kiểm tra kết nối'}
           </button>
         </div>
       </section>
 
-      <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm leading-relaxed text-amber-900">
-        <h2 className="font-bold">Các thiết lập chưa hỗ trợ thay đổi trên trang này</h2>
-        <p className="mt-2">Thông tin nền tảng, mô hình gia sư AI, hạn mức token, giới hạn truy vấn và chế độ bảo trì chưa có chức năng lưu trên máy chủ. Các thiết lập này cần được cập nhật qua cấu hình triển khai.</p>
+      <section className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-900">
+        <h2 className="font-bold text-sm">Các thiết lập chưa hỗ trợ thay đổi trên trang này</h2>
+        <p className="mt-1">Thông tin nền tảng, mô hình gia sư AI, hạn mức token, giới hạn truy vấn và chế độ bảo trì cần cập nhật qua cấu hình triển khai.</p>
       </section>
 
-      <section aria-busy={isChecking} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="mb-4 flex items-center gap-2 text-slate-900">
-          <Sparkles size={18} className="text-purple-600" />
-          <h2 className="font-extrabold">Kết nối mô hình OCR</h2>
-        </div>
+      <section aria-busy={isChecking} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+        <h2 className="mb-4 font-bold text-base text-slate-900">Kết nối mô hình OCR</h2>
         <p className="mb-5 text-sm text-slate-500">Kiểm tra sử dụng khóa đã cấu hình trên máy chủ. Kết quả phản ánh kết nối tại thời điểm kiểm tra, không xác nhận mô hình gia sư AI đang sử dụng.</p>
         {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
         <div role="status" aria-live="polite">

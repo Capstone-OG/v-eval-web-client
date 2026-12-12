@@ -262,3 +262,99 @@ textarea,
   background-color: #ffffff;
   line-height: 1.65;
 }
+
+/* ==================== GLOBAL MODERN ROUNDED SELECT DROPDOWN ==================== */
+/* Applies to all single-value native <select> elements across the app on Chromium 135+ */
+@supports (appearance: base-select) {
+  select:not([multiple]):not([size]),
+  select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+  }
+
+  select:not([multiple]):not([size]) {
+    align-items: center;
+    gap: 0.45rem;
+    line-height: 1.35;
+  }
+
+  select:not([multiple]):not([size])::picker-icon {
+    color: #64748b;
+    width: 0.85em;
+    height: 0.85em;
+    margin-left: auto;
+    flex-shrink: 0;
+    transition: transform 0.16s ease, color 0.16s ease;
+  }
+
+  select:not([multiple]):not([size]):open::picker-icon {
+    transform: rotate(180deg);
+    color: #2563eb;
+  }
+
+  /* Avoid double arrows when a component already renders its own custom chevron */
+  select.appearance-none:not([multiple]):not([size])::picker-icon {
+    display: none;
+  }
+
+  select:not([multiple]):not([size])::picker(select) {
+    background-color: #ffffff;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 14px;
+    padding: 5px;
+    margin-block: 6px;
+    box-shadow: 0 14px 32px -6px rgba(15, 23, 42, 0.16), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+    max-height: 280px;
+    max-width: min(380px, 90vw);
+    overflow-y: auto;
+    min-width: anchor-size(width);
+  }
+
+  select:not([multiple]):not([size]) option {
+    padding: 8px 12px;
+    border-radius: 9px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: normal;
+    color: #1e293b;
+    background-color: transparent;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: background-color 0.12s ease, color 0.12s ease;
+  }
+
+  select:not([multiple]):not([size]) option:hover,
+  select:not([multiple]):not([size]) option:focus-visible {
+    background-color: #eff6ff;
+    color: #1d4ed8;
+  }
+
+  select:not([multiple]):not([size]) option:checked {
+    background-color: #eff6ff;
+    color: #1d4ed8;
+    font-weight: 700;
+  }
+
+  select:not([multiple]):not([size]) option:disabled {
+    color: #94a3b8;
+    cursor: not-allowed;
+    opacity: 0.7;
+  }
+
+  select:not([multiple]):not([size]) option::checkmark {
+    color: #2563eb;
+    font-size: 0.75rem;
+    margin-left: auto;
+    order: 1;
+  }
+
+  select:not([multiple]):not([size]) optgroup {
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: #64748b;
+    padding: 6px 10px 2px;
+  }
+}

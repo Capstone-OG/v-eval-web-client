@@ -1,5 +1,12 @@
 export const NOTEBOOK_BATCH_SIZE = 6;
 
+export function getDuePracticePatterns(groups) {
+  return groups.flatMap(domain => domain.patterns
+    .filter(pattern => pattern.dueItems.length > 0)
+    .map(pattern => ({ ...pattern, domainCode: domain.code })))
+    .sort((a, b) => b.dueItems.length - a.dueItems.length);
+}
+
 export function mistakeTag(item) {
   const tag = String(item.cognitiveErrorTag || '').trim().toUpperCase();
   return ['CARELESS', 'MISREAD_QUESTION', 'MISSING_CONCEPT'].includes(tag) ? tag : 'MISSING_CONCEPT';

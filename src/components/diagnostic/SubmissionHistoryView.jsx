@@ -580,7 +580,7 @@ export default function SubmissionHistoryView({
     return (
       <div className="space-y-6 animate-fade pb-12">
         {/* Top Back Navigation Bar */}
-        <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 border border-indigo-900/60 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl text-white">
+        <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 border-[3px] border-slate-700/80 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_20px_44px_-10px_rgba(0,0,0,0.32),0_8px_18px_-4px_rgba(0,0,0,0.18)] text-white">
           <div className="space-y-1">
             <button
               type="button"
@@ -626,7 +626,7 @@ export default function SubmissionHistoryView({
 
         {/* AI Commentary Banner */}
         {selectedSubmission.ai_commentary && (
-          <div className="bg-gradient-to-r from-blue-50/90 via-indigo-50/60 to-slate-50 border border-blue-200/80 rounded-2xl p-5 text-xs sm:text-sm text-slate-800 flex items-start gap-3.5 shadow-xs">
+          <div className="bg-gradient-to-r from-blue-50/90 via-indigo-50/60 to-slate-50 border-[3px] border-blue-300/85 rounded-2xl p-5 text-xs sm:text-sm text-slate-800 flex items-start gap-3.5 shadow-[0_12px_28px_-8px_rgba(0,0,0,0.13),0_4px_10px_-3px_rgba(0,0,0,0.06)]">
             <div className="p-2.5 rounded-xl bg-blue-600 text-[#FACC15] shrink-0 shadow-xs">
               <Sparkles className="w-5 h-5" />
             </div>
@@ -644,7 +644,7 @@ export default function SubmissionHistoryView({
           (Array.isArray(selectedSubmission.skill_priors) && selectedSubmission.skill_priors.length > 0)) && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {Array.isArray(selectedSubmission.radar_chart) && selectedSubmission.radar_chart.length > 0 && (
-              <div className="lg:col-span-5 bg-white border border-slate-200/80 rounded-3xl p-6 shadow-sm space-y-4">
+              <div className="lg:col-span-5 bg-white border-[3px] border-slate-300/90 rounded-3xl p-6 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-2 text-sm font-black text-slate-900">
                     <BarChart3 className="w-4 h-4 text-blue-600" />
@@ -670,7 +670,7 @@ export default function SubmissionHistoryView({
             )}
 
             {Array.isArray(selectedSubmission.skill_priors) && selectedSubmission.skill_priors.length > 0 && (
-              <div className="lg:col-span-7 bg-white border border-slate-200/80 rounded-3xl p-6 shadow-sm space-y-4">
+              <div className="lg:col-span-7 bg-white border-[3px] border-slate-300/90 rounded-3xl p-6 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div className="flex items-center gap-2 text-sm font-black text-slate-900">
                     <Brain className="w-4 h-4 text-indigo-600" />
@@ -688,7 +688,7 @@ export default function SubmissionHistoryView({
                     return (
                       <div
                         key={sp.skill_id || idx}
-                        className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2"
+                        className="p-3.5 rounded-2xl bg-slate-50 border-[3px] border-slate-300/85 shadow-[0_6px_14px_-4px_rgba(0,0,0,0.09)] space-y-2"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="text-xs font-black text-slate-900 line-clamp-1">
@@ -720,7 +720,7 @@ export default function SubmissionHistoryView({
         )}
 
         {/* Question Review List + Filter */}
-        <div className="bg-white border border-slate-200/80 rounded-3xl p-5 sm:p-8 space-y-6 shadow-sm">
+        <div className="bg-white border-[3px] border-slate-300/90 rounded-3xl p-5 sm:p-8 space-y-6 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)]">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 pb-4">
             <div>
               <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
@@ -801,10 +801,10 @@ export default function SubmissionHistoryView({
                     selectedWrong: !q.isCorrect ? q.studentChoice : undefined,
                     correctOption: q.correctChoice || q.correct || undefined,
                   })}
-                  className={`p-5 sm:p-6 rounded-2xl border transition-all space-y-4 cursor-grab active:cursor-grabbing ${
+                  className={`p-5 sm:p-6 rounded-2xl border-[3px] transition-all space-y-4 cursor-grab active:cursor-grabbing shadow-[0_10px_24px_-6px_rgba(0,0,0,0.12),0_4px_10px_-2px_rgba(0,0,0,0.06)] ${
                     q.isCorrect
-                      ? 'bg-[#FDFBF7] border-emerald-300/80'
-                      : 'bg-[#FDFBF7] border-rose-300/80'
+                      ? 'bg-[#FDFBF7] border-emerald-300'
+                      : 'bg-[#FDFBF7] border-rose-300'
                   }`}
                 >
                   {/* Question Header */}
@@ -994,7 +994,7 @@ export default function SubmissionHistoryView({
   return (
     <div className="space-y-6 animate-fade pb-12">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 border border-indigo-900/60 rounded-3xl p-6 lg:p-8 text-white shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-blue-950 border-[3px] border-slate-700/80 rounded-3xl p-6 lg:p-8 text-white shadow-[0_20px_44px_-10px_rgba(0,0,0,0.32),0_8px_18px_-4px_rgba(0,0,0,0.18)] flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-3">
           <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-indigo-500/20 text-cyan-300 border border-indigo-400/30 text-xs font-bold uppercase tracking-wider">
             <History className="w-3.5 h-3.5" />
@@ -1067,7 +1067,7 @@ export default function SubmissionHistoryView({
 
       {/* 4 Summary Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex items-center gap-4">
+        <div className="bg-white rounded-2xl p-5 border-[3px] border-slate-300/90 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.13),0_4px_10px_-2px_rgba(0,0,0,0.06)] hover:shadow-[0_16px_34px_-6px_rgba(0,0,0,0.18)] transition-all flex items-center gap-4">
           <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 border border-blue-100">
             <History className="w-6 h-6" />
           </div>
@@ -1078,7 +1078,7 @@ export default function SubmissionHistoryView({
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex items-center gap-4">
+        <div className="bg-white rounded-2xl p-5 border-[3px] border-slate-300/90 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.13),0_4px_10px_-2px_rgba(0,0,0,0.06)] hover:shadow-[0_16px_34px_-6px_rgba(0,0,0,0.18)] transition-all flex items-center gap-4">
           <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 border border-emerald-100">
             <CheckCircle2 className="w-6 h-6" />
           </div>
@@ -1092,7 +1092,7 @@ export default function SubmissionHistoryView({
         {(() => {
           const thetaInfo = formatThetaDisplay(summaryStats.latestTheta, isParent);
           return (
-            <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex items-center gap-4">
+            <div className="bg-white rounded-2xl p-5 border-[3px] border-slate-300/90 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.13),0_4px_10px_-2px_rgba(0,0,0,0.06)] hover:shadow-[0_16px_34px_-6px_rgba(0,0,0,0.18)] transition-all flex items-center gap-4">
               <div className="w-12 h-12 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0 border border-purple-100">
                 <TrendingUp className="w-6 h-6" />
               </div>
@@ -1109,7 +1109,7 @@ export default function SubmissionHistoryView({
           );
         })()}
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:shadow-md transition-all flex items-center gap-4">
+        <div className="bg-white rounded-2xl p-5 border-[3px] border-slate-300/90 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.13),0_4px_10px_-2px_rgba(0,0,0,0.06)] hover:shadow-[0_16px_34px_-6px_rgba(0,0,0,0.18)] transition-all flex items-center gap-4">
           <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 border border-rose-100">
             <AlertTriangle className="w-6 h-6" />
           </div>
@@ -1126,7 +1126,7 @@ export default function SubmissionHistoryView({
       </div>
 
       {/* Mode Switcher Tabs: Lịch Sử Bài Làm vs Sổ Tay Lỗi Sai */}
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-6">
+      <div className="bg-white rounded-3xl border-[3px] border-slate-300/90 p-5 sm:p-6 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div className="flex items-center gap-2">
             <button
@@ -1208,7 +1208,7 @@ export default function SubmissionHistoryView({
                   <div
                     key={sub.id}
                     onClick={() => handleSelectSubmission(sub)}
-                    className="p-5 rounded-2xl border border-slate-200/90 hover:border-blue-400 hover:shadow-md bg-slate-50/60 hover:bg-white transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 cursor-pointer group"
+                    className="p-5 rounded-2xl border-[3px] border-slate-300/90 hover:border-blue-400 shadow-[0_10px_24px_-6px_rgba(0,0,0,0.12),0_4px_10px_-2px_rgba(0,0,0,0.06)] hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.17)] bg-slate-50/70 hover:bg-white transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 cursor-pointer group"
                   >
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1303,7 +1303,7 @@ export default function SubmissionHistoryView({
                     selectedWrong: q.studentChoice || undefined,
                     correctOption: q.correctChoice || q.correct || undefined,
                   })}
-                  className="p-5 rounded-2xl bg-[#FDFBF7] border border-rose-200/90 text-slate-900 space-y-4 shadow-xs cursor-grab active:cursor-grabbing"
+                  className="p-5 rounded-2xl bg-[#FDFBF7] border-[3px] border-rose-300/90 text-slate-900 space-y-4 shadow-[0_10px_24px_-6px_rgba(0,0,0,0.12),0_4px_10px_-2px_rgba(0,0,0,0.06)] cursor-grab active:cursor-grabbing"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
                     <div className="flex flex-wrap items-center gap-2">

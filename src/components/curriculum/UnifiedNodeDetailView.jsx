@@ -1,22 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Box, Button, Chip, IconButton, Stack, Tooltip, Typography } from '@mui/material';
 import {
-  BookOpen,
-  Compass,
   FileText,
   Sparkles,
   Zap,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
-  Layers,
-  HelpCircle,
   Pencil,
   Activity,
   Lightbulb,
-  AlertCircle,
-  Eye,
   RefreshCw,
   Plus
 } from 'lucide-react';
@@ -54,15 +44,13 @@ export default function UnifiedNodeDetailView({
   onSelectPattern,
   instructorMode = true
 }) {
-  // 1. Quản lý trạng thái đóng/mở 3 tầng sư phạm (Lý thuyết trọng tâm mặc định mở)
-  const [isTheoryExpanded, setIsTheoryExpanded] = useState(true);
-  const [isMethodExpanded, setIsMethodExpanded] = useState(false);
-  const [isQuestionsExpanded, setIsQuestionsExpanded] = useState(false);
+  // 1. Quản lý tab 3 tầng sư phạm ('theory' | 'method' | 'questions')
+  const [activeLayer, setActiveLayer] = useState('theory');
   const [syncVersion, setSyncVersion] = useState(0);
 
-  // Luôn tự mở khối Lý thuyết trọng tâm khi chuyển sang dạng bài khác
+  // Luôn tự đưa về Lý thuyết trọng tâm khi chuyển sang dạng bài khác
   useEffect(() => {
-    setIsTheoryExpanded(true);
+    setActiveLayer('theory');
   }, [selectedPattern?.patternId]);
 
   // Lắng nghe sự kiện đồng bộ real-time khi bên SGK lưu/sửa/xóa sách
@@ -276,126 +264,171 @@ export default function UnifiedNodeDetailView({
     }));
   };
 
+  const showTheory = activeLayer === 'theory';
+  const showMethod = activeLayer === 'method';
+  const showQuestions = activeLayer === 'questions';
+
+  const levelText = useMemo(() => {
+    const raw = String(selectedPattern?.level || '').trim();
+    const num = Number(selectedPattern?.bloomLevel || selectedPattern?.difficultyLevel || (raw.match(/(\d)/)?.[1] || 0));
+    if (num === 1 || /nhận biết/i.test(raw)) return 'Nhận biết';
+    if (num === 2 || /thông hiểu/i.test(raw)) return 'Thông hiểu';
+    if (num === 3 || /vận dụng(?!\s*cao)/i.test(raw)) return 'Vận dụng';
+    if (num >= 4 || /vận dụng cao/i.test(raw)) return 'Vận dụng cao';
+    return raw.replace(/bloom\s*l?\d*\s*[:•\-–]?\s*/gi, '').replace(/^l\d+\s*[:•\-–]?\s*/i, '').trim() || 'Vận dụng';
+  }, [selectedPattern]);
+
+  const hasMatchedSgk = matchedSgkChunks && matchedSgkChunks.length > 0;
+
   return (
-    <div className="bg-white rounded-2xl border border-slate-300 shadow-xs p-5 lg:p-6 space-y-5 animate-fade">
-
-      {/* HEADER TỐI GIẢN (MUI) */}
-      <Box sx={{ pb: 2, borderBottom: '1px solid', borderColor: 'divider' }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems="flex-start" spacing={1.5}>
-          <Box sx={{ minWidth: 0 }}>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, display: 'block', mb: 0.5 }}>
-              {parentChapter?.name && `${parentChapter.name} • `}
-              {parentLesson?.name || ''}
-            </Typography>
-            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-              <Typography variant="subtitle1" sx={{ fontWeight: 800, color: 'text.primary', lineHeight: 1.35 }}>
-                {selectedPattern?.name}
-              </Typography>
-              {(() => {
-                const raw = String(selectedPattern?.level || '').trim();
-                const num = Number(selectedPattern?.bloomLevel || selectedPattern?.difficultyLevel || (raw.match(/(\d)/)?.[1] || 0));
-                const levelText =
-                  num === 1 || /nhận biết/i.test(raw) ? 'Nhận biết' :
-                  num === 2 || /thông hiểu/i.test(raw) ? 'Thông hiểu' :
-                  num === 3 || /vận dụng(?!\s*cao)/i.test(raw) ? 'Vận dụng' :
-                  num >= 4 || /vận dụng cao/i.test(raw) ? 'Vận dụng cao' :
-                  raw.replace(/bloom\s*l?\d*\s*[:•\-–]?\s*/gi, '').replace(/^l\d+\s*[:•\-–]?\s*/i, '').trim() || 'Vận dụng';
-                return <Chip size="small" color="primary" variant="outlined" label={levelText} sx={{ height: 22, fontSize: '0.72rem' }} />;
-              })()}
-            </Stack>
-          </Box>
-
-          <Stack direction="row" spacing={0.75} alignItems="center" sx={{ flexShrink: 0, pt: 0.25 }}>
-            {onOpenStudio && (
-              <Button
-                size="small"
-                variant="outlined"
-                color="primary"
-                startIcon={<Sparkles size={13} />}
-                sx={{ height: 30, px: 1.25, py: 0, fontSize: '0.74rem' }}
-                onClick={() =>
-                  onOpenStudio({
-                    ...selectedPattern,
-                    theoryRecap: synthesizedTheory || selectedPattern?.theoryRecap || '',
-                    solutionMethod: synthesizedMethod || selectedPattern?.solutionMethod || ''
-                  })
-                }
-              >
-                Studio
-              </Button>
-            )}
-            {instructorMode && (
-              <Tooltip title="Sửa nhanh dạng bài">
-                <IconButton
-                  size="small"
-                  onClick={() => onOpenQuickEdit && onOpenQuickEdit(selectedPattern)}
-                  sx={{ width: 30, height: 30, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}
-                >
-                  <Pencil size={14} />
-                </IconButton>
-              </Tooltip>
-            )}
-            <Button
-              size="small"
-              variant="contained"
-              color="primary"
-              startIcon={<Zap size={13} />}
-              sx={{ height: 30, px: 1.5, py: 0, fontSize: '0.74rem' }}
-              onClick={() => onLaunchAdaptiveQuiz && onLaunchAdaptiveQuiz(selectedPattern)}
-            >
-              Luyện tập (5 câu)
-            </Button>
-          </Stack>
-        </Stack>
-      </Box>
-
-      {/* 1. LÝ THUYẾT TRỌNG TÂM */}
-      <div className="rounded-xl border border-slate-300 bg-white overflow-hidden transition-all">
-        <div
-          onClick={() => setIsTheoryExpanded(!isTheoryExpanded)}
-          className="px-4 py-2.5 bg-slate-50 flex items-center justify-between cursor-pointer border-b border-slate-200 hover:bg-slate-100/70 transition-colors select-none"
-        >
-          <div className="flex items-center gap-2.5">
-            <span className="w-6 h-6 rounded-lg bg-indigo-600 text-white flex items-center justify-center text-xs font-bold">
-              1
-            </span>
-            <h3 className="text-sm font-bold text-slate-800">
-              Lý thuyết trọng tâm
-            </h3>
-          </div>
-          {isTheoryExpanded ? (
-            <ChevronUp className="w-4 h-4 text-slate-500" />
-          ) : (
-            <ChevronDown className="w-4 h-4 text-slate-500" />
+    <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+      {/* HEADER DẠNG BÀI */}
+      <div className="px-5 py-4 sm:px-6 border-b border-slate-200 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-1.5">
+          {(parentChapter?.name || parentLesson?.name) && (
+            <div className="text-[11px] font-medium text-slate-500 flex items-center gap-1.5 flex-wrap">
+              {parentChapter?.name && <span className="truncate max-w-[260px]">{parentChapter.name}</span>}
+              {parentChapter?.name && parentLesson?.name && <span className="text-slate-300">/</span>}
+              {parentLesson?.name && <span className="text-slate-600 truncate max-w-[260px]">{parentLesson.name}</span>}
+            </div>
           )}
+
+          <h2 className="text-[16px] sm:text-[17px] font-bold text-slate-900 leading-snug tracking-tight">
+            {selectedPattern?.name}
+          </h2>
+
+          <div className="flex items-center gap-2 flex-wrap pt-0.5">
+            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/80 text-[11px] font-semibold">
+              {levelText}
+            </span>
+            {hasMatchedSgk && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-semibold">
+                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                <span>Đã khớp SGK</span>
+              </span>
+            )}
+            <span className="text-[11px] text-slate-500 tabular-nums">
+              {loadingQuestions ? 'Đang tải câu hỏi...' : `${questions.length} câu hỏi`}
+            </span>
+          </div>
         </div>
 
-        {isTheoryExpanded && (
-          <div className="p-5 space-y-4">
-            {/* Nội dung lý thuyết thuần cô đặc */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onOpenStudio && (
+            <button
+              type="button"
+              onClick={() =>
+                onOpenStudio({
+                  ...selectedPattern,
+                  theoryRecap: synthesizedTheory || selectedPattern?.theoryRecap || '',
+                  solutionMethod: synthesizedMethod || selectedPattern?.solutionMethod || ''
+                })
+              }
+              className="h-8 px-3 rounded-lg bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-200 text-slate-700 hover:text-blue-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+              <span>Studio</span>
+            </button>
+          )}
+          {instructorMode && onOpenQuickEdit && (
+            <button
+              type="button"
+              onClick={() => onOpenQuickEdit(selectedPattern)}
+              title="Sửa nhanh dạng bài"
+              className="h-8 w-8 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onLaunchAdaptiveQuiz && onLaunchAdaptiveQuiz(selectedPattern)}
+            className="h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span>Luyện tập (5 câu)</span>
+          </button>
+        </div>
+      </div>
+
+      {/* THANH CHUYỂN 3 TẦNG SƯ PHẠM */}
+      <div className="px-5 sm:px-6 bg-slate-50/70 border-b border-slate-200 flex items-center gap-1 overflow-x-auto scrollbar-none">
+        {[
+          { id: 'theory', num: '01', label: 'Lý thuyết trọng tâm' },
+          { id: 'method', num: '02', label: 'Phương pháp & Bẫy' },
+          { id: 'questions', num: '03', label: 'Câu hỏi luyện tập', count: loadingQuestions ? null : questions.length }
+        ].map(tab => {
+          const isActive = activeLayer === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveLayer(tab.id)}
+              className={`relative px-3 py-2.5 text-xs flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                isActive ? 'text-blue-700 font-semibold' : 'text-slate-500 hover:text-slate-900 font-medium'
+              }`}
+            >
+              <span className={`font-mono text-[10.5px] ${isActive ? 'text-blue-600' : 'text-slate-400'}`}>
+                {tab.num}
+              </span>
+              <span>{tab.label}</span>
+              {typeof tab.count === 'number' && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold tabular-nums ${
+                    isActive ? 'bg-blue-100 text-blue-700' : 'bg-slate-200/80 text-slate-600'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
+              {isActive && (
+                <span className="absolute left-2 right-2 bottom-0 h-[2px] rounded-full bg-blue-600" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* NỘI DUNG 3 TẦNG SƯ PHẠM */}
+      <div className="p-5 sm:p-6 space-y-6">
+        {/* TẦNG 1: LÝ THUYẾT TRỌNG TÂM */}
+        {showTheory && (
+          <section className="space-y-4">
+            {activeLayer === 'all' && (
+              <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                <span className="font-mono text-xs font-bold text-blue-600">01</span>
+                <h3 className="text-sm font-bold text-slate-900">Lý thuyết trọng tâm</h3>
+              </div>
+            )}
+
             {synthesizedTheory && synthesizedTheory.trim() ? (
-              <div className="p-4 rounded-xl bg-white border border-cyan-100 text-xs text-slate-800 leading-relaxed font-medium shadow-2xs max-h-[480px] overflow-y-auto">
+              <div className="text-[13px] text-slate-800 leading-relaxed max-h-[520px] overflow-y-auto pr-1">
                 <MathText text={synthesizedTheory} />
               </div>
             ) : (
-              <div className="p-6 rounded-xl bg-white border border-dashed border-cyan-200 text-center space-y-1">
-                <div className="text-xs font-bold text-slate-700">Chưa có nội dung lý thuyết</div>
-                <div className="text-[11px] text-slate-400">Nội dung lý thuyết trọng tâm đang được cập nhật cho dạng bài này.</div>
+              <div className="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center space-y-1">
+                <div className="text-xs font-semibold text-slate-700">Chưa có nội dung lý thuyết</div>
+                <div className="text-[11px] text-slate-500">
+                  Mở Studio để bổ sung lý thuyết trọng tâm cho dạng bài này.
+                </div>
               </div>
             )}
 
-            {/* Danh sách công thức KaTeX đặc trưng nếu có */}
             {displayedKeyFormulas.length > 0 && (
-              <div className="space-y-2 pt-1">
-                <div className="text-[11px] font-extrabold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-500"></span>
-                  <span>Công thức & Phương trình đặc trưng ({displayedKeyFormulas.length}):</span>
+              <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                <div className="text-xs font-semibold text-slate-700">
+                  Công thức & phương trình đặc trưng ({displayedKeyFormulas.length})
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {displayedKeyFormulas.map((f, idx) => (
-                    <div key={idx} className="p-3 rounded-xl bg-slate-900 text-white flex items-center justify-between gap-2 border border-slate-800 shadow-2xs">
-                      <span className="text-[11px] font-bold text-slate-300">{f.label || `Công thức ${idx + 1}`}:</span>
-                      <div className="text-cyan-300 text-xs font-semibold overflow-x-auto py-0.5">
+                    <div
+                      key={idx}
+                      className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/90 flex flex-col gap-1"
+                    >
+                      <span className="text-[11px] font-medium text-slate-500">
+                        {f.label || `Công thức ${idx + 1}`}
+                      </span>
+                      <div className="text-slate-900 text-xs font-medium overflow-x-auto py-0.5">
                         <MathText text={`$$${f.latex || f}$$`} />
                       </div>
                     </div>
@@ -403,123 +436,79 @@ export default function UnifiedNodeDetailView({
                 </div>
               </div>
             )}
-          </div>
+          </section>
         )}
-      </div>
 
-      {/* ========================================================================= */}
-      {/* [TẦNG 2] 💡 DẠNG ĐỀ & PHƯƠNG PHÁP GIẢI CHUYÊN SÂU (NATIVE JSXGRAPH)        */}
-      {/* ========================================================================= */}
-      <div className="rounded-2xl border border-amber-200/80 bg-amber-50/20 overflow-hidden transition-all shadow-2xs">
-        <div
-          onClick={() => setIsMethodExpanded(!isMethodExpanded)}
-          className="p-4 bg-gradient-to-r from-amber-50/80 via-orange-50/40 to-white flex items-center justify-between cursor-pointer border-b border-amber-100/80 hover:bg-amber-50 transition-colors select-none"
-        >
-          <div className="flex items-center gap-2.5">
-            <span className="w-6 h-6 rounded-lg bg-amber-600 text-white flex items-center justify-center text-xs font-bold">
-              2
-            </span>
-            <h3 className="text-sm font-bold text-slate-800">
-              Phương pháp giải &amp; Ví dụ minh họa
-            </h3>
-          </div>
-          <div className="flex items-center gap-2">
-            {isMethodExpanded ? (
-              <ChevronUp className="w-4 h-4 text-amber-700" />
-            ) : (
-              <ChevronDown className="w-4 h-4 text-amber-700" />
+        {/* TẦNG 2: PHƯƠNG PHÁP GIẢI & BẪY TƯ DUY */}
+        {showMethod && (
+          <section className={`space-y-4 ${activeLayer === 'all' ? 'pt-5 border-t border-slate-200' : ''}`}>
+            {activeLayer === 'all' && (
+              <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                <span className="font-mono text-xs font-bold text-blue-600">02</span>
+                <h3 className="text-sm font-bold text-slate-900">Phương pháp giải & Ví dụ minh họa</h3>
+              </div>
             )}
-          </div>
-        </div>
 
-        {isMethodExpanded && (
-          <div className="p-5 space-y-4">
-            {/* Phương pháp giải từng bước */}
             {synthesizedMethod && synthesizedMethod.trim() ? (
-              <div className="p-4 rounded-xl bg-white border border-amber-100 text-xs text-slate-800 leading-relaxed font-medium shadow-2xs">
-                <div className="font-extrabold text-amber-950 mb-2 flex items-center gap-2">
-                  <Compass className="w-4 h-4 text-amber-600" />
-                  <span>Quy trình và phương pháp giải dạng bài:</span>
-                </div>
+              <div className="text-[13px] text-slate-800 leading-relaxed">
                 <MathText text={synthesizedMethod} />
               </div>
             ) : (
-              <div className="p-6 rounded-xl bg-white border border-dashed border-amber-200 text-center space-y-1">
-                <div className="text-xs font-bold text-slate-700">Chưa có hướng dẫn phương pháp giải</div>
-                <div className="text-[11px] text-slate-400">Quy trình giải quyết dạng bài đang được cập nhật cho chuyên đề này.</div>
+              <div className="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center space-y-1">
+                <div className="text-xs font-semibold text-slate-700">Chưa có hướng dẫn phương pháp giải</div>
+                <div className="text-[11px] text-slate-500">
+                  Quy trình giải quyết dạng bài đang được cập nhật cho chuyên đề này.
+                </div>
               </div>
             )}
 
-            {/* BẢNG VẼ NATIVE JSXGRAPH TƯƠNG TÁC NHÚNG TRỰC TIẾP (KHÔNG DÙNG POPUP) */}
             {embeddedGraphTag ? (
-              <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2 shadow-sm">
-                <div className="flex items-center justify-between text-xs text-slate-300 font-bold border-b border-slate-800 pb-2">
+              <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-2">
+                <div className="flex items-center justify-between text-xs text-slate-200 font-semibold border-b border-slate-800 pb-2">
                   <div className="flex items-center gap-2">
-                    <Activity className="w-4 h-4 text-cyan-400" />
-                    <span>Mô Hình Trực Quan Toán Học & Vật Lý:</span>
+                    <Activity className="w-4 h-4 text-blue-400" />
+                    <span>Mô hình trực quan Toán học & Vật lí</span>
                   </div>
-                  <span className="px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 text-[10px] font-mono">
-                    ⚡ Tương tác trực quan
+                  <span className="px-2 py-0.5 rounded bg-slate-800 text-blue-300 text-[10px] font-mono">
+                    Tương tác trực quan
                   </span>
                 </div>
                 <div className="flex justify-center p-2 bg-slate-950 rounded-lg overflow-hidden">
                   <InteractiveMathRenderer rawTag={embeddedGraphTag} />
                 </div>
-                <p className="text-[10.5px] text-slate-400 italic text-center">
-                  Kéo chuột để xoay mô hình 3D. Bạn có thể đổi tham số và thu phóng đồ thị.
+                <p className="text-[11px] text-slate-400 text-center">
+                  Kéo chuột để xoay mô hình 3D hoặc thay đổi tham số trực tiếp trên đồ thị.
                 </p>
               </div>
             ) : null}
 
-            {/* Bẫy tư duy & Lưu ý sư phạm */}
-            <div className="p-3.5 rounded-xl bg-rose-50/60 border border-rose-200 text-xs flex items-start gap-2.5">
-              <Lightbulb className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-              <div>
-                <strong className="text-rose-900 font-bold">Lưu ý sư phạm & Bẫy tư duy thường gặp: </strong>
-                <span className="text-rose-800 font-medium">
+            <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs flex items-start gap-2.5">
+              <Lightbulb className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="leading-relaxed">
+                <span className="font-semibold text-amber-950">Lưu ý sư phạm & bẫy tư duy: </span>
+                <span className="text-amber-900">
                   {selectedPattern?.pedagogicalNote || 'Chưa có lưu ý sư phạm cho dạng bài này.'}
                 </span>
               </div>
             </div>
-          </div>
+          </section>
         )}
-      </div>
 
-      {/* ========================================================================= */}
-      {/* [TẦNG 3] 🎯 KHO CÂU HỎI THỰC TẾ & ĐỀ THI ĐGNL CỦA NODE                      */}
-      {/* ========================================================================= */}
-      <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/20 overflow-hidden transition-all shadow-2xs">
-        <div
-          onClick={() => setIsQuestionsExpanded(!isQuestionsExpanded)}
-          className="p-4 bg-gradient-to-r from-indigo-50/80 via-blue-50/40 to-white flex items-center justify-between cursor-pointer border-b border-indigo-100/80 hover:bg-indigo-50 transition-colors select-none"
-        >
-          <div className="flex items-center gap-2.5">
-            <span className="w-6 h-6 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs font-bold">
-              3
-            </span>
-            <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
-              <span>Câu hỏi luyện tập</span>
-              <span className="text-xs font-semibold text-slate-500">
-                ({loadingQuestions ? 'Đang tải...' : `${questions.length} câu`})
-              </span>
-            </h3>
-          </div>
-          <div className="flex items-center gap-2">
-            {isQuestionsExpanded ? (
-              <ChevronUp className="w-4 h-4 text-indigo-700" />
-            ) : (
-              <ChevronDown className="w-4 h-4 text-indigo-700" />
+        {/* TẦNG 3: NGÂN HÀNG CÂU HỎI LUYỆN TẬP */}
+        {showQuestions && (
+          <section className={`space-y-4 ${activeLayer === 'all' ? 'pt-5 border-t border-slate-200' : ''}`}>
+            {activeLayer === 'all' && (
+              <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                <span className="font-mono text-xs font-bold text-blue-600">03</span>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Câu hỏi luyện tập ({loadingQuestions ? '...' : questions.length})
+                </h3>
+              </div>
             )}
-          </div>
-        </div>
 
-        {isQuestionsExpanded && (
-          <div className="p-5 space-y-4">
-            
-            {/* Bộ lọc nhanh cấp độ nhận thức */}
-            <div className="flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-indigo-100/60">
+            <div className="flex items-center justify-between flex-wrap gap-2 pb-2.5 border-b border-slate-100">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[11px] font-bold text-slate-500 mr-1">Mức độ nhận thức:</span>
+                <span className="text-[11px] font-medium text-slate-500 mr-1">Mức độ:</span>
                 {[
                   { key: 'ALL', label: 'Tất cả' },
                   { key: 'L1', label: 'Nhận biết' },
@@ -531,10 +520,10 @@ export default function UnifiedNodeDetailView({
                     key={key}
                     type="button"
                     onClick={() => setQuestionFilterLevel(key)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                       questionFilterLevel === key
-                        ? 'bg-indigo-600 text-white shadow-xs'
-                        : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
                     }`}
                   >
                     {label}
@@ -542,44 +531,43 @@ export default function UnifiedNodeDetailView({
                 ))}
               </div>
 
-              {instructorMode && (
+              {instructorMode && onOpenStudio && (
                 <button
                   type="button"
-                  onClick={() => onOpenStudio && onOpenStudio(selectedPattern)}
-                  className="px-3 py-1 bg-white border border-indigo-200 hover:bg-indigo-50 text-indigo-700 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer transition-colors"
+                  onClick={() => onOpenStudio(selectedPattern)}
+                  className="px-3 py-1.5 bg-white border border-slate-200 hover:border-blue-300 hover:bg-blue-50 text-slate-700 hover:text-blue-700 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Thêm câu hỏi mới vào CSDL</span>
+                  <span>Thêm câu hỏi</span>
                 </button>
               )}
             </div>
 
-            {/* Danh sách câu hỏi */}
             {loadingQuestions ? (
-              <div className="p-8 text-center text-slate-400 space-y-2">
-                <RefreshCw className="w-6 h-6 animate-spin mx-auto text-indigo-500" />
+              <div className="p-8 text-center text-slate-500 space-y-2">
+                <RefreshCw className="w-5 h-5 animate-spin mx-auto text-blue-600" />
                 <div className="text-xs font-medium">Đang tải danh sách câu hỏi luyện tập...</div>
               </div>
             ) : filteredQuestions.length === 0 ? (
-              <div className="p-8 rounded-2xl bg-white border border-dashed border-slate-200 text-center space-y-2">
-                <FileText className="w-8 h-8 text-slate-300 mx-auto" />
-                <div className="text-xs font-extrabold text-slate-700">Chưa có câu hỏi luyện tập cho dạng bài này</div>
-                <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
-                  Hiện chưa có câu hỏi được thêm vào cho chuyên đề này.
+              <div className="p-8 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center space-y-2">
+                <FileText className="w-7 h-7 text-slate-300 mx-auto" />
+                <div className="text-xs font-semibold text-slate-700">Chưa có câu hỏi luyện tập cho dạng bài này</div>
+                <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
+                  Chuyên đề này hiện chưa có câu hỏi ở mức độ đã chọn.
                 </p>
-                {instructorMode && (
+                {instructorMode && onOpenStudio && (
                   <button
                     type="button"
-                    onClick={() => onOpenStudio && onOpenStudio(selectedPattern)}
-                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs cursor-pointer inline-flex items-center gap-2 mt-2"
+                    onClick={() => onOpenStudio(selectedPattern)}
+                    className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold cursor-pointer inline-flex items-center gap-1.5 mt-1"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>Mở Studio Sinh & Nạp Câu Hỏi</span>
+                    <span>Mở Studio thêm câu hỏi</span>
                   </button>
                 )}
               </div>
             ) : (
-              <div className="space-y-4 max-h-[650px] overflow-y-auto pr-1">
+              <div className="space-y-3.5 max-h-[620px] overflow-y-auto pr-1">
                 {filteredQuestions.map((q, idx) => {
                   const qId = q.questionId || `q-${idx}`;
                   const isExp = expandedExplanationMap[qId];
@@ -592,41 +580,37 @@ export default function UnifiedNodeDetailView({
                   return (
                     <div
                       key={qId}
-                      className="p-4 rounded-xl border border-slate-200 bg-white shadow-2xs hover:border-slate-300 transition-all space-y-3"
+                      className="p-4 rounded-xl border border-slate-200 bg-white hover:border-slate-300 transition-colors space-y-3"
                     >
-                      {/* Tiêu đề câu hỏi & Badge Bloom */}
                       <div className="flex items-center justify-between pb-2 border-b border-slate-100 text-xs">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-extrabold text-[11px]">
-                            Câu #{idx + 1}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono font-bold text-blue-700 text-xs">
+                            Câu {idx + 1}
                           </span>
-                          <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-medium">
                             {(() => {
                               const lvl = Number(q.difficultyLevel || q.bloomLevel || 2);
                               const lvlMap = { 1: 'Nhận biết', 2: 'Thông hiểu', 3: 'Vận dụng', 4: 'Vận dụng cao' };
                               return lvlMap[lvl] || `Mức độ ${lvl}`;
                             })()}
                           </span>
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
-                            Đáp án: {correct}
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-semibold">
+                            Đáp án {correct}
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => toggleExplanation(qId)}
-                          className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 cursor-pointer"
+                          className="text-[11px] font-semibold text-blue-600 hover:text-blue-800 cursor-pointer"
                         >
-                          <Lightbulb className="w-3.5 h-3.5" />
-                          <span>{isExp ? 'Ẩn lời giải' : 'Xem lời giải'}</span>
+                          {isExp ? 'Ẩn lời giải' : 'Xem lời giải'}
                         </button>
                       </div>
 
-                      {/* Nội dung đề bài trắc nghiệm */}
-                      <div className="text-xs font-semibold text-slate-900 leading-relaxed">
+                      <div className="text-[13px] font-medium text-slate-900 leading-relaxed">
                         <MathText text={q.contentLatex || q.content || ''} />
                       </div>
 
-                      {/* 4 phương án trắc nghiệm A/B/C/D */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {[
                           { key: 'A', text: optA },
@@ -640,13 +624,15 @@ export default function UnifiedNodeDetailView({
                               key={opt.key}
                               className={`p-2.5 rounded-xl border text-xs flex items-start gap-2 ${
                                 isCorrect
-                                  ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950 font-bold ring-1 ring-emerald-300'
-                                  : 'bg-slate-50/50 border-slate-200 text-slate-700'
+                                  ? 'bg-emerald-50/70 border-emerald-300 text-emerald-950 font-semibold'
+                                  : 'bg-slate-50/70 border-slate-200/80 text-slate-700'
                               }`}
                             >
-                              <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
-                                isCorrect ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'
-                              }`}>
+                              <span
+                                className={`w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                                  isCorrect ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-600'
+                                }`}
+                              >
                                 {opt.key}
                               </span>
                               <div className="leading-snug pt-0.5">
@@ -657,14 +643,10 @@ export default function UnifiedNodeDetailView({
                         })}
                       </div>
 
-                      {/* Lời giải chi tiết dạng toggle */}
                       {isExp && (
-                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-800 leading-relaxed space-y-1 animate-fade">
-                          <div className="font-bold text-slate-900 flex items-center gap-1.5 text-indigo-900">
-                            <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
-                            <span>Phương pháp và Lời giải chi tiết:</span>
-                          </div>
-                          <div className="whitespace-pre-line text-slate-700 font-medium pl-5">
+                        <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 text-xs text-slate-800 leading-relaxed space-y-1">
+                          <div className="font-semibold text-slate-900">Lời giải chi tiết</div>
+                          <div className="whitespace-pre-line text-slate-700">
                             <MathText text={q.explanation || 'Chưa có lời giải chi tiết cho câu hỏi này.'} />
                           </div>
                         </div>
@@ -674,10 +656,9 @@ export default function UnifiedNodeDetailView({
                 })}
               </div>
             )}
-          </div>
+          </section>
         )}
       </div>
-
     </div>
   );
 }

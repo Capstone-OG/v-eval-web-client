@@ -5,10 +5,11 @@ import {
   Users,
   CheckCircle2,
   FileText,
-  Plus,
   Trash2,
   Flame,
-  Target
+  Target,
+  ArrowLeftRight,
+  ChevronDown
 } from 'lucide-react';
 import { practiceService } from '../../services/practiceService';
 import { toast } from '../../context/ToastContext';
@@ -31,6 +32,25 @@ export default function OfflineSessionPreparationModal({
   const [heatmapData, setHeatmapData] = useState(null);
   const [loadingHeatmap, setLoadingHeatmap] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [openMoveMenuKey, setOpenMoveMenuKey] = useState(null);
+
+  useEffect(() => {
+    if (!openMoveMenuKey) return undefined;
+    const handleOutsideClick = (event) => {
+      if (!event.target.closest?.('[data-move-menu]')) {
+        setOpenMoveMenuKey(null);
+      }
+    };
+    const handleEsc = (event) => {
+      if (event.key === 'Escape') setOpenMoveMenuKey(null);
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [openMoveMenuKey]);
 
   // Load kế hoạch buổi học đồng bộ 100% danh sách học sinh thật từ Backend
   useEffect(() => {
@@ -241,15 +261,15 @@ export default function OfflineSessionPreparationModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div className="bg-white rounded-2xl max-w-[840px] w-full h-[760px] max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
         
         {/* Header Tinh Gọn */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4 bg-white">
           <div>
-            <h2 className="text-base sm:text-lg font-black text-slate-900">
+            <h2 className="text-lg sm:text-xl font-black text-slate-900">
               Chuẩn Bị Buổi Học — Buổi số {session.sessionNo}
             </h2>
-            <p className="text-xs text-slate-500 font-medium mt-0.5">
+            <p className="text-[13px] text-slate-500 font-medium mt-0.5">
               {session.className} • Phòng {session.room || 'P.301'} • Ngày {session.sessionDate}
             </p>
           </div>
@@ -257,66 +277,80 @@ export default function OfflineSessionPreparationModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* 2 Tabs chuyển đổi thanh lịch */}
-        <div className="flex items-center border-b border-slate-200 bg-slate-50/60 px-6 pt-2 gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => setActiveTab('part1')}
-            className={`pb-2.5 px-3.5 font-bold text-xs transition-all flex items-center gap-2 border-b-2 cursor-pointer ${
-              activeTab === 'part1'
-                ? 'border-indigo-600 text-indigo-700 bg-white rounded-t-lg border-t border-x border-slate-200 shadow-2xs'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <BookOpen className="w-4 h-4 text-indigo-600" />
-            <span>1. Chữa bài chung cả lớp</span>
-            <span className="px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold">
-              {plan.part1.focusTopics.length} dạng
-            </span>
-          </button>
+        {/* 2 Tabs chuyển đổi rõ nét, dễ nhìn */}
+        <div className="px-6 py-3 border-b border-slate-200 bg-slate-50/70 shrink-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1.5 rounded-xl bg-slate-200/70 border border-slate-200">
+            <button
+              type="button"
+              onClick={() => setActiveTab('part1')}
+              className={`py-2.5 px-4 rounded-lg font-extrabold text-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer ${
+                activeTab === 'part1'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-700 hover:bg-white/80 hover:text-slate-950'
+              }`}
+            >
+              <BookOpen className={`w-4 h-4 shrink-0 ${activeTab === 'part1' ? 'text-white' : 'text-blue-600'}`} />
+              <span>1. Chữa bài chung cả lớp</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-xs font-extrabold ${
+                  activeTab === 'part1'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-white text-slate-700 border border-slate-200'
+                }`}
+              >
+                {plan.part1.focusTopics.length} dạng
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab('part2')}
-            className={`pb-2.5 px-3.5 font-bold text-xs transition-all flex items-center gap-2 border-b-2 cursor-pointer ${
-              activeTab === 'part2'
-                ? 'border-indigo-600 text-indigo-700 bg-white rounded-t-lg border-t border-x border-slate-200 shadow-2xs'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <Users className="w-4 h-4 text-indigo-600" />
-            <span>2. Nhóm học tập tại bàn</span>
-            <span className="px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700 text-[10px] font-bold">
-              {plan.part2.microGroups.length} bàn
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('part2')}
+              className={`py-2.5 px-4 rounded-lg font-extrabold text-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer ${
+                activeTab === 'part2'
+                  ? 'bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-700 hover:bg-white/80 hover:text-slate-950'
+              }`}
+            >
+              <Users className={`w-4 h-4 shrink-0 ${activeTab === 'part2' ? 'text-white' : 'text-blue-600'}`} />
+              <span>2. Nhóm học tập tại bàn</span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-xs font-extrabold ${
+                  activeTab === 'part2'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-white text-slate-700 border border-slate-200'
+                }`}
+              >
+                {plan.part2.microGroups.length} bàn
+              </span>
+            </button>
+          </div>
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+        <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* TAB 1: CHỮA BÀI CHUNG CẢ LỚP */}
           {activeTab === 'part1' && (
-            <div className="space-y-5">
+            <div className="space-y-6">
               {/* Gợi ý dạng bài học sinh hay làm sai */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="font-bold text-slate-800 flex items-center gap-1.5">
-                    <Flame className="w-4 h-4 text-rose-500" />
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <Flame className="w-4 h-4 text-rose-500 shrink-0" />
                     <span>Các kỹ năng học sinh làm sai nhiều nhất:</span>
                   </div>
-                  <span className="text-[11px] text-slate-500">Bấm để thêm vào danh sách chữa bài</span>
+                  <span className="text-xs font-medium text-slate-500">Bấm để thêm vào danh sách chữa bài</span>
                 </div>
 
                 {loadingHeatmap ? (
-                  <div className="text-xs text-slate-400 italic py-2">Đang tải dữ liệu của lớp...</div>
+                  <div className="text-sm text-slate-400 italic py-2">Đang tải dữ liệu của lớp...</div>
                 ) : heatmapData?.columns && heatmapData.columns.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {(() => {
                       const sortedCols = (heatmapData.columns || [])
                         .slice()
@@ -340,13 +374,13 @@ export default function OfflineSessionPreparationModal({
                         return (
                           <div
                             key={colId}
-                            className="p-2.5 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 transition-all flex items-center justify-between gap-2 shadow-2xs"
+                            className="p-3 rounded-xl border border-slate-200 bg-white hover:border-blue-300 transition-all flex items-center justify-between gap-3 shadow-2xs"
                           >
-                            <div className="min-w-0 flex-1">
-                              <div className="text-xs font-bold text-slate-800 truncate" title={skillName}>
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <div className="text-[13px] font-bold text-slate-900 line-clamp-2 leading-snug" title={skillName}>
                                 {skillName}
                               </div>
-                              <div className="text-[11px] font-semibold text-rose-600">
+                              <div className="text-xs font-semibold text-rose-600">
                                 Làm sai: {errorRatePct}%
                               </div>
                             </div>
@@ -355,10 +389,10 @@ export default function OfflineSessionPreparationModal({
                               type="button"
                               disabled={isAdded}
                               onClick={() => handleAddTopic(col)}
-                              className={`px-2 py-1 rounded-lg text-xs font-bold transition-all shrink-0 ${
+                              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all shrink-0 ${
                                 isAdded
                                   ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                                  : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 cursor-pointer'
+                                  : 'bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/80 cursor-pointer'
                               }`}
                             >
                               {isAdded ? 'Đã chọn' : '+ Thêm'}
@@ -372,10 +406,10 @@ export default function OfflineSessionPreparationModal({
               </div>
 
               {/* Danh sách dạng bài đã chọn */}
-              <div className="space-y-2.5 pt-1">
-                <div className="text-xs font-bold text-slate-800 flex items-center justify-between">
-                  <span className="flex items-center gap-1.5">
-                    <Target className="w-4 h-4 text-indigo-600" />
+              <div className="space-y-3 pt-1">
+                <div className="text-sm font-extrabold text-slate-900 flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <Target className="w-4 h-4 text-blue-600 shrink-0" />
                     <span>Dạng bài chữa trên lớp ({plan.part1.focusTopics.length} chuyên đề):</span>
                   </span>
                 </div>
@@ -384,16 +418,17 @@ export default function OfflineSessionPreparationModal({
                   {plan.part1.focusTopics.map((topic, idx) => (
                     <div
                       key={topic.id}
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 hover:border-slate-300 transition-all"
+                      className="px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 hover:border-slate-300 transition-all"
                     >
-                      <div className="text-xs font-black text-slate-900 truncate">
-                        #{idx + 1}. {topic.skillName}
+                      <div className="text-[13px] font-bold text-slate-900 leading-snug">
+                        <span className="text-blue-600 font-black mr-1.5">#{idx + 1}.</span>
+                        <span>{topic.skillName}</span>
                       </div>
 
                       <button
                         type="button"
                         onClick={() => handleRemoveTopic(topic.id)}
-                        className="p-1 text-slate-400 hover:text-rose-600 rounded-md transition-colors cursor-pointer shrink-0"
+                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer shrink-0"
                         title="Xóa dạng bài này"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -404,9 +439,9 @@ export default function OfflineSessionPreparationModal({
               </div>
 
               {/* Dặn dò học sinh */}
-              <div className="space-y-1.5 pt-1">
-                <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-indigo-600" />
+              <div className="space-y-2 pt-1">
+                <label className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-blue-600 shrink-0" />
                   <span>Dặn dò học sinh chuẩn bị trước:</span>
                 </label>
                 <textarea
@@ -419,7 +454,7 @@ export default function OfflineSessionPreparationModal({
                     })
                   }
                   placeholder="Nhập dặn dò học sinh xem lại bài trước buổi học..."
-                  className="w-full p-2.5 rounded-xl border border-slate-300 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-100 text-xs font-medium text-slate-800 transition-all resize-none"
+                  className="w-full p-3 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 text-[13px] font-medium text-slate-800 leading-relaxed transition-all resize-none"
                 />
               </div>
             </div>
@@ -428,70 +463,99 @@ export default function OfflineSessionPreparationModal({
           {/* TAB 2: NHÓM HỌC TẬP TẠI BÀN */}
           {activeTab === 'part2' && (
             <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {plan.part2.microGroups.map((group) => (
                   <div
                     key={group.groupId}
-                    className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs space-y-2.5"
+                    className="p-4 rounded-xl bg-white border border-slate-200 shadow-2xs space-y-3"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 text-xs font-black border border-indigo-200/60">
+                      <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 text-[13px] font-black border border-blue-200/70">
                         {group.tableName}
                       </span>
-                      <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
+                      <span className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
                         <Users className="w-3.5 h-3.5 text-slate-400" />
                         <span>{group.studentCount} bạn</span>
                       </span>
                     </div>
 
-                    <div className="text-xs text-slate-700">
+                    <div className="text-[13px] text-slate-700 leading-snug">
                       <span className="font-semibold text-slate-500">Trọng tâm: </span>
                       <span className="font-bold text-slate-900">{group.focusWeakness}</span>
                     </div>
 
                     {/* Danh sách học sinh */}
-                    <div className="p-2 rounded-lg bg-slate-50 border border-slate-100 space-y-1">
+                    <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/70 divide-y divide-slate-200/70">
                       {group.students.map((st) => (
                         <div
                           key={st.id}
-                          className="flex items-center justify-between text-[11px] font-semibold text-slate-700 py-0.5"
+                          className="flex items-center justify-between text-xs font-semibold text-slate-800 py-1.5 first:pt-0.5 last:pb-0.5"
                         >
-                          <span className="truncate max-w-[150px] sm:max-w-[180px]" title={st.name}>{st.name}</span>
-                          <div className="flex items-center gap-1.5 shrink-0 ml-1">
-                            <span className="text-slate-400 font-normal">Đạt: {st.currentScore}</span>
-                            {plan.part2.microGroups.length > 1 && (
-                              <select
-                                value=""
-                                onChange={(e) => {
-                                  if (e.target.value) handleMoveStudentInPlan(st.id, group.groupId, e.target.value);
-                                }}
-                                className="text-[10px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded px-1 py-0.5 cursor-pointer transition-colors"
-                                title="Chuyển học sinh này sang bàn khác"
-                              >
-                                <option value="" disabled>⇄</option>
-                                {plan.part2.microGroups
-                                  .filter((other) => other.groupId !== group.groupId)
-                                  .map((other) => (
-                                    <option key={other.groupId} value={other.groupId}>
-                                      Sang {other.tableName}
-                                    </option>
-                                  ))}
-                              </select>
-                            )}
+                          <span className="truncate max-w-[165px] sm:max-w-[195px]" title={st.name}>{st.name}</span>
+                          <div className="flex items-center gap-2 shrink-0 ml-1">
+                            <span className="text-slate-500 font-medium">Đạt: {st.currentScore}</span>
+                            {plan.part2.microGroups.length > 1 && (() => {
+                              const menuKey = `${group.groupId}-${st.id}`;
+                              const isMenuOpen = openMoveMenuKey === menuKey;
+                              const otherGroups = plan.part2.microGroups.filter(
+                                (other) => other.groupId !== group.groupId
+                              );
+                              return (
+                                <div className="relative" data-move-menu="true">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setOpenMoveMenuKey((prev) => (prev === menuKey ? null : menuKey))
+                                    }
+                                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border text-xs font-bold transition-all cursor-pointer shadow-2xs ${
+                                      isMenuOpen
+                                        ? 'border-blue-400 text-blue-700 ring-2 ring-blue-100'
+                                        : 'border-slate-200 hover:border-blue-300 text-slate-700 hover:text-blue-700'
+                                    }`}
+                                    title="Chuyển học sinh này sang bàn khác"
+                                  >
+                                    <ArrowLeftRight className="w-3.5 h-3.5 text-blue-600" />
+                                    <ChevronDown
+                                      className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                                        isMenuOpen ? 'rotate-180 text-blue-600' : ''
+                                      }`}
+                                    />
+                                  </button>
+
+                                  {isMenuOpen && (
+                                    <div className="absolute right-0 top-full mt-1.5 z-30 min-w-[136px] bg-white rounded-xl border border-slate-200 shadow-lg p-1 space-y-0.5">
+                                      {otherGroups.map((other) => (
+                                        <button
+                                          key={other.groupId}
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenMoveMenuKey(null);
+                                            handleMoveStudentInPlan(st.id, group.groupId, other.groupId);
+                                          }}
+                                          className="w-full text-left px-3 py-1.5 rounded-lg text-xs font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700 transition-colors cursor-pointer whitespace-nowrap"
+                                        >
+                                          Sang {other.tableName}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })()}
                           </div>
                         </div>
                       ))}
                     </div>
 
                     {/* Phiếu bài tập */}
-                    <div className="p-2 rounded-lg bg-indigo-50/60 border border-indigo-100 text-xs flex items-center justify-between gap-2">
+                    <div className="p-2.5 rounded-lg bg-blue-50/70 border border-blue-100 text-xs flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <FileText className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                        <span className="font-bold text-slate-800 text-[11px] truncate">
+                        <FileText className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <span className="font-bold text-slate-800 truncate">
                           {group.worksheet.title}
                         </span>
                       </div>
-                      <span className="text-[10px] text-indigo-700 font-bold shrink-0">
+                      <span className="text-[11px] text-blue-700 font-extrabold shrink-0">
                         {group.worksheet.questionCount} câu
                       </span>
                     </div>
@@ -503,11 +567,11 @@ export default function OfflineSessionPreparationModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0">
+        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-3 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-200 font-bold text-xs transition-colors cursor-pointer"
+            className="px-4 py-2 rounded-xl text-slate-700 hover:bg-slate-200 font-bold text-[13px] transition-colors cursor-pointer"
           >
             Hủy
           </button>
@@ -516,7 +580,7 @@ export default function OfflineSessionPreparationModal({
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-[13px] shadow-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>{saving ? 'Đang lưu...' : 'Lưu nội dung buổi học'}</span>

@@ -61,7 +61,7 @@ export default function DiagnosticPacingCard({ pacing = {} }) {
   ];
 
   return (
-    <section className="overflow-hidden rounded-3xl border border-slate-300/80 bg-white shadow-[0_16px_38px_-12px_rgba(15,23,42,0.16),0_4px_12px_-4px_rgba(15,23,42,0.06)] text-slate-900">
+    <section className="overflow-hidden rounded-3xl border-[3px] border-slate-300/90 bg-white shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] text-slate-900">
       {/* Clean Header */}
       <div className="px-5 sm:px-7 py-4 sm:py-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3.5">
@@ -78,7 +78,7 @@ export default function DiagnosticPacingCard({ pacing = {} }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-slate-50 border border-slate-200/85 shrink-0">
+        <div className="flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-slate-50 border-[3px] border-slate-300/85 shadow-[0_6px_14px_-4px_rgba(0,0,0,0.08)] shrink-0">
           <div className="text-right">
             <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Tổng thời gian
@@ -103,7 +103,7 @@ export default function DiagnosticPacingCard({ pacing = {} }) {
           {cards.map(({ label, value, unit, note, icon: Icon, iconBox, bar, barPct }) => (
             <div
               key={label}
-              className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_10px_24px_-4px_rgba(15,23,42,0.1),0_4px_10px_-2px_rgba(15,23,42,0.05)] hover:shadow-[0_14px_28px_-4px_rgba(15,23,42,0.14)] hover:border-slate-300 transition-all flex flex-col justify-between gap-3"
+              className="rounded-2xl border-[3px] border-slate-300/90 bg-white p-4 shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_10px_-2px_rgba(0,0,0,0.07)] hover:shadow-[0_16px_32px_-5px_rgba(0,0,0,0.18)] hover:border-slate-400/90 transition-all flex flex-col justify-between gap-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <span className="text-xs font-bold text-slate-600 leading-snug">{label}</span>

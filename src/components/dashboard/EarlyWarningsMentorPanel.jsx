@@ -1,6 +1,5 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
-  ShieldAlert,
   AlertOctagon,
   AlertTriangle,
   Compass,
@@ -10,13 +9,21 @@ import {
   RefreshCw,
   MapPin,
   Target,
+  Users,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
   X
 } from 'lucide-react';
-import { practiceService, FLOW5_DEFAULTS } from '../../services/practiceService';
+import { practiceService } from '../../services/practiceService';
 import { userService } from '../../services/userService';
 import { parentTeacherMessagingStore } from '../../utils/parentTeacherMessagingStore';
 import { Building2, MessageSquare, Send, ArrowUpRight } from 'lucide-react';
+import { PieChart, Pie, Cell } from 'recharts';
 import { toast } from '../../context/ToastContext';
+import EarlyWarningDetailModal from '../modals/EarlyWarningDetailModal';
 
 const ALERT_BADGE_META = {
   RED: {
@@ -48,6 +55,20 @@ const ALERT_BADGE_META = {
   }
 };
 
+const ALERTS_PER_PAGE = 5;
+
+const getPaginationTokens = (current, total) => {
+  if (total <= 7) return Array.from({ length: total }, (_, idx) => idx + 1);
+  const pages = new Set([1, total, current, current - 1, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const tokens = [];
+  for (let i = 0; i < sorted.length; i += 1) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) tokens.push(`ellipsis-${i}`);
+    tokens.push(sorted[i]);
+  }
+  return tokens;
+};
+
 const QUICK_RESOLUTION_TEMPLATES = [
   'Đã định hướng học sinh bám sát Toa bù điểm Knapsack ROI và theo dõi thêm 7 ngày tới.',
   'Đã kèm 1-1 theo nhóm và giao phiếu bài tập trọng tâm bổ trợ kiến thức.',
@@ -61,6 +82,83 @@ const getDefaultFutureDateTimeLocal = () => {
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
+
+function DownwardClassSelect({ value, options, onChange, classesCount }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e) => {
+      if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [open]);
+
+  const selectedOption = options.find((o) => o.value === value) || options[0];
+
+  return (
+    <div ref={rootRef} className="relative inline-block max-w-full">
+      <button
+        type="button"
+        aria-label="Chọn lớp học phụ trách"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        className="inline-flex items-center rounded-xl border-2 border-slate-300/90 hover:border-indigo-300 bg-white shadow-[0_6px_14px_-4px_rgba(0,0,0,0.08)] text-xs sm:text-sm font-bold text-slate-900 transition-all cursor-pointer focus:outline-none max-w-[300px] sm:max-w-[380px]"
+      >
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-2 mr-2.5 bg-blue-50 border-r border-blue-200 text-[11px] font-bold text-blue-700 shrink-0 select-none rounded-l-[10px]">
+          <Users className="w-3.5 h-3.5 text-blue-600" />
+          <span>{classesCount > 1 ? `Chọn lớp (${classesCount})` : 'Lớp'}</span>
+        </span>
+        <span className="truncate">{selectedOption?.label || 'Tất cả các lớp'}</span>
+        <ChevronDown
+          className={`w-4 h-4 text-indigo-500 ml-2 mr-2.5 shrink-0 transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          className="absolute left-0 top-full mt-1.5 z-50 min-w-[260px] max-w-[360px] max-h-64 overflow-y-auto rounded-2xl bg-white border-2 border-slate-200 shadow-[0_16px_34px_-6px_rgba(0,0,0,0.18),0_6px_14px_-2px_rgba(0,0,0,0.08)] p-1.5 space-y-0.5"
+        >
+          {options.map((opt) => {
+            const isSelected = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected}
+                onClick={() => {
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'bg-indigo-50 text-indigo-700'
+                    : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                }`}
+              >
+                <span className="truncate">{opt.label}</span>
+                {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function EarlyWarningsMentorPanel({
   currentUser,
@@ -80,7 +178,10 @@ export default function EarlyWarningsMentorPanel({
   const [classFilter, setClassFilter] = useState(defaultClassId || 'ALL');
   const [alertTypeFilter, setAlertTypeFilter] = useState(isManagerMode ? 'RED' : 'ALL');
   const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'RESOLVED'
+  const [currentPage, setCurrentPage] = useState(1);
+  const [hoveredSliceId, setHoveredSliceId] = useState(null);
   const [dashboardData, setDashboardData] = useState(null);
+  const [detailTarget, setDetailTarget] = useState(null);
   const [loading, setLoading] = useState(true);
 
   // Resolve Intervention Modal State
@@ -162,13 +263,8 @@ export default function EarlyWarningsMentorPanel({
     async (silent = false) => {
       if (!silent) setLoading(true);
       try {
-        const isResolvedParam =
-          statusFilter === 'ACTIVE' ? false : statusFilter === 'RESOLVED' ? true : null;
-
         const data = await practiceService.getEarlyWarningsDashboard({
           classId: classFilter === 'ALL' ? null : classFilter,
-          alertType: alertTypeFilter === 'ALL' ? null : alertTypeFilter,
-          isResolved: isResolvedParam,
           mentorId: currentUser?.id
         });
         setDashboardData(data);
@@ -176,7 +272,7 @@ export default function EarlyWarningsMentorPanel({
         setLoading(false);
       }
     },
-    [classFilter, alertTypeFilter, statusFilter, currentUser?.id]
+    [classFilter, currentUser?.id]
   );
 
   useEffect(() => {
@@ -299,7 +395,7 @@ export default function EarlyWarningsMentorPanel({
     };
   }, []);
 
-  const rawAlerts = dashboardData?.alerts || [];
+  const rawAlerts = useMemo(() => dashboardData?.alerts || [], [dashboardData?.alerts]);
   const effectiveCampusId = String(campusId || currentUser?.campusId || '').toLowerCase();
 
   const campusScopedRawAlerts = useMemo(() => {
@@ -322,7 +418,7 @@ export default function EarlyWarningsMentorPanel({
     });
   }, [rawAlerts, isManagerMode, campusStudentIds, effectiveCampusId, identityCampusMap]);
 
-  const alerts = useMemo(() => {
+  const scopedAlerts = useMemo(() => {
     const seen = new Set();
     return campusScopedRawAlerts
       .map((a) => {
@@ -350,6 +446,34 @@ export default function EarlyWarningsMentorPanel({
       });
   }, [campusScopedRawAlerts, identityUsersMap]);
 
+  // Build every type/status combination once per data refresh; filter clicks only select an array.
+  const alertBuckets = useMemo(() => {
+    const buckets = Object.fromEntries(
+      ['ALL', 'RED', 'YELLOW', 'UNREALISTIC_GOAL'].map((type) => [
+        type, { ALL: [], ACTIVE: [], RESOLVED: [] }
+      ])
+    );
+    for (const alert of scopedAlerts) {
+      const type = String(alert.alertType || '').toUpperCase();
+      const status = alert.resolvedAt ? 'RESOLVED' : 'ACTIVE';
+      buckets.ALL.ALL.push(alert);
+      buckets.ALL[status].push(alert);
+      if (buckets[type] && type !== 'ALL') {
+        buckets[type].ALL.push(alert);
+        buckets[type][status].push(alert);
+      }
+    }
+    return buckets;
+  }, [scopedAlerts]);
+
+  const alerts = alertBuckets[alertTypeFilter]?.[statusFilter] || [];
+  const totalPages = Math.max(1, Math.ceil(alerts.length / ALERTS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStartOffset = (safePage - 1) * ALERTS_PER_PAGE;
+  const paginatedAlerts = alerts.slice(pageStartOffset, pageStartOffset + ALERTS_PER_PAGE);
+  const pageStartIdx = alerts.length === 0 ? 0 : pageStartOffset + 1;
+  const pageEndIdx = Math.min(pageStartOffset + ALERTS_PER_PAGE, alerts.length);
+
   const kpiStats = useMemo(() => {
     if (!isManagerMode) {
       return {
@@ -361,7 +485,7 @@ export default function EarlyWarningsMentorPanel({
         resolved: dashboardData?.resolvedAlertsCount ?? 0
       };
     }
-    const redList = alerts;
+    const redList = scopedAlerts;
     const activeRed = redList.filter((a) => !a.resolvedAt).length;
     const resolvedRed = redList.filter((a) => Boolean(a.resolvedAt)).length;
     return {
@@ -372,198 +496,545 @@ export default function EarlyWarningsMentorPanel({
       goal: 0,
       resolved: resolvedRed
     };
-  }, [isManagerMode, dashboardData, alerts]);
+  }, [isManagerMode, dashboardData, scopedAlerts]);
+
+  const classSelectOptions = useMemo(
+    () => [
+      { value: 'ALL', label: 'Tất cả các lớp phụ trách' },
+      ...classesList.map((cls) => ({
+        value: cls.id || cls.classId,
+        label: cls.name || cls.className || `Lớp ${cls.code || cls.id}`
+      }))
+    ],
+    [classesList]
+  );
+
+  const unreadParentCount = useMemo(
+    () => parentMessages.filter((m) => m.status === 'unread' || !m.reply).length,
+    [parentMessages]
+  );
 
   return (
     <>
-      <div className="bg-white rounded-3xl p-6 lg:p-7 border border-slate-200/80 shadow-xs space-y-6">
-        {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-slate-100">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5">
-                <ShieldAlert className="w-3.5 h-3.5" />
-                Theo Dõi Học Sinh Cần Hỗ Trợ
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">
-                Phân quyền: {roleLabel}
-              </span>
+      <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-300/90 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-5">
+        {/* Clean Header with Class Selector beside Title + Single-Line Actions */}
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4 min-w-0">
+            <div className="min-w-0">
+              <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+                Học Sinh Cần Hỗ Trợ &amp; Lịch Tư Vấn
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Theo dõi học sinh cần can thiệp sớm, phản hồi phụ huynh và sắp lịch tư vấn 3 bên.
+              </p>
             </div>
-            <h2 className="text-lg lg:text-xl font-black text-slate-900">
-              Danh Sách Học Sinh Cần Hỗ Trợ & Lịch Tư Vấn
-            </h2>
-            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Theo dõi các học sinh có xu hướng giảm sút hoặc chưa đạt mục tiêu, ghi nhận nội dung hỗ trợ và tổ chức buổi tư vấn (Thầy cô - Học sinh - Phụ huynh) để điều chỉnh kế hoạch học tập.
-            </p>
+
+            <DownwardClassSelect
+              value={classFilter}
+              options={classSelectOptions}
+              classesCount={classesList.length}
+              onChange={(val) => {
+                setClassFilter(val);
+                setCurrentPage(1);
+              }}
+            />
           </div>
 
-          <div className="flex items-center gap-2 self-start lg:self-auto">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
                 setActiveMessageTarget(null);
                 setIsMessageModalOpen(true);
               }}
-              className="px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black flex items-center gap-2 transition-all shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors shadow-xs cursor-pointer whitespace-nowrap"
               title="Xem và phản hồi tin nhắn từ Phụ huynh học sinh"
             >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>Hộp Thư Phụ Huynh</span>
-              {parentMessages.filter((m) => m.status === 'unread' || !m.reply).length > 0 && (
-                <span className="w-2 h-2 rounded-full bg-amber-300 animate-ping" />
+              <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+              <span>Hộp thư Phụ huynh</span>
+              {unreadParentCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-extrabold tabular-nums">
+                  {unreadParentCount}
+                </span>
               )}
             </button>
 
             <button
               type="button"
               onClick={() => loadAlertsDashboard(false)}
-              className="px-4 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black flex items-center gap-2 transition-all shadow-xs cursor-pointer"
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 disabled:opacity-75 text-slate-700 border-2 border-slate-200 hover:border-slate-300 text-xs font-bold transition-colors cursor-pointer disabled:cursor-wait whitespace-nowrap"
+              title="Làm mới danh sách cảnh báo"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Làm mới cảnh báo</span>
+              <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? 'animate-spin text-indigo-600' : 'text-slate-500'}`} />
+              <span>{loading ? 'Đang tải...' : 'Làm mới'}</span>
             </button>
           </div>
         </div>
 
-        {/* KPI Summary Cards */}
-        <div className={`grid grid-cols-2 ${isManagerMode ? 'sm:grid-cols-3' : 'sm:grid-cols-3 xl:grid-cols-6'} gap-3.5`}>
-          <div className="p-4 rounded-2xl bg-white border border-rose-200 card-shadow hover:border-rose-400 transition-all">
-            <div className="text-[10px] font-black tracking-wider uppercase text-rose-700">
-              {isManagerMode ? 'Cảnh báo Cấp 3 (Mức Đỏ)' : 'Tổng cảnh báo'}
-            </div>
-            <div className="text-2xl font-black text-rose-600 mt-1">
-              {kpiStats.total}
-            </div>
-            <div className="text-[10px] text-rose-600 font-semibold mt-0.5">
-              {isManagerMode ? 'Thuộc cơ sở phụ trách' : 'Toàn lớp / cơ sở'}
-            </div>
-          </div>
+        {/* Single Full-Width Donut Overview Card: 4 Mutually-Exclusive Segments + Compact Totals on Top-Right */}
+        {(() => {
+          const totalBase =
+            kpiStats.total > 0
+              ? kpiStats.total
+              : isManagerMode
+                ? kpiStats.active + kpiStats.resolved
+                : kpiStats.red + kpiStats.goal + kpiStats.yellow + kpiStats.resolved;
+          const pctOf = (val) => (totalBase > 0 ? Math.round((val / totalBase) * 100) : 0);
 
-          <div className="p-4 rounded-2xl bg-white border border-indigo-200 card-shadow hover:border-indigo-400 transition-all">
-            <div className="text-[10px] font-black tracking-wider uppercase text-indigo-700">
-              {isManagerMode ? 'Chờ Họp 3 Bên' : 'Chờ can thiệp'}
-            </div>
-            <div className="text-2xl font-black text-indigo-700 mt-1">
-              {kpiStats.active}
-            </div>
-            <div className="text-[10px] text-indigo-600 font-semibold mt-0.5">
-              {isManagerMode ? 'Cần triệu tập Phụ huynh' : 'Cần xử lý gấp'}
-            </div>
-          </div>
+          const resolvedPct = pctOf(kpiStats.resolved);
 
-          {!isManagerMode && (
-            <>
-              <div className="p-4 rounded-2xl bg-white border border-rose-200 card-shadow hover:border-rose-400 transition-all">
-                <div className="text-[10px] font-black tracking-wider uppercase text-rose-700">Cảnh báo Đỏ</div>
-                <div className="text-2xl font-black text-rose-600 mt-1">
-                  {kpiStats.red}
+          const donutSlicesRaw = isManagerMode
+            ? [
+                {
+                  id: 'STATUS_ACTIVE',
+                  name: 'Chờ họp 3 bên',
+                  value: kpiStats.active,
+                  color: '#f43f5e'
+                },
+                {
+                  id: 'STATUS_RESOLVED',
+                  name: 'Đã xử lý',
+                  value: kpiStats.resolved,
+                  color: '#10b981'
+                }
+              ]
+            : [
+                { id: 'TYPE_RED', name: 'Cảnh báo Đỏ', value: kpiStats.red, color: '#f43f5e' },
+                { id: 'TYPE_UNREALISTIC_GOAL', name: 'Mục tiêu lệch', value: kpiStats.goal, color: '#9333ea' },
+                { id: 'TYPE_YELLOW', name: 'Nhắc nhở Vàng', value: kpiStats.yellow, color: '#f59e0b' },
+                { id: 'STATUS_RESOLVED', name: 'Đã xử lý', value: kpiStats.resolved, color: '#10b981' }
+              ];
+
+          const activeDonutData = donutSlicesRaw.filter((d) => d.value > 0);
+          const pieData =
+            activeDonutData.length > 0
+              ? activeDonutData
+              : [{ id: 'EMPTY', name: 'Chưa có cảnh báo', value: 1, color: '#e2e8f0' }];
+
+          const applySliceAction = (sliceId) => {
+            if (!sliceId || sliceId === 'EMPTY') return;
+            if (sliceId === 'STATUS_ACTIVE') {
+              setAlertTypeFilter('ALL');
+              setStatusFilter((prev) => (prev === 'ACTIVE' ? 'ALL' : 'ACTIVE'));
+            } else if (sliceId === 'STATUS_RESOLVED') {
+              setAlertTypeFilter('ALL');
+              setStatusFilter((prev) => (prev === 'RESOLVED' ? 'ALL' : 'RESOLVED'));
+            } else if (sliceId.startsWith('TYPE_')) {
+              const typeKey = sliceId.replace('TYPE_', '');
+              const nextType = alertTypeFilter === typeKey ? 'ALL' : typeKey;
+              setAlertTypeFilter(nextType);
+              setStatusFilter('ALL');
+            }
+            setCurrentPage(1);
+          };
+
+          const selectedSliceId = isManagerMode
+            ? statusFilter === 'ACTIVE'
+              ? 'STATUS_ACTIVE'
+              : statusFilter === 'RESOLVED'
+                ? 'STATUS_RESOLVED'
+                : null
+            : alertTypeFilter === 'RED'
+              ? 'TYPE_RED'
+              : alertTypeFilter === 'UNREALISTIC_GOAL'
+                ? 'TYPE_UNREALISTIC_GOAL'
+                : alertTypeFilter === 'YELLOW'
+                  ? 'TYPE_YELLOW'
+                  : statusFilter === 'RESOLVED'
+                    ? 'STATUS_RESOLVED'
+                    : statusFilter === 'ACTIVE'
+                      ? 'STATUS_ACTIVE'
+                      : null;
+
+          const activeFocusId = hoveredSliceId || selectedSliceId;
+
+          const donutCenter = (() => {
+            if (activeFocusId === 'TYPE_RED') {
+              return {
+                main: String(kpiStats.red),
+                label: 'Cảnh báo Đỏ',
+                sub: `${pctOf(kpiStats.red)}%`,
+                valueColor: 'text-rose-600'
+              };
+            }
+            if (activeFocusId === 'TYPE_UNREALISTIC_GOAL') {
+              return {
+                main: String(kpiStats.goal),
+                label: 'Mục tiêu lệch',
+                sub: `${pctOf(kpiStats.goal)}%`,
+                valueColor: 'text-purple-700'
+              };
+            }
+            if (activeFocusId === 'TYPE_YELLOW') {
+              return {
+                main: String(kpiStats.yellow),
+                label: 'Nhắc nhở Vàng',
+                sub: `${pctOf(kpiStats.yellow)}%`,
+                valueColor: 'text-amber-600'
+              };
+            }
+            if (activeFocusId === 'STATUS_RESOLVED') {
+              return {
+                main: String(kpiStats.resolved),
+                label: 'Đã xử lý',
+                sub: `${resolvedPct}%`,
+                valueColor: 'text-emerald-600'
+              };
+            }
+            if (activeFocusId === 'STATUS_ACTIVE') {
+              return {
+                main: String(kpiStats.active),
+                label: isManagerMode ? 'Chờ họp 3 bên' : 'Chờ can thiệp',
+                sub: `${pctOf(kpiStats.active)}%`,
+                valueColor: isManagerMode ? 'text-rose-600' : 'text-indigo-600'
+              };
+            }
+            return {
+              main: `${resolvedPct}%`,
+              label: 'đã xử lý',
+              sub: null,
+              valueColor: 'text-emerald-600'
+            };
+          })();
+
+          const isSliceHighlighted = (sliceId) => {
+            if (!activeFocusId || sliceId === 'EMPTY') return true;
+            if (activeFocusId === 'STATUS_ACTIVE' && !isManagerMode) {
+              return sliceId !== 'STATUS_RESOLVED';
+            }
+            return activeFocusId === sliceId;
+          };
+
+          const overviewMetrics = isManagerMode
+            ? [
+                {
+                  key: 'active',
+                  sliceId: 'STATUS_ACTIVE',
+                  label: 'Chờ họp 3 bên',
+                  value: kpiStats.active,
+                  pct: pctOf(kpiStats.active),
+                  dotColor: '#f43f5e',
+                  valueClass: 'text-rose-600',
+                  isActive: statusFilter === 'ACTIVE',
+                  onClick: () => applySliceAction('STATUS_ACTIVE')
+                },
+                {
+                  key: 'resolved',
+                  sliceId: 'STATUS_RESOLVED',
+                  label: 'Đã xử lý',
+                  value: kpiStats.resolved,
+                  pct: resolvedPct,
+                  dotColor: '#10b981',
+                  valueClass: 'text-emerald-600',
+                  isActive: statusFilter === 'RESOLVED',
+                  onClick: () => applySliceAction('STATUS_RESOLVED')
+                }
+              ]
+            : [
+                {
+                  key: 'red',
+                  sliceId: 'TYPE_RED',
+                  label: 'Cảnh báo Đỏ',
+                  value: kpiStats.red,
+                  pct: pctOf(kpiStats.red),
+                  dotColor: '#f43f5e',
+                  valueClass: 'text-rose-600',
+                  isActive: alertTypeFilter === 'RED',
+                  onClick: () => applySliceAction('TYPE_RED')
+                },
+                {
+                  key: 'goal',
+                  sliceId: 'TYPE_UNREALISTIC_GOAL',
+                  label: 'Mục tiêu lệch',
+                  value: kpiStats.goal,
+                  pct: pctOf(kpiStats.goal),
+                  dotColor: '#9333ea',
+                  valueClass: 'text-purple-700',
+                  isActive: alertTypeFilter === 'UNREALISTIC_GOAL',
+                  onClick: () => applySliceAction('TYPE_UNREALISTIC_GOAL')
+                },
+                {
+                  key: 'yellow',
+                  sliceId: 'TYPE_YELLOW',
+                  label: 'Nhắc nhở Vàng',
+                  value: kpiStats.yellow,
+                  pct: pctOf(kpiStats.yellow),
+                  dotColor: '#f59e0b',
+                  valueClass: 'text-amber-600',
+                  isActive: alertTypeFilter === 'YELLOW',
+                  onClick: () => applySliceAction('TYPE_YELLOW')
+                },
+                {
+                  key: 'resolved',
+                  sliceId: 'STATUS_RESOLVED',
+                  label: 'Đã xử lý',
+                  value: kpiStats.resolved,
+                  pct: resolvedPct,
+                  dotColor: '#10b981',
+                  valueClass: 'text-emerald-600',
+                  isActive: alertTypeFilter === 'ALL' && statusFilter === 'RESOLVED',
+                  onClick: () => applySliceAction('STATUS_RESOLVED')
+                }
+              ];
+
+          const isAllActive = alertTypeFilter === 'ALL' && statusFilter === 'ALL';
+          const isPendingActive = alertTypeFilter === 'ALL' && statusFilter === 'ACTIVE';
+
+          return (
+            <div className="relative bg-white rounded-2xl p-4 sm:p-5 border-2 border-slate-300/90 shadow-[0_12px_28px_-5px_rgba(0,0,0,0.13),0_4px_12px_-2px_rgba(0,0,0,0.07)]">
+              {loading && (
+                <div className="absolute inset-0 z-10 rounded-2xl bg-white/65 backdrop-blur-[1px] flex items-center justify-center">
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border-2 border-slate-200 shadow-[0_6px_16px_-4px_rgba(0,0,0,0.12)] text-xs font-bold text-slate-700">
+                    <Loader2 className="w-4 h-4 animate-spin text-indigo-600 shrink-0" />
+                    <span>Đang tải dữ liệu cảnh báo...</span>
+                  </div>
                 </div>
-                <div className="text-[10px] text-rose-600 font-semibold mt-0.5">Nguy cơ cao</div>
+              )}
+              <div
+                className={`flex flex-col md:flex-row items-center gap-5 sm:gap-6 transition-opacity ${
+                  loading ? 'opacity-45 pointer-events-none' : 'opacity-100'
+                }`}
+              >
+              {/* Interactive Donut Chart: Center dynamically reflects clicked/hovered slice */}
+              <div
+                className="relative w-[164px] h-[164px] shrink-0 flex items-center justify-center"
+                onMouseLeave={() => setHoveredSliceId(null)}
+              >
+                <PieChart width={164} height={164}>
+                  <Pie
+                    data={pieData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={52}
+                    outerRadius={74}
+                    paddingAngle={activeDonutData.length > 1 ? 3 : 0}
+                    cornerRadius={6}
+                    stroke="none"
+                    isAnimationActive={false}
+                    onClick={(entry) => applySliceAction(entry?.id)}
+                    onMouseEnter={(entry) => {
+                      if (entry?.id && entry.id !== 'EMPTY') setHoveredSliceId(entry.id);
+                    }}
+                    onMouseLeave={() => setHoveredSliceId(null)}
+                  >
+                    {pieData.map((entry) => (
+                      <Cell
+                        key={entry.id}
+                        fill={entry.color}
+                        fillOpacity={isSliceHighlighted(entry.id) ? 1 : 0.28}
+                        className={entry.id !== 'EMPTY' ? 'cursor-pointer transition-opacity duration-150' : ''}
+                      />
+                    ))}
+                  </Pie>
+                </PieChart>
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
+                  <span className={`text-2xl font-black leading-none tabular-nums ${donutCenter.valueColor}`}>
+                    {donutCenter.main}
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-600 mt-1 leading-tight">
+                    {donutCenter.label}
+                  </span>
+                  {donutCenter.sub && (
+                    <span className="text-[10px] font-extrabold text-slate-400 mt-0.5 tabular-nums">
+                      {donutCenter.sub}
+                    </span>
+                  )}
+                </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white border border-amber-200 card-shadow hover:border-amber-400 transition-all">
-                <div className="text-[10px] font-black tracking-wider uppercase text-amber-800">Nhắc nhở Vàng</div>
-                <div className="text-2xl font-black text-amber-600 mt-1">
-                  {kpiStats.yellow}
-                </div>
-                <div className="text-[10px] text-amber-700 font-semibold mt-0.5">Chậm tiến độ tuần</div>
-              </div>
+              {/* Subtle Divider */}
+              <div className="hidden md:block w-px self-stretch bg-slate-100 shrink-0" />
 
-              <div className="p-4 rounded-2xl bg-white border border-purple-200 card-shadow hover:border-purple-400 transition-all">
-                <div className="text-[10px] font-black tracking-wider uppercase text-purple-800">Mục tiêu lệch</div>
-                <div className="text-2xl font-black text-purple-700 mt-1">
-                  {kpiStats.goal}
+              {/* Right Side: Compact Totals on Header + 4 Exact Breakdown Items */}
+              <div className="flex-1 w-full space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                    Phân bổ cảnh báo
+                  </span>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {!isManagerMode && (
+                      <button
+                        type="button"
+                        onClick={() => applySliceAction('STATUS_ACTIVE')}
+                        onMouseEnter={() => setHoveredSliceId('STATUS_ACTIVE')}
+                        onMouseLeave={() => setHoveredSliceId(null)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer tabular-nums ${
+                          isPendingActive
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-indigo-50/80 text-indigo-700 border-indigo-200/80 hover:bg-indigo-100/80'
+                        }`}
+                        title="Bao gồm Cảnh báo Đỏ, Mục tiêu lệch và Nhắc nhở Vàng chưa xử lý"
+                      >
+                        <span>Chờ can thiệp:</span>
+                        <strong className="font-black">{kpiStats.active}</strong>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAlertTypeFilter('ALL');
+                        setStatusFilter('ALL');
+                        setCurrentPage(1);
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer tabular-nums ${
+                        isAllActive
+                          ? 'bg-slate-800 text-white border-slate-800'
+                          : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200/80'
+                      }`}
+                      title="Hiển thị toàn bộ cảnh báo"
+                    >
+                      <span>Tổng cảnh báo:</span>
+                      <strong className="font-black">{kpiStats.total}</strong>
+                    </button>
+                  </div>
                 </div>
-                <div className="text-[10px] text-purple-700 font-semibold mt-0.5">Cần điều chỉnh</div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  {overviewMetrics.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={item.onClick}
+                      onMouseEnter={() => setHoveredSliceId(item.sliceId)}
+                      onMouseLeave={() => setHoveredSliceId(null)}
+                      className={`text-left px-3.5 py-2.5 rounded-xl border transition-all cursor-pointer ${
+                        item.isActive
+                          ? 'bg-indigo-50/75 border-indigo-300 shadow-[0_2px_6px_rgba(0,0,0,0.06)]'
+                          : 'bg-slate-50/75 hover:bg-slate-100/80 border-slate-200/80 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: item.dotColor }}
+                        />
+                        <span className="text-xs font-bold text-slate-600 truncate">{item.label}</span>
+                      </div>
+                      <div className="mt-1.5 flex items-baseline justify-between gap-2 tabular-nums">
+                        <span className={`text-xl font-black leading-none ${item.valueClass}`}>{item.value}</span>
+                        <span className="text-[11px] font-bold text-slate-400">{item.pct}%</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Single-Line Filter Toolbar: Level Pills (left) + Status Segmented (right) */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Alert Level Segmented Pills (unified single indigo accent + counts) */}
+          {!isManagerMode ? (
+            <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 bg-indigo-50/55 rounded-2xl border-2 border-indigo-200/80">
+              {[
+                { id: 'ALL', label: 'Tất cả mức độ', count: alertBuckets.ALL?.[statusFilter]?.length ?? 0 },
+                { id: 'RED', label: 'Cảnh báo Đỏ', count: alertBuckets.RED?.[statusFilter]?.length ?? 0 },
+                {
+                  id: 'UNREALISTIC_GOAL',
+                  label: 'Mục tiêu lệch',
+                  count: alertBuckets.UNREALISTIC_GOAL?.[statusFilter]?.length ?? 0
+                },
+                { id: 'YELLOW', label: 'Nhắc nhở Vàng', count: alertBuckets.YELLOW?.[statusFilter]?.length ?? 0 }
+              ].map((item) => {
+                const isActive = alertTypeFilter === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setAlertTypeFilter(item.id);
+                      setCurrentPage(1);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer focus:outline-none whitespace-nowrap ${
+                      isActive
+                        ? 'bg-indigo-600 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-indigo-700 hover:bg-white/75'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-extrabold tabular-nums ${
+                        isActive ? 'bg-white/20 text-white' : 'bg-white/90 text-indigo-700/80'
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div />
           )}
 
-          <div className="p-4 rounded-2xl bg-white border border-emerald-200 card-shadow hover:border-emerald-400 transition-all">
-            <div className="text-[10px] font-black tracking-wider uppercase text-emerald-700">
-              {isManagerMode ? 'Đã Họp & Lưu Biên Bản' : 'Đã xử lý'}
-            </div>
-            <div className="text-2xl font-black text-emerald-600 mt-1">
-              {kpiStats.resolved}
-            </div>
-            <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">Đã lưu biên bản</div>
-          </div>
-        </div>
-
-        {/* Filter Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90">
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={classFilter}
-              onChange={(e) => setClassFilter(e.target.value)}
-              className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 cursor-pointer"
-            >
-              <option value="ALL">Tất cả các lớp phụ trách</option>
-              {classesList.map((cls) => (
-                <option key={cls.id || cls.classId} value={cls.id || cls.classId}>
-                  {cls.name || cls.className || `Lớp ${cls.code || cls.id}`}
-                </option>
-              ))}
-            </select>
-
-            {(isManagerMode
-              ? [{ id: 'RED', label: 'Cảnh báo Cấp 3 — Nguy Cơ Cao (Quản lý cơ sở chủ trì Họp 3 bên)' }]
-              : [
-                  { id: 'ALL', label: 'Tất cả mức độ' },
-                  { id: 'RED', label: 'Cảnh báo Đỏ' },
-                  { id: 'UNREALISTIC_GOAL', label: 'Mục tiêu cần hiệu chỉnh' },
-                  { id: 'YELLOW', label: 'Nhắc nhở Vàng' }
-                ]
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setAlertTypeFilter(item.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                  alertTypeFilter === item.id
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-1.5">
+          {/* Status Segmented Control */}
+          <div className="inline-flex items-center p-1 bg-slate-100 rounded-xl border-2 border-slate-200/90">
             {[
-              { id: 'ALL', label: 'Tất cả trạng thái' },
-              { id: 'ACTIVE', label: 'Chờ can thiệp' },
-              { id: 'RESOLVED', label: 'Đã đóng' }
-            ].map((st) => (
-              <button
-                key={st.id}
-                type="button"
-                onClick={() => setStatusFilter(st.id)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                  statusFilter === st.id
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                {st.label}
-              </button>
-            ))}
+              { id: 'ALL', label: 'Tất cả', count: alertBuckets[alertTypeFilter]?.ALL?.length ?? 0 },
+              { id: 'ACTIVE', label: 'Chờ can thiệp', count: alertBuckets[alertTypeFilter]?.ACTIVE?.length ?? 0 },
+              { id: 'RESOLVED', label: 'Đã đóng', count: alertBuckets[alertTypeFilter]?.RESOLVED?.length ?? 0 }
+            ].map((st) => {
+              const isActive = statusFilter === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter(st.id);
+                    setCurrentPage(1);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'bg-white text-indigo-950 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  <span>{st.label}</span>
+                  <span
+                    className={`text-[10px] font-extrabold tabular-nums ${
+                      isActive ? 'text-indigo-600' : 'text-slate-400'
+                    }`}
+                  >
+                    ({st.count})
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Alert Cards List */}
-        {loading && !dashboardData ? (
-          <div className="py-10 text-center text-xs text-slate-500 font-semibold">
-            Đang tải danh sách học sinh thuộc diện cảnh báo sớm...
-          </div>
-        ) : alerts.length === 0 ? (
-          <div className="p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500 font-bold">
-            Không có học sinh nào nằm trong diện cảnh báo theo bộ lọc hiện tại.
-          </div>
-        ) : (
-          <div className="space-y-3.5">
-            {alerts.map((alert) => {
+        {/* Alert Cards List (fixed min-height + pagination so switching tabs never jumps the page) */}
+        <div className="relative min-h-[760px] flex flex-col justify-between gap-4">
+          {loading && dashboardData && (
+            <div className="absolute inset-0 z-10 rounded-2xl bg-white/60 backdrop-blur-[1px] flex items-start justify-center pt-20">
+              <div className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-white border-2 border-slate-200 shadow-[0_8px_20px_-4px_rgba(0,0,0,0.14)] text-xs font-bold text-slate-700">
+                <Loader2 className="w-4 h-4 animate-spin text-indigo-600 shrink-0" />
+                <span>Đang tải danh sách học sinh cần hỗ trợ...</span>
+              </div>
+            </div>
+          )}
+
+          {loading && !dashboardData ? (
+            <div className="flex-1 flex flex-col items-center justify-center gap-3 py-16 text-center">
+              <Loader2 className="w-7 h-7 animate-spin text-indigo-600" />
+              <span className="text-xs text-slate-500 font-bold">
+                Đang tải danh sách học sinh thuộc diện cảnh báo sớm...
+              </span>
+            </div>
+          ) : alerts.length === 0 ? (
+            <div className="flex-1 flex items-center justify-center p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500 font-bold">
+              Không có học sinh nào nằm trong diện cảnh báo theo bộ lọc hiện tại.
+            </div>
+          ) : (
+            <div className={`space-y-3.5 transition-opacity ${loading ? 'opacity-45 pointer-events-none' : 'opacity-100'}`}>
+              {paginatedAlerts.map((alert) => {
               const meta = ALERT_BADGE_META[alert.alertType] || ALERT_BADGE_META.YELLOW;
               const TierIcon = meta.icon;
               const isResolved = Boolean(alert.resolvedAt);
@@ -584,6 +1055,10 @@ export default function EarlyWarningsMentorPanel({
                       <span className="text-sm font-black text-slate-900">
                         {alert.studentName || 'Học sinh V-Eval'}
                       </span>
+                      <button type="button" onClick={() => setDetailTarget(alert)}
+                        className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50">
+                        Xem chi tiết
+                      </button>
                       {alert.currentPredictedScore !== null && alert.currentPredictedScore !== undefined && (
                         <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">
                           Điểm dự kiến: <strong className="text-indigo-700">{alert.currentPredictedScore}đ</strong> / Mục tiêu:{' '}
@@ -778,9 +1253,71 @@ export default function EarlyWarningsMentorPanel({
                 </div>
               );
             })}
+            </div>
+          )}
+
+          {/* Pagination Bar (always anchored at bottom to prevent layout shift) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs min-h-[42px]">
+            <span className="text-slate-500 font-medium">
+              {alerts.length === 0 ? (
+                <>Hiển thị <strong className="text-slate-800">0</strong> cảnh báo</>
+              ) : (
+                <>
+                  Hiển thị <strong className="text-slate-800">{pageStartIdx}–{pageEndIdx}</strong> /{' '}
+                  <strong className="text-slate-800">{alerts.length}</strong> cảnh báo
+                </>
+              )}
+            </span>
+
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  aria-label="Trang trước"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+
+                {getPaginationTokens(safePage, totalPages).map((token) =>
+                  typeof token === 'string' ? (
+                    <span key={token} className="px-1.5 text-slate-400">
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={token}
+                      type="button"
+                      onClick={() => setCurrentPage(token)}
+                      className={`min-w-[30px] h-[30px] px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                        safePage === token
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {token}
+                    </button>
+                  )
+                )}
+
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                  aria-label="Trang sau"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
+
+      {detailTarget && <EarlyWarningDetailModal alert={detailTarget} onClose={() => setDetailTarget(null)} />}
 
       {/* MODAL 1: RESOLVE EARLY WARNING INTERVENTION */}
       {resolveTarget && (

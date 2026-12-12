@@ -147,9 +147,15 @@ export function mapMockDetailAnswersToReview(detail, fallbackQuestions = [], fal
     const timeSpentSeconds = extractAnswerTimeSeconds(a) ?? extractAnswerTimeSeconds(srcQ);
     return {
       id: a.questionId,
+      hasRecordedAnswer: a.hasRecordedAnswer !== false,
       question_number: a.questionOrder || srcQ?.questionOrder || idx + 1,
       content: a.content || srcQ?.content || '',
-      skillName: a.skillName || srcQ?.skillName || '',
+      skillName: a.skillName || srcQ?.skillName || srcQ?.skill_name || '',
+      skillId: a.skillId || srcQ?.skillId || srcQ?.skill_id || '',
+      domainCode: a.domainCode || srcQ?.domainCode || srcQ?.domain_code || '',
+      domainId: a.domainId || srcQ?.domainId || srcQ?.domain_id || '',
+      domainName: a.domainName || srcQ?.domainName || srcQ?.domain_name || '',
+      subjectName: a.subjectName || srcQ?.subjectName || srcQ?.subject_name || '',
       passageTitle: a.passageTitle || srcQ?.passageTitle || '',
       passageContent: a.passageContent || srcQ?.passageContent || '',
       options: Array.isArray(a.options) && a.options.length > 0 ? a.options : (srcQ?.options || []),

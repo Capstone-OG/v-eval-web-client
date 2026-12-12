@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import DirectorPageOverviewHeader from './DirectorPageOverviewHeader';
 import {
   History,
   Users,
@@ -311,38 +312,29 @@ export default function TeacherSubmissionHistoryView({ currentUser, onNavigate, 
 
   return (
     <div className="space-y-6 animate-fade">
-      {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-900 to-blue-700 p-6 md:p-8 text-white shadow-xl">
-        <GraduationCap className="pointer-events-none absolute -right-6 -top-6 h-56 w-56 rotate-12 text-white/5" />
-        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-[11px] font-extrabold uppercase tracking-wider text-blue-200 flex items-center gap-1.5">
-                <History className="w-3.5 h-3.5" />
-                Tra Cứu Lịch Sử &amp; Bài Kiểm Tra Học Viên
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-[11px] font-semibold text-indigo-200">
-                TCH-03 Chuẩn Nghiệp Vụ
-              </span>
-            </div>
-            <h1 className="mt-2 text-2xl md:text-3xl font-black">
-              Lịch Sử Làm Bài &amp; Phân Tích Lỗ Hổng Học Sinh
-            </h1>
-            <p className="mt-1 text-xs md:text-sm text-indigo-100 max-w-2xl leading-relaxed">
-              Theo dõi kết quả làm bài theo 3 nhóm: Thi đầu vào (30 câu), Luyện tập thích ứng ZPD và Thi thử V-ACT (120 câu). Xem chi tiết từng câu làm sai để chuẩn bị nội dung chữa bài sát thực tế.
-            </p>
-          </div>
-
+      {/* Architectural Split-Panel Overview Header */}
+      <DirectorPageOverviewHeader
+        icon={History}
+        accent="sky"
+        title="Lịch sử làm bài & Phân tích lỗ hổng học sinh"
+        subtitle="Theo dõi kết quả làm bài theo 3 nhóm: Thi đầu vào (30 câu), Luyện tập thích ứng và Thi thử V-ACT (120 câu). Xem chi tiết từng câu sai để chuẩn bị chữa bài."
+        statusTag={
+          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200">
+            {classesList.length} lớp
+          </span>
+        }
+        actions={
           <button
             type="button"
             onClick={loadStudentSubmissions}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 text-white font-extrabold text-xs transition-all cursor-pointer self-start md:self-auto"
+            disabled={loadingSubmissions}
+            className="inline-flex items-center gap-2 px-4 min-h-[40px] rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 font-semibold text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loadingSubmissions ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-blue-600 ${loadingSubmissions ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>Làm mới kết quả</span>
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Bộ Chọn Lớp Động & Danh Sách Học Sinh */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

@@ -104,7 +104,7 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
 
   return <div className="min-w-0 space-y-5">
     {!detailOpen && (
-      <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+      <div className="relative overflow-hidden rounded-2xl border-[3px] border-slate-300/90 bg-white shadow-[0_14px_34px_-8px_rgba(0,0,0,0.14),0_4px_12px_-3px_rgba(0,0,0,0.07)]">
         {/* Thin gradient top accent line */}
         <div className={`h-1 w-full bg-gradient-to-r ${accent.from} ${accent.to}`} />
 
@@ -133,7 +133,7 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
 
           {/* Right: pill tab switcher */}
           <div
-            className="grid grid-cols-3 gap-1.5 rounded-2xl bg-slate-100/80 p-1.5"
+            className="grid grid-cols-3 gap-1.5 rounded-2xl border border-slate-200/90 bg-slate-100/90 p-1.5 shadow-inner"
             role="tablist"
             aria-label="Loại bài làm"
           >
@@ -170,7 +170,7 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
     <div key={`${owner}-${category}`} id="history-category-content" role={detailOpen ? 'region' : 'tabpanel'}
       aria-labelledby={detailOpen ? undefined : `history-tab-${category}`} aria-label={detailOpen ? 'Chi tiết kết quả bài làm' : undefined}>
       {category === 'diagnostic' && <DiagnosticAssessmentPage currentUser={currentUser} historyOnly isEmbedded onHistoryDetailChange={setDiagnosticDetailOpen} />}
-      {category === 'practice' && <div className="space-y-5 rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs">
+      {category === 'practice' && <div className="space-y-5 rounded-3xl border-[3px] border-slate-300/90 bg-white p-5 sm:p-6 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -195,7 +195,7 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
           )}
         </div>
         {selected ? <>
-          <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="rounded-2xl border-[3px] border-indigo-200/90 bg-indigo-50/50 px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-[0_6px_16px_-4px_rgba(0,0,0,0.08)]">
             <h3 className="text-sm sm:text-base font-extrabold text-slate-900">{selected.title || 'Phiếu bài tập'}</h3>
             {selected.completedAt && (
               <span className="text-xs font-semibold text-slate-500">
@@ -209,13 +209,13 @@ export default function StudentHistoryPage({ currentUser, onOpenDiagnostic, onOp
             onAskAiTutor={onOpenAiTutorWithContext}
             allowAiTutor
           />
-        </> : localPractice.length ? <ul className="divide-y divide-slate-100">
-          {localPractice.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+        </> : localPractice.length ? <ul className="space-y-3">
+          {localPractice.map((item) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-[3px] border-slate-300/85 bg-white p-4 shadow-[0_10px_24px_-6px_rgba(0,0,0,0.12),0_4px_10px_-2px_rgba(0,0,0,0.06)] hover:border-emerald-300 hover:shadow-[0_14px_30px_-6px_rgba(0,0,0,0.16)] transition-all">
             <div><p className="font-semibold text-slate-800">{item.title || 'Phiếu bài tập'}</p>
               <p className="mt-1 text-xs text-slate-500">{item.completedAt ? new Date(item.completedAt).toLocaleString('vi-VN') : 'Chưa có ngày hoàn thành'} · Lưu trên trình duyệt</p></div>
             <button type="button" onClick={() => setSelected(item)} className="rounded-xl bg-emerald-50 px-4 py-2 text-sm font-bold text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer">Xem kết quả</button>
           </li>)}
-        </ul> : <p className="rounded-2xl bg-emerald-50/50 border border-emerald-100 p-5 text-sm text-slate-500">Chưa có phiếu bài tập được lưu trên trình duyệt này.</p>}
+        </ul> : <p className="rounded-2xl bg-emerald-50/50 border-[3px] border-emerald-200/90 p-5 text-sm text-slate-500 shadow-[0_6px_16px_-4px_rgba(0,0,0,0.08)]">Chưa có phiếu bài tập được lưu trên trình duyệt này.</p>}
       </div>}
       {category === 'mock' && (
         <MockExamHistoryTab
