@@ -31,7 +31,9 @@ import {
   Tag,
   AlertCircle,
   Loader2,
-  Filter
+  Filter,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { formatSubjectLabel, formatExamDate } from '../../utils/examParserUtils';
 
@@ -61,13 +63,27 @@ const EXAM_TAG_FILTERS = [
 
 function formatCategoryBadge(category) {
   const cat = String(category || '').toUpperCase();
-  if (cat === 'FULL_MOCK') return { label: 'Full Mock', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
-  if (cat === 'DIAGNOSTIC') return { label: 'Đầu vào', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
-  if (cat === 'SUBJECT_PRACTICE') return { label: 'Theo môn', cls: 'bg-sky-50 text-sky-700 border-sky-200' };
-  if (cat === 'TOPICAL_PRACTICE') return { label: 'Chuyên đề', cls: 'bg-violet-50 text-violet-700 border-violet-200' };
+  if (cat === 'FULL_MOCK') return { label: 'Full Mock', cls: 'bg-blue-50 text-blue-700 border-blue-200' };
+  if (cat === 'DIAGNOSTIC') return { label: 'Đầu vào', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
+  if (cat === 'SUBJECT_PRACTICE') return { label: 'Theo môn', cls: 'bg-blue-50/70 text-blue-700 border-blue-200' };
+  if (cat === 'TOPICAL_PRACTICE') return { label: 'Chuyên đề', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
   if (cat === 'QUIZ') return { label: 'Quiz', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
   return null;
 }
+
+const EXAMS_PER_PAGE = 9;
+
+const getExamPageTokens = (current, total) => {
+  if (total <= 5) return Array.from({ length: total }, (_, idx) => idx + 1);
+  const tokens = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) tokens.push('ellipsis-left');
+  for (let p = start; p <= end; p += 1) tokens.push(p);
+  if (end < total - 1) tokens.push('ellipsis-right');
+  tokens.push(total);
+  return tokens;
+};
 
 const QUESTION_COUNT_FILTERS = [
   { id: 'all', label: 'Mọi số câu', match: () => true },
@@ -108,6 +124,8 @@ export function ExamDatabaseCardsGrid({
   error = null,
   activeExamId = null,
   busyExamId = null,
+  page: controlledPage,
+  onPageChange,
   onRefresh,
   onSelectExam,
   onPublishExam,
@@ -118,6 +136,16 @@ export function ExamDatabaseCardsGrid({
   const [statusFilter, setStatusFilter] = useState('all');
   const [tagFilter, setTagFilter] = useState('ALL');
   const [countFilter, setCountFilter] = useState('all');
+  const [internalPage, setInternalPage] = useState(1);
+
+  const page = controlledPage ?? internalPage;
+  const setPage = (next) => {
+    const resolved = typeof next === 'function' ? next(page) : next;
+    if (onPageChange) onPageChange(resolved);
+    else setInternalPage(resolved);
+  };
+
+  const canManage = Boolean(onPublishExam || onDeleteExam);
 
   const tagCounts = useMemo(() => {
     const map = {};
@@ -128,26 +156,34 @@ export function ExamDatabaseCardsGrid({
   }, [exams]);
 
   const filtered = useFilteredExams(exams, search, subjectFilter, statusFilter, tagFilter, countFilter);
+  const totalPages = Math.max(1, Math.ceil(filtered.length / EXAMS_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const startOffset = (safePage - 1) * EXAMS_PER_PAGE;
+  const paginatedExams = filtered.slice(startOffset, startOffset + EXAMS_PER_PAGE);
+  const startIdx = filtered.length === 0 ? 0 : startOffset + 1;
+  const endIdx = Math.min(startOffset + EXAMS_PER_PAGE, filtered.length);
 
   return (
-    <section className="rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden">
+    <section className="rounded-2xl border-2 border-slate-300/90 bg-white shadow-[0_14px_36px_-8px_rgba(71,85,105,0.26),0_6px_16px_-4px_rgba(71,85,105,0.16)] overflow-hidden">
       {/* Header */}
-      <div className="px-5 py-4 border-b border-slate-100 bg-gradient-to-r from-slate-50/90 via-white to-emerald-50/40 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-emerald-100/90 text-emerald-700 flex items-center justify-center shrink-0">
-            <Database className="w-4.5 h-4.5" />
+      <div className="px-5 py-4 border-b-2 border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-[0_4px_10px_-2px_rgba(37,99,235,0.45)]">
+            <Database className="w-4 h-4" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-sm font-extrabold text-slate-900">
-                Danh Sách Đề Thi
+              <h2 className="text-sm font-bold text-slate-900">
+                Danh sách đề thi
               </h2>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                {exams.length} đề
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 tabular-nums">
+                {filtered.length} đề
               </span>
             </div>
             <p className="text-xs text-slate-500">
-              Xem trực quan, chỉnh sửa, phê duyệt xuất bản hoặc xóa đề thi.
+              {canManage
+                ? 'Xem trực quan, chỉnh sửa, phê duyệt xuất bản hoặc xóa đề thi.'
+                : 'Chọn đề thi bất kỳ để xem chi tiết câu hỏi, đáp án và ma trận.'}
             </p>
           </div>
         </div>
@@ -156,111 +192,137 @@ export function ExamDatabaseCardsGrid({
           type="button"
           onClick={() => onRefresh?.(true)}
           disabled={loading}
-          className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-emerald-300 text-xs font-bold text-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+          className="min-h-[36px] px-3.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
         >
-          <RefreshCw className={`w-3.5 h-3.5 text-emerald-600 ${loading ? 'animate-spin' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 text-blue-600 ${loading ? 'animate-spin' : ''}`} />
           <span>Làm mới</span>
         </button>
       </div>
 
       {/* Filter Toolbar */}
-      <div className="px-5 py-3 border-b border-slate-100 bg-slate-50/50 space-y-2.5">
+      <div className="px-5 py-3.5 border-b-2 border-slate-200 bg-slate-50/55 space-y-3">
         <div className="flex flex-wrap items-center gap-2.5">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Tìm theo tên đề thi, môn học..."
-            className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400"
-          />
-        </div>
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Tìm theo tên đề thi, môn học..."
+              className="w-full min-h-[36px] pl-9 pr-3 rounded-xl border-2 border-slate-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/15 focus:border-blue-500 transition-all"
+            />
+          </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <Filter className="w-3.5 h-3.5 text-slate-400 mr-0.5 hidden sm:block" />
-          <Select
-            size="small"
-            value={subjectFilter}
-            onChange={(e) => setSubjectFilter(e.target.value)}
-            sx={{
-              height: 32,
-              minWidth: 130,
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              bgcolor: '#fff',
-              borderRadius: '10px',
-              '& .MuiOutlinedInput-notchedOutline': { borderColor: '#cbd5e1' },
-              '& .MuiSelect-select': { py: 0.5, pl: 1.25, pr: '28px !important' }
-            }}
-          >
-            {FILTER_SUBJECTS.map((s) => (
-              <MenuItem key={s.code} value={s.code} sx={{ fontSize: '0.78rem' }}>
-                {s.label}
-              </MenuItem>
-            ))}
-          </Select>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Filter className="w-3.5 h-3.5 text-slate-400 hidden sm:block" />
+            <Select
+              size="small"
+              value={subjectFilter}
+              onChange={(e) => {
+                setSubjectFilter(e.target.value);
+                setPage(1);
+              }}
+              sx={{
+                height: 36,
+                minWidth: 135,
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                color: '#334155',
+                bgcolor: '#fff',
+                borderRadius: '12px',
+                '& .MuiOutlinedInput-notchedOutline': { borderColor: '#e2e8f0', borderWidth: '2px' },
+                '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#cbd5e1' },
+                '& .MuiSelect-select': { py: 0.5, pl: 1.25, pr: '28px !important' }
+              }}
+            >
+              {FILTER_SUBJECTS.map((s) => (
+                <MenuItem key={s.code} value={s.code} sx={{ fontSize: '0.78rem' }}>
+                  {s.label}
+                </MenuItem>
+              ))}
+            </Select>
 
-          <Select
-            size="small"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            sx={{
-              height: 32,
-              minWidth: 135,
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              bgcolor: '#fff',
-              borderRadius: '10px',
-              '& .MuiOutlinedInput-notchedOutline': { borderColor: '#cbd5e1' },
-              '& .MuiSelect-select': { py: 0.5, pl: 1.25, pr: '28px !important' }
-            }}
-          >
-            <MenuItem value="all" sx={{ fontSize: '0.78rem' }}>Mọi trạng thái</MenuItem>
-            <MenuItem value="published" sx={{ fontSize: '0.78rem' }}>Đã xuất bản</MenuItem>
-            <MenuItem value="draft" sx={{ fontSize: '0.78rem' }}>Chờ duyệt / Nháp</MenuItem>
-          </Select>
+            {canManage && (
+              <Select
+                size="small"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+                sx={{
+                  height: 36,
+                  minWidth: 140,
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  color: '#334155',
+                  bgcolor: '#fff',
+                  borderRadius: '12px',
+                  '& .MuiOutlinedInput-notchedOutline': { borderColor: '#e2e8f0', borderWidth: '2px' },
+                  '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#cbd5e1' },
+                  '& .MuiSelect-select': { py: 0.5, pl: 1.25, pr: '28px !important' }
+                }}
+              >
+                <MenuItem value="all" sx={{ fontSize: '0.78rem' }}>Mọi trạng thái</MenuItem>
+                <MenuItem value="published" sx={{ fontSize: '0.78rem' }}>Đã xuất bản</MenuItem>
+                <MenuItem value="draft" sx={{ fontSize: '0.78rem' }}>Chờ duyệt / Nháp</MenuItem>
+              </Select>
+            )}
 
-          <Select
-            size="small"
-            value={countFilter}
-            onChange={(e) => setCountFilter(e.target.value)}
-            sx={{
-              height: 32,
-              minWidth: 120,
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              bgcolor: '#fff',
-              borderRadius: '10px',
-              '& .MuiOutlinedInput-notchedOutline': { borderColor: '#cbd5e1' },
-              '& .MuiSelect-select': { py: 0.5, pl: 1.25, pr: '28px !important' }
-            }}
-          >
-            {QUESTION_COUNT_FILTERS.map((c) => (
-              <MenuItem key={c.id} value={c.id} sx={{ fontSize: '0.78rem' }}>
-                {c.label}
-              </MenuItem>
-            ))}
-          </Select>
-        </div>
+            <Select
+              size="small"
+              value={countFilter}
+              onChange={(e) => {
+                setCountFilter(e.target.value);
+                setPage(1);
+              }}
+              sx={{
+                height: 36,
+                minWidth: 125,
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                color: '#334155',
+                bgcolor: '#fff',
+                borderRadius: '12px',
+                '& .MuiOutlinedInput-notchedOutline': { borderColor: '#e2e8f0', borderWidth: '2px' },
+                '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#cbd5e1' },
+                '& .MuiSelect-select': { py: 0.5, pl: 1.25, pr: '28px !important' }
+              }}
+            >
+              {QUESTION_COUNT_FILTERS.map((c) => (
+                <MenuItem key={c.id} value={c.id} sx={{ fontSize: '0.78rem' }}>
+                  {c.label}
+                </MenuItem>
+              ))}
+            </Select>
+          </div>
         </div>
 
         {/* Tag Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {EXAM_TAG_FILTERS.filter((t) => t.id === 'ALL' || (tagCounts[t.id] || 0) > 0).map((t) => {
             const active = tagFilter === t.id;
             return (
               <button
                 key={t.id}
                 type="button"
-                onClick={() => setTagFilter(t.id)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                onClick={() => {
+                  setTagFilter(t.id);
+                  setPage(1);
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs border-2 transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 ${
                   active
-                    ? 'bg-emerald-600 text-white border-emerald-600'
-                    : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300 hover:text-emerald-700'
+                    ? 'bg-blue-600 text-white border-blue-600 font-bold shadow-[0_4px_12px_-3px_rgba(37,99,235,0.45)]'
+                    : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:text-slate-900 font-semibold'
                 }`}
               >
-                {t.label} ({tagCounts[t.id] || 0})
+                {t.label}{' '}
+                <span className={`tabular-nums ${active ? 'text-white/85' : 'text-slate-400'}`}>
+                  ({tagCounts[t.id] || 0})
+                </span>
               </button>
             );
           })}
@@ -273,8 +335,9 @@ export function ExamDatabaseCardsGrid({
                 setStatusFilter('all');
                 setCountFilter('all');
                 setSearch('');
+                setPage(1);
               }}
-              className="ml-auto text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+              className="ml-auto px-2.5 py-1 rounded-lg border-2 border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
             >
               Đặt lại bộ lọc
             </button>
@@ -283,114 +346,117 @@ export function ExamDatabaseCardsGrid({
       </div>
 
       {/* Body */}
-      <div className="p-5">
+      <div className="p-5 bg-slate-50/30">
         {loading && exams.length === 0 ? (
           <div className="py-12 text-center text-slate-500 flex flex-col items-center gap-2">
-            <Loader2 className="w-6 h-6 text-emerald-600 animate-spin" />
-            <span className="text-xs font-medium">Đang tải danh sách đề thi từ Database...</span>
+            <Loader2 className="w-6 h-6 text-blue-600 animate-spin" />
+            <span className="text-xs font-medium">Đang tải danh sách đề thi...</span>
           </div>
         ) : error ? (
-          <div className="p-5 rounded-xl border border-dashed border-rose-300 bg-rose-50/70 text-rose-800 text-center space-y-2">
+          <div className="p-5 rounded-xl border-2 border-dashed border-rose-300 bg-rose-50/70 text-rose-800 text-center space-y-2">
             <AlertCircle className="w-6 h-6 text-rose-500 mx-auto" />
             <div className="text-xs font-bold">Không thể kết nối tới Content Service</div>
             <div className="text-[11.5px] text-rose-700/90">{error}</div>
             <button
               type="button"
               onClick={() => onRefresh?.(true)}
-              className="mt-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+              className="mt-1 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
             >
               Thử kết nối lại
             </button>
           </div>
         ) : filtered.length === 0 ? (
-          <div className="py-12 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 text-center space-y-1.5">
+          <div className="py-12 px-4 rounded-xl border-2 border-dashed border-slate-200 bg-white text-center space-y-1.5">
             <FileText className="w-8 h-8 text-slate-300 mx-auto" />
             <div className="text-sm font-bold text-slate-700">
-              {exams.length === 0 ? 'Chưa có đề thi nào trong Database' : 'Không tìm thấy đề thi phù hợp bộ lọc'}
+              {exams.length === 0 ? 'Chưa có đề thi nào trong kho' : 'Không tìm thấy đề thi phù hợp bộ lọc'}
             </div>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
               {exams.length === 0
-                ? 'Hãy kéo thả tệp đề thi PDF ở khung phía trên để Gemini Vision AI bóc tách tự động và lưu vào ngân hàng đề.'
+                ? 'Chưa có đề thi nào được xuất bản trong hệ thống.'
                 : 'Thử xóa từ khóa tìm kiếm hoặc chọn "Tất cả môn" để xem toàn bộ kho đề.'}
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-            {filtered.map((exam) => {
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            {paginatedExams.map((exam) => {
               const isBusy = busyExamId === exam.examId;
               const isActive = activeExamId && activeExamId === exam.examId;
+              const catBadge = formatCategoryBadge(exam.examCategory);
               return (
                 <div
                   key={exam.examId}
-                  className={`group rounded-2xl border p-4 flex flex-col justify-between gap-3 transition-all ${
+                  className={`group rounded-2xl border-2 p-4 sm:p-5 flex flex-col justify-between gap-4 transition-all ${
                     isActive
-                      ? 'border-emerald-400 bg-emerald-50/30 ring-2 ring-emerald-500/15'
-                      : 'border-slate-200/90 bg-white hover:border-emerald-300 hover:shadow-md hover:-translate-y-0.5'
+                      ? 'border-blue-600 bg-blue-50/20 shadow-[0_10px_24px_-6px_rgba(37,99,235,0.24)]'
+                      : 'border-slate-200 bg-white hover:border-blue-400 shadow-[0_8px_20px_-6px_rgba(71,85,105,0.20),0_3px_8px_-2px_rgba(71,85,105,0.12)] hover:shadow-[0_12px_28px_-6px_rgba(71,85,105,0.26)] hover:-translate-y-0.5'
                   }`}
                 >
-                  <div className="space-y-2.5">
-                    <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2.5">
                       <h3
-                        className="text-[13.5px] font-bold text-slate-900 line-clamp-2 leading-snug"
+                        className="text-[14px] font-bold text-slate-900 group-hover:text-blue-700 line-clamp-2 leading-snug transition-colors"
                         title={exam.title}
                       >
                         {exam.title || 'Đề thi chưa đặt tên'}
                       </h3>
                       <span
-                        className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                        className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-semibold border ${
                           exam.isPublished
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            ? 'bg-slate-50 text-slate-700 border-slate-200'
                             : 'bg-amber-50 text-amber-800 border-amber-200'
                         }`}
                       >
                         {exam.isPublished ? (
                           <>
-                            <CheckCircle2 className="w-3 h-3" /> Đã duyệt
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                            <span>Đã duyệt</span>
                           </>
                         ) : (
                           <>
-                            <Clock className="w-3 h-3" /> Chờ duyệt
+                            <Clock className="w-3 h-3 text-amber-600" />
+                            <span>Chờ duyệt</span>
                           </>
                         )}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap gap-1.5 text-[11px] font-medium">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-50 text-cyan-800 border border-cyan-200/80 font-semibold">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/80">
                         <Tag className="w-3 h-3" />
                         {formatSubjectLabel(exam.subjectCode)}
                       </span>
-                      {(() => {
-                        const catBadge = formatCategoryBadge(exam.examCategory);
-                        if (!catBadge) return null;
-                        return (
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-lg border font-semibold ${catBadge.cls}`}>
-                            {catBadge.label}
-                          </span>
-                        );
-                      })()}
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700">
-                        <FileText className="w-3 h-3 text-slate-500" />
-                        {exam.totalQuestions || 0} câu
-                      </span>
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700">
-                        <Clock className="w-3 h-3 text-slate-500" />
-                        {exam.durationMinutes || 150} phút
-                      </span>
+                      {catBadge && (
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-lg border ${catBadge.cls}`}>
+                          {catBadge.label}
+                        </span>
+                      )}
                     </div>
 
-                    <div className="flex items-center gap-1 text-[11px] text-slate-400">
-                      <Calendar className="w-3 h-3" />
-                      <span>{exam.createdAtVn || formatExamDate(exam.createdAt)}</span>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 font-medium tabular-nums">
+                      <span className="inline-flex items-center gap-1 text-slate-700 font-semibold">
+                        <FileText className="w-3.5 h-3.5 text-slate-400" />
+                        {exam.totalQuestions || 0} câu
+                      </span>
+                      <span className="text-slate-300">·</span>
+                      <span className="inline-flex items-center gap-1 text-slate-700 font-semibold">
+                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                        {exam.durationMinutes || 150} phút
+                      </span>
+                      <span className="text-slate-300">·</span>
+                      <span className="inline-flex items-center gap-1 text-slate-400">
+                        <Calendar className="w-3 h-3" />
+                        {exam.createdAtVn || formatExamDate(exam.createdAt)}
+                      </span>
                     </div>
                   </div>
 
-                  <div className="pt-2.5 border-t border-slate-100 flex items-center gap-1.5">
+                  <div className="pt-3 border-t-2 border-slate-100 flex items-center gap-2">
                     <button
                       type="button"
                       disabled={isBusy}
                       onClick={() => onSelectExam?.(exam)}
-                      className="flex-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                      className="flex-1 min-h-[36px] px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 border-2 border-blue-600 text-white text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_4px_12px_-3px_rgba(37,99,235,0.4)] transition-all cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
                     >
                       {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Eye className="w-3.5 h-3.5" />}
                       <span>Xem Đề</span>
@@ -402,23 +468,25 @@ export function ExamDatabaseCardsGrid({
                         disabled={isBusy}
                         onClick={() => onPublishExam(exam)}
                         title="Phê duyệt & xuất bản đề thi"
-                        className="px-2.5 py-1.5 rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-800 border border-cyan-200 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                        className="min-h-[36px] px-3 rounded-xl bg-white hover:bg-blue-50 text-blue-700 border-2 border-blue-200 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <Send className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">Duyệt</span>
                       </button>
                     )}
 
-                    <button
-                      type="button"
-                      disabled={isBusy}
-                      onClick={() => onDeleteExam?.(exam)}
-                      title="Xóa đề thi khỏi Database"
-                      className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Xóa</span>
-                    </button>
+                    {onDeleteExam && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => onDeleteExam(exam)}
+                        title="Xóa đề thi khỏi Database"
+                        className="min-h-[36px] px-3 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border-2 border-slate-200 hover:border-rose-200 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Xóa</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -426,6 +494,60 @@ export function ExamDatabaseCardsGrid({
           </div>
         )}
       </div>
+
+      {/* Pagination Footer */}
+      {filtered.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t-2 border-slate-200 bg-white text-xs">
+          <span className="text-slate-500 tabular-nums">
+            Hiển thị <strong className="font-semibold text-slate-800">{startIdx}–{endIdx}</strong> trên{' '}
+            <strong className="font-semibold text-slate-800">{filtered.length}</strong> đề thi
+          </span>
+
+          {totalPages > 1 && (
+            <nav aria-label="Phân trang danh sách đề thi" className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                aria-label="Trang trước"
+                className="w-7 h-7 inline-flex items-center justify-center rounded-lg border-2 border-slate-200 bg-white hover:bg-slate-50 shadow-2xs text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+
+              {getExamPageTokens(safePage, totalPages).map((token) =>
+                typeof token === 'string' ? (
+                  <span key={token} className="px-1.5 text-slate-400 select-none">…</span>
+                ) : (
+                  <button
+                    key={token}
+                    type="button"
+                    onClick={() => setPage(token)}
+                    aria-current={safePage === token ? 'page' : undefined}
+                    className={`min-w-[28px] h-7 px-2 rounded-lg text-xs font-semibold tabular-nums transition-colors cursor-pointer ${
+                      safePage === token
+                        ? 'bg-blue-600 border-2 border-blue-600 text-white shadow-2xs'
+                        : 'bg-white border-2 border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    {token}
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                aria-label="Trang sau"
+                className="w-7 h-7 inline-flex items-center justify-center rounded-lg border-2 border-slate-200 bg-white hover:bg-slate-50 shadow-2xs text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </nav>
+          )}
+        </div>
+      )}
     </section>
   );
 }
