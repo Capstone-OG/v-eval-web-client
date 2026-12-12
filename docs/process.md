@@ -43,7 +43,7 @@
 | 3 | **Trang Chủ Công Khai (Landing Page)** | `src/components/landing/` | 🟢 Hoàn thành | 100% | Chuẩn hóa nội dung học thuật và dữ liệu kiểm chứng theo tiêu chuẩn bảo vệ đồ án: loại bỏ số liệu giả và review trùng ảnh; cập nhật số liệu thật từ CSDL (6.368 câu hỏi IRT 2PL, 1.877 kỹ năng DAG, 26 bộ đề 120 câu, 2 cơ sở đào tạo Thủ Đức & Q.10); thay khối review bằng giải pháp phân quyền 4 vai trò (Học sinh, Phụ huynh, GV, Quản lý cơ sở); chuẩn hóa nút CTA chính "Làm bài chẩn đoán (30 câu, 45 phút)", footer ghi rõ Đồ án FA26SE090 ĐH FPT và tuyên bố miễn trừ không liên kết ĐHQG-HCM, bảo mật HTTPS & RBAC. |
 | 4 | **Xác Thực Đăng Nhập (Web Login)** | `src/components/auth/` | 🟢 Hoàn thành | 100% | Chọn vai trò Học sinh, Giáo viên, Điều phối học vụ |
 | 5 | **Bảng Điều Khiển Học Sinh (Dashboard)** | `src/components/dashboard/` | 🟢 Hoàn thành | 100% | `HeroBanner`, `MetricsGrid`, `MilestoneCard` |
-| 6 | **Bảng Điều Khiển Giáo Viên (Teacher Dashboard)** | `TeacherDashboardView.jsx`, `ClassMicroGroupsModal.jsx` | 🟢 Hoàn thành | 100% | Tinh gọn Header & KPI strip, bộ lọc Top 8 chuyên đề trọng tâm bồi dưỡng, gom 4 miền năng lực, tự động đồng bộ `domainFilter` & `ClassMicroGroupsModal` đúng môn phụ trách của lớp/GV, hiển thị tên thí sinh & thời gian nộp tại tab Kiểm tra bất thường, dọn sạch 100% hardcode & fallback tĩnh |
+| 6 | **Bảng Điều Khiển Giáo Viên (Teacher Dashboard)** | `TeacherDashboardView.jsx`, `ClassMicroGroupsModal.jsx` | 🟢 Hoàn thành | 100% | Tinh giản & chuẩn hóa UX màn hình `Lớp học & Tiến độ`: thay KPI `Dữ liệu lúc` bằng `Điểm TB lớp`, gộp chọn lớp vào tiêu đề, gom toolbar lọc gọn thành 2 hàng với Segmented Control trung tính, tách tiền tố chung tiêu đề cột chuyên đề (`splitSkillColumnTitle`), bỏ khung xám ô trống `—`, click cả dòng mở chi tiết thay cột `Thao tác` lặp, chuyển chú thích xuống chân bảng; đồng bộ `domainFilter` & `ClassMicroGroupsModal` theo lớp/GV, 0% hardcode |
 | 7 | **Gia Sư AI Socratic Widget** | `AISocraticTutorWidget.jsx` | 🟢 Hoàn thành | 100% | Giao diện chat gợi mở phương pháp tư duy theo RAG |
 | 8 | **Modal Khảo Thí Chẩn Đoán (Flow 1)** | `DiagnosticTestModal.jsx` | 🟢 Hoàn thành | 100% | Giao diện làm bài thi chẩn đoán theo mô hình IRT 2PL |
 | 9 | **Modal Luyện Tập Thích Ứng ZPD (Flow 3)** | `AdaptiveQuizModal.jsx` | 🟢 Hoàn thành | 100% | Đề xuất bài tập theo vùng phát triển gần nhất `[0.60, 0.75]` |
@@ -381,7 +381,7 @@
 | 3 | **Trang Chủ Công Khai (Landing Page)** | `src/components/landing/` | 🟢 Hoàn thành | 100% | Chuẩn hóa nội dung học thuật và dữ liệu kiểm chứng theo tiêu chuẩn bảo vệ đồ án: loại bỏ số liệu giả và review trùng ảnh; cập nhật số liệu thật từ CSDL (6.368 câu hỏi IRT 2PL, 1.877 kỹ năng DAG, 26 bộ đề 120 câu, 2 cơ sở đào tạo Thủ Đức & Q.10); thay khối review bằng giải pháp phân quyền 4 vai trò (Học sinh, Phụ huynh, GV, Quản lý cơ sở); chuẩn hóa nút CTA chính "Làm bài chẩn đoán (30 câu, 45 phút)", footer ghi rõ Đồ án FA26SE090 ĐH FPT và tuyên bố miễn trừ không liên kết ĐHQG-HCM, bảo mật HTTPS & RBAC. |
 | 4 | **Xác Thực Đăng Nhập (Web Login)** | `src/components/auth/` | 🟢 Hoàn thành | 100% | Chọn vai trò Học sinh, Giáo viên, Điều phối học vụ |
 | 5 | **Bảng Điều Khiển Học Sinh (Dashboard)** | `src/components/dashboard/` | 🟢 Hoàn thành | 100% | `HeroBanner`, `MetricsGrid`, `MilestoneCard` |
-| 6 | **Bảng Điều Khiển Giáo Viên (Teacher Dashboard)** | `TeacherDashboardView.jsx`, `ClassMicroGroupsModal.jsx` | 🟢 Hoàn thành | 100% | Tinh gọn Header & KPI strip, bộ lọc Top 8 chuyên đề trọng tâm bồi dưỡng, gom 4 miền năng lực, tự động đồng bộ `domainFilter` & `ClassMicroGroupsModal` đúng môn phụ trách của lớp/GV, hiển thị tên thí sinh & thời gian nộp tại tab Kiểm tra bất thường, dọn sạch 100% hardcode & fallback tĩnh |
+| 6 | **Bảng Điều Khiển Giáo Viên (Teacher Dashboard)** | `TeacherDashboardView.jsx`, `ClassMicroGroupsModal.jsx` | 🟢 Hoàn thành | 100% | Tinh giản & chuẩn hóa UX màn hình `Lớp học & Tiến độ`: thay KPI `Dữ liệu lúc` bằng `Điểm TB lớp`, gộp chọn lớp vào tiêu đề, gom toolbar lọc gọn thành 2 hàng với Segmented Control trung tính, tách tiền tố chung tiêu đề cột chuyên đề (`splitSkillColumnTitle`), bỏ khung xám ô trống `—`, click cả dòng mở chi tiết thay cột `Thao tác` lặp, chuyển chú thích xuống chân bảng; đồng bộ `domainFilter` & `ClassMicroGroupsModal` theo lớp/GV, 0% hardcode |
 | 7 | **Gia Sư AI Socratic Widget** | `AISocraticTutorWidget.jsx` | 🟢 Hoàn thành | 100% | Giao diện chat gợi mở phương pháp tư duy theo RAG |
 | 8 | **Modal Khảo Thí Chẩn Đoán (Flow 1)** | `DiagnosticTestModal.jsx` | 🟢 Hoàn thành | 100% | Giao diện làm bài thi chẩn đoán theo mô hình IRT 2PL |
 | 9 | **Modal Luyện Tập Thích Ứng ZPD (Flow 3)** | `AdaptiveQuizModal.jsx` | 🟢 Hoàn thành | 100% | Đề xuất bài tập theo vùng phát triển gần nhất `[0.60, 0.75]` |
@@ -2628,3 +2628,33 @@ Merged origin/develop d275353 into TNhan/branch, preserving local roadmap approv
 | Item | Status | Evidence |
 | --- | --- | --- |
 | Merge d275353 | Complete | Production build passed with native config loader (3.17s); 50/50 Node tests passed; targeted oxlint: no errors, warnings remain. No browser or live API verification. |
+
+
+### [11/12/2026] - Local early-warning filters
+
+EarlyWarningsMentorPanel now fetches all warning types/statuses per class and memoizes separate arrays for each type/status combination. Switching either filter selects a local array without refetching. Class changes, explicit refresh and successful interventions still reload data; manager KPI counts remain based on the complete scoped list.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Type/status array selection | Implemented | Production build passed (native config loader); targeted oxlint passed with warnings, no errors. Browser network behavior was not directly verified. |
+
+
+### [11/12/2026] - Early-warning detail dialog
+
+Added a View details action on each early-warning card using the already loaded alert. The accessible dialog presents warning reason, learning indicators, escalation notes, counseling/parent response and resolution record without another API request. ALL status includes resolved and unresolved records, subject to existing backend latest-per-student/type deduplication.
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Per-alert details | Implemented | Native-loader production build passed (2.92s); targeted oxlint passed with no errors and one existing effect warning. Browser interaction not verified. |
+
+
+| Choose class blue badge [11/12/2026] | Complete | Blue background/text/icon; targeted lint and whitespace checks passed |
+
+
+### [12/12/2026] - Teacher Dashboard Proctoring Pagination, Scroll Stability & Early Warning Commit
+
+| Item | Status | Validation |
+| --- | --- | --- |
+| Proctoring search, pagination (`6`/trang) & silent refresh (`TeacherDashboardView.jsx`) | Complete | `npx oxlint`: 0 errors (11 pre-existing warnings); `npm run build` passed in 3.74s |
+| View-switch scroll preservation & `[scrollbar-gutter:stable]` (`TeacherDashboardView.jsx`, `App.jsx`) | Complete | Verified with targeted `oxlint` and production build (`3.74s`) |
+| Local early-warning filters & `EarlyWarningDetailModal` commit bundle | Complete | Included and verified in the same `oxlint` + `vite build` run |

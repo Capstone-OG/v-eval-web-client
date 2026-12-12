@@ -1332,7 +1332,7 @@ export default function App() {
               latestDiagnosticResult={latestDiagnosticResult} portalMetrics={portalMetrics} />}
 
             {/* Main Role Portal Content Column */}
-              <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto">
+              <div className="flex-1 flex flex-col min-w-0 h-full overflow-y-auto [scrollbar-gutter:stable]">
                 {/* Top Role-Aware Navbar */}
                 <Navbar
                   role={role}

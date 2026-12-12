@@ -4718,3 +4718,41 @@ Production build passed using native config loader; targeted oxlint completed wi
 Merged origin/develop d275353 into TNhan/branch, preserving local roadmap approval, teacher scheduling and offline preparation changes plus incoming prescription-to-PLAR navigation and roadmap updates. Resolved four documentation conflicts retaining both histories.
 
 Production build passed with native config loader (3.17s); 50/50 Node tests passed; targeted oxlint: no errors, warnings remain. No browser or live API verification.
+
+
+### [11/12/2026] - Teacher Dashboard Class & Progress Minimalist UI Refinement (`TeacherDashboardView.jsx`)
+
+- **KPI & Header Simplification**: Replaced the low-signal timestamp KPI card with live **Class Average Mastery (`Điểm TB lớp`)** derived from student skill cells, relocated last-sync timestamp + inline refresh action into the card header, and muted zero-count alert KPIs so warning colors activate only when issues exist.
+- **Toolbar & Matrix Decluttering**: Merged the redundant class dropdown directly into the card heading selector, consolidated 3 stacked control rows into 2 clean rows with neutral segmented controls and inline compact filters, removed redundant action column in favor of full-row click + subtle chevron affordance, stripped gray pill chrome from empty (`—`) cells, added `splitSkillColumnTitle` to distinguish columns sharing long chapter prefixes, and moved the color legend into a quiet table footer.
+- **Verification**: `npx oxlint src/components/dashboard/TeacherDashboardView.jsx` passed with `0` errors; `npm run build` (`vite build`) passed in **2.42s**.
+
+
+### [11/12/2026] - Local early-warning filters
+
+EarlyWarningsMentorPanel now fetches all warning types/statuses per class and memoizes separate arrays for each type/status combination. Switching either filter selects a local array without refetching. Class changes, explicit refresh and successful interventions still reload data; manager KPI counts remain based on the complete scoped list.
+
+Production build passed (native config loader); targeted oxlint passed with warnings, no errors. Browser network behavior was not directly verified.
+
+
+### [11/12/2026] - Early-warning detail dialog
+
+Added a View details action on each early-warning card using the already loaded alert. The accessible dialog presents warning reason, learning indicators, escalation notes, counseling/parent response and resolution record without another API request. ALL status includes resolved and unresolved records, subject to existing backend latest-per-student/type deduplication.
+
+Native-loader production build passed (2.92s); targeted oxlint passed with no errors and one existing effect warning. Browser interaction not verified.
+
+
+### [11/12/2026] - Class selector color
+
+Changed the Choose class badge background, divider, text and icon from indigo to blue. Targeted oxlint and whitespace checks passed; no behavior change.
+
+
+### [12/12/2026] - Teacher Dashboard Proctoring Pagination, Scroll Stability & Consolidated Checkpoint
+
+- **Layout & Scroll Stability (`src/App.jsx`, `src/components/dashboard/TeacherDashboardView.jsx`)**:
+  - Added `[scrollbar-gutter:stable]` to the main portal scroll container in `App.jsx` to eliminate horizontal jitter when vertical scrollbar presence toggles across views.
+  - Added `findScrollableParent` and `handleSwitchView` scroll-position preservation in `TeacherDashboardView.jsx` so switching views does not unexpectedly jump to the top, and enforced stable minimum grid height on student cards (`min-h-[536px] content-start`).
+- **Proctoring Evidence Pagination & Search (`TeacherDashboardView.jsx`)**:
+  - Added client-side search, filtering, pagination (`PROCTORING_PER_PAGE = 6`), timestamp formatting (`formatProctoringTimestamp`), and non-destructive background refresh (`refreshingFlagged`) for flagged/proctoring exam submissions.
+- **Verification**:
+  - Targeted `npx oxlint` across `App.jsx`, `TeacherDashboardView.jsx`, `EarlyWarningsMentorPanel.jsx`, and `EarlyWarningDetailModal.jsx` completed with `0` errors (`11` pre-existing warnings).
+  - `npm run build` (`vite build`) passed in `3.74s`. No live browser or backend API verification was performed during this commit checkpoint.

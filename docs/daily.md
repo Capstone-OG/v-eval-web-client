@@ -1,3 +1,18 @@
+## [11/12/2026] - Tinh Giản & Tối Ưu Giao Diện Màn Hình `Lớp học & Tiến độ` ([`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx))
+
+- **Thẻ KPI 4 ô tinh gọn & đúng trọng tâm**:
+  - Thay thẻ `Dữ liệu lúc` thành thẻ **`Điểm TB lớp`** tính theo dữ liệu nắm bài thực tế (`classAvgMastery`), đưa thời gian cập nhật kèm nút làm mới nhẹ vào góc tiêu đề lớp (`Cập nhật HH:mm ↻`).
+  - Tiết chế màu cảnh báo: chỉ tô màu nhấn cho `Cần hỗ trợ` và `Cần củng cố` khi số liệu lớn hơn `0`.
+- **Gom gọn thanh công cụ từ 3 tầng xuống 2 hàng sạch thoáng**:
+  - Biến trực tiếp tiêu đề lớp thành dropdown chọn lớp (loại bỏ dropdown `Lớp học phụ trách` trùng lặp), chuyển cụm chuyển chế độ (`Trọng tâm` / `Theo 4 Miền` / `Tất cả`, `Ma trận` / `Thẻ`) sang dạng Segmented Control trung tính, bỏ banner vàng và nhãn in hoa thừa phía trên từng ô lọc.
+  - Thu gọn chú thích 4 mức màu thành dãy chấm tròn tối giản dưới chân bảng.
+- **Tối ưu bảng Ma trận & Thẻ học sinh**:
+  - Chuẩn hóa hàm tách tiền tố chung của tiêu đề cột chuyên đề (`splitSkillColumnTitle` với `NON_SPLIT_PREV_WORDS` và kiểm tra chữ hoa đầu cụm + ưu tiên theo tần suất xuất hiện) để không cắt giữa cụm từ tiếng Việt như `Thực hành tiếng Việt và ...`, hiển thị đầy đủ 3 dòng (`line-clamp-3`) và đổi `TB: XX%` sang chữ mảnh không đóng hộp.
+  - Loại bỏ khung pill xám cho các ô chưa có dữ liệu (`—`), gộp trạng thái và thao tác click cả dòng kèm icon `›` để loại bỏ cột `Thao tác` lặp lại.
+- **Kiểm thử**: `npx oxlint src/components/dashboard/TeacherDashboardView.jsx` đạt `0` errors; `npm run build` (`vite build`) thành công trong **2.87s**.
+
+---
+
 ## [10/12/2026] - Kết Nối Toa Bù Điểm `0/1 Knapsack` Vào Chặng Học `P-L-A-R`
 
 - **Service & Điều Hướng (`practiceService.js`, `ScorePredictionPanel.jsx`, `LearningAnalyticsView.jsx`, `App.jsx`)**:
@@ -3466,6 +3481,21 @@ Validation: Vite production build (--configLoader runner) passed; 247/247 FE tes
 - Production build passed using native config loader; targeted oxlint completed with 0 errors and 5 warnings. Browser behavior was not verified.
 # CẬP NHẬT TIẾN ĐỘ (UPDATE) - V-EVAL WEB CLIENT
 
+## [11/12/2026] - Tinh Giản & Tối Ưu Giao Diện Màn Hình `Lớp học & Tiến độ` ([`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx))
+
+- **Thẻ KPI 4 ô tinh gọn & đúng trọng tâm**:
+  - Thay thẻ `Dữ liệu lúc` thành thẻ **`Điểm TB lớp`** tính theo dữ liệu nắm bài thực tế (`classAvgMastery`), đưa thời gian cập nhật kèm nút làm mới nhẹ vào góc tiêu đề lớp (`Cập nhật HH:mm ↻`).
+  - Tiết chế màu cảnh báo: chỉ tô màu nhấn cho `Cần hỗ trợ` và `Cần củng cố` khi số liệu lớn hơn `0`.
+- **Gom gọn thanh công cụ từ 3 tầng xuống 2 hàng sạch thoáng**:
+  - Biến trực tiếp tiêu đề lớp thành dropdown chọn lớp (loại bỏ dropdown `Lớp học phụ trách` trùng lặp), chuyển cụm chuyển chế độ (`Trọng tâm` / `Theo 4 Miền` / `Tất cả`, `Ma trận` / `Thẻ`) sang dạng Segmented Control trung tính, bỏ banner vàng và nhãn in hoa thừa phía trên từng ô lọc.
+  - Thu gọn chú thích 4 mức màu thành dãy chấm tròn tối giản dưới chân bảng.
+- **Tối ưu bảng Ma trận & Thẻ học sinh**:
+  - Chuẩn hóa hàm tách tiền tố chung của tiêu đề cột chuyên đề (`splitSkillColumnTitle` với `NON_SPLIT_PREV_WORDS` và kiểm tra chữ hoa đầu cụm + ưu tiên theo tần suất xuất hiện) để không cắt giữa cụm từ tiếng Việt như `Thực hành tiếng Việt và ...`, hiển thị đầy đủ 3 dòng (`line-clamp-3`) và đổi `TB: XX%` sang chữ mảnh không đóng hộp.
+  - Loại bỏ khung pill xám cho các ô chưa có dữ liệu (`—`), gộp trạng thái và thao tác click cả dòng kèm icon `›` để loại bỏ cột `Thao tác` lặp lại.
+- **Kiểm thử**: `npx oxlint src/components/dashboard/TeacherDashboardView.jsx` đạt `0` errors; `npm run build` (`vite build`) thành công trong **2.87s**.
+
+---
+
 ## [10/12/2026] - Kết Nối Toa Bù Điểm `0/1 Knapsack` Vào Chặng Học `P-L-A-R` Trên Lộ Trình Cá Nhân Hóa
 
 - **API & Chuẩn Hóa Dữ Liệu ([`practiceService.js`](./src/services/practiceService.js))**:
@@ -3482,3 +3512,32 @@ Validation: Vite production build (--configLoader runner) passed; 247/247 FE tes
 Merged origin/develop d275353 into TNhan/branch, preserving local roadmap approval, teacher scheduling and offline preparation changes plus incoming prescription-to-PLAR navigation and roadmap updates. Resolved four documentation conflicts retaining both histories.
 
 Production build passed with native config loader (3.17s); 50/50 Node tests passed; targeted oxlint: no errors, warnings remain. No browser or live API verification.
+
+
+### [11/12/2026] - Local early-warning filters
+
+EarlyWarningsMentorPanel now fetches all warning types/statuses per class and memoizes separate arrays for each type/status combination. Switching either filter selects a local array without refetching. Class changes, explicit refresh and successful interventions still reload data; manager KPI counts remain based on the complete scoped list.
+
+Production build passed (native config loader); targeted oxlint passed with warnings, no errors. Browser network behavior was not directly verified.
+
+
+### [11/12/2026] - Early-warning detail dialog
+
+Added a View details action on each early-warning card using the already loaded alert. The accessible dialog presents warning reason, learning indicators, escalation notes, counseling/parent response and resolution record without another API request. ALL status includes resolved and unresolved records, subject to existing backend latest-per-student/type deduplication.
+
+Native-loader production build passed (2.92s); targeted oxlint passed with no errors and one existing effect warning. Browser interaction not verified.
+
+
+### [11/12/2026] - Class selector color
+
+Changed the Choose class badge background, divider, text and icon from indigo to blue. Targeted oxlint and whitespace checks passed; no behavior change.
+
+
+### [12/12/2026] - Proctoring Pagination, Scroll Preservation & Consolidated Teacher/Warning Commit
+
+- **Cổng Giáo Viên & Bố Cục ([`TeacherDashboardView.jsx`](../src/components/dashboard/TeacherDashboardView.jsx), [`App.jsx`](../src/App.jsx))**:
+  - Bổ sung tìm kiếm, phân trang (`PROCTORING_PER_PAGE = 6`), định dạng thời gian (`formatProctoringTimestamp`) và làm mới nền (`refreshingFlagged`) cho danh sách giám sát bài thi bất thường.
+  - Bổ sung cơ chế giữ nguyên vị trí cuộn khi chuyển tab/chế độ hiển thị (`findScrollableParent`, `handleSwitchView`) và gắn `[scrollbar-gutter:stable]` trên cột nội dung chính của `src/App.jsx` để chống giật layout ngang.
+- **Kiểm thử tổng hợp trước khi commit**:
+  - `npx oxlint src/App.jsx src/components/dashboard/TeacherDashboardView.jsx src/components/dashboard/EarlyWarningsMentorPanel.jsx src/components/modals/EarlyWarningDetailModal.jsx` đạt `0` errors (`11` warnings có sẵn).
+  - `npm run build` (`vite build`) thành công trong `3.74s`.
