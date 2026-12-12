@@ -58,7 +58,7 @@ export default function PromotionRecommendationsPanel({
   const advancedClassOptions = useMemo(() => {
     return (availableClasses || []).filter((cl) => {
       const nameUpper = String(cl?.name || cl?.className || '').toUpperCase();
-      return nameUpper.includes('NÂNG CAO') || nameUpper.includes('ADVANCED') || Number(cl?.classType) === 1;
+      return nameUpper.includes('NÂNG CAO') || nameUpper.includes('ADVANCED');
     });
   }, [availableClasses]);
 
@@ -95,30 +95,40 @@ export default function PromotionRecommendationsPanel({
     }
   };
 
+  const formatDomainLabel = (code) => {
+    switch (code) {
+      case 'DOM_LANG':
+        return 'Ngôn ngữ';
+      case 'DOM_MATH':
+        return 'Toán & Logic';
+      case 'DOM_NAT_SCI':
+        return 'KH Tự nhiên';
+      case 'DOM_SOC_SCI':
+        return 'KH Xã hội';
+      default:
+        return code || '';
+    }
+  };
+
   return (
-    <div className={`bg-white rounded-3xl border border-indigo-200/80 shadow-xs space-y-4 ${compact ? 'p-5' : 'p-6'}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs shrink-0">
-            <TrendingUp className="w-5 h-5" />
-          </div>
-          <div>
-            <h3 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
-              <span>Học Viên Đủ Điều Kiện Lên Lớp Nâng Cao</span>
-              {statusFilter === 'PENDING' && items.length > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[11px] font-black">
-                  {items.length} chờ duyệt
-                </span>
-              )}
-            </h3>
-            <p className="text-xs text-slate-500">
-              Hệ thống tự động gợi ý các học viên đạt kết quả kiểm tra gần đây trên 80% để giáo viên duyệt chuyển lên lớp Nâng cao.
-            </p>
-          </div>
+    <section className="rounded-xl border border-zinc-200 bg-white overflow-hidden">
+      <div className="px-5 py-4 border-b border-zinc-200 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-zinc-950 flex items-center gap-2">
+            <span>Học viên đủ điều kiện lên lớp Nâng cao</span>
+            {statusFilter === 'PENDING' && items.length > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold tabular-nums">
+                {items.length} chờ duyệt
+              </span>
+            )}
+          </h2>
+          <p className="text-xs text-zinc-600 mt-0.5">
+            Đề xuất học viên đạt trên 80% ở bài kiểm tra gần nhất để chuyển lên lớp Nâng cao.
+          </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-xl bg-slate-100 p-0.5 text-xs font-bold">
+          <div className="inline-flex rounded-lg bg-zinc-100 p-1 text-xs font-medium">
             {[
               { id: 'PENDING', label: 'Chờ duyệt' },
               { id: 'APPROVED', label: 'Đã chuyển' },
@@ -128,8 +138,8 @@ export default function PromotionRecommendationsPanel({
                 key={tab.id}
                 type="button"
                 onClick={() => setStatusFilter(tab.id)}
-                className={`px-3 py-1 rounded-lg transition cursor-pointer ${
-                  statusFilter === tab.id ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                className={`px-3 py-1 rounded-md transition-colors cursor-pointer ${
+                  statusFilter === tab.id ? 'bg-white text-zinc-950 shadow-2xs' : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
                 {tab.label}
@@ -141,25 +151,25 @@ export default function PromotionRecommendationsPanel({
             type="button"
             onClick={loadRecommendations}
             disabled={loading}
-            className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+            className="h-8 w-8 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-600 inline-flex items-center justify-center cursor-pointer transition-colors"
             title="Tải lại đề xuất"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
 
       {items.length === 0 ? (
-        <div className="py-8 text-center text-xs text-slate-500 space-y-1.5">
-          <Sparkles className="w-7 h-7 text-slate-300 mx-auto" />
-          <div className="font-bold text-slate-700">
+        <div className="py-10 px-5 text-center space-y-1.5">
+          <Sparkles className="w-6 h-6 text-zinc-300 mx-auto" />
+          <div className="text-sm font-medium text-zinc-700">
             {statusFilter === 'PENDING'
-              ? 'Hiện chưa có học sinh nào vượt ngưỡng 80% đang chờ duyệt nâng nhóm.'
+              ? 'Hiện chưa có học viên nào vượt ngưỡng 80% đang chờ duyệt nâng lớp.'
               : 'Không có bản ghi nào trong trạng thái này.'}
           </div>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="divide-y divide-zinc-200">
           {items.map((rec) => {
             const masteryPct = Math.round((rec.masteryScore || 0) * 100);
             const chosenTarget = selectedTargets[rec.recommendationId] ?? (rec.targetClassId || '');
@@ -167,29 +177,32 @@ export default function PromotionRecommendationsPanel({
             return (
               <div
                 key={rec.recommendationId}
-                className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs"
+                className="px-5 py-4 hover:bg-zinc-50/70 transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-4 text-xs"
               >
-                <div className="space-y-1.5 min-w-0">
+                <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="inline-flex items-center gap-1 font-extrabold text-sm text-slate-900">
-                      <UserCheck className="w-4 h-4 text-indigo-600" />
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-sm text-zinc-950">
+                      <UserCheck className="w-4 h-4 text-blue-600" />
                       {rec.studentName}
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-[11px]">
-                      Kết quả đạt {masteryPct}% (vượt mức 80%)
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold text-xs tabular-nums">
+                      Đạt {masteryPct}%
                     </span>
                     {rec.domainCode && (
-                      <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-bold text-[10px]">
-                        {rec.domainCode}
+                      <span className="text-xs font-medium text-zinc-600">
+                        · {formatDomainLabel(rec.domainCode)}
                       </span>
                     )}
                   </div>
-                  <div className="text-slate-600 flex items-center gap-1.5 flex-wrap">
-                    <span>Lớp hiện tại: <strong className="text-slate-800">{rec.currentClassName}</strong></span>
-                    <ArrowRight className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>Đề xuất sang: <strong className="text-indigo-700">{rec.targetClassName || 'Chọn lớp Nâng cao'}</strong></span>
+                  <div className="text-zinc-600 flex items-center gap-1.5 flex-wrap">
+                    <span>
+                      Từ <strong className="font-medium text-zinc-900">{rec.currentClassName}</strong>
+                    </span>
+                    <ArrowRight className="w-3.5 h-3.5 text-zinc-400" />
+                    <span>
+                      Sang <strong className="font-medium text-blue-700">{rec.targetClassName || 'Chọn lớp Nâng cao'}</strong>
+                    </span>
                   </div>
-                  <p className="text-[11px] text-slate-500">{rec.reason}</p>
                 </div>
 
                 {rec.status === 'PENDING' ? (
@@ -197,7 +210,7 @@ export default function PromotionRecommendationsPanel({
                     <select
                       value={chosenTarget}
                       onChange={(e) => setSelectedTargets((prev) => ({ ...prev, [rec.recommendationId]: e.target.value }))}
-                      className="px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800 max-w-xs"
+                      className="h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-800 max-w-xs focus:outline-none focus:border-zinc-400"
                     >
                       <option value="">-- Chọn lớp Nâng cao đích --</option>
                       {rec.targetClassId && !advancedClassOptions.some((c) => (c.classId || c.id) === rec.targetClassId) && (
@@ -216,25 +229,27 @@ export default function PromotionRecommendationsPanel({
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleReview(rec, 'DISMISSED')}
-                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold cursor-pointer disabled:opacity-50"
+                      className="h-9 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
                     >
                       <XCircle className="w-3.5 h-3.5" />
-                      Bỏ qua
+                      <span>Bỏ qua</span>
                     </button>
                     <button
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleReview(rec, 'APPROVED')}
-                      className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold cursor-pointer shadow-xs disabled:opacity-50"
+                      className="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      Duyệt lên Nâng cao
+                      <span>Duyệt lên Nâng cao</span>
                     </button>
                   </div>
                 ) : (
-                  <span className={`px-3 py-1 rounded-full font-extrabold text-[11px] shrink-0 ${
-                    rec.status === 'APPROVED' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
-                  }`}>
+                  <span
+                    className={`px-2.5 py-1 rounded-md font-medium text-xs shrink-0 ${
+                      rec.status === 'APPROVED' ? 'bg-emerald-50 text-emerald-700' : 'bg-zinc-100 text-zinc-600'
+                    }`}
+                  >
                     {rec.status === 'APPROVED' ? 'Đã duyệt chuyển lớp' : 'Đã bỏ qua'}
                   </span>
                 )}
@@ -243,6 +258,6 @@ export default function PromotionRecommendationsPanel({
           })}
         </div>
       )}
-    </div>
+    </section>
   );
 }
