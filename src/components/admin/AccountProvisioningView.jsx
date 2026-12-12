@@ -196,13 +196,6 @@ function ModalRoundedSelect({
   );
 }
 
-const getInitials = (name) => {
-  if (!name) return 'U';
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-  return (parts[0].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase();
-};
-
 const getUnitDisplay = (user, primaryRole) => {
   const rawCampus = user.campusName || '';
   const shortCampus = rawCampus
@@ -329,7 +322,6 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
   });
   const [successInfo, setSuccessInfo] = useState(null);
   const [copiedKey, setCopiedKey] = useState(false);
-  const [copiedEmailId, setCopiedEmailId] = useState(null);
   const [campusMenuOpen, setCampusMenuOpen] = useState(false);
   const campusMenuRef = useRef(null);
 
@@ -568,16 +560,6 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
     navigator.clipboard.writeText(text);
     setCopiedKey(true);
     setTimeout(() => setCopiedKey(false), 3000);
-  };
-
-  const handleCopyEmail = (user) => {
-    if (!user?.email) return;
-    navigator.clipboard.writeText(user.email);
-    setCopiedEmailId(user.userId);
-    toast.success(`Đã sao chép email ${user.email}`);
-    setTimeout(() => {
-      setCopiedEmailId(prev => (prev === user.userId ? null : prev));
-    }, 2000);
   };
 
   // Keep totals independent of the selected role and visible table page.
@@ -984,12 +966,9 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
           {isLoading ? (
             Array.from({ length: 4 }).map((_, idx) => (
               <div key={idx} className="p-4 space-y-3 animate-pulse">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-slate-200/80 shrink-0" />
-                  <div className="space-y-2 flex-1">
-                    <div className="h-3.5 w-32 rounded-md bg-slate-200/80" />
-                    <div className="h-3 w-48 rounded-md bg-slate-100" />
-                  </div>
+                <div className="space-y-2">
+                  <div className="h-3.5 w-32 rounded-md bg-slate-200/80" />
+                  <div className="h-3 w-48 rounded-md bg-slate-100" />
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <div className="h-6 w-28 rounded-full bg-slate-100" />
@@ -1020,79 +999,50 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
               const roleConf = ROLE_CONFIG[primaryRole] || {
                 label: primaryRole || 'Chưa có thông tin vai trò',
                 badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-                avatarClass: 'from-slate-600 to-slate-800',
-                icon: Users
               };
-              const RoleIcon = roleConf.icon;
               const unitInfo = getUnitDisplay(user, primaryRole);
               const isSelf = user.userId === currentUserId;
-              const isEmailCopied = copiedEmailId === user.userId;
 
               return (
                 <div key={user.userId} className="p-4 space-y-3">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="relative shrink-0">
-                        <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${roleConf.avatarClass || 'from-blue-600 to-indigo-600'} text-white font-black text-xs flex items-center justify-center shadow-xs ring-1 ring-inset ring-black/10`}>
-                          {getInitials(user.fullName)}
-                        </div>
-                        <span
-                          className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${user.isActive ? 'bg-emerald-500' : 'bg-rose-500'
-                            }`}
-                        />
+                    <div className="min-w-0">
+                      <div className="font-extrabold text-slate-900 text-[13.5px] leading-snug flex items-center gap-1.5 truncate">
+                        <span className="truncate">{user.fullName}</span>
+                        {isSelf && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/70 text-[11px] font-bold shrink-0">
+                            Bạn
+                          </span>
+                        )}
                       </div>
-                      <div className="min-w-0">
-                        <div className="font-extrabold text-slate-900 text-[13.5px] leading-snug flex items-center gap-1.5 truncate">
-                          <span className="truncate">{user.fullName}</span>
-                          {isSelf && (
-                            <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/70 text-[10px] font-bold shrink-0">
-                              Bạn
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11.5px] text-slate-500 flex items-center gap-1.5 mt-0.5 min-w-0">
-                          <span className="truncate">{user.email}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyEmail(user)}
-                            aria-label={`Sao chép email ${user.email}`}
-                            className="p-0.5 text-slate-400 hover:text-slate-700 shrink-0 cursor-pointer"
-                          >
-                            {isEmailCopied ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                          </button>
-                        </div>
+                      <div className="text-xs text-slate-600 mt-0.5 truncate">
+                        {user.email}
                       </div>
                     </div>
 
                     {user.isActive ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50/90 text-emerald-700 border border-emerald-200/80 shrink-0">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                        <span>Hoạt động</span>
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50/90 text-emerald-700 border border-emerald-200/80 shrink-0">
+                        Hoạt động
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50/90 text-rose-700 border border-rose-200/80 shrink-0">
-                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                        <span>Ngừng</span>
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50/90 text-rose-700 border border-rose-200/80 shrink-0">
+                        Ngừng
                       </span>
                     )}
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${roleConf.badgeClass}`}>
-                      <RoleIcon className="w-3.5 h-3.5 shrink-0" />
-                      <span>{roleConf.label}</span>
+                    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold border ${roleConf.badgeClass}`}>
+                      {roleConf.label}
                     </span>
-                    <span className="text-[11px] text-slate-400 font-medium tabular-nums">
+                    <span className="text-xs text-slate-600 font-medium tabular-nums">
                       Tạo: {new Date(user.createdAt).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                     </span>
                   </div>
 
                   <div className="text-xs bg-slate-50/80 rounded-xl px-3 py-2 border border-slate-100">
-                    <div className="font-bold text-slate-800 flex items-center gap-1.5">
-                      <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate">{unitInfo.title}</span>
-                    </div>
-                    <div className={`text-[11px] font-semibold mt-0.5 pl-5 ${unitInfo.subtitleColor}`}>
+                    <div className="font-bold text-slate-800 truncate">{unitInfo.title}</div>
+                    <div className={`text-xs font-medium mt-0.5 ${unitInfo.subtitleColor}`}>
                       {unitInfo.subtitle}
                     </div>
                   </div>
@@ -1144,12 +1094,9 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
                 Array.from({ length: 6 }).map((_, idx) => (
                   <tr key={idx} className="animate-pulse">
                     <td className="py-4 pl-5 pr-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-slate-200/80 shrink-0" />
-                        <div className="space-y-2">
-                          <div className="h-3.5 w-28 rounded-md bg-slate-200/80" />
-                          <div className="h-3 w-40 rounded-md bg-slate-100" />
-                        </div>
+                      <div className="space-y-2">
+                        <div className="h-3.5 w-28 rounded-md bg-slate-200/80" />
+                        <div className="h-3 w-40 rounded-md bg-slate-100" />
                       </div>
                     </td>
                     <td className="py-4 px-3"><div className="h-6 w-24 rounded-full bg-slate-100" /></td>
@@ -1188,57 +1135,30 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
                   const roleConf = ROLE_CONFIG[primaryRole] || {
                     label: primaryRole || 'Chưa có thông tin vai trò',
                     badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-                    avatarClass: 'from-slate-600 to-slate-800',
-                    icon: Users
                   };
-                  const RoleIcon = roleConf.icon;
                   const unitInfo = getUnitDisplay(user, primaryRole);
                   const isSelf = user.userId === currentUserId;
-                  const isEmailCopied = copiedEmailId === user.userId;
 
                   return (
                     <tr key={user.userId} className="hover:bg-slate-50/85 transition-colors duration-150 group">
-                      {/* Column 1: Name, Avatar & Contact */}
+                      {/* Column 1: Name & Contact (Clean text-only, no avatar/icon clutter) */}
                       <td className="py-3.5 pl-5 pr-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="relative shrink-0">
-                            <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${roleConf.avatarClass || 'from-blue-600 to-indigo-600'} text-white font-black text-xs flex items-center justify-center shadow-xs ring-1 ring-inset ring-black/10`}>
-                              {getInitials(user.fullName)}
-                            </div>
-                            <span
-                              className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white ${user.isActive ? 'bg-emerald-500' : 'bg-rose-500'
-                                }`}
-                            />
+                        <div className="min-w-0">
+                          <div className="font-extrabold text-slate-900 text-[13px] leading-snug flex items-center gap-1.5">
+                            <span className="truncate max-w-[200px] xl:max-w-[250px]" title={user.fullName}>{user.fullName}</span>
+                            {isSelf && (
+                              <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/70 text-[11px] font-bold shrink-0">
+                                Bạn
+                              </span>
+                            )}
                           </div>
-                          <div className="min-w-0">
-                            <div className="font-extrabold text-slate-900 text-[13px] leading-snug flex items-center gap-1.5">
-                              <span className="truncate max-w-[180px] xl:max-w-[220px]" title={user.fullName}>{user.fullName}</span>
-                              {isSelf && (
-                                <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/70 text-[11px] font-bold shrink-0">
-                                  Bạn
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-xs text-slate-600 flex items-center gap-1 mt-0.5 min-w-0">
-                              <span className="truncate max-w-[160px] xl:max-w-[190px]" title={user.email}>{user.email}</span>
-                              <button
-                                type="button"
-                                onClick={() => handleCopyEmail(user)}
-                                title="Sao chép email"
-                                aria-label={`Sao chép email ${user.email}`}
-                                className={`p-0.5 rounded transition-all cursor-pointer shrink-0 ${isEmailCopied
-                                  ? 'text-emerald-700 opacity-100'
-                                  : 'text-slate-500 hover:text-slate-800 opacity-0 group-hover:opacity-100 focus:opacity-100'
-                                  }`}
-                              >
-                                {isEmailCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                              </button>
-                              {user.phone && user.phone !== '0900000000' && (
-                                <span className="text-slate-600 tabular-nums whitespace-nowrap hidden xl:inline">
-                                  · {user.phone}
-                                </span>
-                              )}
-                            </div>
+                          <div className="text-xs text-slate-600 flex items-center gap-1 mt-0.5 min-w-0">
+                            <span className="truncate max-w-[190px] xl:max-w-[220px]" title={user.email}>{user.email}</span>
+                            {user.phone && user.phone !== '0900000000' && (
+                              <span className="text-slate-600 tabular-nums whitespace-nowrap hidden xl:inline">
+                                · {user.phone}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>

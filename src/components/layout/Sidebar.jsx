@@ -388,8 +388,7 @@ export default function Sidebar({
           ['dashboard', 'Tổng quan hệ thống', 'Dữ liệu tài khoản & cơ sở', BarChart3, 'from-blue-600 to-indigo-600'],
           ['provision', 'Quản lý tài khoản', 'Cấp tài khoản, bật / tắt truy cập', Users, 'from-emerald-500 to-teal-600'],
           ['campuses', 'Cơ sở đào tạo', 'Danh mục & thông tin liên hệ', Building2, 'from-amber-500 to-orange-600'],
-          ['system_settings', 'Cấu hình hệ thống', 'Thông tin chung & dịch vụ AI', Sparkles, 'from-indigo-500 to-violet-600'],
-          ['operations', 'Giám sát & Sao lưu', 'Nhật ký, dịch vụ & dữ liệu', Activity, 'from-rose-500 to-red-600']
+          ['operations', 'Giám sát & Sao lưu', 'Dịch vụ, độ trễ & sao lưu', Activity, 'from-rose-500 to-red-600']
         ].map(([id, label, sublabel, icon, iconColor]) => ({ id, label, sublabel, icon, iconColor, active: activeTab === id, onClick: () => setActiveTab(id) })) }];
 
       case 'student':

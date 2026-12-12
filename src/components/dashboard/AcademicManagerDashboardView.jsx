@@ -33,7 +33,6 @@ import { userService } from '../../services/userService';
 import { practiceService } from '../../services/practiceService';
 import { toast } from '../../context/ToastContext';
 import EarlyWarningsMentorPanel from './EarlyWarningsMentorPanel';
-import PromotionRecommendationsPanel from '../classes/PromotionRecommendationsPanel';
 import { computeCourseTuitionTotal } from '../../utils/tuitionFlow2';
 
 const DOMAIN_ORDER = [
@@ -236,7 +235,6 @@ export default function AcademicManagerDashboardView({
   const [clusterRosterModal, setClusterRosterModal] = useState(null);
   const [clusterRosterTab, setClusterRosterTab] = useState('ALL');
   const [clusterRosterPage, setClusterRosterPage] = useState(1);
-  const [promotionPendingCount, setPromotionPendingCount] = useState(0);
 
   // Rotating operational guidance banner
   const tips = [
@@ -310,26 +308,6 @@ export default function AcademicManagerDashboardView({
   useEffect(() => {
     loadInitialCampusesAndTeachers();
   }, [loadInitialCampusesAndTeachers]);
-
-  // Preload pending promotion count so the Sub-tab 3 badge is always accurate
-  useEffect(() => {
-    if (!selectedCampus) {
-      setPromotionPendingCount(0);
-      return;
-    }
-    let cancelled = false;
-    practiceService
-      .getPromotionRecommendations({ campusId: selectedCampus, status: 'PENDING' })
-      .then((res) => {
-        if (cancelled) return;
-        const list = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : Array.isArray(res?.data) ? res.data : [];
-        setPromotionPendingCount(list.length);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedCampus]);
 
   // 2. Load Campus-Specific Terms, Courses, Classes, and Heatmap from real Backend APIs
   const loadCampusOperationalData = useCallback(async () => {
@@ -1997,8 +1975,7 @@ export default function AcademicManagerDashboardView({
               <nav className="flex items-center gap-1 -mb-px overflow-x-auto" aria-label="Phân mục điều phối lớp học">
                 {[
                   { id: 'classes', label: 'Lớp học & Giảng viên', count: mergedClasses.length },
-                  { id: 'terms_courses', label: 'Đợt học & Khóa học', count: termsList.length + coursesList.length },
-                  { id: 'promotions', label: 'Duyệt lên lớp Nâng cao', count: promotionPendingCount, highlight: promotionPendingCount > 0 }
+                  { id: 'terms_courses', label: 'Đợt học & Khóa học', count: termsList.length + coursesList.length }
                 ].map((tab) => {
                   const isActive = classOpsSubTab === tab.id;
                   return (
@@ -2499,16 +2476,6 @@ export default function AcademicManagerDashboardView({
                   </div>
                 </section>
               </div>
-            )}
-
-            {/* SUB-TAB 3: DUYỆT LÊN LỚP NÂNG CAO */}
-            {classOpsSubTab === 'promotions' && (
-              <PromotionRecommendationsPanel
-                campusId={selectedCampus}
-                availableClasses={mergedClasses}
-                onPromoted={loadCampusOperationalData}
-                onCountChange={setPromotionPendingCount}
-              />
             )}
           </div>
         );
