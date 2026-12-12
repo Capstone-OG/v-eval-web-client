@@ -42,23 +42,23 @@ const ROLE_CONFIG = {
     label: 'Giảng viên Cơ sở',
     code: 'TEACHER',
     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200/80',
-    avatarClass: 'from-blue-600 to-indigo-600 shadow-blue-500/20',
+    avatarClass: 'from-blue-700 to-blue-800',
     icon: GraduationCap,
     desc: 'Giảng dạy, luyện thi chuyên sâu, chấm bài & hướng dẫn Socratic Live'
   },
   ACADEMIC_MANAGER: {
     label: 'Quản lý Học thuật Cơ sở',
     code: 'ACADEMIC_MANAGER',
-    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200/80',
-    avatarClass: 'from-amber-500 to-orange-600 shadow-amber-500/20',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200/80',
+    avatarClass: 'from-amber-700 to-amber-800',
     icon: Briefcase,
     desc: 'Điều phối lớp học, phân cụm học viên AI Clustering & quản trị cơ sở'
   },
   ACADEMIC_DIRECTOR: {
     label: 'Giám đốc Học thuật',
     code: 'ACADEMIC_DIRECTOR',
-    badgeClass: 'bg-purple-50 text-purple-700 border-purple-200/80',
-    avatarClass: 'from-purple-600 to-indigo-700 shadow-purple-500/20',
+    badgeClass: 'bg-teal-50 text-teal-800 border-teal-200/80',
+    avatarClass: 'from-teal-700 to-teal-800',
     icon: Crown,
     desc: 'Toàn quyền học thuật liên cơ sở, phê duyệt ngân hàng câu hỏi & lộ trình'
   },
@@ -66,23 +66,23 @@ const ROLE_CONFIG = {
     label: 'Quản trị viên Hệ thống',
     code: 'ADMINISTRATOR',
     badgeClass: 'bg-slate-900 text-white border-slate-800',
-    avatarClass: 'from-slate-700 to-slate-900 shadow-slate-500/20',
+    avatarClass: 'from-slate-800 to-slate-900',
     icon: ShieldCheck,
     desc: 'Quản trị hệ thống, cấp phát tài khoản toàn quyền & bảo mật IAM'
   },
   PARENT: {
     label: 'Phụ huynh Học sinh',
     code: 'PARENT',
-    badgeClass: 'bg-pink-50 text-pink-700 border-pink-200/80',
-    avatarClass: 'from-pink-500 to-rose-600 shadow-pink-500/20',
+    badgeClass: 'bg-rose-50 text-rose-800 border-rose-200/80',
+    avatarClass: 'from-rose-700 to-rose-800',
     icon: UserCheck,
     desc: 'Cổng theo dõi điểm ước lượng ĐGNL, tiến độ & cảnh báo AI'
   },
   STUDENT: {
     label: 'Học viên ĐGNL',
     code: 'STUDENT',
-    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-    avatarClass: 'from-emerald-500 to-teal-600 shadow-emerald-500/20',
+    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
+    avatarClass: 'from-emerald-700 to-teal-800',
     icon: BookOpen,
     desc: 'Luyện thi thích ứng ZPD, đề thi chẩn đoán & Socratic AI Tutor'
   }
@@ -213,41 +213,41 @@ const getUnitDisplay = (user, primaryRole) => {
     return {
       title: 'Hội đồng Học thuật Toàn trường',
       subtitle: 'Điều phối đào tạo liên cơ sở',
-      subtitleColor: 'text-purple-600'
+      subtitleColor: 'text-teal-700'
     };
   }
   if (primaryRole === 'ADMINISTRATOR') {
     return {
       title: 'Trung tâm Quản trị Hệ thống (IAM)',
       subtitle: 'Toàn quyền cấu hình & bảo mật',
-      subtitleColor: 'text-slate-500'
+      subtitleColor: 'text-slate-600'
     };
   }
   if (primaryRole === 'PARENT') {
     return {
       title: 'Cổng Phụ huynh Đồng hành',
       subtitle: 'Theo dõi lộ trình & điểm số học viên',
-      subtitleColor: 'text-pink-600'
+      subtitleColor: 'text-rose-700'
     };
   }
   if (primaryRole === 'TEACHER') {
     return {
       title: shortCampus || 'Cơ sở 1 — ĐHQG TP. Thủ Đức',
       subtitle: user.specialty ? `Chuyên môn: ${user.specialty}` : 'Giảng viên luyện thi ĐGNL',
-      subtitleColor: 'text-indigo-600'
+      subtitleColor: 'text-blue-700'
     };
   }
   if (primaryRole === 'ACADEMIC_MANAGER') {
     return {
       title: shortCampus || 'Cơ sở 1 — ĐHQG TP. Thủ Đức',
       subtitle: 'Quản lý vận hành & ma trận lớp học',
-      subtitleColor: 'text-amber-600'
+      subtitleColor: 'text-amber-700'
     };
   }
   return {
     title: shortCampus || 'Cơ sở 1 — ĐHQG TP. Thủ Đức',
     subtitle: 'Học viên luyện thi V-ACT 2026',
-    subtitleColor: 'text-emerald-600'
+    subtitleColor: 'text-emerald-700'
   };
 };
 
@@ -618,35 +618,30 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
   return (
     <div className="space-y-6 animate-fade-in w-full pb-12">
 
-      {/* Top Banner Header */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-6 lg:p-8 text-white border border-indigo-900/60 shadow-2xl">
-        <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-blue-600/20 blur-3xl" />
-        <div className="pointer-events-none absolute right-56 -bottom-20 h-56 w-56 rounded-full bg-indigo-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute left-1/3 top-1/2 h-40 w-40 rounded-full bg-emerald-500/10 blur-2xl" />
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 rounded-full text-xs font-bold tracking-wide backdrop-blur-sm">
-              <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Phân Hệ Quản Trị Cán Bộ & Cấp Phát Quyền (IAM)</span>
-            </div>
-            <h1 className="text-2xl lg:text-3xl font-black tracking-tight text-white flex flex-wrap items-center gap-3">
-              <span>Cấp Phát Tài Khoản Nội Bộ Đa Vai Trò</span>
-              <span className="px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-mono font-bold">
-                Quản lý truy cập
-              </span>
+      {/* Top Banner Header (Distilled Light White) */}
+      <div className="bg-white rounded-2xl p-5 lg:p-6 border border-slate-200 shadow-xs">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-xl lg:text-2xl font-black tracking-tight text-slate-900">
+              Quản lý & Cấp phát Tài khoản
             </h1>
-            <p className="text-slate-300 text-xs lg:text-sm max-w-2xl leading-relaxed">
-              Khởi tạo trực tiếp tài khoản Giảng viên, Quản lý học thuật cơ sở và Giám đốc đào tạo. Tài khoản kích hoạt ngay lập tức mà không cần xác thực OTP email.
+            <p className="text-slate-600 text-xs sm:text-sm">
+              Khởi tạo trực tiếp tài khoản nội bộ và quản lý trạng thái truy cập theo cơ sở.
             </p>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {onShowRoleInformation && (
-              <button type="button" onClick={onShowRoleInformation} className="px-4 py-2.5 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-bold rounded-2xl border border-slate-700 cursor-pointer">
+              <button
+                type="button"
+                onClick={onShowRoleInformation}
+                className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 text-xs font-bold rounded-xl border border-slate-200 transition-colors cursor-pointer"
+              >
                 Thông tin vai trò
               </button>
             )}
             <button
+              type="button"
               onClick={() => {
                 setErrorMsg('');
                 setFieldErrors({});
@@ -659,16 +654,16 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
                 setShowModal(true);
                 setFormData(prev => ({ ...prev, password: '' }));
               }}
-              className="px-5 py-2.5 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-600 hover:from-blue-500 hover:to-indigo-500 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-blue-600/30 hover:shadow-blue-600/50 flex items-center gap-2 transition-all transform hover:-translate-y-0.5 cursor-pointer"
+              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <UserPlus className="w-4 h-4" />
-              <span>+ Cấp Tài Khoản Mới</span>
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Cấp tài khoản</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Real-time Stat Cards */}
+      {/* Real-time Stat Cards (Clean, No Decorative Clutter) */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div
           role="button"
@@ -681,108 +676,28 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
               setPage(1);
             }
           }}
-          className={`group relative cursor-pointer overflow-hidden rounded-3xl border p-4 sm:p-5 transition-all duration-300 hover:-translate-y-1 ${statusTab === 'ACTIVE'
-            ? 'border-emerald-300/90 bg-gradient-to-br from-emerald-50/75 via-white to-teal-50/45 shadow-[0_14px_32px_-10px_rgba(16,185,129,0.34),inset_0_1px_0_rgba(255,255,255,0.95)]'
-            : 'border-slate-200/80 bg-gradient-to-br from-white via-white to-emerald-50/30 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-emerald-300/80 hover:shadow-[0_14px_30px_-10px_rgba(16,185,129,0.24)]'
+          className={`cursor-pointer rounded-2xl border p-5 transition-colors ${statusTab === 'ACTIVE'
+            ? 'border-emerald-400 bg-emerald-50/40'
+            : 'border-slate-200 bg-white hover:border-emerald-300'
             }`}
-          title="Bấm để lọc danh sách tài khoản đang hoạt động"
         >
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-400 via-teal-500 to-emerald-500" />
-          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-emerald-400/20 blur-2xl transition-all duration-300 group-hover:bg-emerald-400/30" />
-          <CheckCircle2
-            size={72}
-            className="pointer-events-none absolute -right-2 -bottom-3 text-emerald-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-emerald-500/[0.08]"
-          />
-          <div className="relative flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-emerald-700 transition-colors">
-                Đang hoạt động
-              </div>
-              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
-                {activeCount}
-              </div>
-            </div>
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-500 to-teal-500 text-white flex items-center justify-center shrink-0 shadow-lg shadow-emerald-500/30 ring-4 ring-emerald-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
-              <CheckCircle2 size={20} />
-            </div>
-          </div>
-          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-500 shadow-[0_0_8px_rgba(16,185,129,0.45)] transition-all duration-500"
-              style={{ width: statBarWidth(activeCount) }}
-            />
-          </div>
-          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50/90 border border-emerald-200/70 px-2.5 py-0.5 font-bold text-emerald-700 shadow-2xs">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Sẵn sàng truy cập</span>
-            </span>
+          <div className="text-xs font-semibold text-slate-600">Đang hoạt động</div>
+          <div className="mt-2 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
+            {activeCount}
           </div>
         </div>
 
-        <div className="group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-indigo-50/35 p-4 sm:p-5 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] transition-all duration-300 hover:-translate-y-1 hover:border-indigo-300/80 hover:shadow-[0_14px_30px_-10px_rgba(79,70,229,0.24)]">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-500" />
-          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-indigo-400/20 blur-2xl transition-all duration-300 group-hover:bg-indigo-400/30" />
-          <GraduationCap
-            size={72}
-            className="pointer-events-none absolute -right-2 -bottom-3 text-indigo-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-indigo-500/[0.08]"
-          />
-          <div className="relative flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-indigo-700 transition-colors">
-                Giảng viên Cơ sở
-              </div>
-              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
-                {teacherCount}
-              </div>
-            </div>
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-indigo-500/30 ring-4 ring-indigo-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
-              <GraduationCap size={20} />
-            </div>
-          </div>
-          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.45)] transition-all duration-500"
-              style={{ width: statBarWidth(teacherCount) }}
-            />
-          </div>
-          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
-            <span className="inline-flex items-center rounded-full bg-indigo-50/90 border border-indigo-200/70 px-2.5 py-0.5 font-semibold text-indigo-700 shadow-2xs">
-              Phụ trách các lớp luyện thi
-            </span>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="text-xs font-semibold text-slate-600">Giảng viên Cơ sở</div>
+          <div className="mt-2 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
+            {teacherCount}
           </div>
         </div>
 
-        <div className="group relative overflow-hidden rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-amber-50/40 p-4 sm:p-5 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] transition-all duration-300 hover:-translate-y-1 hover:border-amber-300/80 hover:shadow-[0_14px_30px_-10px_rgba(245,158,11,0.26)]">
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 via-orange-500 to-amber-500" />
-          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-amber-400/20 blur-2xl transition-all duration-300 group-hover:bg-amber-400/30" />
-          <Briefcase
-            size={72}
-            className="pointer-events-none absolute -right-2 -bottom-3 text-amber-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-amber-500/[0.08]"
-          />
-          <div className="relative flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-amber-700 transition-colors">
-                Quản lý / Giám đốc
-              </div>
-              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
-                {managerCount}
-              </div>
-            </div>
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-amber-500/30 ring-4 ring-amber-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
-              <Briefcase size={20} />
-            </div>
-          </div>
-          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-400 to-orange-500 shadow-[0_0_8px_rgba(245,158,11,0.45)] transition-all duration-500"
-              style={{ width: statBarWidth(managerCount) }}
-            />
-          </div>
-          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
-            <span className="inline-flex items-center rounded-full bg-amber-50/90 border border-amber-200/70 px-2.5 py-0.5 font-semibold text-amber-700 shadow-2xs">
-              Học thuật & điều phối
-            </span>
+        <div className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="text-xs font-semibold text-slate-600">Quản lý / Giám đốc</div>
+          <div className="mt-2 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-slate-900 font-mono tabular-nums">
+            {managerCount}
           </div>
         </div>
 
@@ -797,44 +712,14 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
               setPage(1);
             }
           }}
-          className={`group relative cursor-pointer overflow-hidden rounded-3xl border p-4 sm:p-5 transition-all duration-300 hover:-translate-y-1 ${statusTab === 'INACTIVE'
-            ? 'border-rose-300/90 bg-gradient-to-br from-rose-50/75 via-white to-red-50/45 shadow-[0_14px_32px_-10px_rgba(244,63,94,0.34),inset_0_1px_0_rgba(255,255,255,0.95)]'
-            : 'border-slate-200/80 bg-gradient-to-br from-white via-white to-rose-50/30 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.95)] hover:border-rose-300/80 hover:shadow-[0_14px_30px_-10px_rgba(244,63,94,0.24)]'
+          className={`cursor-pointer rounded-2xl border p-5 transition-colors ${statusTab === 'INACTIVE'
+            ? 'border-rose-400 bg-rose-50/40'
+            : 'border-slate-200 bg-white hover:border-rose-300'
             }`}
-          title="Bấm để xem danh sách tài khoản đã ngừng hoạt động (đã ẩn)"
         >
-          <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-rose-400 via-red-500 to-rose-500" />
-          <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-rose-400/20 blur-2xl transition-all duration-300 group-hover:bg-rose-400/30" />
-          <Archive
-            size={72}
-            className="pointer-events-none absolute -right-2 -bottom-3 text-rose-500/[0.045] transition-all duration-500 group-hover:scale-110 group-hover:text-rose-500/[0.08]"
-          />
-          <div className="relative flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 group-hover:text-rose-700 transition-colors">
-                Đã ngừng hoạt động
-              </div>
-              <div className="mt-1.5 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-rose-700 font-mono tabular-nums">
-                {inactiveCount}
-              </div>
-            </div>
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-rose-500 to-red-600 text-white flex items-center justify-center shrink-0 shadow-lg shadow-rose-500/30 ring-4 ring-rose-500/10 transition-all duration-300 group-hover:scale-105 group-hover:rotate-3">
-              <Archive size={20} />
-            </div>
-          </div>
-          <div className="relative mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100/90">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-rose-400 to-red-500 shadow-[0_0_8px_rgba(244,63,94,0.45)] transition-all duration-500"
-              style={{ width: statBarWidth(inactiveCount) }}
-            />
-          </div>
-          <div className="relative mt-2.5 flex items-center justify-between gap-2 text-[11px]">
-            <span className="inline-flex items-center rounded-full bg-slate-100/90 border border-slate-200/70 px-2 py-0.5 font-medium text-slate-500">
-              Bị ẩn
-            </span>
-            <span className="font-bold text-rose-600 flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
-              Xem danh sách <ArrowRight size={12} />
-            </span>
+          <div className="text-xs font-semibold text-slate-600">Đã ngừng hoạt động</div>
+          <div className="mt-2 text-2xl sm:text-[28px] leading-none font-black tracking-tight text-rose-700 font-mono tabular-nums">
+            {inactiveCount}
           </div>
         </div>
       </div>
@@ -883,43 +768,37 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
 
         {/* Top Row: Segmented Status Switcher + Campus + Search Box */}
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-          <div className="inline-flex p-1 bg-slate-100/85 rounded-2xl border border-slate-200/70 max-w-full overflow-x-auto no-scrollbar self-start">
+          <div className="inline-flex p-1 bg-slate-100/85 rounded-xl border border-slate-200/70 max-w-full overflow-x-auto no-scrollbar self-start">
             <button
               type="button"
               onClick={() => { setStatusTab('ACTIVE'); setPage(1); }}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${statusTab === 'ACTIVE'
-                ? 'bg-white text-emerald-700 shadow-sm ring-1 ring-slate-900/5'
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${statusTab === 'ACTIVE'
+                ? 'bg-white text-emerald-700 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
                 }`}
             >
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span>Đang hoạt động</span>
-              <span className="px-1.5 py-0.5 rounded-full text-[10.5px] bg-emerald-100/90 text-emerald-800 font-extrabold tabular-nums">
-                {activeCount}
-              </span>
+              <span>Hoạt động</span>
+              <span className="text-[11px] font-bold text-emerald-700 tabular-nums">({activeCount})</span>
             </button>
 
             <button
               type="button"
               onClick={() => { setStatusTab('INACTIVE'); setPage(1); }}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${statusTab === 'INACTIVE'
-                ? 'bg-white text-rose-700 shadow-sm ring-1 ring-slate-900/5'
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${statusTab === 'INACTIVE'
+                ? 'bg-white text-rose-700 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
                 }`}
             >
-              <Archive className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-              <span>Đã ngừng hoạt động (Ẩn)</span>
-              <span className="px-1.5 py-0.5 rounded-full text-[10.5px] bg-rose-100/90 text-rose-800 font-extrabold tabular-nums">
-                {inactiveCount}
-              </span>
+              <span>Đã ngừng</span>
+              <span className="text-[11px] font-bold text-rose-700 tabular-nums">({inactiveCount})</span>
             </button>
 
             <button
               type="button"
               onClick={() => { setStatusTab('ALL'); setPage(1); }}
-              className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${statusTab === 'ALL'
-                ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-900/5'
-                : 'text-slate-500 hover:text-slate-800'
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${statusTab === 'ALL'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
                 }`}
             >
               Tất cả ({activeCount + inactiveCount})
@@ -999,13 +878,13 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
             {/* Search & Refresh Actions */}
             <form onSubmit={handleSearchSubmit} className="flex min-w-0 flex-1 items-center gap-2 xl:max-w-[330px]">
               <div className="relative min-w-0 flex-1">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Tìm Tên, Email, SĐT..."
-                  className={`w-full pl-8.5 ${searchQuery ? 'pr-7' : 'pr-3'} py-2 text-xs bg-slate-50/80 border border-slate-200/90 rounded-xl font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-3 focus:ring-blue-500/15 focus:border-blue-500 focus:bg-white transition-all`}
+                  className={`w-full pl-8.5 ${searchQuery ? 'pr-7' : 'pr-3'} py-2 text-xs bg-slate-50/80 border border-slate-200/90 rounded-xl font-medium text-slate-800 placeholder:text-slate-500 focus:outline-none focus:ring-3 focus:ring-blue-500/15 focus:border-blue-500 focus:bg-white transition-all`}
                 />
                 {searchQuery && (
                   <button
@@ -1046,25 +925,24 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
           <button
             type="button"
             onClick={() => { setSelectedRole('ALL'); setPage(1); }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${selectedRole === 'ALL'
-              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/20 border border-transparent'
-              : 'bg-slate-50/90 text-slate-600 border border-slate-200/80 hover:bg-slate-100 hover:text-slate-900'
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${selectedRole === 'ALL'
+              ? 'bg-blue-700 text-white border border-blue-700'
+              : 'bg-slate-50/90 text-slate-700 border border-slate-200/80 hover:bg-slate-100 hover:text-slate-900'
               }`}
           >
             <span>Tất cả vai trò</span>
-            <span className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-extrabold tabular-nums ${selectedRole === 'ALL'
-              ? 'bg-white/20 text-white'
-              : 'bg-white text-slate-600 border border-slate-200/70'
+            <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${selectedRole === 'ALL'
+              ? 'bg-blue-900/50 text-white'
+              : 'bg-white text-slate-700 border border-slate-200/70'
               }`}>
               {scopedUsers.length}
             </span>
           </button>
           <button type="button" onClick={() => { setSelectedRole('STAFF'); setPage(1); }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 border cursor-pointer ${selectedRole === 'STAFF' ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-600 border-slate-200'}`}>
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 border cursor-pointer ${selectedRole === 'STAFF' ? 'bg-blue-700 text-white border-blue-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}`}>
             Cán bộ & Chuyên môn ({staffUsers.length})
           </button>
           {Object.entries(ROLE_CONFIG).map(([roleKey, conf]) => {
-            const Icon = conf.icon;
             const isSelected = selectedRole === roleKey;
             const count = roleGroups[roleKey]?.length || 0;
             return (
@@ -1072,16 +950,15 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
                 type="button"
                 key={roleKey}
                 onClick={() => { setSelectedRole(roleKey); setPage(1); }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${isSelected
-                  ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/20 border border-transparent'
-                  : 'bg-slate-50/90 text-slate-600 border border-slate-200/80 hover:bg-slate-100 hover:text-slate-900'
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${isSelected
+                  ? 'bg-blue-700 text-white border border-blue-700'
+                  : 'bg-slate-50/90 text-slate-700 border border-slate-200/80 hover:bg-slate-100 hover:text-slate-900'
                   }`}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{conf.label}</span>
-                <span className={`px-1.5 py-0.5 rounded-full text-[10.5px] font-extrabold tabular-nums ${isSelected
-                  ? 'bg-white/20 text-white'
-                  : 'bg-white text-slate-600 border border-slate-200/70'
+                <span className={`px-1.5 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${isSelected
+                  ? 'bg-blue-900/50 text-white'
+                  : 'bg-white text-slate-700 border border-slate-200/70'
                   }`}>
                   {count}
                 </span>
@@ -1337,29 +1214,28 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
                             <div className="font-extrabold text-slate-900 text-[13px] leading-snug flex items-center gap-1.5">
                               <span className="truncate max-w-[180px] xl:max-w-[220px]" title={user.fullName}>{user.fullName}</span>
                               {isSelf && (
-                                <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/70 text-[10px] font-bold shrink-0">
+                                <span className="px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/70 text-[11px] font-bold shrink-0">
                                   Bạn
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5 min-w-0">
-                              <Mail className="w-3 h-3 text-slate-400 shrink-0" />
-                              <span className="truncate max-w-[140px] xl:max-w-[170px]" title={user.email}>{user.email}</span>
+                            <div className="text-xs text-slate-600 flex items-center gap-1 mt-0.5 min-w-0">
+                              <span className="truncate max-w-[160px] xl:max-w-[190px]" title={user.email}>{user.email}</span>
                               <button
                                 type="button"
                                 onClick={() => handleCopyEmail(user)}
                                 title="Sao chép email"
                                 aria-label={`Sao chép email ${user.email}`}
                                 className={`p-0.5 rounded transition-all cursor-pointer shrink-0 ${isEmailCopied
-                                  ? 'text-emerald-600 opacity-100'
-                                  : 'text-slate-400 hover:text-slate-700 opacity-0 group-hover:opacity-100 focus:opacity-100'
+                                  ? 'text-emerald-700 opacity-100'
+                                  : 'text-slate-500 hover:text-slate-800 opacity-0 group-hover:opacity-100 focus:opacity-100'
                                   }`}
                               >
                                 {isEmailCopied ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                               </button>
                               {user.phone && user.phone !== '0900000000' && (
-                                <span className="text-slate-400 tabular-nums whitespace-nowrap hidden xl:inline">
-                                  • {user.phone}
+                                <span className="text-slate-600 tabular-nums whitespace-nowrap hidden xl:inline">
+                                  · {user.phone}
                                 </span>
                               )}
                             </div>
@@ -1367,38 +1243,34 @@ export default function AccountProvisioningView({ currentUser, onShowRoleInforma
                         </div>
                       </td>
 
-                      {/* Column 2: Role Pill (Single-line strict) */}
+                      {/* Column 2: Role Pill */}
                       <td className="py-3.5 px-3 whitespace-nowrap">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap shrink-0 ${roleConf.badgeClass}`}>
-                          <RoleIcon className="w-3.5 h-3.5 shrink-0" />
-                          <span>{roleConf.label}</span>
+                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap shrink-0 ${roleConf.badgeClass}`}>
+                          {roleConf.label}
                         </span>
                       </td>
 
                       {/* Column 3: Unit / Campus & Specialty */}
                       <td className="py-3.5 px-3">
                         <div className="max-w-[180px] xl:max-w-[215px]">
-                          <div className="font-bold text-slate-800 flex items-center gap-1.5 text-xs" title={user.campusName || unitInfo.title}>
-                            <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span className="truncate">{unitInfo.title}</span>
+                          <div className="font-bold text-slate-800 text-xs truncate" title={user.campusName || unitInfo.title}>
+                            {unitInfo.title}
                           </div>
-                          <div className={`text-[11px] font-semibold mt-0.5 pl-5 truncate ${unitInfo.subtitleColor}`} title={unitInfo.subtitle}>
+                          <div className={`text-xs font-medium mt-0.5 truncate ${unitInfo.subtitleColor}`} title={unitInfo.subtitle}>
                             {unitInfo.subtitle}
                           </div>
                         </div>
                       </td>
 
-                      {/* Column 4: Active Status Badge (Single-line strict) */}
+                      {/* Column 4: Active Status Badge */}
                       <td className="py-3.5 px-3 whitespace-nowrap">
                         {user.isActive ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50/90 text-emerald-700 border border-emerald-200/80 whitespace-nowrap shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-                            <span>Hoạt động</span>
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap shrink-0">
+                            Hoạt động
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50/90 text-rose-700 border border-rose-200/80 whitespace-nowrap shrink-0">
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
-                            <span>Ngừng hoạt động</span>
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap shrink-0">
+                            Ngừng
                           </span>
                         )}
                       </td>
