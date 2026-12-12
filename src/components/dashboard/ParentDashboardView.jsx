@@ -42,6 +42,7 @@ import paymentService from '../../services/paymentService';
 import { userService } from '../../services/userService';
 import { toast } from '../../context/ToastContext';
 import {
+  formatParentAlertSummary,
   getPillarStatusBadge,
   getReadinessGaugeMetrics,
   resolveDomainRadarChartData,
@@ -610,19 +611,25 @@ export default function ParentDashboardView({
   const ringRadius = 22;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - readinessGauge.score / 100);
+  const criticalAlertSummary = formatParentAlertSummary(criticalAlert);
+  const hasAssignedGrade = currentChild.grade && currentChild.grade !== 'Chưa phân lớp';
+  const hasSchoolName =
+    currentChild.school &&
+    currentChild.school !== 'Chưa cập nhật' &&
+    !String(currentChild.school).startsWith('Cơ sở ');
 
   return (
-    <div className="space-y-5 animate-fade">
+    <div className="space-y-4 animate-fade">
       {/* ========================================================================= */}
-      {/* TẦNG 1 — BANNER ĐỒNG HÀNH GỌN GÀNG + CHUYỂN CON (NẾU >= 2 CON) + LIÊN KẾT  */}
+      {/* TẦNG 1 — HỒ SƠ ĐỒNG HÀNH TINH GỌN + HÀNH ĐỘNG PHÂN CẤP RÕ RÀNG            */}
       {/* ========================================================================= */}
-      <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3.5">
+      <div className="bg-white rounded-3xl px-5 py-4 border border-slate-200/80 shadow-xs space-y-3">
         {children.length > 1 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-            <span id="parent-child-selector-label" className="text-xs font-extrabold text-slate-600">
-              Con đang theo dõi ({children.length}):
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+            <span id="parent-child-selector-label" className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
+              Con đang theo dõi ({children.length})
             </span>
-            <div role="group" aria-labelledby="parent-child-selector-label" className="flex flex-wrap gap-2">
+            <div role="group" aria-labelledby="parent-child-selector-label" className="flex flex-wrap gap-1.5">
               {children.map((child) => (
                 <button
                   key={child.studentId}
@@ -645,9 +652,9 @@ export default function ParentDashboardView({
         )}
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Bên Trái: Tên học sinh */}
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-cyan-600 text-white font-extrabold text-sm shadow-sm ring-2 ring-blue-500/20 shrink-0">
+          {/* Bên Trái: Tên con + 1 hàng ngữ cảnh nối liền với dữ liệu bên dưới */}
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-cyan-600 text-white font-extrabold text-sm shadow-xs ring-2 ring-blue-500/15 shrink-0">
               {currentChild.studentName
                 ? currentChild.studentName
                     .trim()
@@ -659,42 +666,55 @@ export default function ParentDashboardView({
                 : 'HS'}
             </div>
 
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-black uppercase tracking-wider text-blue-600">
-                  Đang Đồng Hành Cùng Con
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight truncate">
+                  {currentChild.studentName}
+                </h1>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[10px] font-bold text-emerald-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  Đang đồng hành
                 </span>
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" title="Đang hoạt động" />
-                {currentChild.grade && currentChild.grade !== 'Chưa phân lớp' && (
-                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">
-                    {currentChild.grade}
-                  </span>
-                )}
               </div>
 
-              <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight mt-0.5">
-                {currentChild.studentName}
-              </h1>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 font-medium mt-0.5">
+                {hasAssignedGrade && (
+                  <span className="text-slate-700 font-semibold">{currentChild.grade}</span>
+                )}
+                {hasAssignedGrade && targetScore > 0 && <span className="text-slate-300">·</span>}
+                {targetScore > 0 && (
+                  <span>
+                    Mục tiêu: <strong className="text-blue-700 font-bold">{targetScore}/1200đ</strong>
+                  </span>
+                )}
+                {hasSchoolName && (
+                  <>
+                    <span className="text-slate-300">·</span>
+                    <span>{currentChild.school}</span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
-          {/* Bên Phải: Giáo viên phụ trách + Nhắn tin + Liên kết thêm con */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+          {/* Bên Phải: GV phụ trách + phân cấp nút Chính (Nhắn GV) / Phụ (+ Thêm con) */}
+          <div className="flex flex-wrap items-center gap-2.5 pt-2.5 lg:pt-0 border-t lg:border-t-0 border-slate-100 shrink-0">
             <div className="text-left lg:text-right mr-1">
               <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                Giáo Viên Lớp Offline Phụ Trách
+                GV phụ trách
               </span>
-              <div className="flex items-center gap-2 mt-0.5">
-                <strong className="text-xs sm:text-sm font-extrabold text-slate-900">{teacherName}</strong>
-                <span className="text-slate-300 hidden sm:inline">•</span>
-                <span className="text-xs text-slate-500 font-mono hidden sm:inline">{teacherPhone}</span>
+              <div className="flex items-center gap-1.5 mt-0.5 text-xs">
+                <strong className="font-extrabold text-slate-800">{teacherName}</strong>
+                {teacherPhone !== 'Chưa có' && (
+                  <span className="text-slate-400 font-mono hidden sm:inline">· {teacherPhone}</span>
+                )}
               </div>
             </div>
 
             <button
               type="button"
               onClick={onNavigateWarnings}
-              className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
               title="Nhắn tin hoặc trao đổi trực tiếp với Giáo viên"
             >
               <MessageSquare className="w-3.5 h-3.5" />
@@ -706,10 +726,10 @@ export default function ParentDashboardView({
               onClick={() => setShowLinkPanel((prev) => !prev)}
               aria-expanded={showLinkPanel}
               aria-controls="parent-child-linking"
-              className="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-2.5 py-2 rounded-xl text-slate-600 hover:text-blue-700 hover:bg-slate-100 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
             >
-              <UserPlus className="w-3.5 h-3.5 text-blue-600" />
-              <span>{showLinkPanel ? 'Ẩn liên kết' : 'Liên kết thêm con'}</span>
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>{showLinkPanel ? 'Ẩn thêm con' : 'Thêm con'}</span>
             </button>
           </div>
         </div>
@@ -717,23 +737,24 @@ export default function ParentDashboardView({
 
       {showLinkPanel && renderStudentLinkingCenter()}
 
-      {/* DẢI NHẮC CẢNH BÁO NGHIÊM TRỌNG ABOVE-THE-FOLD */}
+      {/* DẢI NHẮC CẢNH BÁO NGHIÊM TRỌNG — VIỀN NHẤN TRÁI THANH THOÁT, KHÔNG CẮT CHỮ */}
       {criticalAlert && (
-        <div className="px-4 py-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-          <div className="flex items-start sm:items-center gap-2.5 min-w-0">
-            <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black uppercase shrink-0">
+        <div className="px-4 py-3 rounded-2xl bg-white border border-rose-200/80 border-l-4 border-l-rose-500 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <span className="mt-0.5 px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-black uppercase shrink-0">
               Cần chú ý
             </span>
-            <p className="text-xs font-bold text-rose-900 truncate">
-              {criticalAlert.title || 'Cảnh báo học tập Mức 3'}: {criticalAlert.message || criticalAlert.description}
+            <p className="text-xs text-slate-700 leading-relaxed">
+              <strong className="font-extrabold text-slate-900">{criticalAlertSummary.headline}: </strong>
+              <span>{criticalAlertSummary.detail}</span>
             </p>
           </div>
           <button
             type="button"
             onClick={onNavigateWarnings}
-            className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold shrink-0 cursor-pointer transition-colors"
+            className="px-3.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold shrink-0 cursor-pointer transition-colors self-start sm:self-center"
           >
-            {criticalAlert.counselingDate ? 'Xem Lịch Họp 3 Bên' : 'Xử Lý & Họp 3 Bên'}
+            {criticalAlert.counselingDate ? 'Xem Lịch Họp 3 Bên' : 'Họp 3 Bên'}
           </button>
         </div>
       )}
@@ -1254,7 +1275,7 @@ export default function ParentDashboardView({
                         </div>
                       </div>
                       <p className="text-xs text-slate-700 mt-2 pl-6 leading-relaxed">
-                        {alert.message || alert.description}
+                        {formatParentAlertSummary(alert).detail}
                       </p>
                       {alert.counselingDate && (
                         <div className="mt-2 ml-6 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-[11px] text-indigo-950 font-semibold">

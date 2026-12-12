@@ -260,3 +260,28 @@ export function getPillarStatusBadge(value = 0) {
   return { label: 'Mức yếu', badgeCls: 'bg-rose-50 text-rose-700 border-rose-200' };
 }
 
+/**
+ * Clean repeated severity prefixes from backend alert messages so top banners never cut off or duplicate "Cảnh báo...".
+ */
+export function formatParentAlertSummary(alert = null) {
+  if (!alert) return { headline: '', detail: '' };
+
+  const rawTitle = String(alert.title || '').trim();
+  const rawBody = String(alert.message || alert.description || '').trim();
+
+  const cleanedBody = rawBody
+    .replace(/^(cảnh báo học tập\s*(mức\s*\d+)?\s*[-–:]?\s*)/i, '')
+    .replace(/^(cảnh báo nguy cơ cao\s*(\([^)]*\))?\s*[-–:]?\s*)/i, '')
+    .replace(/^(cảnh báo mức\s*(đỏ|vàng)\s*[-–:]?\s*)/i, '')
+    .trim();
+
+  const isRed =
+    String(alert.alertType || '').toUpperCase() === 'RED' ||
+    String(alert.alertType || '').toUpperCase() === 'UNREALISTIC_GOAL';
+
+  return {
+    headline: rawTitle || (isRed ? 'Cảnh báo học tập Mức 3' : 'Lưu ý học tập'),
+    detail: cleanedBody || rawBody
+  };
+}
+

@@ -1,12 +1,9 @@
 # CẬP NHẬT TIẾN ĐỘ - V-EVAL WEB CLIENT
 
-## [12/12/2026] - Nâng Cấp Trực Quan Hóa Dashboard Phụ Huynh (`ParentDashboardView.jsx`)
-- **Phân Tích & Chuẩn Hóa Dữ Liệu ([parentDashboardAnalytics.js](./src/utils/parentDashboardAnalytics.js))**:
-  - Khắc phục lỗi `0 / 1200 điểm` và `0 - 0` khi `getMyForecast` trả về `calculationSource: 'NONE'` bằng `resolveParentForecastSummary` (fallback hợp lệ sang `currentEstimatedScore` hoặc điểm bài thi đã quy đổi, hoặc hiện trạng thái chờ dữ liệu thay cho số `0` gây hiểu nhầm).
-  - Thêm `normalizeSubmissionScore1200`, `resolveDomainRadarChartData`, `resolveRecentExamsSeries`, `resolveWeeklyActivityStrip`, `getReadinessGaugeMetrics` và `getPillarStatusBadge`.
-- **Cải Tiến Giao Diện Dashboard Phụ Huynh ([ParentDashboardView.jsx](./src/components/dashboard/ParentDashboardView.jsx))**:
-  - Thu gọn khối chọn con bị lặp khi chỉ theo dõi 1 con (gộp `+ Liên kết thêm con` vào thanh banner, đưa dải cảnh báo Mức 3 lên `above-the-fold`).
-  - Trực quan hóa cả 4 thẻ KPI: thanh tiến độ mục tiêu `900đ`, **SVG Ring Gauge** cho `Mức Độ Sẵn Sàng Thi`, **7 chấm chuyên cần `T2..CN`** trong thẻ `Thời Gian Học` và tên chặng đang học trên thẻ `Lộ Trình Cá Nhân`.
-  - Bổ sung 2 biểu đồ `recharts`: **Biểu đồ Năng Lực 4 Miền Kiến Thức** (`BarChart` ngang so với mục tiêu) và **Xu Hướng Điểm Qua Các Đợt Thi** (`AreaChart` kèm mốc mục tiêu `ReferenceLine`).
-  - Gắn badge mức độ (`Tốt`, `Khá ổn`, `Cần củng cố`, `Mức yếu`) và vạch mốc chuẩn `70` ở khối `Đánh Giá 3 Mặt Học Tập`, đồng thời sửa hiển thị điểm chuẩn `/1200` trong danh sách bài thi gần đây.
-- **Kiểm Thử**: Thêm unit test trong [parentDashboardAnalytics.test.js](./tests/parentDashboardAnalytics.test.js); `node --test` đạt **247/247 pass** (`0` fail, `0` skipped), `npx oxlint --quiet` **0 errors**, `vite build` **1.92s**.
+## [12/12/2026] - Nâng Cấp Trực Quan Hóa Dashboard Phụ Huynh & Tinh Gọn Banner Đầu Trang (`ParentDashboardView.jsx`)
+- **Tinh Gọn Tầng Đầu & Dải Cảnh Báo ([ParentDashboardView.jsx](./src/components/dashboard/ParentDashboardView.jsx), [parentDashboardAnalytics.js](./src/utils/parentDashboardAnalytics.js))**:
+  - Tinh chỉnh Profile Header đầu trang: gắn trực tiếp ngữ cảnh học tập của con (`Lớp · Mục tiêu .../1200đ · Trường`) dưới tên con để nối mạch với biểu đồ bên dưới, đồng thời phân cấp rõ nút chính (`Nhắn Tin Giáo Viên`) và nút phụ (`Thêm con`).
+  - Thêm `formatParentAlertSummary` loại bỏ tiền tố lặp (`Cảnh báo học tập Mức 3: Cảnh báo nguy cơ cao...`), đổi dải cảnh báo sang thẻ viền nhấn trái dịu mắt (`border-l-4 border-l-rose-500`) và bỏ `truncate` cắt ngang chữ.
+- **Trực Quan Hóa Dữ Liệu & Chống Hiển Thị `0 / 1200`**:
+  - Chuẩn hóa điểm dự báo & bài thi `/1200`, thêm SVG Ring Gauge, thanh tiến độ mục tiêu, **7 chấm chuyên cần `T2..CN`**, chặng lộ trình đang học, cùng **Biểu đồ Năng Lực 4 Miền** & **Xu Hướng Điểm Qua Các Đợt Thi** (`recharts`), và badge mức độ + mốc chuẩn `70` cho khối `Đánh Giá 3 Mặt Học Tập`.
+- **Kiểm Thử**: Cập nhật [parentDashboardAnalytics.test.js](./tests/parentDashboardAnalytics.test.js); `node --test` đạt **248/248 pass** (`0` fail, `0` skipped), `npx oxlint --quiet` **0 errors**, `vite build` **1.77s**.

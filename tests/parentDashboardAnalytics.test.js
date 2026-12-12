@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  formatParentAlertSummary,
   getPillarStatusBadge,
   getReadinessGaugeMetrics,
   normalizeSubmissionScore1200,
@@ -141,5 +142,20 @@ test('resolveWeeklyActivityStrip and gauge/pillar helpers calculate accurate lab
   assert.equal(getReadinessGaugeMetrics(70).zoneLabel, 'An toàn (≥ 65)');
   assert.equal(getPillarStatusBadge(60).label, 'Khá ổn');
   assert.equal(getPillarStatusBadge(45.3).label, 'Cần củng cố');
+});
+
+test('formatParentAlertSummary strips redundant warning prefixes without truncating content', () => {
+  const summary = formatParentAlertSummary({
+    alertType: 'RED',
+    title: 'Cảnh báo học tập Mức 3',
+    message:
+      'Cảnh báo nguy cơ cao (Mức Đỏ): Học sinh ghi nhận thời lượng tự học tuần chỉ đạt 1.0 giờ (dưới định mức tối thiểu 10h/tuần), chỉ số sẵn sàng thấp.'
+  });
+
+  assert.equal(summary.headline, 'Cảnh báo học tập Mức 3');
+  assert.equal(
+    summary.detail,
+    'Học sinh ghi nhận thời lượng tự học tuần chỉ đạt 1.0 giờ (dưới định mức tối thiểu 10h/tuần), chỉ số sẵn sàng thấp.'
+  );
 });
 
