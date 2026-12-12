@@ -14,11 +14,10 @@
 
 ### [12/12/2026 - Cập nhật tiếp] Nâng Cấp Trang Tiến Độ & Kết Quả Của Con (`ParentChildResultsView.jsx`)
 - **Chuẩn Hóa Helper ([parentChildResults.js](../src/utils/parentChildResults.js)) & Giao Diện ([ParentChildResultsView.jsx](../src/components/dashboard/ParentChildResultsView.jsx))**:
-  - Tách nhãn ngắn cho 4 đỉnh biểu đồ Radar (`shortLabel`: `Sử dụng Ngôn ngữ`, `Toán & Logic`, `Khoa học Tự nhiên`, `Khoa học Xã hội`) + tăng khung & bán kính Radar (`h-[380px] sm:h-[425px]`, `outerRadius="82%"`, `margin={{ top: 18, right: 32, bottom: 18, left: 32 }}`, `strokeWidth={2.5}`) nhằm vừa sửa lỗi cắt chữ hai bên viền vừa cân đối kích thước tương xứng cột `Chi Tiết Từng Lĩnh Vực` bên phải, vẫn hiển thị `fullName` đầy đủ khi hover Tooltip.
-  - Thu gọn header banner kèm 2 pill chỉ số tóm tắt nhanh (`TB 4 miền: XX%`, `Lộ trình: X/Y kỹ năng`) giúp trọn khối Radar hiển thị vừa màn hình.
+  - Tách nhãn ngắn cho 4 đỉnh biểu đồ Radar (`shortLabel`: `Sử dụng Ngôn ngữ`, `Toán & Logic`, `Khoa học Tự nhiên`, `Khoa học Xã hội`) + chỉnh khung Radar `h-[285px] sm:h-[305px]` với `outerRadius="84%"` & `strokeWidth={2.5}` kết hợp thu gọn header 1 hàng (`px-4 py-2.5`) và nén khoảng trống thẻ bên phải (`px-3 py-2 space-y-1.5`), giúp trọn khối `Năng Lực 4 Môn Thi` nằm vừa khít 1 màn hình laptop không bị cuộn dọc mà hình đa giác Radar vẫn lớn, cân đối.
   - Bổ sung vạch đen mốc mục tiêu (`target%`), vùng tô khoảng hụt và nhãn phân loại (`Vững vàng` / `Ưu tiên bù` / `Khá nhất` / `Cần ôn thêm`) ở cột `Chi Tiết Từng Lĩnh Vực`.
   - Đồng bộ tab `Tiến Độ Lộ Trình Cá Nhân` dùng số lượng miền động (`${roadmapStages.length} Miền Năng Lực`) thay cho chữ cứng `3 Chặng Trọng Tâm`, và cho phép bấm mở/thu gọn từng miền để phụ huynh xem danh sách các kỹ năng con + `%` làm chủ (Read-Only).
-- **Kiểm Thử**: Bổ sung [parentChildResults.test.js](../tests/parentChildResults.test.js); `node --test` (`src` + `tests`) **250/250 pass** (`0` fail, `0` skipped), targeted `npx oxlint --quiet` **0 errors**, `npm run build` (`vite build`) **3.25s**.
+- **Kiểm Thử**: Bổ sung [parentChildResults.test.js](../tests/parentChildResults.test.js); `node --test` (`src` + `tests`) **250/250 pass** (`0` fail, `0` skipped), targeted `npx oxlint --quiet` **0 errors**, `npm run build` (`vite build`) **2.68s**.
 
 ---
 

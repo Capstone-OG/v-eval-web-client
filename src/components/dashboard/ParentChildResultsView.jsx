@@ -98,24 +98,20 @@ export default function ParentChildResultsView({
   const childName = activeChild?.studentName || activeChild?.fullName || 'Học sinh';
 
   return (
-    <div className="space-y-4 animate-fade">
+    <div className="space-y-3 animate-fade">
       {/* Header Điều Hướng Con & Chỉ Số Tóm Tắt Nhanh */}
-      <div className="bg-white rounded-2xl px-4 py-3.5 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shrink-0">
-            <BarChart3 className="w-5 h-5" />
+      <div className="bg-white rounded-2xl px-4 py-2.5 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shrink-0">
+            <BarChart3 className="w-4 h-4" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-extrabold text-blue-600 uppercase tracking-wider">
-                Góc Nhìn Học Tập Của Con
-              </span>
-              <span className="text-slate-300">•</span>
-              <span className="text-xs text-slate-500 font-medium">Chỉ xem kết quả</span>
-            </div>
-            <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
               Tiến Độ &amp; Kết Quả: <span className="text-blue-700">{childName}</span>
             </h1>
+            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[11px] font-semibold">
+              Chỉ xem kết quả
+            </span>
           </div>
         </div>
 
@@ -161,7 +157,7 @@ export default function ParentChildResultsView({
         <button
           type="button"
           onClick={() => setActiveSubTab('radar')}
-          className={`flex items-center gap-2 pb-2.5 px-3 text-sm font-extrabold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+          className={`flex items-center gap-2 pb-2 px-3 text-sm font-extrabold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
             activeSubTab === 'radar'
               ? 'border-blue-600 text-blue-700'
               : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -174,7 +170,7 @@ export default function ParentChildResultsView({
         <button
           type="button"
           onClick={() => setActiveSubTab('roadmap')}
-          className={`flex items-center gap-2 pb-2.5 px-3 text-sm font-extrabold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+          className={`flex items-center gap-2 pb-2 px-3 text-sm font-extrabold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
             activeSubTab === 'roadmap'
               ? 'border-blue-600 text-blue-700'
               : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -187,7 +183,7 @@ export default function ParentChildResultsView({
         <button
           type="button"
           onClick={() => setActiveSubTab('history')}
-          className={`flex items-center gap-2 pb-2.5 px-3 text-sm font-extrabold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+          className={`flex items-center gap-2 pb-2 px-3 text-sm font-extrabold border-b-2 transition-all cursor-pointer whitespace-nowrap ${
             activeSubTab === 'history'
               ? 'border-blue-600 text-blue-700'
               : 'border-transparent text-slate-500 hover:text-slate-800'
@@ -200,17 +196,17 @@ export default function ParentChildResultsView({
 
       {/* TAB 1: NĂNG LỰC 4 MÔN THI (RADAR CHART) */}
       {activeSubTab === 'radar' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 animate-fade">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 animate-fade">
           {/* Cột Trái 7 Phần: Biểu Đồ Radar */}
-          <div className="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs flex flex-col justify-between gap-2">
+          <div className="lg:col-span-7 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between gap-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                  <Target className="w-5 h-5 text-indigo-600" />
+                <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+                  <Target className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
                   <span>Bản Đồ Năng Lực 4 Lĩnh Vực ĐGNL</span>
                 </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Đối chiếu mức độ làm chủ kiến thức hiện tại của con với ngưỡng điểm mục tiêu cần đạt.
+                <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
+                  Đối chiếu độ làm chủ hiện tại với ngưỡng mục tiêu cần đạt.
                 </p>
               </div>
               <div className="flex items-center gap-3 text-xs font-bold">
@@ -223,7 +219,7 @@ export default function ParentChildResultsView({
               </div>
             </div>
 
-            <div className="w-full h-[380px] sm:h-[425px] my-auto">
+            <div className="w-full h-[285px] sm:h-[305px] my-auto">
               {radarData.length === 0 ? (
                 <div className="h-full rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center text-xs text-slate-500 font-semibold">
                   {loading ? 'Đang tải bản đồ năng lực thực tế...' : 'Chưa có dữ liệu năng lực 4 miền từ bài khảo sát.'}
@@ -233,8 +229,8 @@ export default function ParentChildResultsView({
                   <RadarChart
                     cx="50%"
                     cy="50%"
-                    outerRadius="82%"
-                    margin={{ top: 18, right: 32, bottom: 18, left: 32 }}
+                    outerRadius="84%"
+                    margin={{ top: 14, right: 26, bottom: 14, left: 26 }}
                     data={radarData}
                   >
                     <PolarGrid stroke="#e2e8f0" />
@@ -273,16 +269,16 @@ export default function ParentChildResultsView({
 
           {/* Cột Phải 5 Phần: Nhận Định 4 Lĩnh Vực Kèm Vạch Mục Tiêu */}
           <div className="lg:col-span-5">
-            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-3.5 h-full">
+            <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-2.5 h-full flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-2">
                   <Award className="w-4 h-4 text-emerald-600" />
                   <span>Chi Tiết Từng Lĩnh Vực</span>
                 </h3>
                 <span className="text-[11px] font-semibold text-slate-400">Vạch đen = Mục tiêu</span>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-2">
                 {radarData.map((d) => {
                   const isPriority = d.highlightRole === 'PRIORITY';
                   const isStrongest = d.highlightRole === 'STRONGEST';
@@ -290,7 +286,7 @@ export default function ParentChildResultsView({
                   return (
                     <div
                       key={d.domainCode || d.fullName}
-                      className={`p-3.5 rounded-2xl border space-y-2 ${
+                      className={`px-3 py-2 rounded-2xl border space-y-1.5 ${
                         isPriority
                           ? 'bg-amber-50/45 border-amber-200/90'
                           : 'bg-slate-50 border-slate-200/70'
@@ -303,7 +299,7 @@ export default function ParentChildResultsView({
                         </span>
                       </div>
 
-                      <div className="relative w-full bg-slate-200/80 h-2.5 rounded-full overflow-visible">
+                      <div className="relative w-full bg-slate-200/80 h-2 rounded-full overflow-visible">
                         {!d.isExceeded && d.gap > 0 && (
                           <div
                             className="absolute top-0 h-full bg-amber-200/75 rounded-r-full"
@@ -322,7 +318,7 @@ export default function ParentChildResultsView({
                           style={{ width: `${d.current}%` }}
                         />
                         <div
-                          className="absolute -top-0.5 w-0.5 h-3.5 bg-slate-700/80 rounded-full"
+                          className="absolute -top-0.5 w-0.5 h-3 bg-slate-700/80 rounded-full"
                           style={{ left: `calc(${d.target}% - 1px)` }}
                           title={`Ngưỡng mục tiêu: ${d.target}%`}
                         />
