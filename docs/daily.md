@@ -14,7 +14,7 @@
 
 ### [12/12/2026 - Cập nhật tiếp] Nâng Cấp Trang Tiến Độ & Kết Quả Của Con (`ParentChildResultsView.jsx`)
 - **Chuẩn Hóa Helper ([parentChildResults.js](../src/utils/parentChildResults.js)) & Giao Diện ([ParentChildResultsView.jsx](../src/components/dashboard/ParentChildResultsView.jsx))**:
-  - Tách nhãn ngắn cho 4 đỉnh biểu đồ Radar (`shortLabel`: `Sử dụng Ngôn ngữ`, `Toán & Logic`, `Khoa học Tự nhiên`, `Khoa học Xã hội`) + chỉnh `outerRadius="68%"` & `margin={{ top: 16, right: 28, bottom: 16, left: 28 }}` nhằm khắc phục triệt để lỗi bị cắt chữ hai bên viền, vẫn hiển thị `fullName` đầy đủ khi hover Tooltip.
+  - Tách nhãn ngắn cho 4 đỉnh biểu đồ Radar (`shortLabel`: `Sử dụng Ngôn ngữ`, `Toán & Logic`, `Khoa học Tự nhiên`, `Khoa học Xã hội`) + tăng khung & bán kính Radar (`h-[380px] sm:h-[425px]`, `outerRadius="82%"`, `margin={{ top: 18, right: 32, bottom: 18, left: 32 }}`, `strokeWidth={2.5}`) nhằm vừa sửa lỗi cắt chữ hai bên viền vừa cân đối kích thước tương xứng cột `Chi Tiết Từng Lĩnh Vực` bên phải, vẫn hiển thị `fullName` đầy đủ khi hover Tooltip.
   - Thu gọn header banner kèm 2 pill chỉ số tóm tắt nhanh (`TB 4 miền: XX%`, `Lộ trình: X/Y kỹ năng`) giúp trọn khối Radar hiển thị vừa màn hình.
   - Bổ sung vạch đen mốc mục tiêu (`target%`), vùng tô khoảng hụt và nhãn phân loại (`Vững vàng` / `Ưu tiên bù` / `Khá nhất` / `Cần ôn thêm`) ở cột `Chi Tiết Từng Lĩnh Vực`.
   - Đồng bộ tab `Tiến Độ Lộ Trình Cá Nhân` dùng số lượng miền động (`${roadmapStages.length} Miền Năng Lực`) thay cho chữ cứng `3 Chặng Trọng Tâm`, và cho phép bấm mở/thu gọn từng miền để phụ huynh xem danh sách các kỹ năng con + `%` làm chủ (Read-Only).

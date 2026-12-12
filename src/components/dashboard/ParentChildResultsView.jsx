@@ -202,7 +202,7 @@ export default function ParentChildResultsView({
       {activeSubTab === 'radar' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 animate-fade">
           {/* Cột Trái 7 Phần: Biểu Đồ Radar */}
-          <div className="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs space-y-3">
+          <div className="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs flex flex-col justify-between gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
@@ -223,7 +223,7 @@ export default function ParentChildResultsView({
               </div>
             </div>
 
-            <div className="w-full h-72 sm:h-80">
+            <div className="w-full h-[380px] sm:h-[425px] my-auto">
               {radarData.length === 0 ? (
                 <div className="h-full rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-center text-xs text-slate-500 font-semibold">
                   {loading ? 'Đang tải bản đồ năng lực thực tế...' : 'Chưa có dữ liệu năng lực 4 miền từ bài khảo sát.'}
@@ -233,20 +233,21 @@ export default function ParentChildResultsView({
                   <RadarChart
                     cx="50%"
                     cy="50%"
-                    outerRadius="68%"
-                    margin={{ top: 16, right: 28, bottom: 16, left: 28 }}
+                    outerRadius="82%"
+                    margin={{ top: 18, right: 32, bottom: 18, left: 32 }}
                     data={radarData}
                   >
                     <PolarGrid stroke="#e2e8f0" />
                     <PolarAngleAxis
                       dataKey="shortLabel"
-                      tick={{ fill: '#334155', fontSize: 12, fontWeight: 700 }}
+                      tick={{ fill: '#334155', fontSize: 12.5, fontWeight: 700 }}
                     />
                     <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: '#94a3b8', fontSize: 10 }} />
                     <Radar
                       name="Hiện tại"
                       dataKey="current"
                       stroke="#2563eb"
+                      strokeWidth={2.5}
                       fill="#3b82f6"
                       fillOpacity={0.45}
                     />
@@ -254,6 +255,7 @@ export default function ParentChildResultsView({
                       name="Mục tiêu"
                       dataKey="target"
                       stroke="#f59e0b"
+                      strokeWidth={2}
                       fill="#fbbf24"
                       fillOpacity={0.2}
                       strokeDasharray="4 4"
