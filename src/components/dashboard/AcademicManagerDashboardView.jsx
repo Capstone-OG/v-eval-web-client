@@ -25,7 +25,9 @@ import {
   MapPin,
   Edit3,
   Trash2,
-  X
+  X,
+  Search,
+  ArrowUpRight
 } from 'lucide-react';
 import { userService } from '../../services/userService';
 import { practiceService } from '../../services/practiceService';
@@ -219,6 +221,22 @@ export default function AcademicManagerDashboardView({
   });
   const [scheduleSaving, setScheduleSaving] = useState(false);
   const [editingSlotIdx, setEditingSlotIdx] = useState(null);
+  const [dashboardQuickFilter, setDashboardQuickFilter] = useState('ALL');
+  const [dashboardSearch, setDashboardSearch] = useState('');
+  const [assignTeacherSearch, setAssignTeacherSearch] = useState('');
+  const [assignTeacherPage, setAssignTeacherPage] = useState(1);
+  const [sessionStatusFilter, setSessionStatusFilter] = useState('UPCOMING');
+  const [sessionPage, setSessionPage] = useState(1);
+  const [classOpsSubTab, setClassOpsSubTab] = useState('classes');
+  const [classOpsSearch, setClassOpsSearch] = useState('');
+  const [teacherOpsSearch, setTeacherOpsSearch] = useState('');
+  const [teacherOpsPage, setTeacherOpsPage] = useState(1);
+  const [enrollStudentSearch, setEnrollStudentSearch] = useState('');
+  const [enrollStudentPage, setEnrollStudentPage] = useState(1);
+  const [clusterRosterModal, setClusterRosterModal] = useState(null);
+  const [clusterRosterTab, setClusterRosterTab] = useState('ALL');
+  const [clusterRosterPage, setClusterRosterPage] = useState(1);
+  const [promotionPendingCount, setPromotionPendingCount] = useState(0);
 
   // Rotating operational guidance banner
   const tips = [
@@ -292,6 +310,26 @@ export default function AcademicManagerDashboardView({
   useEffect(() => {
     loadInitialCampusesAndTeachers();
   }, [loadInitialCampusesAndTeachers]);
+
+  // Preload pending promotion count so the Sub-tab 3 badge is always accurate
+  useEffect(() => {
+    if (!selectedCampus) {
+      setPromotionPendingCount(0);
+      return;
+    }
+    let cancelled = false;
+    practiceService
+      .getPromotionRecommendations({ campusId: selectedCampus, status: 'PENDING' })
+      .then((res) => {
+        if (cancelled) return;
+        const list = Array.isArray(res) ? res : Array.isArray(res?.items) ? res.items : Array.isArray(res?.data) ? res.data : [];
+        setPromotionPendingCount(list.length);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCampus]);
 
   // 2. Load Campus-Specific Terms, Courses, Classes, and Heatmap from real Backend APIs
   const loadCampusOperationalData = useCallback(async () => {
@@ -1296,424 +1334,499 @@ export default function AcademicManagerDashboardView({
     }
   };
 
+  const resolveClassRiskLevel = (cls) => {
+    const masteries = cls.domainMasteries || [];
+    if (cls.focusDomain) {
+      const target = masteries.find((m) => m.domainCode === cls.focusDomain);
+      if (target) {
+        const avgPct = normalizeMasteryPct(target.averagePlt ?? 0);
+        const weakPct = normalizeMasteryPct(target.strugglingRate ?? 0);
+        if (avgPct < 50 || weakPct > 20) return 'HIGH_RISK';
+        if (avgPct < 75 || weakPct > 10) return 'MEDIUM_RISK';
+        return 'STABLE';
+      }
+    }
+    const hasHighRed = masteries.some((m) => normalizeMasteryPct(m.strugglingRate) > 20);
+    if (cls.overallRiskLevel === 'HIGH_RISK' || hasHighRed) return 'HIGH_RISK';
+    if (cls.overallRiskLevel === 'MEDIUM_RISK') return 'MEDIUM_RISK';
+    return 'STABLE';
+  };
+
+  const operationalStats = useMemo(() => {
+    let highRisk = 0;
+    let missingOps = 0;
+    let full = 0;
+    for (const cls of mergedClasses) {
+      if (resolveClassRiskLevel(cls) === 'HIGH_RISK') highRisk++;
+      const noSchedule = !cls.scheduleSummary || /chưa xếp lịch/i.test(cls.scheduleSummary);
+      const lowCap = Number(cls.studentCount || 0) < 5;
+      if (noSchedule || lowCap) missingOps++;
+      if (cls.studentCount >= cls.maxCapacity) full++;
+    }
+    return { highRisk, missingOps, full };
+  }, [mergedClasses]);
+
+  const dashboardTableClasses = useMemo(() => {
+    const q = dashboardSearch.trim().toLowerCase();
+    return filteredClasses.filter((cls) => {
+      if (dashboardQuickFilter === 'HIGH_RISK') {
+        if (resolveClassRiskLevel(cls) !== 'HIGH_RISK') return false;
+      } else if (dashboardQuickFilter === 'MISSING_OPS') {
+        const noSchedule = !cls.scheduleSummary || /chưa xếp lịch/i.test(cls.scheduleSummary);
+        const lowCap = Number(cls.studentCount || 0) < 5;
+        if (!noSchedule && !lowCap) return false;
+      } else if (dashboardQuickFilter === 'FULL') {
+        if (cls.studentCount < cls.maxCapacity) return false;
+      }
+      if (q) {
+        const hay = `${cls.name || ''} ${cls.teacherName || ''} ${cls.termName || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [filteredClasses, dashboardQuickFilter, dashboardSearch]);
+
+  const formatCompactSchedule = (summary) => {
+    const raw = String(summary || '').trim();
+    if (!raw || /chưa xếp lịch/i.test(raw)) return 'Chưa xếp lịch';
+    return raw
+      .replace(/Thứ\s+Hai/gi, 'T2')
+      .replace(/Thứ\s+Ba/gi, 'T3')
+      .replace(/Thứ\s+Tư/gi, 'T4')
+      .replace(/Thứ\s+Năm/gi, 'T5')
+      .replace(/Thứ\s+Sáu/gi, 'T6')
+      .replace(/Thứ\s+Bảy/gi, 'T7')
+      .replace(/Chủ\s+Nhật/gi, 'CN')
+      .replace(/\s*•\s*CS\d+[–-]/g, ' · ')
+      .replace(/[()]/g, '')
+      .replace(/;\s*/g, ' | ');
+  };
+
   const managerDisplayName =
     currentUser?.fullName || currentUser?.email || 'Quản lý Học thuật Cơ sở';
 
+  const sectionHeaderMeta = {
+    dashboard: {
+      title: 'Tổng quan & Điều phối Cơ sở',
+      subtitle: 'Giám sát chất lượng 4 miền năng lực, sĩ số lớp và hàng đợi xử lý trong cơ sở phụ trách.'
+    },
+    classes_schedule: {
+      title: 'Đợt học, Lớp học & Phân công Giảng viên',
+      subtitle: 'Quản lý đợt đào tạo, khóa học, lịch học tuần và phân công giảng viên theo trần 20 HS/lớp.'
+    },
+    clustering: {
+      title: 'Xếp lớp Đầu vào 4 Miền × 3 Cấp bậc',
+      subtitle: 'Phân tầng học sinh theo ngưỡng 50% / 75%, đóng gói lớp tối đa 20 HS và bảo toàn học sinh cũ.'
+    },
+    escalations: {
+      title: 'Cảnh báo Cấp 3 & Họp 3 bên',
+      subtitle: 'Tiếp nhận hồ sơ chuyển cấp từ giảng viên và lập lịch họp 3 bên cùng phụ huynh.'
+    }
+  }[resolvedSection] || {
+    title: 'Điều phối Học thuật Cơ sở',
+    subtitle: 'Quản lý vận hành cơ sở đào tạo V-Eval.'
+  };
+
   return (
-    <div className="space-y-6 animate-fade w-full pb-12 font-sans">
-      {/* 1. Top Flagship Hero Banner (No Hardcoded Name!) */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-blue-800 via-indigo-800 to-slate-900 text-white p-6 lg:p-8 shadow-xl border border-blue-600/30">
-        <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
-          <div className="space-y-3 max-w-2xl flex-1">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 text-[#FACC15] text-xs font-bold uppercase tracking-wider">
-              <Building2 className="w-4 h-4 text-[#FACC15]" />
-              <span>Cổng Quản Lý Học Thuật Cơ Sở • Điều Phối Đào Tạo & Lớp Học</span>
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
-              Xin chào, {managerDisplayName}
-            </h1>
-
-            <div className="min-h-[36px] flex items-center overflow-hidden">
-              <AnimatePresence mode="wait">
-                <motion.p
-                  key={tipIdx}
-                  initial={{ y: 12, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  exit={{ y: -12, opacity: 0 }}
-                  transition={{ duration: 0.35 }}
-                  className="text-xs sm:text-sm text-slate-200 font-medium flex items-center gap-2"
-                >
-                  <Sparkles className="w-4 h-4 text-[#FACC15] shrink-0" />
-                  <span>{tips[tipIdx]}</span>
-                </motion.p>
-              </AnimatePresence>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 text-xs font-semibold pt-1">
-              <span className="flex items-center gap-1.5 font-extrabold text-slate-950 bg-[#FACC15] px-3 py-1.5 rounded-xl shadow-sm">
-                <TrendingUp className="w-3.5 h-3.5 text-slate-950" />
-                Làm chủ TB cơ sở: <strong>{overallCampusMasteryPct}%</strong>
+    <div className="space-y-6 w-full pb-12">
+      {/* 1. Clean coss-style Page Header (No gradient hero, no nested glass cards) */}
+      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-zinc-200">
+        <div className="space-y-1 min-w-0">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-zinc-600">
+            <span>{managerDisplayName}</span>
+            <span className="text-zinc-300">/</span>
+            <span className="inline-flex items-center gap-1.5 text-zinc-800 font-semibold">
+              <Building2 className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+              <span className="truncate max-w-[360px]" title={currentCampusName}>
+                {currentCampusName || 'Đang tải thông tin cơ sở...'}
               </span>
-
-              <span className="flex items-center gap-1.5 text-emerald-200 bg-emerald-500/20 px-3 py-1.5 rounded-xl border border-emerald-400/30 font-bold">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-300" />
-                Lớp đang mở: <strong className="text-white">{mergedClasses.length} Lớp</strong>
-              </span>
-
-              <span className="flex items-center gap-1.5 text-slate-200 bg-white/10 px-3 py-1.5 rounded-xl border border-white/10">
-                <Users className="w-3.5 h-3.5 text-cyan-300" />
-                Tổng học viên: <strong className="text-white">{totalCampusStudents} học viên</strong>
-              </span>
-            </div>
-          </div>
-
-          {/* Right Column: Campus Scope Selector */}
-          <div className="w-full sm:w-80 bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-4 shadow-xl space-y-3 shrink-0">
-            <div className="flex items-center justify-between pb-2 border-b border-white/10">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FACC15] flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5" />
-                <span>Phạm Vi Cơ Sở Phụ Trách</span>
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold">
-                Max 20 HS/Lớp
-              </span>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-300">
-                <span>Cơ sở được giao phụ trách:</span>
-                {!isGlobalRole && (
-                  <span className="inline-flex items-center gap-1 text-[10px] text-amber-300 font-bold bg-amber-500/20 px-2 py-0.5 rounded-md border border-amber-400/30">
-                    <Lock className="w-3 h-3 text-amber-300" />
-                    Cố định theo phân quyền
-                  </span>
-                )}
-              </div>
-
-              {isGlobalRole ? (
-                <div className="bg-slate-900/60 border border-white/20 rounded-xl px-3 py-2 flex items-center gap-2">
-                  <Building2 className="w-4 h-4 text-cyan-300 shrink-0" />
-                  <select
-                    value={selectedCampus}
-                    onChange={(e) => handleCampusSelectChange(e.target.value)}
-                    className="w-full bg-transparent text-white font-bold text-xs focus:outline-none cursor-pointer truncate"
-                  >
-                    {campusesList.length === 0 && (
-                      <option value="" className="text-slate-900">
-                        Đang tải danh sách cơ sở...
-                      </option>
-                    )}
-                    {campusesList.map((c) => (
-                      <option key={c.id} value={c.id} className="text-slate-900 font-semibold bg-white">
-                        {c.name} {c.code ? `(${c.code})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ) : (
-                <div className="bg-slate-900/80 border border-white/20 rounded-xl px-3.5 py-2.5 flex items-center gap-2.5 text-white shadow-inner">
-                  <Building2 className="w-4 h-4 text-cyan-300 shrink-0" />
-                  <div className="truncate font-black text-xs text-white" title={currentCampusName}>
-                    {currentCampusName || 'Đang tải thông tin cơ sở...'}
-                  </div>
-                </div>
-              )}
-
-              <p className="text-[10px] text-cyan-200/90 flex items-center gap-1">
-                <ShieldCheck className="w-3 h-3 text-emerald-400 shrink-0" />
-                <span>
-                  {isGlobalRole
-                    ? 'Tài khoản Giám đốc/Admin: Được phép điều phối chuyển đổi giữa tất cả cơ sở.'
-                    : 'Phân quyền RBAC: Quản lý cơ sở chỉ có thẩm quyền điều phối trong cơ sở được giao.'}
-                </span>
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 2. 4 Dedicated Module Switcher Tabs (Synchronized with Sidebar) */}
-      <div className="bg-white p-2 rounded-2xl border border-slate-200/90 shadow-xs flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { id: 'dashboard', label: '1. Tổng quan & Đối sánh Cơ sở', icon: BarChart3 },
-            { id: 'classes_schedule', label: '2. Đợt học, Lớp học & Phân công GV', icon: Calendar },
-            { id: 'clustering', label: '3. Xếp lớp Đầu vào & Phân cụm AI', icon: Sparkles },
-            { id: 'escalations', label: '4. Cảnh báo Cấp 3 & Họp 3 bên', icon: AlertTriangle }
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = resolvedSection === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => handleSelectSection(tab.id)}
-                className={`px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          onClick={loadCampusOperationalData}
-          disabled={loadingData}
-          className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
-          <span>Làm mới số liệu</span>
-        </button>
-      </div>
-
-      {/* 3. 4 Real KPI Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Tổng học viên cơ sở
             </span>
-            <GraduationCap className="w-4 h-4 text-blue-600" />
+            {!isGlobalRole && (
+              <span className="inline-flex items-center gap-1 text-zinc-600">
+                <Lock className="w-3 h-3 text-zinc-500" />
+                <span>Cố định theo quyền cơ sở</span>
+              </span>
+            )}
           </div>
-          <div className="flex items-baseline gap-2 my-1">
-            <span className="text-3xl font-extrabold text-slate-900">{totalCampusStudents}</span>
-            <span className="text-xs font-semibold text-slate-400">học viên</span>
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-950">
+            {sectionHeaderMeta.title}
+          </h1>
+          <p className="text-sm text-zinc-600">
+            {sectionHeaderMeta.subtitle}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {isGlobalRole && (
+            <select
+              value={selectedCampus}
+              onChange={(e) => handleCampusSelectChange(e.target.value)}
+              aria-label="Chọn cơ sở điều phối"
+              className="h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-800 focus:outline-none focus:border-zinc-400 cursor-pointer max-w-[240px]"
+            >
+              {campusesList.length === 0 && <option value="">Đang tải danh sách cơ sở...</option>}
+              {campusesList.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} {c.code ? `(${c.code})` : ''}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <button
+            type="button"
+            onClick={loadCampusOperationalData}
+            disabled={loadingData}
+            className="h-9 px-3.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-zinc-600 ${loadingData ? 'animate-spin' : ''}`} />
+            <span>Làm mới</span>
+          </button>
+
+          {resolvedSection === 'dashboard' && (
+            <button
+              type="button"
+              onClick={handleExportCampusReport}
+              className="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Xuất báo cáo (.csv)</span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Mobile-only Section Switcher (Desktop already uses Sidebar; eliminates redundant tab bar!) */}
+      <div className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-1">
+        {[
+          { id: 'dashboard', label: 'Tổng quan' },
+          { id: 'classes_schedule', label: 'Lớp & Lịch học' },
+          { id: 'clustering', label: 'Xếp lớp 4×3' },
+          { id: 'escalations', label: 'Cảnh báo Cấp 3' }
+        ].map((tab) => {
+          const isActive = resolvedSection === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => handleSelectSection(tab.id)}
+              className={`h-8 px-3 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer transition-colors ${
+                isActive
+                  ? 'bg-zinc-900 text-white'
+                  : 'bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-50'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 2. Unified Flat KPI Strip — Shown ONLY on Dashboard overview tab */}
+      {resolvedSection === 'dashboard' && (
+      <section className="rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200">
+        <div className="p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
+            <span>Tổng học viên cơ sở</span>
+            <span className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 inline-flex items-center justify-center shrink-0">
+              <GraduationCap className="w-4 h-4" />
+            </span>
           </div>
-          <div className="text-xs font-semibold text-slate-600 bg-slate-50 p-2 rounded-xl border border-slate-100 flex items-center justify-between">
-            <span>Sĩ số trung bình:</span>
-            <strong className="text-blue-700">
+          <div className="flex items-baseline gap-2">
+            <span className="text-[28px] leading-tight font-bold tracking-tight text-zinc-950 tabular-nums">
+              {totalCampusStudents}
+            </span>
+            <span className="text-xs text-zinc-600">học viên</span>
+          </div>
+          <p className="text-xs text-zinc-600 tabular-nums">
+            Sĩ số TB:{' '}
+            <span className="font-semibold text-blue-700">
               {mergedClasses.length > 0
-                ? `${Math.round(totalCampusStudents / mergedClasses.length)} / 20 HS`
-                : '0 / 20 HS'}
-            </strong>
-          </div>
+                ? `${Math.round(totalCampusStudents / mergedClasses.length)}/20 HS`
+                : '0/20 HS'}
+            </span>
+          </p>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Giảng viên cơ sở
+        <div className="p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
+            <span>Giảng viên phụ trách</span>
+            <span className="w-7 h-7 rounded-lg bg-zinc-100 text-zinc-700 inline-flex items-center justify-center shrink-0">
+              <UserCheck className="w-4 h-4" />
             </span>
-            <UserCheck className="w-4 h-4 text-indigo-600" />
           </div>
-          <div className="flex items-baseline gap-2 my-1">
-            <span className="text-3xl font-extrabold text-slate-900">{campusTeachers.length}</span>
-            <span className="text-xs font-semibold text-slate-400">giảng viên</span>
+          <div className="flex items-baseline gap-2">
+            <span className="text-[28px] leading-tight font-bold tracking-tight text-zinc-950 tabular-nums">
+              {campusTeachers.length}
+            </span>
+            <span className="text-xs text-zinc-600">giảng viên</span>
           </div>
-          <div className="text-xs font-semibold text-slate-600 bg-slate-50 p-2 rounded-xl border border-slate-100 flex items-center justify-between">
-            <span>Đang phụ trách lớp:</span>
-            <strong className="text-indigo-700">
+          <p className="text-xs text-zinc-600 tabular-nums">
+            Đang đứng lớp:{' '}
+            <span className="font-semibold text-zinc-900">
               {campusTeachers.filter((t) => t.activeClasses > 0).length} giảng viên
-            </strong>
-          </div>
+            </span>
+          </p>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Lớp học & Đợt đào tạo
-            </span>
-            <Layers className="w-4 h-4 text-purple-600" />
-          </div>
-          <div className="flex items-baseline gap-2 my-1">
-            <span className="text-3xl font-extrabold text-slate-900">{mergedClasses.length}</span>
-            <span className="text-xs font-semibold text-slate-400">
-              lớp ({termsList.length} đợt học)
+        <div className="p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
+            <span>Lớp học & Vận hành</span>
+            <span className={`w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0 ${
+              operationalStats.missingOps > 0 ? 'bg-amber-50 text-amber-700' : 'bg-blue-50 text-blue-600'
+            }`}>
+              <Layers className="w-4 h-4" />
             </span>
           </div>
-          <div className="text-xs font-semibold text-slate-600 bg-slate-50 p-2 rounded-xl border border-slate-100 flex items-center justify-between">
-            <span>Lớp đầy sĩ số (20/20):</span>
-            <strong className="text-purple-700">
-              {mergedClasses.filter((c) => c.studentCount >= c.maxCapacity).length} lớp
-            </strong>
+          <div className="flex items-baseline gap-2">
+            <span className="text-[28px] leading-tight font-bold tracking-tight text-zinc-950 tabular-nums">
+              {mergedClasses.length}
+            </span>
+            <span className="text-xs text-zinc-600">lớp ({termsList.length} đợt)</span>
           </div>
+          <p className="text-xs text-zinc-600 tabular-nums">
+            {operationalStats.missingOps > 0 ? (
+              <span className="text-amber-700 font-semibold">
+                {operationalStats.missingOps} lớp thiếu lịch / dưới 5 HS
+              </span>
+            ) : (
+              <span>Đầy sĩ số: {operationalStats.full} lớp</span>
+            )}
+          </p>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Độ làm chủ 4 miền TB
+        <div className="p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
+            <span>Độ làm chủ 4 miền TB</span>
+            <span className={`w-7 h-7 rounded-lg inline-flex items-center justify-center shrink-0 ${
+              overallCampusMasteryPct >= 65 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+            }`}>
+              <TrendingUp className="w-4 h-4" />
             </span>
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="flex items-baseline gap-2 my-1">
-            <span className="text-3xl font-extrabold text-slate-900">{overallCampusMasteryPct}%</span>
-            <span className="text-xs font-semibold text-slate-400">toàn cơ sở</span>
+          <div className="flex items-baseline gap-2">
+            <span className={`text-[28px] leading-tight font-bold tracking-tight tabular-nums ${
+              overallCampusMasteryPct >= 65 ? 'text-emerald-700' : overallCampusMasteryPct > 0 ? 'text-rose-700' : 'text-zinc-950'
+            }`}>
+              {overallCampusMasteryPct}%
+            </span>
+            <span className="text-xs text-zinc-600">toàn cơ sở</span>
           </div>
-          <div className="text-xs font-semibold text-slate-600 bg-slate-50 p-2 rounded-xl border border-slate-100 flex items-center justify-between">
-            <span>Trạng thái:</span>
-            <strong className={overallCampusMasteryPct >= 65 ? 'text-emerald-700' : 'text-amber-700'}>
-              {overallCampusMasteryPct === 0
-                ? 'Chưa có dữ liệu'
+          <p className="text-xs text-zinc-600 flex items-center gap-1.5">
+            <span
+              className={`w-2 h-2 rounded-full shrink-0 ${
+                overallCampusMasteryPct === 0
+                  ? 'bg-zinc-400'
+                  : overallCampusMasteryPct >= 65
+                    ? 'bg-emerald-600'
+                    : 'bg-rose-600'
+              }`}
+            />
+            <span className="font-medium text-zinc-800">
+              {operationalStats.highRisk > 0
+                ? `${operationalStats.highRisk} lớp nguy cơ cao`
                 : overallCampusMasteryPct >= 65
                   ? 'Đạt ngưỡng ổn định'
                   : 'Cần tăng cường phụ đạo'}
-            </strong>
-          </div>
+            </span>
+          </p>
         </div>
-      </div>
+      </section>
+      )}
 
       {/* ========================================================================= */}
       {/* SECTION 1: TỔNG QUAN & ĐỐI SÁNH CHẤT LƯỢNG CƠ SỞ (MGR_16, MGR_18, MGR_21) */}
       {/* ========================================================================= */}
       {resolvedSection === 'dashboard' && (
-        <div className="space-y-6">
-          <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-6">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+        <div className="space-y-5">
+          {/* 4-Domain Mastery Strip (Domain identity dot + 3-tier mastery color: <50% red, 50-74% amber, >=75% emerald) */}
+          {(campusHeatmap?.domainAverages || []).length > 0 && (
+            <section className="rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200">
+              {campusHeatmap.domainAverages.map((dom) => {
+                const pct = normalizeMasteryPct(dom.averageMastery);
+                const isSelected = filterDomainCode === dom.domainCode;
+                const domainDotCls =
+                  dom.domainCode === 'DOM_LANG'
+                    ? 'bg-amber-500'
+                    : dom.domainCode === 'DOM_MATH'
+                      ? 'bg-blue-600'
+                      : dom.domainCode === 'DOM_NAT_SCI'
+                        ? 'bg-teal-600'
+                        : 'bg-violet-600';
+                const tierColor =
+                  pct < 50
+                    ? { bar: 'bg-rose-600', text: 'text-rose-700' }
+                    : pct < 75
+                      ? { bar: 'bg-amber-500', text: 'text-amber-700' }
+                      : { bar: 'bg-emerald-600', text: 'text-emerald-700' };
+
+                return (
+                  <button
+                    key={dom.domainCode}
+                    type="button"
+                    onClick={() =>
+                      setFilterDomainCode((prev) => (prev === dom.domainCode ? 'ALL' : dom.domainCode))
+                    }
+                    className={`p-4 text-left hover:bg-zinc-50 transition-colors cursor-pointer space-y-2.5 ${
+                      isSelected ? 'bg-blue-50/60' : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="inline-flex items-center gap-2 min-w-0">
+                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${domainDotCls}`} />
+                        <span className={`font-semibold truncate ${isSelected ? 'text-blue-700' : 'text-zinc-900'}`}>
+                          {dom.domainName}
+                        </span>
+                      </span>
+                      <span className={`text-sm font-bold tabular-nums ${tierColor.text}`}>
+                        {pct}%
+                      </span>
+                    </div>
+                    <div className="w-full h-2 bg-zinc-100 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${tierColor.bar}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </section>
+          )}
+
+          {/* Comparative Class Quality Data Table (Single clean surface, zero nested cards, >= 12px text) */}
+          <section className="rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] overflow-hidden">
+            {/* Table Header & Segmented Quick Filters */}
+            <div className="px-5 py-4 border-b border-zinc-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                  <BarChart3 className="w-5 h-5 text-blue-600" />
-                  <span>Bản Đồ Nhiệt & Đối Sánh Chất Lượng Giữa Các Lớp Trong Cơ Sở</span>
+                <h2 className="text-base font-semibold text-zinc-950">
+                  Đối sánh chất lượng lớp học trong cơ sở
                 </h2>
-                <p className="text-xs text-slate-500 mt-1">
-                  {currentCampusObj?.name || 'Cơ sở đang chọn'} • Lọc đa chiều theo Đợt học, Khóa học, Miền năng lực và Giảng viên phụ trách.
+                <p className="text-xs text-zinc-600 mt-0.5">
+                  Hiển thị {dashboardTableClasses.length} / {mergedClasses.length} lớp · Cột in đậm tương ứng miền chuyên môn của lớp.
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleExportCampusReport}
-                  className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-2 shadow-sm cursor-pointer"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Xuất Báo Cáo Cơ Sở (.csv/.xlsx)</span>
-                </button>
+              <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-zinc-100 w-fit">
+                {[
+                  { key: 'ALL', label: `Tất cả (${filteredClasses.length})` },
+                  { key: 'HIGH_RISK', label: `Nguy cơ cao (${operationalStats.highRisk})` },
+                  { key: 'MISSING_OPS', label: `Thiếu lịch/GV (${operationalStats.missingOps})` },
+                  { key: 'FULL', label: `Đầy sĩ số (${operationalStats.full})` }
+                ].map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setDashboardQuickFilter(opt.key)}
+                    className={`px-2.5 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                      dashboardQuickFilter === opt.key
+                        ? 'bg-white text-zinc-950 shadow-2xs'
+                        : 'text-zinc-600 hover:text-zinc-900'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* Multi-Dimension Filter Bar (MGR_21) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Lọc theo Đợt học (Cohort/Term)
-                </label>
-                <select
-                  value={filterTermId}
-                  onChange={(e) => setFilterTermId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800"
-                >
-                  <option value="ALL">Tất cả Đợt học ({termsList.length})</option>
-                  {termsList.map((t) => (
-                    <option key={t.termId} value={t.termId}>
-                      {t.name} ({t.academicYear})
-                    </option>
-                  ))}
-                </select>
+            {/* Flat Filter Toolbar */}
+            <div className="px-5 py-3 border-b border-zinc-200 bg-zinc-50/50 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={dashboardSearch}
+                  onChange={(e) => setDashboardSearch(e.target.value)}
+                  placeholder="Tìm tên lớp, giảng viên..."
+                  className="w-full h-9 pl-8 pr-3 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:border-zinc-400"
+                />
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Lọc theo Khóa học
-                </label>
-                <select
-                  value={filterCourseId}
-                  onChange={(e) => setFilterCourseId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800"
-                >
-                  <option value="ALL">Tất cả Khóa học ({coursesList.length})</option>
-                  {coursesList.map((c) => (
-                    <option key={c.courseId} value={c.courseId}>
-                      {c.name} ({c.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <select
+                value={filterTermId}
+                onChange={(e) => setFilterTermId(e.target.value)}
+                aria-label="Lọc theo Đợt học"
+                className="h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-800 focus:outline-none focus:border-zinc-400"
+              >
+                <option value="ALL">Tất cả Đợt học ({termsList.length})</option>
+                {termsList.map((t) => (
+                  <option key={t.termId} value={t.termId}>
+                    {t.name} ({t.academicYear})
+                  </option>
+                ))}
+              </select>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Lọc theo Miền năng lực
-                </label>
-                <select
-                  value={filterDomainCode}
-                  onChange={(e) => setFilterDomainCode(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800"
-                >
-                  <option value="ALL">Tất cả 4 Miền ĐGNL</option>
-                  {DOMAIN_ORDER.map((d) => (
-                    <option key={d.code} value={d.code}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <select
+                value={filterCourseId}
+                onChange={(e) => setFilterCourseId(e.target.value)}
+                aria-label="Lọc theo Khóa học"
+                className="h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-800 focus:outline-none focus:border-zinc-400"
+              >
+                <option value="ALL">Tất cả Khóa học ({coursesList.length})</option>
+                {coursesList.map((c) => (
+                  <option key={c.courseId} value={c.courseId}>
+                    {c.name} ({c.code})
+                  </option>
+                ))}
+              </select>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Lọc theo Giảng viên
-                </label>
-                <select
-                  value={filterTeacherId}
-                  onChange={(e) => setFilterTeacherId(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800"
-                >
-                  <option value="ALL">Tất cả Giảng viên ({campusTeachers.length})</option>
-                  {campusTeachers.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} ({t.activeClasses} lớp)
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <select
+                value={filterDomainCode}
+                onChange={(e) => setFilterDomainCode(e.target.value)}
+                aria-label="Lọc theo Miền năng lực"
+                className="h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-800 focus:outline-none focus:border-zinc-400"
+              >
+                <option value="ALL">Tất cả 4 Miền ĐGNL</option>
+                {DOMAIN_ORDER.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={filterTeacherId}
+                onChange={(e) => setFilterTeacherId(e.target.value)}
+                aria-label="Lọc theo Giảng viên"
+                className="h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-800 focus:outline-none focus:border-zinc-400"
+              >
+                <option value="ALL">Tất cả Giảng viên ({campusTeachers.length})</option>
+                {campusTeachers.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.activeClasses} lớp)
+                  </option>
+                ))}
+              </select>
             </div>
 
-            {/* 4 Domain Averages Cards */}
-            {(campusHeatmap?.domainAverages || []).length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {campusHeatmap.domainAverages
-                  .filter((d) => filterDomainCode === 'ALL' || d.domainCode === filterDomainCode)
-                  .map((dom) => {
-                    const meta = DOMAIN_ORDER.find((d) => d.code === dom.domainCode) || DOMAIN_ORDER[0];
-                    const DomainIcon = meta.icon;
-                    const pct = normalizeMasteryPct(dom.averageMastery);
-                    const isWeak = pct < 60;
-
-                    return (
-                      <div
-                        key={dom.domainCode}
-                        className={`p-4 rounded-2xl border ${
-                          isWeak
-                            ? 'bg-amber-50/70 border-amber-200'
-                            : 'bg-slate-50/80 border-slate-200/90'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between text-xs font-extrabold text-slate-800 mb-2">
-                          <span className="flex items-center gap-2 truncate">
-                            <DomainIcon className={`w-4 h-4 ${isWeak ? 'text-amber-600' : 'text-blue-600'}`} />
-                            <span>{dom.domainName}</span>
-                          </span>
-                          <span className={`text-sm font-black ${isWeak ? 'text-amber-700' : 'text-blue-700'}`}>
-                            {pct}%
-                          </span>
-                        </div>
-                        <div className="w-full h-2.5 bg-white rounded-full overflow-hidden border border-slate-200/70">
-                          <div
-                            className={`h-full rounded-full ${
-                              isWeak ? 'bg-amber-500' : 'bg-blue-600'
-                            }`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
-
-            {/* Comparative Class Table */}
-            <div className="overflow-x-auto max-h-[540px] overflow-y-auto rounded-2xl border border-slate-200/90">
+            {/* Clean Data Table */}
+            <div className="overflow-x-auto max-h-[560px] overflow-y-auto">
               <table className="w-full text-left text-xs border-collapse">
-                <thead className="sticky top-0 z-10 shadow-2xs">
-                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-700">
-                    <th className="p-4 font-extrabold min-w-[230px]">Lớp học, Đợt học & Giảng viên</th>
-                    <th className="p-3.5 font-extrabold text-center min-w-[110px]">Sĩ số (Trần 20)</th>
+                <thead className="sticky top-0 z-10 bg-zinc-50 border-b border-zinc-200 text-zinc-700">
+                  <tr>
+                    <th className="py-3 px-4 font-semibold min-w-[260px]">Lớp học & Giảng viên</th>
+                    <th className="py-3 px-3 font-semibold text-center min-w-[96px]">Sĩ số</th>
                     {DOMAIN_ORDER.filter(
                       (d) => filterDomainCode === 'ALL' || d.code === filterDomainCode
                     ).map((d) => (
-                      <th key={d.code} className="p-3.5 font-extrabold text-center min-w-[120px]">
+                      <th key={d.code} className="py-3 px-3 font-semibold text-center min-w-[112px]">
                         {d.short}
                       </th>
                     ))}
-                    <th className="p-3.5 font-extrabold text-center">Cảnh báo lớp</th>
-                    <th className="p-4 font-extrabold text-right">Thao tác quản lý</th>
+                    <th className="py-3 px-3 font-semibold text-left min-w-[125px]">Trạng thái</th>
+                    <th className="py-3 px-4 font-semibold text-right min-w-[175px]">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredClasses.length === 0 ? (
+                <tbody className="divide-y divide-zinc-100">
+                  {dashboardTableClasses.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="p-8 text-center text-slate-500 font-semibold">
+                      <td colSpan={8} className="py-10 px-4 text-center text-sm text-zinc-600">
                         Không có lớp học nào khớp với bộ lọc hiện tại.
                       </td>
                     </tr>
                   ) : (
-                    filteredClasses.map((cls) => {
+                    dashboardTableClasses.map((cls) => {
                       const domMap = new Map(
                         (cls.domainMasteries || []).map((m) => [m.domainCode, m])
                       );
@@ -1725,48 +1838,47 @@ export default function AcademicManagerDashboardView({
                       const capBarCls = isFull
                         ? 'bg-rose-600'
                         : isNearFull
-                          ? 'bg-amber-500'
-                          : 'bg-emerald-600';
+                          ? 'bg-amber-600'
+                          : 'bg-zinc-900';
+
+                      const riskLevel = resolveClassRiskLevel(cls);
+                      const riskMeta =
+                        riskLevel === 'HIGH_RISK'
+                          ? { dot: 'bg-rose-600', text: 'text-rose-700', label: 'Nguy cơ cao' }
+                          : riskLevel === 'MEDIUM_RISK'
+                            ? { dot: 'bg-amber-600', text: 'text-amber-700', label: 'Cần theo dõi' }
+                            : { dot: 'bg-emerald-600', text: 'text-emerald-700', label: 'Ổn định' };
 
                       return (
-                        <tr
-                          key={cls.classId}
-                          className={`hover:bg-slate-50/80 transition-all ${
-                            hasHighRedZone ? 'bg-rose-50/20' : ''
-                          }`}
-                        >
-                          <td className="p-4">
-                            <div className="font-black text-slate-900 text-sm flex items-center gap-2 flex-wrap">
-                              <span>{cls.name}</span>
-                              {cls.focusDomain && (
-                                <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">
-                                  {cls.focusDomain}
-                                </span>
-                              )}
+                        <tr key={cls.classId} className="hover:bg-zinc-50/70 transition-colors">
+                          <td className="py-3.5 px-4 align-middle">
+                            <div className="font-semibold text-zinc-950 text-sm leading-snug">
+                              {String(cls.name || '').replace(/—/g, '·')}
                             </div>
-                            <div className="text-[11px] text-slate-500 font-medium mt-1 flex flex-wrap items-center gap-3">
-                              <span>
-                                GV: <strong className="text-slate-800">{cls.teacherName}</strong>
+                            <div className="text-xs text-zinc-600 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <span className="font-medium text-zinc-800">{cls.teacherName}</span>
+                              <span className="text-zinc-300">·</span>
+                              <span
+                                className={
+                                  /chưa xếp lịch/i.test(cls.scheduleSummary || '')
+                                    ? 'text-amber-700 font-medium'
+                                    : 'text-zinc-600'
+                                }
+                              >
+                                {formatCompactSchedule(cls.scheduleSummary)}
                               </span>
-                              {cls.termName && <span>• Đợt: {cls.termName}</span>}
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              Lịch: {cls.scheduleSummary}
                             </div>
                           </td>
 
-                          <td className="p-3.5 text-center">
-                            <div className="font-extrabold text-slate-900">
+                          <td className="py-3.5 px-3 text-center align-middle">
+                            <div className="font-semibold text-zinc-950 text-[13px] tabular-nums">
                               {cls.studentCount}/{cls.maxCapacity}
-                              {isFull && (
-                                <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-black">
-                                  FULL
-                                </span>
-                              )}
                             </div>
-                            <div className="w-16 h-2 bg-slate-200 rounded-full mx-auto mt-1 overflow-hidden">
+                            <div className="w-14 h-1.5 bg-zinc-200 rounded-full mx-auto mt-1.5 overflow-hidden">
                               <div
-                                className={`h-full rounded-full ${capBarCls}`}
+                                className={`h-full rounded-full ${
+                                  isFull ? 'bg-rose-600' : isNearFull ? 'bg-amber-500' : 'bg-blue-600'
+                                }`}
                                 style={{
                                   width: `${Math.min(100, Math.round((cls.studentCount / Math.max(1, cls.maxCapacity)) * 100))}%`
                                 }}
@@ -1780,53 +1892,59 @@ export default function AcademicManagerDashboardView({
                             const cell = domMap.get(d.code);
                             const avgPct = normalizeMasteryPct(cell?.averagePlt ?? 0);
                             const weakPct = normalizeMasteryPct(cell?.strugglingRate ?? 0);
-                            const cellCls =
+                            const isPrimaryDomain = !cls.focusDomain || cls.focusDomain === d.code;
+                            const valColor =
                               avgPct < 50 || weakPct > 20
-                                ? 'bg-rose-50 text-rose-800 border-rose-200'
+                                ? 'text-rose-700'
                                 : avgPct < 70
-                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                  : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+                                  ? 'text-amber-700'
+                                  : 'text-emerald-700';
+
                             return (
-                              <td key={d.code} className="p-3.5 text-center">
-                                <div className={`inline-flex flex-col items-center px-3 py-1.5 rounded-xl border ${cellCls}`}>
-                                  <span className="font-black text-xs">{avgPct}%</span>
-                                  <span className="text-[10px] font-semibold">Vùng đỏ: {weakPct}%</span>
+                              <td
+                                key={d.code}
+                                className={`py-3.5 px-3 text-center align-middle tabular-nums ${
+                                  isPrimaryDomain ? 'bg-zinc-50/60' : ''
+                                }`}
+                              >
+                                <div
+                                  className={`text-[13px] ${
+                                    isPrimaryDomain ? `font-semibold ${valColor}` : 'font-medium text-zinc-600'
+                                  }`}
+                                >
+                                  {avgPct}%
+                                </div>
+                                <div
+                                  className={`text-xs mt-0.5 ${
+                                    weakPct > 20 ? 'text-rose-700 font-medium' : 'text-zinc-600'
+                                  }`}
+                                >
+                                  Yếu: {weakPct}%
                                 </div>
                               </td>
                             );
                           })}
 
-                          <td className="p-3.5 text-center">
-                            <span
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold ${
-                                cls.overallRiskLevel === 'HIGH_RISK' || hasHighRedZone
-                                  ? 'bg-rose-600 text-white'
-                                  : cls.overallRiskLevel === 'MEDIUM_RISK'
-                                    ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                                    : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                              }`}
-                            >
-                              {cls.overallRiskLevel === 'HIGH_RISK' || hasHighRedZone
-                                ? 'Nguy cơ cao (>20% yếu)'
-                                : cls.overallRiskLevel === 'MEDIUM_RISK'
-                                  ? 'Cần theo dõi'
-                                  : 'Ổn định'}
+                          <td className="py-3.5 px-3 align-middle">
+                            <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${riskMeta.text}`}>
+                              <span className={`w-2 h-2 rounded-full shrink-0 ${riskMeta.dot}`} />
+                              <span>{riskMeta.label}</span>
                             </span>
                           </td>
 
-                          <td className="p-4 text-right">
-                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          <td className="py-3.5 px-4 text-right align-middle">
+                            <div className="inline-flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => handleOpenAssignModal(cls)}
-                                className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-xs cursor-pointer"
+                                className="h-8 px-2.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 font-medium text-xs cursor-pointer transition-colors"
                               >
                                 Phân công GV
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleOpenScheduleModal(cls)}
-                                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer"
+                                className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium text-xs cursor-pointer transition-colors"
                               >
                                 Lịch học
                               </button>
@@ -1839,465 +1957,578 @@ export default function AcademicManagerDashboardView({
                 </tbody>
               </table>
             </div>
-          </div>
+          </section>
         </div>
       )}
 
       {/* ========================================================================= */}
       {/* SECTION 2: ĐỢT HỌC, LỚP HỌC, LỊCH HỌC & PHÂN CÔNG GIÁO VIÊN (MGR_01..08) */}
       {/* ========================================================================= */}
-      {resolvedSection === 'classes_schedule' && (
-        <div className="space-y-6">
-          {/* 2.1 Academic Terms & Courses Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Academic Terms (Đợt học) */}
-            <div className="lg:col-span-6 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div>
-                  <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                    <Calendar className="w-5 h-5 text-blue-600" />
-                    <span>Danh Sách Đợt Học / Học Kỳ ({termsList.length})</span>
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Đồng bộ trực tiếp với API AcademicTerms của cơ sở.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowTermModal(true)}
-                  className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Tạo Đợt Học</span>
-                </button>
-              </div>
+      {resolvedSection === 'classes_schedule' && (() => {
+        const classOpsQuery = classOpsSearch.trim().toLowerCase();
+        const visibleOpsClasses = filteredClasses.filter((cls) => {
+          if (!classOpsQuery) return true;
+          return (
+            String(cls.name || '').toLowerCase().includes(classOpsQuery) ||
+            String(cls.teacherName || '').toLowerCase().includes(classOpsQuery) ||
+            String(cls.scheduleSummary || '').toLowerCase().includes(classOpsQuery)
+          );
+        });
 
-              <div className="space-y-2.5 max-h-72 overflow-y-auto">
-                {termsList.length === 0 ? (
-                  <div className="py-6 text-center space-y-2">
-                    <p className="text-xs text-slate-500">
-                      Chưa có đợt học nào tại cơ sở này. Hãy bấm "+ Tạo Đợt Học" để khởi tạo.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handlePrefillSampleTerm}
-                      className="px-3.5 py-1.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>✨ Nạp Đợt Học Mẫu Để Kiểm Thử</span>
-                    </button>
-                  </div>
-                ) : (
-                  termsList.map((term) => (
-                    <div
-                      key={term.termId}
-                      className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 flex items-center justify-between gap-3 text-xs"
-                    >
-                      <div>
-                        <div className="font-extrabold text-slate-900">
-                          {term.name} <span className="text-blue-600">({term.code})</span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
-                          Năm học: {term.academicYear} • Từ {term.startDate} đến {term.endDate}
-                        </div>
-                      </div>
-                      <select
-                        value={term.status || 'ACTIVE'}
-                        onChange={(e) => handleToggleTermStatus(term, e.target.value)}
-                        className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-bold text-[11px]"
-                      >
-                        <option value="UPCOMING">UPCOMING</option>
-                        <option value="ACTIVE">ACTIVE</option>
-                        <option value="COMPLETED">COMPLETED</option>
-                        <option value="ARCHIVED">ARCHIVED</option>
-                      </select>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
+        const getDomainMeta = (code) => {
+          switch (code) {
+            case 'DOM_LANG':
+              return { label: 'Ngôn ngữ', dot: 'bg-amber-500' };
+            case 'DOM_MATH':
+              return { label: 'Toán & Logic', dot: 'bg-blue-600' };
+            case 'DOM_NAT_SCI':
+              return { label: 'KH Tự nhiên', dot: 'bg-teal-600' };
+            case 'DOM_SOC_SCI':
+              return { label: 'KH Xã hội', dot: 'bg-violet-600' };
+            default:
+              return { label: 'Nền tảng chung', dot: 'bg-zinc-400' };
+          }
+        };
 
-            {/* Courses (Khóa học theo đợt) */}
-            <div className="lg:col-span-6 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div>
-                  <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                    <BookOpen className="w-5 h-5 text-indigo-600" />
-                    <span>Khóa Học & Mức Học Phí Đợt Học ({coursesList.length})</span>
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Trần quy chuẩn tối đa 20 học sinh/lớp cho mọi khóa học tại cơ sở.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleOpenCreateCourse}
-                  className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Tạo Khóa Học</span>
-                </button>
-              </div>
-
-              <div className="space-y-2.5 max-h-72 overflow-y-auto">
-                {coursesList.length === 0 ? (
-                  <div className="py-6 text-center space-y-2">
-                    <p className="text-xs text-slate-500">
-                      Chưa có khóa học nào. Hãy tạo khóa học mới cho đợt tuyển sinh.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handlePrefillSampleCourse}
-                      className="px-3.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>✨ Nạp Khóa Học Mẫu Để Kiểm Thử</span>
-                    </button>
-                  </div>
-                ) : (
-                  coursesList.map((crs) => (
-                    <div
-                      key={crs.courseId}
-                      className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90 flex items-center justify-between gap-3 text-xs"
-                    >
-                      <div>
-                        <div className="font-extrabold text-slate-900">
-                          {crs.name} <span className="text-indigo-600">({crs.code})</span>
-                        </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
-                          <span>
-                            {crs.totalSessions || 40} buổi × {Number(crs.pricePerSession || 10000).toLocaleString('vi-VN')}đ • {crs.durationWeeks} tuần • Tối đa {crs.maxClassSize || 20} HS/lớp
-                          </span>
-                          {crs.progressOverridePct !== null && crs.progressOverridePct !== undefined && (
-                            <span className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${
-                              Number(crs.progressOverridePct) > Number(crs.maxEnrollmentProgressPct || 30)
-                                ? 'bg-rose-100 text-rose-700'
-                                : 'bg-emerald-100 text-emerald-700'
-                            }`}>
-                              Tiến độ: {crs.progressOverridePct}%
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <div className="text-right">
-                          <div className="font-black text-emerald-700">
-                            {Number(crs.tuitionFee || 0).toLocaleString('vi-VN')} ₫
-                          </div>
-                          <div className="text-[10px] text-slate-500">{crs.totalClassesCount || 0} lớp đang mở</div>
-                        </div>
-                        <div className="flex items-center gap-1 border-l border-slate-200 pl-2">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEditCourse(crs)}
-                            title="Chỉnh sửa khóa học"
-                            className="p-1.5 rounded-lg bg-white hover:bg-indigo-50 text-slate-500 hover:text-indigo-700 border border-slate-200 cursor-pointer transition-colors"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCourse(crs)}
-                            title="Xóa khóa học"
-                            className="p-1.5 rounded-lg bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 cursor-pointer transition-colors"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* 2.2 Promotion Recommendations (>80% Mastery) */}
-          <PromotionRecommendationsPanel
-            campusId={selectedCampus}
-            availableClasses={mergedClasses}
-            onPromoted={loadCampusOperationalData}
-          />
-
-          {/* 2.3 Class Allocation & Teacher Roster */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left 7 Cols: Classes List with Color-Coded Capacity & Assign Teacher / Schedule */}
-            <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-                <div>
-                  <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                    <Layers className="w-5 h-5 text-blue-600" />
-                    <span>Điều Phối Lớp Học Offline & Phân Công Giáo Viên</span>
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Thanh màu sĩ số: Xanh (&lt; 15 HS), Vàng (15 - 19 HS), Đỏ (20/20 FULL - Tự động tràn lớp mới).
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleOpenCreateClassModal}
-                  className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold flex items-center gap-1.5 shrink-0 cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Mở Lớp Học Mới</span>
-                </button>
-              </div>
-
-              {/* Quick Domain Filter Pills for Offline Classes */}
-              <div className="flex flex-wrap items-center gap-1.5 pb-1">
-                <button
-                  type="button"
-                  onClick={() => setFilterDomainCode('ALL')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                    filterDomainCode === 'ALL'
-                      ? 'bg-slate-900 text-white shadow-2xs'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                  }`}
-                >
-                  Tất cả ({mergedClasses.length})
-                </button>
-                {DOMAIN_ORDER.map((dom) => {
-                  const cnt = mergedClasses.filter((c) => c.focusDomain === dom.code).length;
-                  const active = filterDomainCode === dom.code;
+        return (
+          <div className="space-y-5">
+            {/* Clean coss-style Sub-Tab Navigation */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200">
+              <nav className="flex items-center gap-1 -mb-px overflow-x-auto" aria-label="Phân mục điều phối lớp học">
+                {[
+                  { id: 'classes', label: 'Lớp học & Giảng viên', count: mergedClasses.length },
+                  { id: 'terms_courses', label: 'Đợt học & Khóa học', count: termsList.length + coursesList.length },
+                  { id: 'promotions', label: 'Duyệt lên lớp Nâng cao', count: promotionPendingCount, highlight: promotionPendingCount > 0 }
+                ].map((tab) => {
+                  const isActive = classOpsSubTab === tab.id;
                   return (
                     <button
-                      key={dom.code}
+                      key={tab.id}
                       type="button"
-                      onClick={() => setFilterDomainCode(dom.code)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                        active
-                          ? 'bg-blue-600 text-white shadow-2xs'
-                          : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                      onClick={() => setClassOpsSubTab(tab.id)}
+                      className={`px-3.5 py-2.5 text-sm font-medium border-b-2 inline-flex items-center gap-2 whitespace-nowrap cursor-pointer transition-colors ${
+                        isActive
+                          ? 'border-blue-600 text-blue-700'
+                          : 'border-transparent text-zinc-600 hover:text-zinc-900 hover:border-zinc-300'
                       }`}
                     >
-                      {dom.short} ({cnt})
+                      <span>{tab.label}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums ${
+                          tab.highlight
+                            ? 'bg-amber-100 text-amber-800'
+                            : isActive
+                              ? 'bg-blue-50 text-blue-700'
+                              : 'bg-zinc-100 text-zinc-600'
+                        }`}
+                      >
+                        {tab.count}
+                      </span>
                     </button>
                   );
                 })}
-              </div>
+              </nav>
+            </div>
 
-              <div className="space-y-3 max-h-[620px] overflow-y-auto pr-1">
-                {filteredClasses.length === 0 ? (
-                  <p className="text-xs text-slate-500 py-8 text-center">
-                    Chưa có lớp học nào khớp bộ lọc tại cơ sở này.
-                  </p>
-                ) : (
-                  filteredClasses.map((cls) => {
-                    const isFull = cls.studentCount >= cls.maxCapacity;
-                    const isNear = cls.studentCount >= 15 && cls.studentCount < cls.maxCapacity;
-                    const barColor = isFull
-                      ? 'bg-rose-600'
-                      : isNear
-                        ? 'bg-amber-500'
-                        : 'bg-emerald-600';
-                    const badgeCls = isFull
-                      ? 'bg-rose-100 text-rose-800 border-rose-300'
-                      : isNear
-                        ? 'bg-amber-100 text-amber-800 border-amber-300'
-                        : 'bg-emerald-100 text-emerald-800 border-emerald-300';
+            {/* SUB-TAB 1: LỚP HỌC & GIẢNG VIÊN */}
+            {classOpsSubTab === 'classes' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* Left 7 Cols: Flat Class Directory */}
+                <section className="lg:col-span-7 rounded-xl border border-zinc-200 bg-white overflow-hidden">
+                  <div className="px-5 py-4 border-b border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-semibold text-zinc-950">
+                        Danh sách lớp học ({visibleOpsClasses.length})
+                      </h2>
+                      <p className="text-xs text-zinc-600 mt-0.5">
+                        Sĩ số chuẩn tối đa 20 học sinh/lớp. Xếp học sinh, phân công giảng viên và lịch phòng học.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleOpenCreateClassModal}
+                      className="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Mở lớp mới</span>
+                    </button>
+                  </div>
 
-                    return (
-                      <div
-                        key={cls.classId}
-                        className="p-5 rounded-2xl bg-slate-50/90 border border-slate-200/90 space-y-3"
+                  {/* Search + Domain Filter Toolbar */}
+                  <div className="px-5 py-3 border-b border-zinc-200 bg-zinc-50/50 space-y-2.5">
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={classOpsSearch}
+                        onChange={(e) => setClassOpsSearch(e.target.value)}
+                        placeholder="Tìm theo tên lớp, giảng viên hoặc phòng học..."
+                        className="w-full h-9 pl-8 pr-3 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:border-zinc-400"
+                      />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setFilterDomainCode('ALL')}
+                        className={`h-8 px-3 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
+                          filterDomainCode === 'ALL'
+                            ? 'bg-zinc-900 text-white'
+                            : 'bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-100'
+                        }`}
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <div className="font-black text-sm text-slate-900 flex items-center gap-2 flex-wrap">
-                              <span>{cls.name}</span>
-                              <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">
-                                {cls.classTypeLabel}
+                        Tất cả ({mergedClasses.length})
+                      </button>
+                      {DOMAIN_ORDER.map((dom) => {
+                        const cnt = mergedClasses.filter((c) => c.focusDomain === dom.code).length;
+                        const active = filterDomainCode === dom.code;
+                        const meta = getDomainMeta(dom.code);
+                        return (
+                          <button
+                            key={dom.code}
+                            type="button"
+                            onClick={() => setFilterDomainCode(dom.code)}
+                            className={`h-8 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-100'
+                            }`}
+                          >
+                            <span className={`w-2 h-2 rounded-full shrink-0 ${active ? 'bg-white' : meta.dot}`} />
+                            <span>{dom.short} ({cnt})</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Flat divide-y Class List (Zero nested cards) */}
+                  <div className="divide-y divide-zinc-200 max-h-[640px] overflow-y-auto">
+                    {visibleOpsClasses.length === 0 ? (
+                      <p className="text-sm text-zinc-600 py-10 text-center">
+                        Không tìm thấy lớp học nào khớp bộ lọc hiện tại.
+                      </p>
+                    ) : (
+                      visibleOpsClasses.map((cls) => {
+                        const isFull = cls.studentCount >= cls.maxCapacity;
+                        const isNear = cls.studentCount >= 15 && cls.studentCount < cls.maxCapacity;
+                        const barColor = isFull
+                          ? 'bg-rose-600'
+                          : isNear
+                            ? 'bg-amber-500'
+                            : 'bg-blue-600';
+                        const countTextColor = isFull
+                          ? 'text-rose-700'
+                          : isNear
+                            ? 'text-amber-700'
+                            : 'text-zinc-900';
+                        const domMeta = getDomainMeta(cls.focusDomain);
+                        const hasConflict = classConflictsMap[cls.classId]?.length > 0;
+                        const isNoSchedule = /chưa xếp lịch/i.test(cls.scheduleSummary || '');
+
+                        return (
+                          <div
+                            key={cls.classId}
+                            className="px-5 py-4 hover:bg-zinc-50/70 transition-colors space-y-3"
+                          >
+                            <div className="flex items-start justify-between gap-4">
+                              <div className="min-w-0 space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-semibold text-zinc-950 leading-snug">
+                                    {String(cls.name || '').replace(/—/g, '·')}
+                                  </span>
+                                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600">
+                                    <span className={`w-2 h-2 rounded-full shrink-0 ${domMeta.dot}`} />
+                                    <span>{domMeta.label}</span>
+                                  </span>
+                                </div>
+
+                                <div className="text-xs text-zinc-600 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                  <span>
+                                    GV: <strong className="font-medium text-zinc-900">{cls.teacherName}</strong>
+                                  </span>
+                                  <span className="text-zinc-300">·</span>
+                                  <span className={isNoSchedule ? 'text-amber-700 font-medium' : 'text-zinc-600'}>
+                                    {formatCompactSchedule(cls.scheduleSummary)}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="text-right shrink-0 space-y-1">
+                                <div className={`text-xs font-semibold tabular-nums ${countTextColor}`}>
+                                  {cls.studentCount}/{cls.maxCapacity} {isFull ? 'Đầy' : 'HS'}
+                                </div>
+                                <div className="w-20 h-1.5 bg-zinc-200 rounded-full overflow-hidden ml-auto">
+                                  <div
+                                    className={`h-full rounded-full ${barColor}`}
+                                    style={{
+                                      width: `${Math.min(100, Math.round((cls.studentCount / Math.max(1, cls.maxCapacity)) * 100))}%`
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            </div>
+
+                            {hasConflict && (
+                              <div className="px-3 py-2 rounded-lg bg-rose-50 border-l-2 border-rose-600 text-xs text-rose-800 space-y-0.5">
+                                <div className="font-semibold text-rose-900 flex items-center gap-1.5">
+                                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                                  <span>Xung đột lịch hoặc phòng học</span>
+                                </div>
+                                {classConflictsMap[cls.classId].map((msg, idx) => (
+                                  <div key={idx} className="text-rose-800">· {msg}</div>
+                                ))}
+                              </div>
+                            )}
+
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEnrollModalClass(cls);
+                                  setStudentIdToEnroll('');
+                                  setEnrollResultNotice(null);
+                                }}
+                                className="h-8 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                              >
+                                <Plus className="w-3.5 h-3.5 text-zinc-600" />
+                                <span>Xếp / Chuyển HS</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenScheduleModal(cls)}
+                                className="h-8 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                              >
+                                <Calendar className="w-3.5 h-3.5 text-zinc-600" />
+                                <span>Lịch học & Phòng</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenAssignModal(cls)}
+                                className="h-8 px-3 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                              >
+                                <UserCheck className="w-3.5 h-3.5" />
+                                <span>Phân công GV</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </section>
+
+                {/* Right 5 Cols: Compact Campus Teacher Roster (Search + 6/page pagination, honest class count without fake /4 cap) */}
+                {(() => {
+                  const tQuery = teacherOpsSearch.trim().toLowerCase();
+                  const filteredRoster = campusTeachers.filter((t) => {
+                    if (!tQuery) return true;
+                    return (
+                      String(t.name || '').toLowerCase().includes(tQuery) ||
+                      String(t.subject || '').toLowerCase().includes(tQuery) ||
+                      String(t.email || '').toLowerCase().includes(tQuery)
+                    );
+                  });
+                  const pageSize = 6;
+                  const totalPages = Math.max(1, Math.ceil(filteredRoster.length / pageSize));
+                  const safePage = Math.min(teacherOpsPage, totalPages);
+                  const pagedTeachers = filteredRoster.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+                  return (
+                    <section className="lg:col-span-5 rounded-xl border border-zinc-200 bg-white overflow-hidden">
+                      <div className="px-5 py-4 border-b border-zinc-200">
+                        <h2 className="text-base font-semibold text-zinc-950">
+                          Đội ngũ giảng viên ({campusTeachers.length})
+                        </h2>
+                        <p className="text-xs text-zinc-600 mt-0.5">
+                          Danh sách giảng viên thuộc cơ sở và số lớp hiện đang phụ trách.
+                        </p>
+                      </div>
+
+                      <div className="px-5 py-3 border-b border-zinc-200 bg-zinc-50/50">
+                        <div className="relative">
+                          <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            type="text"
+                            value={teacherOpsSearch}
+                            onChange={(e) => {
+                              setTeacherOpsSearch(e.target.value);
+                              setTeacherOpsPage(1);
+                            }}
+                            placeholder="Tìm tên giảng viên hoặc chuyên môn..."
+                            className="w-full h-9 pl-8 pr-3 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:border-zinc-400"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="divide-y divide-zinc-200">
+                        {pagedTeachers.length === 0 ? (
+                          <p className="text-sm text-zinc-600 py-10 text-center">
+                            Không tìm thấy giảng viên phù hợp.
+                          </p>
+                        ) : (
+                          pagedTeachers.map((t) => {
+                            const count = Number(t.activeClasses || 0);
+                            return (
+                              <div
+                                key={t.id}
+                                className="px-5 py-3 hover:bg-zinc-50/70 transition-colors flex items-center justify-between gap-3"
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-sm font-semibold text-zinc-950 truncate">
+                                    {t.name}
+                                  </div>
+                                  <div className="text-xs text-zinc-600 truncate mt-0.5">
+                                    <span className="text-zinc-700 font-medium">{t.subject}</span>
+                                    {t.email ? ` · ${t.email}` : ''}
+                                  </div>
+                                </div>
+
+                                <span
+                                  className={`px-2.5 py-1 rounded-md text-xs font-medium shrink-0 tabular-nums ${
+                                    count === 0
+                                      ? 'bg-zinc-100 text-zinc-600'
+                                      : 'bg-blue-50 text-blue-700'
+                                  }`}
+                                >
+                                  {count === 0 ? 'Chưa phân lớp' : `${count} lớp`}
+                                </span>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      {totalPages > 1 && (
+                        <div className="px-5 py-3 border-t border-zinc-200 bg-zinc-50/50 flex items-center justify-between text-xs text-zinc-600">
+                          <span className="tabular-nums">
+                            Trang {safePage} / {totalPages}
+                          </span>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={safePage <= 1}
+                              onClick={() => setTeacherOpsPage((p) => Math.max(1, p - 1))}
+                              className="h-7 px-2.5 rounded-md border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                            >
+                              Trước
+                            </button>
+                            <button
+                              type="button"
+                              disabled={safePage >= totalPages}
+                              onClick={() => setTeacherOpsPage((p) => Math.min(totalPages, p + 1))}
+                              className="h-7 px-2.5 rounded-md border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                            >
+                              Sau
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </section>
+                  );
+                })()}
+              </div>
+            )}
+
+            {/* SUB-TAB 2: ĐỢT HỌC & KHÓA HỌC */}
+            {classOpsSubTab === 'terms_courses' && (
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                {/* Academic Terms (Đợt học) */}
+                <section className="lg:col-span-6 rounded-xl border border-zinc-200 bg-white overflow-hidden">
+                  <div className="px-5 py-4 border-b border-zinc-200 flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-semibold text-zinc-950">
+                        Đợt học / Học kỳ ({termsList.length})
+                      </h2>
+                      <p className="text-xs text-zinc-600 mt-0.5">
+                        Quản lý kỳ học và trạng thái vận hành của cơ sở.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowTermModal(true)}
+                      className="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Tạo đợt học</span>
+                    </button>
+                  </div>
+
+                  <div className="divide-y divide-zinc-200">
+                    {termsList.length === 0 ? (
+                      <div className="py-10 px-5 text-center space-y-3">
+                        <p className="text-sm text-zinc-600">
+                          Chưa có đợt học nào tại cơ sở này.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={handlePrefillSampleTerm}
+                          className="h-9 px-3.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Nạp đợt học mẫu</span>
+                        </button>
+                      </div>
+                    ) : (
+                      termsList.map((term) => (
+                        <div
+                          key={term.termId}
+                          className="px-5 py-4 hover:bg-zinc-50/70 transition-colors flex items-center justify-between gap-4"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="text-sm font-semibold text-zinc-950">
+                              {String(term.name || '').replace(/—/g, '·')}{' '}
+                              <span className="text-xs font-medium text-blue-700">({term.code})</span>
+                            </div>
+                            <div className="text-xs text-zinc-600 tabular-nums">
+                              Năm học {term.academicYear} · {term.startDate} đến {term.endDate}
+                            </div>
+                          </div>
+                          <select
+                            value={term.status || 'ACTIVE'}
+                            onChange={(e) => handleToggleTermStatus(term, e.target.value)}
+                            aria-label={`Trạng thái đợt học ${term.name}`}
+                            className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-800 focus:outline-none focus:border-zinc-400 cursor-pointer shrink-0"
+                          >
+                            <option value="UPCOMING">Sắp diễn ra</option>
+                            <option value="ACTIVE">Đang hoạt động</option>
+                            <option value="COMPLETED">Đã kết thúc</option>
+                            <option value="ARCHIVED">Lưu trữ</option>
+                          </select>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </section>
+
+                {/* Courses (Khóa học & Học phí) */}
+                <section className="lg:col-span-6 rounded-xl border border-zinc-200 bg-white overflow-hidden">
+                  <div className="px-5 py-4 border-b border-zinc-200 flex items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-semibold text-zinc-950">
+                        Khóa học & Mức học phí ({coursesList.length})
+                      </h2>
+                      <p className="text-xs text-zinc-600 mt-0.5">
+                        Định mức học phí và sĩ số tối đa 20 học sinh/lớp.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleOpenCreateCourse}
+                      className="h-9 px-3.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Tạo khóa học</span>
+                    </button>
+                  </div>
+
+                  <div className="divide-y divide-zinc-200">
+                    {coursesList.length === 0 ? (
+                      <div className="py-10 px-5 text-center space-y-3">
+                        <p className="text-sm text-zinc-600">
+                          Chưa có khóa học nào cho đợt tuyển sinh này.
+                        </p>
+                        <button
+                          type="button"
+                          onClick={handlePrefillSampleCourse}
+                          className="h-9 px-3.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Nạp khóa học mẫu</span>
+                        </button>
+                      </div>
+                    ) : (
+                      coursesList.map((crs) => (
+                        <div
+                          key={crs.courseId}
+                          className="px-5 py-4 hover:bg-zinc-50/70 transition-colors flex items-center justify-between gap-4"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="text-sm font-semibold text-zinc-950">
+                              {crs.name}{' '}
+                              <span className="text-xs font-medium text-blue-700">({crs.code})</span>
+                            </div>
+                            <div className="text-xs text-zinc-600 flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
+                              <span>
+                                {crs.totalSessions || 40} buổi × {Number(crs.pricePerSession || 10000).toLocaleString('vi-VN')}đ · {crs.durationWeeks} tuần · Tối đa {crs.maxClassSize || 20} HS/lớp
                               </span>
-                              {cls.focusDomain && (
-                                <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">
-                                  {cls.focusDomain}
+                              {crs.progressOverridePct !== null && crs.progressOverridePct !== undefined && (
+                                <span
+                                  className={`px-2 py-0.5 rounded-md text-xs font-medium ${
+                                    Number(crs.progressOverridePct) > Number(crs.maxEnrollmentProgressPct || 30)
+                                      ? 'bg-rose-50 text-rose-700'
+                                      : 'bg-emerald-50 text-emerald-700'
+                                  }`}
+                                >
+                                  Tiến độ {crs.progressOverridePct}%
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs text-slate-600 mt-1 flex flex-wrap items-center gap-3">
-                              <span>
-                                Giảng viên phụ trách:{' '}
-                                <strong className="text-slate-900">{cls.teacherName}</strong>
-                              </span>
-                              {cls.termName && <span>• Đợt: {cls.termName}</span>}
-                            </div>
                           </div>
 
-                          <span className={`px-3 py-1 rounded-xl border text-xs font-black shrink-0 ${badgeCls}`}>
-                            {cls.studentCount}/{cls.maxCapacity} {isFull ? 'FULL' : 'HS'}
-                          </span>
-                        </div>
-
-                        {/* Color-coded capacity progress bar (MGR_08) */}
-                        <div className="w-full h-2.5 bg-white rounded-full overflow-hidden border border-slate-200">
-                          <div
-                            className={`h-full rounded-full transition-all duration-500 ${barColor}`}
-                            style={{
-                              width: `${Math.min(100, Math.round((cls.studentCount / Math.max(1, cls.maxCapacity)) * 100))}%`
-                            }}
-                          />
-                        </div>
-
-                        {/* Schedule & Room Conflict Alert if this class conflicts with another */}
-                        {classConflictsMap[cls.classId]?.length > 0 && (
-                          <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-semibold flex items-start gap-2.5 animate-fade">
-                            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                            <div className="space-y-1">
-                              <span className="font-extrabold text-rose-900">Phát hiện xung đột lịch / phòng:</span>
-                              {classConflictsMap[cls.classId].map((msg, idx) => (
-                                <div key={idx} className="text-rose-700 text-[11px]">• {msg}</div>
-                              ))}
-                              <div className="text-[10px] text-rose-600 italic">
-                                Bấm "Thời Khóa Biểu & Phòng" bên dưới để chọn phòng khác hoặc đổi ca học.
+                          <div className="flex items-center gap-3 shrink-0">
+                            <div className="text-right tabular-nums">
+                              <div className="text-sm font-semibold text-zinc-950">
+                                {Number(crs.tuitionFee || 0).toLocaleString('vi-VN')} ₫
+                              </div>
+                              <div className="text-xs text-zinc-600">
+                                {crs.totalClassesCount || 0} lớp đang mở
                               </div>
                             </div>
-                          </div>
-                        )}
-
-                        <div className="flex flex-col gap-2.5 pt-2.5 border-t border-slate-200/80 text-xs">
-                          <div className="text-slate-700 bg-white px-3 py-2 rounded-xl border border-slate-200/80 flex items-center gap-2 font-semibold">
-                            <Clock className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                            <span className="leading-relaxed">{cls.scheduleSummary}</span>
-                          </div>
-
-                          <div className="flex flex-wrap items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEnrollModalClass(cls);
-                                setStudentIdToEnroll('');
-                                setEnrollResultNotice(null);
-                              }}
-                              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>Xếp / Chuyển HS</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenAssignModal(cls)}
-                              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <UserCheck className="w-3.5 h-3.5" />
-                              <span>Phân Công / Đổi GV</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenScheduleModal(cls)}
-                              className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <Calendar className="w-3.5 h-3.5 text-indigo-600" />
-                              <span>Thời Khóa Biểu & Phòng</span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-
-            {/* Right 5 Cols: Campus Teacher Utilization Roster (Real Class Counts, No Hardcoded 4.9 Star!) */}
-            <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-              <div className="pb-3 border-b border-slate-100">
-                <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                  <Users className="w-5 h-5 text-indigo-600" />
-                  <span>Đội Ngũ Giảng Viên Cơ Sở & Tải Giảng Dạy</span>
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Số lớp phụ trách được tính tự động từ danh sách lớp thực tế của cơ sở.
-                </p>
-              </div>
-
-              <div className="space-y-3">
-                {campusTeachers.length === 0 ? (
-                  <p className="text-xs text-slate-500 py-6 text-center">
-                    Chưa có giảng viên nào thuộc cơ sở này.
-                  </p>
-                ) : (
-                  campusTeachers.map((t) => {
-                    const utilPct = Math.min(100, Math.round((t.activeClasses / 4) * 100));
-                    return (
-                      <div
-                        key={t.id}
-                        className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-2.5"
-                      >
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="font-extrabold text-xs text-slate-900 truncate flex items-center gap-2">
-                              <span>{t.name}</span>
-                              <span className="px-2 py-0.5 text-[10px] rounded-md font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                                {t.status}
-                              </span>
-                            </div>
-                            <div className="text-[11px] text-slate-500 flex items-center gap-1 truncate mt-0.5">
-                              <Mail className="w-3 h-3 text-slate-400 shrink-0" />
-                              <span className="truncate">{t.email}</span>
-                            </div>
-                            <div className="text-[11px] text-indigo-700 font-semibold mt-0.5">
-                              Chuyên môn: {t.subject}
+                            <div className="flex items-center gap-1 border-l border-zinc-200 pl-3">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditCourse(crs)}
+                                title="Chỉnh sửa khóa học"
+                                className="p-2 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-600 hover:text-zinc-900 cursor-pointer transition-colors"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCourse(crs)}
+                                title="Xóa khóa học"
+                                className="p-2 rounded-lg border border-zinc-200 bg-white hover:bg-rose-50 text-zinc-600 hover:text-rose-700 cursor-pointer transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
                             </div>
                           </div>
-
-                          <div className="text-right shrink-0">
-                            <span className="px-3 py-1 rounded-xl bg-white border border-slate-200 text-xs font-black text-slate-900">
-                              {t.activeClasses} Lớp đang dạy
-                            </span>
-                          </div>
                         </div>
-
-                        <div className="space-y-1">
-                          <div className="flex justify-between text-[10px] font-bold text-slate-500">
-                            <span>Tải phân bổ lớp dạy</span>
-                            <span>{t.activeClasses} / 4 lớp khuyến nghị</span>
-                          </div>
-                          <div className="w-full h-1.5 bg-white rounded-full overflow-hidden border border-slate-200">
-                            <div
-                              className="h-full bg-indigo-600 rounded-full"
-                              style={{ width: `${utilPct}%` }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
+                      ))
+                    )}
+                  </div>
+                </section>
               </div>
-            </div>
+            )}
+
+            {/* SUB-TAB 3: DUYỆT LÊN LỚP NÂNG CAO */}
+            {classOpsSubTab === 'promotions' && (
+              <PromotionRecommendationsPanel
+                campusId={selectedCampus}
+                availableClasses={mergedClasses}
+                onPromoted={loadCampusOperationalData}
+                onCountChange={setPromotionPendingCount}
+              />
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================================= */}
-      {/* SECTION 3: XẾP LỚP ĐẦU VÀO & PHÂN CỤM LỚP CHUYÊN ĐỀ AI K-MEANS (MGR_09..15) */}
+      {/* SECTION 3: XẾP LỚP ĐẦU VÀO 4 MIỀN × 3 CẤP BẬC (coss.com/ui Flat Matrix)   */}
       {/* ========================================================================= */}
       {resolvedSection === 'clustering' && (
-        <div className="space-y-6">
-          <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-6">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-              <div className="space-y-1">
-                <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-indigo-600" />
-                  <span>Tự Động Xếp Lớp Theo Ma Trận 4 Miền × 3 Cấp Bậc (Tối Thiểu 12 Lớp)</span>
-                </h2>
-                <p className="text-xs text-slate-500 max-w-3xl">
-                  Dựa trên độ nắm vững kỹ năng từ bài kiểm tra đầu vào 30 câu, mỗi học sinh được phân hóa vào đúng <strong>4 lớp</strong> (1 lớp/miền kiến thức: Ngôn ngữ, Toán &amp; Logic, KHTN, KHXH) theo 3 cấp bậc <strong>Cơ bản – Tăng tốc – Nâng cao</strong> (trần 20 HS/lớp, tự tách lớp khi vượt 20 HS).
-                </p>
-                <div className="text-[11px] text-indigo-700 bg-indigo-100/70 border border-indigo-200 px-3 py-1 rounded-lg mt-1 inline-flex items-center gap-1.5 font-medium">
-                  💡 <strong>Phân tách 2 tầng sư phạm:</strong> Quản lý cơ sở xếp lớp theo <u>Ma trận 4 Miền × 3 Cấp bậc (12 lớp chuẩn)</u>. Bên trong từng lớp, <u>Giáo viên phụ trách</u> chạy AI K-Means chia nhóm bàn vi mô (3 - 5 HS/bàn) theo lỗ hổng kỹ năng chi tiết.
-                </div>
-              </div>
-            </div>
-
-            <form
-              onSubmit={handleRunKMeansClustering}
-              className="p-5 rounded-2xl bg-indigo-50/60 border border-indigo-100 flex flex-col lg:flex-row lg:items-end justify-between gap-4"
-            >
+        <div className="space-y-5">
+          {/* 1. Single Flat Configuration & Action Bar (No duplicate title, no purple AI callout) */}
+          <form
+            onSubmit={handleRunKMeansClustering}
+            className="rounded-xl border border-zinc-200 bg-white overflow-hidden"
+          >
+            <div className="p-5 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
               <div className="flex flex-wrap items-end gap-4">
                 <div>
-                  <label className="block text-xs font-extrabold text-slate-800 mb-1.5">
-                    Ngưỡng Cơ bản (&lt; %):
+                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                    Ngưỡng Cơ bản (&lt; %)
                   </label>
                   <input
                     type="number"
@@ -2305,12 +2536,12 @@ export default function AcademicManagerDashboardView({
                     max={80}
                     value={foundationThresholdPct}
                     onChange={(e) => setFoundationThresholdPct(e.target.value)}
-                    className="w-28 px-3 py-2 rounded-xl border border-indigo-200 bg-white text-sm font-black text-slate-900"
+                    className="w-28 h-9 px-3 rounded-lg border border-zinc-200 bg-white text-sm font-semibold text-zinc-950 tabular-nums focus:outline-none focus:border-blue-600"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-extrabold text-slate-800 mb-1.5">
-                    Ngưỡng Nâng cao (&ge; %):
+                  <label className="block text-xs font-medium text-zinc-700 mb-1.5">
+                    Ngưỡng Nâng cao (&ge; %)
                   </label>
                   <input
                     type="number"
@@ -2318,225 +2549,249 @@ export default function AcademicManagerDashboardView({
                     max={95}
                     value={advancedThresholdPct}
                     onChange={(e) => setAdvancedThresholdPct(e.target.value)}
-                    className="w-28 px-3 py-2 rounded-xl border border-indigo-200 bg-white text-sm font-black text-slate-900"
+                    className="w-28 h-9 px-3 rounded-lg border border-zinc-200 bg-white text-sm font-semibold text-zinc-950 tabular-nums focus:outline-none focus:border-blue-600"
                   />
                 </div>
-                <div className="text-xs text-slate-600 space-y-1 pb-0.5">
-                  <div>
-                    • Phân bậc: <strong className="text-rose-700">Cơ bản (&lt;{foundationThresholdPct}%)</strong> • <strong className="text-indigo-700">Tăng tốc ({foundationThresholdPct}%–{Number(advancedThresholdPct) - 1}%)</strong> • <strong className="text-emerald-700">Nâng cao (&ge;{advancedThresholdPct}%)</strong>
-                  </div>
-                  <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={includeEmptyClasses}
-                      onChange={(e) => setIncludeEmptyClasses(e.target.checked)}
-                      className="rounded border-slate-300 text-indigo-600"
-                    />
-                    <span>Hiển thị &amp; khởi tạo đủ khung 12 lớp (kể cả ô lớp 0 HS)</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer font-bold text-emerald-800">
-                    <input
-                      type="checkbox"
-                      checked={preserveExistingEnrollments}
-                      onChange={(e) => setPreserveExistingEnrollments(e.target.checked)}
-                      className="rounded border-emerald-400 text-emerald-600"
-                    />
-                    <span>Chỉ xếp học sinh mới chưa có lớp (Bảo toàn 100% lớp của HS cũ)</span>
-                  </label>
+                <div className="text-xs text-zinc-600 pb-2 tabular-nums">
+                  Cơ bản &lt;{foundationThresholdPct}% · Tăng tốc {foundationThresholdPct}%–{Number(advancedThresholdPct) - 1}% · Nâng cao &ge;{advancedThresholdPct}%
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="submit"
                   disabled={clusteringLoading}
-                  className="px-5 py-3 rounded-xl bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-300 text-xs font-extrabold flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
+                  className="h-9 px-3.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
                 >
-                  <Sparkles className={`w-4 h-4 ${clusteringLoading ? 'animate-spin' : ''}`} />
-                  <span>
-                    {clusteringLoading ? 'Đang mô phỏng...' : 'Chạy Mô Phỏng Ma Trận 12 Lớp (Preview)'}
-                  </span>
+                  <Sparkles className={`w-3.5 h-3.5 text-blue-600 ${clusteringLoading ? 'animate-spin' : ''}`} />
+                  <span>{clusteringLoading ? 'Đang mô phỏng...' : 'Chạy mô phỏng'}</span>
                 </button>
                 <button
                   type="button"
                   disabled={clusteringLoading}
                   onClick={() => executeKMeansClustering(false)}
-                  className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
+                  className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>Phê Duyệt &amp; Xuất Bản 12 Lớp (Publish)</span>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>Phê duyệt &amp; Xuất bản</span>
                 </button>
               </div>
-            </form>
+            </div>
 
-            {clusterError && (
-              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>{clusterError}</span>
-              </div>
-            )}
+            <div className="px-5 py-3 border-t border-zinc-200 bg-zinc-50/60 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-zinc-700">
+              <label className="inline-flex items-center gap-2 cursor-pointer font-medium">
+                <input
+                  type="checkbox"
+                  checked={preserveExistingEnrollments}
+                  onChange={(e) => setPreserveExistingEnrollments(e.target.checked)}
+                  className="rounded border-zinc-300 text-blue-600 focus:ring-blue-600"
+                />
+                <span>Chỉ xếp học sinh mới chưa có lớp (bảo toàn 100% lớp cũ)</span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer font-medium">
+                <input
+                  type="checkbox"
+                  checked={includeEmptyClasses}
+                  onChange={(e) => setIncludeEmptyClasses(e.target.checked)}
+                  className="rounded border-zinc-300 text-blue-600 focus:ring-blue-600"
+                />
+                <span>Khởi tạo đủ khung 12 lớp (kể cả lớp 0 HS)</span>
+              </label>
+            </div>
+          </form>
 
-            {/* 4-Domain x 3-Tier Matrix Result Display (12+ Classes) */}
-            {clusterResult && (
-              <div className="space-y-5 pt-2">
-                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <div className="font-bold text-emerald-950 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>
-                      {clusterResult.message ||
-                        `Đã phân hóa ${clusterResult.totalStudentsClustered} học sinh vào ma trận ${clusterResult.optimalK} lớp (4 Miền × 3 Cấp bậc).`}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {typeof clusterResult.excludedUndiagnosedCount === 'number' && clusterResult.excludedUndiagnosedCount > 0 && (
-                      <span className="px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 font-bold">
-                        Đã loại trừ {clusterResult.excludedUndiagnosedCount} HS chưa làm bài 30 câu
-                      </span>
-                    )}
-                    <span
-                      className={`px-3 py-1 rounded-full font-black border ${
-                        clusterResult.isDryRun
-                          ? 'bg-amber-50 border-amber-300 text-amber-800'
-                          : 'bg-white border-emerald-300 text-emerald-800'
-                      }`}
-                    >
-                      {clusterResult.isDryRun ? 'Chế độ Mô phỏng (Preview)' : 'Đã Xuất Bản Chính Thức'} • Tổng {clusterResult.optimalK} lớp
-                    </span>
-                  </div>
+          {clusterError && (
+            <div className="px-4 py-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{clusterError}</span>
+            </div>
+          )}
+
+          {/* 2. Flat 4-Domain × 3-Tier Matrix Result (Zero nested cards, >= 12px text, WCAG AA) */}
+          {clusterResult && (
+            <div className="space-y-4">
+              {/* Summary Strip */}
+              <div className="px-5 py-3.5 rounded-xl border border-zinc-200 bg-white flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2 text-zinc-800 font-medium">
+                  <span
+                    className={`w-2 h-2 rounded-full shrink-0 ${
+                      clusterResult.isDryRun ? 'bg-amber-500' : 'bg-emerald-600'
+                    }`}
+                  />
+                  <span>
+                    {clusterResult.message ||
+                      `Đã phân bổ ${clusterResult.totalStudentsClustered} học sinh vào ma trận ${clusterResult.optimalK} lớp.`}
+                  </span>
                 </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {typeof clusterResult.excludedUndiagnosedCount === 'number' && clusterResult.excludedUndiagnosedCount > 0 && (
+                    <span className="px-2.5 py-1 rounded-md bg-amber-50 text-amber-800 font-medium">
+                      Loại trừ {clusterResult.excludedUndiagnosedCount} HS chưa thi đầu vào
+                    </span>
+                  )}
+                  <span
+                    className={`px-2.5 py-1 rounded-md font-medium tabular-nums ${
+                      clusterResult.isDryRun
+                        ? 'bg-amber-50 text-amber-800'
+                        : 'bg-emerald-50 text-emerald-700'
+                    }`}
+                  >
+                    {clusterResult.isDryRun ? 'Mô phỏng (chưa lưu)' : 'Đã xuất bản'} · {clusterResult.optimalK} lớp
+                  </span>
+                </div>
+              </div>
 
-                {/* 4 Rows (4 Domains) x 3 Columns (Cơ bản / Tăng tốc / Nâng cao) */}
-                <div className="space-y-4">
-                  {DOMAIN_ORDER.map((dom) => {
-                    const DomIcon = dom.icon;
-                    const domainClasses = (clusterResult.clusters || []).filter(
-                      (c) => c.domainCode === dom.code
-                    );
-                    const totalInDomain = domainClasses.reduce((acc, c) => acc + (c.studentCount || 0), 0);
+              {/* Unified Matrix Table-Grid (4 Domain Rows × 3 Tier Columns) */}
+              <section className="rounded-xl border border-zinc-200 bg-white overflow-hidden divide-y divide-zinc-200">
+                {DOMAIN_ORDER.map((dom) => {
+                  const domainClasses = (clusterResult.clusters || []).filter(
+                    (c) => c.domainCode === dom.code
+                  );
+                  const totalInDomain = domainClasses.reduce((acc, c) => acc + (c.studentCount || 0), 0);
+                  const domainDotCls =
+                    dom.code === 'DOM_LANG'
+                      ? 'bg-amber-500'
+                      : dom.code === 'DOM_MATH'
+                        ? 'bg-blue-600'
+                        : dom.code === 'DOM_NAT_SCI'
+                          ? 'bg-teal-600'
+                          : 'bg-violet-600';
 
-                    return (
-                      <div
-                        key={dom.code}
-                        className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs"
-                      >
-                        <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
-                              <DomIcon className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <h3 className="text-sm font-black text-slate-900">{dom.name}</h3>
-                              <span className="text-[10px] font-bold text-slate-500 uppercase">{dom.code}</span>
-                            </div>
-                          </div>
-                          <span className="text-xs font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-200 px-3 py-1 rounded-full">
-                            {domainClasses.length} lớp • {totalInDomain} lượt xếp lớp
-                          </span>
+                  return (
+                    <div key={dom.code}>
+                      {/* Domain Row Header */}
+                      <div className="px-5 py-3 bg-zinc-50/70 border-b border-zinc-200 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${domainDotCls}`} />
+                          <h2 className="text-sm font-semibold text-zinc-950">{dom.name}</h2>
                         </div>
+                        <span className="text-xs font-medium text-zinc-600 tabular-nums">
+                          {domainClasses.length} lớp · {totalInDomain} lượt xếp lớp
+                        </span>
+                      </div>
 
-                        <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-                          {domainClasses.map((cl) => {
-                            const tierCode = cl.tierCode || 'ACCELERATED';
-                            const tierStyle =
-                              tierCode === 'FOUNDATION'
-                                ? {
-                                    badge: 'bg-rose-100 text-rose-800 border-rose-200',
-                                    bar: 'bg-rose-500',
-                                    border: 'border-rose-200/80 bg-rose-50/30'
-                                  }
-                                : tierCode === 'ADVANCED'
-                                  ? {
-                                      badge: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-                                      bar: 'bg-emerald-500',
-                                      border: 'border-emerald-200/80 bg-emerald-50/30'
-                                    }
-                                  : {
-                                      badge: 'bg-indigo-100 text-indigo-800 border-indigo-200',
-                                      bar: 'bg-indigo-500',
-                                      border: 'border-indigo-200/80 bg-indigo-50/30'
-                                    };
+                      {/* 3 Flat Columns separated by crisp divide-x (Zero nested cards!) */}
+                      <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-zinc-200">
+                        {domainClasses.map((cl) => {
+                          const tierCode = cl.tierCode || 'ACCELERATED';
+                          const tierLabel =
+                            cl.tierName ||
+                            (tierCode === 'FOUNDATION'
+                              ? 'Cơ bản'
+                              : tierCode === 'ADVANCED'
+                                ? 'Nâng cao'
+                                : 'Tăng tốc');
+                          const avgPct = normalizeMasteryPct(cl.averageDomainMastery ?? 0);
+                          const barColor =
+                            avgPct < 50
+                              ? 'bg-rose-600'
+                              : avgPct < 75
+                                ? 'bg-amber-500'
+                                : 'bg-emerald-600';
+                          const statusMeta =
+                            cl.classStatus === 'READY'
+                              ? { dot: 'bg-emerald-600', text: 'text-emerald-700', label: 'Đủ điều kiện mở lớp' }
+                              : cl.classStatus === 'PENDING_MIN_CAPACITY'
+                                ? { dot: 'bg-amber-500', text: 'text-amber-700', label: 'Đang gom lớp (< 5 HS)' }
+                                : { dot: 'bg-zinc-400', text: 'text-zinc-600', label: 'Chưa có học sinh' };
 
-                            const avgPct = normalizeMasteryPct(cl.averageDomainMastery ?? 0);
-                            const statusMeta =
-                              cl.classStatus === 'READY'
-                                ? { label: 'Đủ điều kiện mở lớp', cls: 'bg-emerald-100 text-emerald-800' }
-                                : cl.classStatus === 'PENDING_MIN_CAPACITY'
-                                  ? { label: 'Đang gom lớp (< 5 HS)', cls: 'bg-amber-100 text-amber-800' }
-                                  : { label: 'Chưa có HS (0 HS)', cls: 'bg-slate-100 text-slate-500' };
-
-                            return (
-                              <div
-                                key={cl.classId && cl.classId !== '00000000-0000-0000-0000-000000000000' ? cl.classId : `${dom.code}-${cl.clusterIndex}`}
-                                className={`p-4 rounded-xl border space-y-3 flex flex-col justify-between ${tierStyle.border}`}
-                              >
-                                <div className="space-y-2">
-                                  <div className="flex items-start justify-between gap-2">
-                                    <span className={`px-2 py-0.5 rounded-md border text-[10px] font-black uppercase ${tierStyle.badge}`}>
-                                      {cl.tierName || tierCode}
-                                    </span>
-                                    <div className="flex items-center gap-1.5">
-                                      {cl.newStudentsAssignedCount > 0 && (
-                                        <span className="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-black">
-                                          +{cl.newStudentsAssignedCount} mới
-                                        </span>
-                                      )}
-                                      <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-black text-blue-700">
-                                        {cl.studentCount}/20 HS
-                                      </span>
-                                    </div>
-                                  </div>
-
-                                  <h4 className="text-xs font-black text-slate-900 leading-snug">
-                                    {cl.className}
-                                  </h4>
-
-                                  <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${statusMeta.cls}`}>
-                                    {statusMeta.label}
+                          return (
+                            <div
+                              key={cl.classId && cl.classId !== '00000000-0000-0000-0000-000000000000' ? cl.classId : `${dom.code}-${cl.clusterIndex}`}
+                              className="p-5 flex flex-col justify-between gap-4 hover:bg-zinc-50/50 transition-colors"
+                            >
+                              <div className="space-y-2.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-medium text-zinc-600">
+                                    {tierLabel}
                                   </span>
-
-                                  <div className="bg-white/90 p-2.5 rounded-lg border border-slate-200/70 space-y-1">
-                                    <div className="flex justify-between text-[11px] font-semibold">
-                                      <span className="text-slate-600">Độ nắm vững TB miền:</span>
-                                      <span className="font-black text-slate-900">
-                                        {cl.studentCount > 0 ? `${avgPct}%` : '—'}
-                                      </span>
-                                    </div>
-                                    <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                                      <div
-                                        className={`h-full rounded-full ${tierStyle.bar}`}
-                                        style={{ width: `${cl.studentCount > 0 ? avgPct : 0}%` }}
-                                      />
-                                    </div>
+                                  <div className="flex items-center gap-1.5 tabular-nums">
+                                    {cl.newStudentsAssignedCount > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setClusterRosterModal(cl);
+                                          setClusterRosterTab('NEW');
+                                          setClusterRosterPage(1);
+                                        }}
+                                        title="Xem danh sách học sinh mới được xếp vào lớp"
+                                        className="px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold cursor-pointer transition-colors"
+                                      >
+                                        +{cl.newStudentsAssignedCount} mới
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      disabled={!cl.studentCount}
+                                      onClick={() => {
+                                        setClusterRosterModal(cl);
+                                        setClusterRosterTab('ALL');
+                                        setClusterRosterPage(1);
+                                      }}
+                                      title={cl.studentCount > 0 ? 'Xem danh sách học sinh trong lớp' : 'Chưa có học sinh'}
+                                      className={`px-2 py-0.5 rounded-md text-xs font-semibold transition-colors ${
+                                        cl.studentCount > 0
+                                          ? 'text-zinc-900 hover:bg-zinc-100 cursor-pointer underline decoration-zinc-300 underline-offset-2'
+                                          : 'text-zinc-500 cursor-default'
+                                      }`}
+                                    >
+                                      {cl.studentCount}/20 HS
+                                    </button>
                                   </div>
                                 </div>
 
-                                {cl.classId && cl.classId !== '00000000-0000-0000-0000-000000000000' && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleOpenAssignModal({
-                                        classId: cl.classId,
-                                        name: cl.className,
-                                        campusId: selectedCampus,
-                                        teacherId: null
-                                      })
-                                    }
-                                    className="w-full px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-extrabold cursor-pointer transition-colors"
-                                  >
-                                    Gán Giáo Viên Phụ Trách
-                                  </button>
-                                )}
+                                <h3 className="text-sm font-semibold text-zinc-950 leading-snug">
+                                  {String(cl.className || '').replace(/—/g, '·')}
+                                </h3>
+
+                                <div className={`inline-flex items-center gap-1.5 text-xs font-medium ${statusMeta.text}`}>
+                                  <span className={`w-2 h-2 rounded-full shrink-0 ${statusMeta.dot}`} />
+                                  <span>{statusMeta.label}</span>
+                                </div>
+
+                                <div className="space-y-1.5 pt-1">
+                                  <div className="flex items-center justify-between text-xs tabular-nums">
+                                    <span className="text-zinc-600">Độ nắm vững TB miền</span>
+                                    <span className="font-semibold text-zinc-950">
+                                      {cl.studentCount > 0 ? `${avgPct}%` : '—'}
+                                    </span>
+                                  </div>
+                                  <div className="w-full h-1.5 bg-zinc-100 rounded-full overflow-hidden">
+                                    <div
+                                      className={`h-full rounded-full ${barColor}`}
+                                      style={{ width: `${cl.studentCount > 0 ? avgPct : 0}%` }}
+                                    />
+                                  </div>
+                                </div>
                               </div>
-                            );
-                          })}
-                        </div>
+
+                              {cl.classId && cl.classId !== '00000000-0000-0000-0000-000000000000' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleOpenAssignModal({
+                                      classId: cl.classId,
+                                      name: cl.className,
+                                      campusId: selectedCampus,
+                                      teacherId: null
+                                    })
+                                  }
+                                  className="h-8 px-3 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors w-full"
+                                >
+                                  <UserCheck className="w-3.5 h-3.5" />
+                                  <span>Phân công GV</span>
+                                </button>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
+                    </div>
+                  );
+                })}
+              </section>
+            </div>
+          )}
         </div>
       )}
 
@@ -2560,174 +2815,327 @@ export default function AcademicManagerDashboardView({
       {/* ========================================================================= */}
       {/* MODAL 1: PHÂN CÔNG / ĐỔI GIÁO VIÊN PHỤ TRÁCH LỚP (MGR_01, MGR_03, MGR_06, MGR_07) */}
       {/* ========================================================================= */}
-      {assignModalClass && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900">
-                  Phân Công Giáo Viên Phụ Trách Lớp
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Lớp: <strong className="text-slate-800">{assignModalClass.name}</strong>
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAssignModalClass(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      {assignModalClass && (() => {
+        const q = assignTeacherSearch.trim().toLowerCase();
+        const filteredTeachers = [...campusTeachers]
+          .filter((t) => {
+            if (!q) return true;
+            return `${t.name || ''} ${t.subject || ''}`.toLowerCase().includes(q);
+          })
+          .sort((a, b) => (a.activeClasses || 0) - (b.activeClasses || 0));
 
-            <form onSubmit={handleConfirmAssignTeacher} className="space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5">
-                  Chọn Giảng viên thuộc cơ sở ({currentCampusObj?.name || 'Hiện tại'}):
-                </label>
-                <select
-                  value={selectedTeacherForAssign}
-                  onChange={(e) => {
-                    setSelectedTeacherForAssign(e.target.value);
-                    setAssignError('');
-                  }}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-slate-900"
-                >
-                  <option value="">-- Chọn giảng viên phụ trách --</option>
-                  {campusTeachers.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} ({t.subject} • Đang dạy {t.activeClasses} lớp)
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {assignError && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold">
-                  {assignError}
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-zinc-950/35 backdrop-blur-[1px] flex items-center justify-center p-4"
+            onClick={() => {
+              setAssignModalClass(null);
+              setAssignTeacherSearch('');
+            }}
+          >
+            <div
+              className="bg-white rounded-xl max-w-md w-full border border-zinc-200 shadow-2xl ring-1 ring-zinc-950/5 overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3 px-5 py-4 bg-zinc-50/70 border-b border-zinc-200">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+                    <UserCheck className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-semibold text-zinc-950">
+                      Phân công Giảng viên phụ trách
+                    </h3>
+                    <p className="text-xs text-zinc-600 mt-0.5 truncate">
+                      {String(assignModalClass.name || '').replace(/—/g, '·')}
+                    </p>
+                  </div>
                 </div>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setAssignModalClass(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold cursor-pointer"
+                  onClick={() => {
+                    setAssignModalClass(null);
+                    setAssignTeacherSearch('');
+                    setAssignTeacherPage(1);
+                  }}
+                  aria-label="Đóng"
+                  className="w-8 h-8 rounded-lg hover:bg-zinc-100 text-zinc-600 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
                 >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={assignBusy}
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold cursor-pointer disabled:opacity-50"
-                >
-                  {assignBusy ? 'Đang lưu...' : 'Xác Nhận Phân Công'}
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-            </form>
+
+              {(() => {
+                const pageSize = 5;
+                const totalPages = Math.max(1, Math.ceil(filteredTeachers.length / pageSize));
+                const safePage = Math.min(assignTeacherPage, totalPages);
+                const pagedTeachers = filteredTeachers.slice((safePage - 1) * pageSize, safePage * pageSize);
+                const pickedTeacherObj = campusTeachers.find((t) => String(t.id) === String(selectedTeacherForAssign));
+
+                return (
+                  <form onSubmit={handleConfirmAssignTeacher}>
+                    <div className="p-5 space-y-3">
+                      {/* Search box */}
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={assignTeacherSearch}
+                          onChange={(e) => {
+                            setAssignTeacherSearch(e.target.value);
+                            setAssignTeacherPage(1);
+                          }}
+                          placeholder="Tìm theo tên giảng viên hoặc chuyên môn..."
+                          className="w-full h-9 pl-8 pr-3 rounded-lg border border-zinc-200 bg-zinc-50/60 focus:bg-white text-xs text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
+                        />
+                      </div>
+
+                      {pickedTeacherObj && (
+                        <div className="px-3 py-2 rounded-lg bg-blue-50/80 border border-blue-100 flex items-center justify-between gap-2 text-xs">
+                          <span className="text-blue-900 truncate">
+                            Đang chọn: <strong className="font-semibold">{pickedTeacherObj.name}</strong>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedTeacherForAssign('')}
+                            className="text-blue-700 hover:underline font-medium shrink-0 cursor-pointer"
+                          >
+                            Bỏ chọn
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Paginated 5-per-page Teacher List (Fixed min-height so pagination buttons never jump!) */}
+                      <div className="rounded-xl border border-zinc-200 divide-y divide-zinc-100 overflow-hidden min-h-[290px] bg-white">
+                        {pagedTeachers.length === 0 ? (
+                          <div className="py-8 text-center text-xs text-zinc-600">
+                            Không tìm thấy giảng viên phù hợp.
+                          </div>
+                        ) : (
+                          pagedTeachers.map((t) => {
+                            const isPicked = String(selectedTeacherForAssign) === String(t.id);
+                            const loadCls =
+                              (t.activeClasses || 0) === 0
+                                ? 'text-emerald-700'
+                                : 'text-zinc-600';
+                            return (
+                              <button
+                                key={t.id}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedTeacherForAssign(t.id);
+                                  setAssignError('');
+                                }}
+                                className={`w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+                                  isPicked ? 'bg-blue-50/80' : 'bg-white hover:bg-zinc-50'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <div className={`text-sm font-semibold truncate ${isPicked ? 'text-blue-700' : 'text-zinc-950'}`}>
+                                    {t.name}
+                                  </div>
+                                  <div className="text-xs text-zinc-600 truncate mt-0.5">
+                                    {t.subject || 'Giảng viên chuyên môn'}
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2.5 shrink-0">
+                                  <span className={`text-xs font-medium tabular-nums ${loadCls}`}>
+                                    {(t.activeClasses || 0) === 0 ? 'Chưa phân lớp' : `${t.activeClasses} lớp`}
+                                  </span>
+                                  <span
+                                    className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                                      isPicked
+                                        ? 'border-blue-600 bg-blue-600 text-white'
+                                        : 'border-zinc-300 bg-white'
+                                    }`}
+                                  >
+                                    {isPicked && <CheckCircle2 className="w-3 h-3" />}
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      {/* Compact Pagination Footer */}
+                      {filteredTeachers.length > pageSize && (
+                        <div className="flex items-center justify-between text-xs text-zinc-600">
+                          <span className="tabular-nums">
+                            Trang {safePage} / {totalPages} ({filteredTeachers.length} giảng viên)
+                          </span>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={safePage <= 1}
+                              onClick={() => setAssignTeacherPage((p) => Math.max(1, p - 1))}
+                              className="h-7 px-2.5 rounded-md border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                            >
+                              Trước
+                            </button>
+                            <button
+                              type="button"
+                              disabled={safePage >= totalPages}
+                              onClick={() => setAssignTeacherPage((p) => Math.min(totalPages, p + 1))}
+                              className="h-7 px-2.5 rounded-md border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                            >
+                              Sau
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {assignError && (
+                        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                          {assignError}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 px-5 py-3.5 bg-zinc-50 border-t border-zinc-200">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAssignModalClass(null);
+                          setAssignTeacherSearch('');
+                          setAssignTeacherPage(1);
+                        }}
+                        className="h-9 px-3.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-medium cursor-pointer transition-colors"
+                      >
+                        Hủy
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={assignBusy || !selectedTeacherForAssign}
+                        className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50 transition-colors"
+                      >
+                        {assignBusy ? 'Đang lưu...' : 'Xác nhận phân công'}
+                      </button>
+                    </div>
+                  </form>
+                );
+              })()}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ========================================================================= */}
-      {/* MODAL 2: TẠO ĐỢT HỌC MỚI (ACADEMIC TERM) */}
+      {/* MODAL 2: TẠO ĐỢT HỌC MỚI (ACADEMIC TERM) — coss.com/ui Dialog */}
       {/* ========================================================================= */}
       {showTermModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-extrabold text-slate-900">Khởi Tạo Đợt Học Mới</h3>
-              <div className="flex items-center gap-2">
+        <div
+          className="fixed inset-0 z-50 bg-zinc-950/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+          onClick={() => setShowTermModal(false)}
+        >
+          <div
+            className="bg-white rounded-xl max-w-md w-full border border-zinc-200 shadow-2xl ring-1 ring-zinc-950/5 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-zinc-50/70 border-b border-zinc-200 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                  <Calendar className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-semibold text-zinc-950">Tạo đợt học mới</h3>
+                  <p className="text-xs text-zinc-600 mt-0.5">Thiết lập kỳ đào tạo mới cho cơ sở.</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={handleFillSampleTermData}
-                  className="px-2.5 py-1 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 text-[11px] font-extrabold flex items-center gap-1 cursor-pointer transition-all"
-                  title="Điền tự động dữ liệu mẫu hợp lệ để kiểm thử nhanh"
+                  className="h-8 px-2.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                  title="Điền tự động dữ liệu mẫu"
                 >
-                  <Sparkles className="w-3 h-3 text-blue-600" />
-                  <span>Điền Mẫu</span>
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Điền mẫu</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowTermModal(false)}
-                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
+                  aria-label="Đóng"
+                  className="w-8 h-8 rounded-lg hover:bg-zinc-100 text-zinc-600 flex items-center justify-center cursor-pointer transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
-            <form onSubmit={handleCreateTermSubmit} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+
+            <form onSubmit={handleCreateTermSubmit}>
+              <div className="p-5 space-y-3.5 text-xs">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-zinc-700 mb-1">Mã đợt học</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="VD: DOT1_2026"
+                      value={termForm.code}
+                      onChange={(e) => setTermForm({ ...termForm, code: e.target.value })}
+                      className="w-full h-9 px-3 rounded-lg border border-zinc-200 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium text-zinc-700 mb-1">Năm học</label>
+                    <input
+                      type="text"
+                      required
+                      value={termForm.academicYear}
+                      onChange={(e) => setTermForm({ ...termForm, academicYear: e.target.value })}
+                      className="w-full h-9 px-3 rounded-lg border border-zinc-200 text-zinc-900 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Mã đợt học</label>
+                  <label className="block font-medium text-zinc-700 mb-1">Tên đợt học</label>
                   <input
                     type="text"
                     required
-                    placeholder="VD: DOT1_2026"
-                    value={termForm.code}
-                    onChange={(e) => setTermForm({ ...termForm, code: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
+                    placeholder="VD: Đợt 1 - Luyện thi ĐGNL ĐHQG-HCM 2026"
+                    value={termForm.name}
+                    onChange={(e) => setTermForm({ ...termForm, name: e.target.value })}
+                    className="w-full h-9 px-3 rounded-lg border border-zinc-200 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-blue-600"
                   />
                 </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Năm học</label>
-                  <input
-                    type="text"
-                    required
-                    value={termForm.academicYear}
-                    onChange={(e) => setTermForm({ ...termForm, academicYear: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Tên đợt học</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="VD: Đợt 1 - Luyện thi ĐGNL ĐHQG-HCM 2026"
-                  value={termForm.name}
-                  onChange={(e) => setTermForm({ ...termForm, name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Ngày bắt đầu</label>
-                  <input
-                    type="date"
-                    required
-                    value={termForm.startDate}
-                    onChange={(e) => setTermForm({ ...termForm, startDate: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Ngày kết thúc</label>
-                  <input
-                    type="date"
-                    required
-                    value={termForm.endDate}
-                    onChange={(e) => setTermForm({ ...termForm, endDate: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-zinc-700 mb-1">Ngày bắt đầu</label>
+                    <input
+                      type="date"
+                      required
+                      value={termForm.startDate}
+                      onChange={(e) => setTermForm({ ...termForm, startDate: e.target.value })}
+                      className="w-full h-9 px-3 rounded-lg border border-zinc-200 text-zinc-900 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium text-zinc-700 mb-1">Ngày kết thúc</label>
+                    <input
+                      type="date"
+                      required
+                      value={termForm.endDate}
+                      onChange={(e) => setTermForm({ ...termForm, endDate: e.target.value })}
+                      className="w-full h-9 px-3 rounded-lg border border-zinc-200 text-zinc-900 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
                 </div>
               </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+
+              <div className="px-5 py-3.5 bg-zinc-50 border-t border-zinc-200 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowTermModal(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold"
+                  className="h-9 px-3.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-medium cursor-pointer transition-colors"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={termBusy}
-                  className="px-5 py-2 rounded-xl bg-blue-600 text-white font-extrabold"
+                  className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50 transition-colors"
                 >
-                  {termBusy ? 'Đang tạo...' : 'Tạo Đợt Học'}
+                  {termBusy ? 'Đang tạo...' : 'Tạo đợt học'}
                 </button>
               </div>
             </form>
@@ -2736,25 +3144,42 @@ export default function AcademicManagerDashboardView({
       )}
 
       {/* ========================================================================= */}
-      {/* MODAL 3: TẠO KHÓA HỌC MỚI (COURSE) */}
+      {/* MODAL 3: TẠO / SỬA KHÓA HỌC (COURSE) — coss.com/ui Dialog */}
       {/* ========================================================================= */}
       {showCourseModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-extrabold text-slate-900">
-                {editingCourseId ? 'Chỉnh Sửa Khóa Học Theo Đợt' : 'Tạo Khóa Học Theo Đợt'}
-              </h3>
-              <div className="flex items-center gap-2">
+        <div
+          className="fixed inset-0 z-50 bg-zinc-950/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+          onClick={() => {
+            setShowCourseModal(false);
+            setEditingCourseId(null);
+          }}
+        >
+          <div
+            className="bg-white rounded-xl max-w-md w-full border border-zinc-200 shadow-2xl ring-1 ring-zinc-950/5 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-zinc-50/70 border-b border-zinc-200 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                  <BookOpen className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-semibold text-zinc-950">
+                    {editingCourseId ? 'Chỉnh sửa khóa học' : 'Tạo khóa học mới'}
+                  </h3>
+                  <p className="text-xs text-zinc-600 mt-0.5">Số buổi chuẩn, đơn giá và mức học phí.</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
                 {!editingCourseId && (
                   <button
                     type="button"
                     onClick={handleFillSampleCourseData}
-                    className="px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 text-[11px] font-extrabold flex items-center gap-1 cursor-pointer transition-all"
-                    title="Điền tự động dữ liệu mẫu hợp lệ để kiểm thử nhanh"
+                    className="h-8 px-2.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 text-xs font-medium inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    title="Điền tự động dữ liệu mẫu"
                   >
-                    <Sparkles className="w-3 h-3 text-indigo-600" />
-                    <span>Điền Mẫu</span>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Điền mẫu</span>
                   </button>
                 )}
                 <button
@@ -2763,135 +3188,143 @@ export default function AcademicManagerDashboardView({
                     setShowCourseModal(false);
                     setEditingCourseId(null);
                   }}
-                  className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
+                  aria-label="Đóng"
+                  className="w-8 h-8 rounded-lg hover:bg-zinc-100 text-zinc-600 flex items-center justify-center cursor-pointer transition-colors"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
-            <form onSubmit={handleCreateCourseSubmit} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Mã khóa học</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="VD: CRS_DOT1_2026"
-                  value={courseForm.code}
-                  onChange={(e) => setCourseForm({ ...courseForm, code: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                />
+
+            <form onSubmit={handleCreateCourseSubmit}>
+              <div className="p-5 space-y-3.5 text-xs">
+                <div>
+                  <label className="block font-medium text-zinc-700 mb-1">Mã khóa học</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="VD: CRS_DOT1_2026"
+                    value={courseForm.code}
+                    onChange={(e) => setCourseForm({ ...courseForm, code: e.target.value })}
+                    className="w-full h-9 px-3 rounded-lg border border-zinc-200 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-zinc-700 mb-1">Tên khóa học</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="VD: Khóa Luyện Thi ĐGNL Trọn Gói Đợt 1"
+                    value={courseForm.name}
+                    onChange={(e) => setCourseForm({ ...courseForm, name: e.target.value })}
+                    className="w-full h-9 px-3 rounded-lg border border-zinc-200 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-zinc-700 mb-1">Số buổi chuẩn</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="200"
+                      value={courseForm.totalSessions}
+                      onChange={(e) => {
+                        const nextSessions = e.target.value;
+                        setCourseForm((prev) => ({
+                          ...prev,
+                          totalSessions: nextSessions,
+                          tuitionFee: computeCourseTuitionTotal(nextSessions, prev.pricePerSession)
+                        }));
+                      }}
+                      className="w-full h-9 px-3 rounded-lg border border-zinc-200 text-zinc-900 tabular-nums focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium text-zinc-700 mb-1">Đơn giá / buổi (VND)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1000"
+                      value={courseForm.pricePerSession}
+                      onChange={(e) => {
+                        const nextUnit = e.target.value;
+                        setCourseForm((prev) => ({
+                          ...prev,
+                          pricePerSession: nextUnit,
+                          tuitionFee: computeCourseTuitionTotal(prev.totalSessions, nextUnit)
+                        }));
+                      }}
+                      className="w-full h-9 px-3 rounded-lg border border-zinc-200 text-zinc-900 tabular-nums focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-zinc-700 mb-1">Số tuần học</label>
+                    <input
+                      type="number"
+                      min="4"
+                      max="52"
+                      value={courseForm.durationWeeks}
+                      onChange={(e) => setCourseForm({ ...courseForm, durationWeeks: e.target.value })}
+                      className="w-full h-9 px-3 rounded-lg border border-zinc-200 text-zinc-900 tabular-nums focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium text-zinc-700 mb-1">Tổng học phí (VND)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={courseForm.tuitionFee}
+                      onChange={(e) => setCourseForm({ ...courseForm, tuitionFee: e.target.value })}
+                      className="w-full h-9 px-3 rounded-lg border border-zinc-200 bg-zinc-50 font-semibold text-zinc-950 tabular-nums focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-zinc-700 mb-1">Ngưỡng đóng cổng (%)</label>
+                    <input
+                      type="number"
+                      min="5"
+                      max="100"
+                      value={courseForm.maxEnrollmentProgressPct}
+                      onChange={(e) => setCourseForm({ ...courseForm, maxEnrollmentProgressPct: e.target.value })}
+                      className="w-full h-9 px-3 rounded-lg border border-zinc-200 text-zinc-900 tabular-nums focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium text-zinc-700 mb-1">Tiến độ khóa (% tùy chọn)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="100"
+                      placeholder="Tự động từ buổi học"
+                      value={courseForm.progressOverridePct}
+                      onChange={(e) => setCourseForm({ ...courseForm, progressOverridePct: e.target.value })}
+                      className="w-full h-9 px-3 rounded-lg border border-zinc-200 text-zinc-900 placeholder:text-zinc-400 tabular-nums focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                </div>
               </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Tên khóa học</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="VD: Khóa Luyện Thi ĐGNL Trọn Gói Đợt 1 (4 Miền + Thi Thử)"
-                  value={courseForm.name}
-                  onChange={(e) => setCourseForm({ ...courseForm, name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Số buổi chuẩn</label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="200"
-                    value={courseForm.totalSessions}
-                    onChange={(e) => {
-                      const nextSessions = e.target.value;
-                      setCourseForm((prev) => ({
-                        ...prev,
-                        totalSessions: nextSessions,
-                        tuitionFee: computeCourseTuitionTotal(nextSessions, prev.pricePerSession)
-                      }));
-                    }}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Đơn giá / buổi (VND)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1000"
-                    value={courseForm.pricePerSession}
-                    onChange={(e) => {
-                      const nextUnit = e.target.value;
-                      setCourseForm((prev) => ({
-                        ...prev,
-                        pricePerSession: nextUnit,
-                        tuitionFee: computeCourseTuitionTotal(prev.totalSessions, nextUnit)
-                      }));
-                    }}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Số tuần học</label>
-                  <input
-                    type="number"
-                    min="4"
-                    max="52"
-                    value={courseForm.durationWeeks}
-                    onChange={(e) => setCourseForm({ ...courseForm, durationWeeks: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Tổng học phí khóa (VND)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={courseForm.tuitionFee}
-                    onChange={(e) => setCourseForm({ ...courseForm, tuitionFee: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold text-emerald-700"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Ngưỡng đóng cổng (%)</label>
-                  <input
-                    type="number"
-                    min="5"
-                    max="100"
-                    value={courseForm.maxEnrollmentProgressPct}
-                    onChange={(e) => setCourseForm({ ...courseForm, maxEnrollmentProgressPct: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">% Tiến độ khóa (tùy chọn)</label>
-                  <input
-                    type="number"
-                    min="0"
-                    max="100"
-                    placeholder="Tự động từ buổi học"
-                    value={courseForm.progressOverridePct}
-                    onChange={(e) => setCourseForm({ ...courseForm, progressOverridePct: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+
+              <div className="px-5 py-3.5 bg-zinc-50 border-t border-zinc-200 flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowCourseModal(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold"
+                  onClick={() => {
+                    setShowCourseModal(false);
+                    setEditingCourseId(null);
+                  }}
+                  className="h-9 px-3.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-medium cursor-pointer transition-colors"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={courseBusy}
-                  className="px-5 py-2 rounded-xl bg-indigo-600 text-white font-extrabold"
+                  className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50 transition-colors"
                 >
-                  {courseBusy ? 'Đang tạo...' : 'Lưu Khóa Học'}
+                  {courseBusy ? 'Đang lưu...' : 'Lưu khóa học'}
                 </button>
               </div>
             </form>
@@ -2900,164 +3333,394 @@ export default function AcademicManagerDashboardView({
       )}
 
       {/* ========================================================================= */}
-      {/* MODAL 4: MỞ LỚP HỌC MỚI KÈM LỊCH HỌC TUẦN */}
+      {/* MODAL 4: MỞ LỚP HỌC MỚI KÈM LỊCH HỌC TUẦN — coss.com/ui Dialog */}
       {/* ========================================================================= */}
       {showCreateClassModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-extrabold text-slate-900">
-                Mở Lớp Học Mới (Trần Tối Đa 20 Học Sinh)
-              </h3>
+        <div
+          className="fixed inset-0 z-50 bg-zinc-950/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+          onClick={() => setShowCreateClassModal(false)}
+        >
+          <div
+            className="bg-white rounded-xl max-w-lg w-full border border-zinc-200 shadow-2xl ring-1 ring-zinc-950/5 overflow-hidden max-h-[90vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-zinc-50/70 border-b border-zinc-200 flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                  <Layers className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-semibold text-zinc-950">Mở lớp học mới</h3>
+                  <p className="text-xs text-zinc-600 mt-0.5">Trần sĩ số chuẩn tối đa 20 học sinh/lớp.</p>
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowCreateClassModal(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center cursor-pointer"
+                aria-label="Đóng"
+                className="w-8 h-8 rounded-lg hover:bg-zinc-100 text-zinc-600 flex items-center justify-center cursor-pointer transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateClassSubmit} className="space-y-3 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Tên lớp học</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="VD: Lớp Toán & Logic - Tăng Tốc 01"
-                  value={classForm.name}
-                  onChange={(e) => setClassForm({ ...classForm, name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200"
-                />
-              </div>
+            <form onSubmit={handleCreateClassSubmit} className="flex-1 overflow-y-auto flex flex-col">
+              <div className="p-5 space-y-3.5 text-xs flex-1">
+                <div>
+                  <label className="block font-medium text-zinc-700 mb-1">Tên lớp học</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="VD: Toán & Tư duy Logic - Tăng tốc 01"
+                    value={classForm.name}
+                    onChange={(e) => setClassForm({ ...classForm, name: e.target.value })}
+                    className="w-full h-9 px-3 rounded-lg border border-zinc-200 text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-blue-600"
+                  />
+                </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Thuộc Đợt học</label>
-                  <select
-                    value={classForm.termId}
-                    onChange={(e) => setClassForm({ ...classForm, termId: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
-                  >
-                    <option value="">-- Chọn đợt học --</option>
-                    {termsList.map((t) => (
-                      <option key={t.termId} value={t.termId}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Thuộc Khóa học</label>
-                  <select
-                    value={classForm.courseId}
-                    onChange={(e) => setClassForm({ ...classForm, courseId: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
-                  >
-                    <option value="">-- Chọn khóa học --</option>
-                    {coursesList.map((c) => (
-                      <option key={c.courseId} value={c.courseId}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Miền kiến thức phụ trách</label>
-                  <select
-                    value={classForm.focusDomain}
-                    onChange={(e) => setClassForm({ ...classForm, focusDomain: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
-                  >
-                    {DOMAIN_ORDER.map((d) => (
-                      <option key={d.code} value={d.code}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Giảng viên đứng lớp</label>
-                  <select
-                    value={classForm.teacherId}
-                    onChange={(e) => setClassForm({ ...classForm, teacherId: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white"
-                  >
-                    <option value="">-- Chọn giảng viên --</option>
-                    {campusTeachers.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="font-extrabold text-slate-800">Khung lịch học Offline hằng tuần:</div>
-                  <span className="text-[10px] text-slate-500 font-semibold">Tự động đối chiếu phòng & GV</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500">Thứ</label>
+                    <label className="block font-medium text-zinc-700 mb-1">Thuộc đợt học</label>
                     <select
-                      value={classForm.dayOfWeek}
-                      onChange={(e) => setClassForm({ ...classForm, dayOfWeek: e.target.value })}
-                      className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white"
+                      value={classForm.termId}
+                      onChange={(e) => setClassForm({ ...classForm, termId: e.target.value })}
+                      className="w-full h-9 px-2.5 rounded-lg border border-zinc-200 bg-white text-zinc-900 focus:outline-none focus:border-blue-600"
                     >
-                      {Object.entries(DAY_LABELS).map(([k, label]) => (
-                        <option key={k} value={k}>
-                          {label}
+                      <option value="">-- Chọn đợt học --</option>
+                      {termsList.map((t) => (
+                        <option key={t.termId} value={t.termId}>
+                          {t.name}
                         </option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold text-slate-500">Giờ bắt đầu</label>
-                    <input
-                      type="time"
-                      value={classForm.startTime}
-                      onChange={(e) => setClassForm({ ...classForm, startTime: e.target.value })}
-                      className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-500">Giờ kết thúc</label>
-                    <input
-                      type="time"
-                      value={classForm.endTime}
-                      onChange={(e) => setClassForm({ ...classForm, endTime: e.target.value })}
-                      className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-500">Phòng học</label>
-                    <input
-                      type="text"
-                      placeholder="VD: P.301"
-                      value={classForm.room}
-                      onChange={(e) => setClassForm({ ...classForm, room: e.target.value })}
-                      className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white"
-                    />
+                    <label className="block font-medium text-zinc-700 mb-1">Thuộc khóa học</label>
+                    <select
+                      value={classForm.courseId}
+                      onChange={(e) => setClassForm({ ...classForm, courseId: e.target.value })}
+                      className="w-full h-9 px-2.5 rounded-lg border border-zinc-200 bg-white text-zinc-900 focus:outline-none focus:border-blue-600"
+                    >
+                      <option value="">-- Chọn khóa học --</option>
+                      {coursesList.map((c) => (
+                        <option key={c.courseId} value={c.courseId}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
-                {/* Quick Room Suggestion Chips */}
-                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                  <span className="text-[10px] text-slate-500 font-bold">Gợi ý phòng:</span>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-zinc-700 mb-1">Miền kiến thức</label>
+                    <select
+                      value={classForm.focusDomain}
+                      onChange={(e) => setClassForm({ ...classForm, focusDomain: e.target.value })}
+                      className="w-full h-9 px-2.5 rounded-lg border border-zinc-200 bg-white text-zinc-900 focus:outline-none focus:border-blue-600"
+                    >
+                      {DOMAIN_ORDER.map((d) => (
+                        <option key={d.code} value={d.code}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-medium text-zinc-700 mb-1">Giảng viên đứng lớp</label>
+                    <select
+                      value={classForm.teacherId}
+                      onChange={(e) => setClassForm({ ...classForm, teacherId: e.target.value })}
+                      className="w-full h-9 px-2.5 rounded-lg border border-zinc-200 bg-white text-zinc-900 focus:outline-none focus:border-blue-600"
+                    >
+                      <option value="">-- Chọn giảng viên --</option>
+                      {campusTeachers.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name} ({t.activeClasses} lớp)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-zinc-200 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-zinc-900">Lịch học cố định hằng tuần</span>
+                    <span className="text-xs text-zinc-500">Tự động kiểm tra trùng phòng & GV</span>
+                  </div>
+
+                  {/* 2x2 grid so time inputs never truncate PM/AM */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-medium text-zinc-700 mb-1">Thứ trong tuần</label>
+                      <select
+                        value={classForm.dayOfWeek}
+                        onChange={(e) => setClassForm({ ...classForm, dayOfWeek: e.target.value })}
+                        className="w-full h-9 px-2.5 rounded-lg border border-zinc-200 bg-white text-zinc-900 focus:outline-none focus:border-blue-600"
+                      >
+                        {Object.entries(DAY_LABELS).map(([k, label]) => (
+                          <option key={k} value={k}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-medium text-zinc-700 mb-1">Phòng học</label>
+                      <input
+                        type="text"
+                        placeholder="VD: P.301"
+                        value={classForm.room}
+                        onChange={(e) => setClassForm({ ...classForm, room: e.target.value })}
+                        className="w-full h-9 px-3 rounded-lg border border-zinc-200 bg-white text-zinc-900 focus:outline-none focus:border-blue-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-zinc-700 mb-1">Giờ bắt đầu</label>
+                      <input
+                        type="time"
+                        value={classForm.startTime}
+                        onChange={(e) => setClassForm({ ...classForm, startTime: e.target.value })}
+                        className="w-full h-9 px-3 rounded-lg border border-zinc-200 bg-white text-zinc-900 focus:outline-none focus:border-blue-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-medium text-zinc-700 mb-1">Giờ kết thúc</label>
+                      <input
+                        type="time"
+                        value={classForm.endTime}
+                        onChange={(e) => setClassForm({ ...classForm, endTime: e.target.value })}
+                        className="w-full h-9 px-3 rounded-lg border border-zinc-200 bg-white text-zinc-900 focus:outline-none focus:border-blue-600"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Quick Room Suggestion Chips */}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs text-zinc-600 font-medium">Gợi ý phòng:</span>
+                    {['P.301', 'P.302', 'P.303', 'P.304', 'P.305', 'Lab 01', 'Lab 02'].map((rm) => (
+                      <button
+                        key={rm}
+                        type="button"
+                        onClick={() => setClassForm({ ...classForm, room: rm })}
+                        className={`h-7 px-2.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                          classForm.room === rm
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-50'
+                        }`}
+                      >
+                        {rm}
+                      </button>
+                    ))}
+                  </div>
+
+                  {createClassConflict && (
+                    <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-semibold text-rose-900">Không thể mở lớp do xung đột lịch</div>
+                        <div className="mt-0.5">{createClassConflict.message}</div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="px-5 py-3.5 bg-zinc-50 border-t border-zinc-200 flex items-center justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateClassModal(false)}
+                  className="h-9 px-3.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-medium cursor-pointer transition-colors"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={createClassBusy || !!createClassConflict}
+                  className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  {createClassBusy ? 'Đang mở lớp...' : 'Mở lớp & Sinh lịch học'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* RIGHT SHEET / DRAWER: QUẢN LÝ THỜI KHÓA BIỂU & BUỔI HỌC OFFLINE CỦA LỚP */}
+      {/* ========================================================================= */}
+      {scheduleModalClass && (
+        <div
+          className="fixed inset-0 z-50 bg-zinc-950/35 backdrop-blur-[1px] flex justify-end"
+          onClick={() => setScheduleModalClass(null)}
+        >
+          <div
+            className="bg-white w-full max-w-xl h-full border-l border-zinc-200 shadow-2xl flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Sticky Sheet Header */}
+            <div className="px-6 py-4 border-b border-zinc-200 flex items-start justify-between gap-3 shrink-0">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-zinc-600">Thời khóa biểu & Buổi học Offline</div>
+                <h3 className="text-base font-semibold text-zinc-950 mt-0.5 truncate">
+                  {String(scheduleModalClass.name || '').replace(/—/g, '·')}
+                </h3>
+                <p className="text-xs text-zinc-600 mt-0.5">
+                  Lịch hiện tại: {formatCompactSchedule(scheduleModalClass.scheduleSummary)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setScheduleModalClass(null)}
+                aria-label="Đóng"
+                className="w-8 h-8 rounded-lg hover:bg-zinc-100 text-zinc-600 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Sheet Body */}
+            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+              {/* 1. Weekly Slots */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-sm font-semibold text-zinc-950">
+                    Ca học cố định trong tuần ({Array.isArray(scheduleModalClass.weeklySchedules) ? scheduleModalClass.weeklySchedules.length : 0})
+                  </h4>
+                  <span className="text-xs text-zinc-600">Tự động đối chiếu trùng phòng & GV</span>
+                </div>
+
+                {(!scheduleModalClass.weeklySchedules || scheduleModalClass.weeklySchedules.length === 0) ? (
+                  <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+                    Lớp chưa có ca học cố định nào. Hãy thiết lập ít nhất 1 ca học ở biểu mẫu bên dưới.
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-zinc-200 divide-y divide-zinc-200 overflow-hidden">
+                    {scheduleModalClass.weeklySchedules.map((slot, sIdx) => {
+                      const isEditing = editingSlotIdx === sIdx;
+                      return (
+                        <div
+                          key={`slot-${sIdx}`}
+                          className={`px-4 py-3 flex items-center justify-between gap-3 transition-colors ${
+                            isEditing ? 'bg-blue-50/60' : 'bg-white hover:bg-zinc-50'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="w-7 h-7 rounded-lg bg-blue-50 text-blue-700 font-semibold flex items-center justify-center text-xs shrink-0 tabular-nums">
+                              #{sIdx + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-sm font-semibold text-zinc-950 tabular-nums">
+                                {DAY_LABELS[slot.dayOfWeek] || `Thứ ${slot.dayOfWeek}`} · {String(slot.startTime || '').slice(0, 5)}–{String(slot.endTime || '').slice(0, 5)}
+                              </div>
+                              <div className="text-xs text-zinc-600">
+                                Phòng học: <span className="font-medium text-zinc-900">{slot.room || 'Chưa xếp'}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditSlot(slot, sIdx)}
+                              className="h-8 px-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                            >
+                              <Edit3 className="w-3.5 h-3.5 text-zinc-600" />
+                              <span>Đổi phòng/giờ</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteWeeklySlot(sIdx)}
+                              disabled={scheduleSaving}
+                              className="w-8 h-8 rounded-lg text-zinc-500 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50"
+                              title="Xóa ca học này"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Add / Edit Slot Form */}
+              <form
+                onSubmit={handleSaveWeeklySlotAndGenerate}
+                className="pt-5 border-t border-zinc-200 space-y-3.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="text-sm font-semibold text-zinc-950">
+                    {editingSlotIdx !== null
+                      ? `Cập nhật Ca học #${editingSlotIdx + 1}`
+                      : 'Thêm ca học mới & đồng bộ buổi học'}
+                  </h4>
+                  {editingSlotIdx !== null && (
+                    <button
+                      type="button"
+                      onClick={handleCancelEditSlot}
+                      className="text-xs text-zinc-600 hover:text-zinc-950 underline font-medium cursor-pointer"
+                    >
+                      Hủy chỉnh sửa
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <select
+                    value={scheduleSlotForm.dayOfWeek}
+                    onChange={(e) =>
+                      setScheduleSlotForm({ ...scheduleSlotForm, dayOfWeek: e.target.value })
+                    }
+                    className="h-9 px-2.5 rounded-lg border border-zinc-300 bg-white text-xs font-medium text-zinc-900 focus:outline-none focus:border-blue-600"
+                  >
+                    {Object.entries(DAY_LABELS).map(([k, label]) => (
+                      <option key={k} value={k}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="time"
+                    value={scheduleSlotForm.startTime}
+                    onChange={(e) =>
+                      setScheduleSlotForm({ ...scheduleSlotForm, startTime: e.target.value })
+                    }
+                    className="h-9 px-2.5 rounded-lg border border-zinc-300 bg-white text-xs text-zinc-900 focus:outline-none focus:border-blue-600"
+                  />
+                  <input
+                    type="time"
+                    value={scheduleSlotForm.endTime}
+                    onChange={(e) =>
+                      setScheduleSlotForm({ ...scheduleSlotForm, endTime: e.target.value })
+                    }
+                    className="h-9 px-2.5 rounded-lg border border-zinc-300 bg-white text-xs text-zinc-900 focus:outline-none focus:border-blue-600"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Phòng (P.302)"
+                    value={scheduleSlotForm.room}
+                    onChange={(e) =>
+                      setScheduleSlotForm({ ...scheduleSlotForm, room: e.target.value })
+                    }
+                    className="h-9 px-2.5 rounded-lg border border-zinc-300 bg-white text-xs text-zinc-900 focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+
+                {/* Quick Room Chips */}
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs text-zinc-600 font-medium">Gợi ý phòng:</span>
                   {['P.301', 'P.302', 'P.303', 'P.304', 'P.305', 'Lab 01', 'Lab 02'].map((rm) => (
                     <button
                       key={rm}
                       type="button"
-                      onClick={() => setClassForm({ ...classForm, room: rm })}
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer transition-colors ${
-                        classForm.room === rm
+                      onClick={() => setScheduleSlotForm({ ...scheduleSlotForm, room: rm })}
+                      className={`h-7 px-2.5 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                        scheduleSlotForm.room === rm
                           ? 'bg-blue-600 text-white'
-                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                          : 'bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-50'
                       }`}
                     >
                       {rm}
@@ -3065,400 +3728,583 @@ export default function AcademicManagerDashboardView({
                   ))}
                 </div>
 
-                {/* Realtime Conflict Alert */}
-                {createClassConflict && (
-                  <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-bold flex items-start gap-2 animate-fade">
+                {scheduleSlotConflict && (
+                  <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
                     <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                     <div>
-                      <div className="font-extrabold text-rose-900">Không thể mở lớp do xung đột lịch:</div>
-                      <div className="mt-0.5 font-normal">{createClassConflict.message}</div>
+                      <div className="font-semibold text-rose-900">Xung đột lịch hoặc phòng học</div>
+                      <div className="mt-0.5">{scheduleSlotConflict.message}</div>
                     </div>
                   </div>
                 )}
-              </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateClassModal(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold cursor-pointer"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={createClassBusy || !!createClassConflict}
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {createClassBusy ? 'Đang mở lớp...' : 'Mở Lớp & Sinh Lịch Học'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                <div className="flex justify-end gap-2">
+                  {editingSlotIdx !== null && (
+                    <button
+                      type="button"
+                      onClick={handleCancelEditSlot}
+                      className="h-9 px-3.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-medium cursor-pointer"
+                    >
+                      Hủy
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={scheduleSaving || !!scheduleSlotConflict}
+                    className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    {scheduleSaving
+                      ? 'Đang đồng bộ...'
+                      : editingSlotIdx !== null
+                        ? 'Lưu thay đổi & Đồng bộ'
+                        : 'Lưu ca học & Sinh buổi học'}
+                  </button>
+                </div>
+              </form>
 
-      {/* ========================================================================= */}
-      {/* MODAL 5: QUẢN LÝ THỜI KHÓA BIỂU & BUỔI HỌC OFFLINE CỦA LỚP */}
-      {/* ========================================================================= */}
-      {scheduleModalClass && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900">
-                  Thời Khóa Biểu Offline & Buổi Học: {scheduleModalClass.name}
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Lịch hiện tại: {scheduleModalClass.scheduleSummary}
-                </p>
-              </div>
+              {/* 3. Generated Offline Sessions (With status tabs + 6/page pagination so drawer stays crisp!) */}
+              {(() => {
+                const upcomingList = classSessions.filter((s) => String(s.status || '').toUpperCase() !== 'COMPLETED');
+                const completedList = classSessions.filter((s) => String(s.status || '').toUpperCase() === 'COMPLETED');
+                const activeFilter =
+                  sessionStatusFilter === 'UPCOMING' && upcomingList.length === 0 && completedList.length > 0
+                    ? 'ALL'
+                    : sessionStatusFilter;
+                const filteredSessions =
+                  activeFilter === 'UPCOMING'
+                    ? upcomingList
+                    : activeFilter === 'COMPLETED'
+                      ? completedList
+                      : classSessions;
+                const pageSize = 6;
+                const totalPages = Math.max(1, Math.ceil(filteredSessions.length / pageSize));
+                const safePage = Math.min(sessionPage, totalPages);
+                const pageItems = filteredSessions.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+                return (
+                  <div className="pt-5 border-t border-zinc-200 space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <h4 className="text-sm font-semibold text-zinc-950">
+                        Buổi học Offline ({classSessions.length})
+                      </h4>
+
+                      {classSessions.length > 0 && (
+                        <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-zinc-100 w-fit">
+                          {[
+                            { key: 'UPCOMING', label: `Sắp học (${upcomingList.length})` },
+                            { key: 'COMPLETED', label: `Đã xong (${completedList.length})` },
+                            { key: 'ALL', label: `Tất cả (${classSessions.length})` }
+                          ].map((t) => (
+                            <button
+                              key={t.key}
+                              type="button"
+                              onClick={() => {
+                                setSessionStatusFilter(t.key);
+                                setSessionPage(1);
+                              }}
+                              className={`px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors ${
+                                activeFilter === t.key
+                                  ? 'bg-white text-zinc-950 shadow-2xs'
+                                  : 'text-zinc-600 hover:text-zinc-900'
+                              }`}
+                            >
+                              {t.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {sessionsLoading ? (
+                      <p className="text-xs text-zinc-600 py-6 text-center">Đang tải danh sách buổi học...</p>
+                    ) : pageItems.length === 0 ? (
+                      <p className="text-xs text-zinc-600 py-6 text-center">
+                        Không có buổi học nào thuộc mục đang chọn.
+                      </p>
+                    ) : (
+                      <>
+                        <div className="rounded-xl border border-zinc-200 divide-y divide-zinc-100 overflow-hidden">
+                          {pageItems.map((ses) => {
+                            const statusUpper = String(ses.status || '').toUpperCase();
+                            const statusMeta =
+                              statusUpper === 'COMPLETED'
+                                ? { dot: 'bg-emerald-600', text: 'text-emerald-700', label: 'Đã hoàn thành' }
+                                : statusUpper === 'CANCELLED'
+                                  ? { dot: 'bg-rose-600', text: 'text-rose-700', label: 'Đã hủy' }
+                                  : { dot: 'bg-blue-600', text: 'text-blue-700', label: 'Đã lên lịch' };
+                            return (
+                              <div
+                                key={ses.sessionId}
+                                className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-zinc-50 transition-colors"
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-xs font-semibold text-zinc-950 tabular-nums">
+                                    Buổi #{ses.sessionNo} · {ses.dayOfWeekLabel || ''} ({ses.sessionDate})
+                                  </div>
+                                  <div className="text-xs text-zinc-600 mt-0.5 tabular-nums">
+                                    {String(ses.startTime || '').slice(0, 5)}–{String(ses.endTime || '').slice(0, 5)} · Phòng{' '}
+                                    <span className="font-medium text-zinc-900">{ses.room}</span>
+                                  </div>
+                                </div>
+                                <span className={`inline-flex items-center gap-1.5 text-xs font-medium shrink-0 ${statusMeta.text}`}>
+                                  <span className={`w-2 h-2 rounded-full ${statusMeta.dot}`} />
+                                  <span>{statusMeta.label}</span>
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {totalPages > 1 && (
+                          <div className="flex items-center justify-between text-xs text-zinc-600 pt-1">
+                            <span className="tabular-nums">
+                              Trang {safePage} / {totalPages}
+                            </span>
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={safePage <= 1}
+                                onClick={() => setSessionPage((p) => Math.max(1, p - 1))}
+                                className="h-7 px-2.5 rounded-md border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                              >
+                                Trước
+                              </button>
+                              <button
+                                type="button"
+                                disabled={safePage >= totalPages}
+                                onClick={() => setSessionPage((p) => Math.min(totalPages, p + 1))}
+                                className="h-7 px-2.5 rounded-md border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                              >
+                                Sau
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+
+            {/* Sticky Sheet Footer */}
+            <div className="px-6 py-3.5 border-t border-zinc-200 bg-zinc-50 flex items-center justify-end shrink-0">
               <button
                 type="button"
                 onClick={() => setScheduleModalClass(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center cursor-pointer"
+                className="h-9 px-4 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-800 text-xs font-medium cursor-pointer transition-colors"
               >
-                <X className="w-4 h-4" />
+                Đóng
               </button>
-            </div>
-
-            {/* DANH SÁCH CÁC CA HỌC ĐANG CÓ TRONG TUẦN */}
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="font-extrabold text-slate-800">
-                  Lịch học trong tuần của lớp ({Array.isArray(scheduleModalClass.weeklySchedules) ? scheduleModalClass.weeklySchedules.length : 0} ca):
-                </span>
-                <span className="text-[11px] text-slate-500">Bấm &quot;Đổi Phòng / Giờ&quot; để khắc phục xung đột phòng</span>
-              </div>
-              {(!scheduleModalClass.weeklySchedules || scheduleModalClass.weeklySchedules.length === 0) ? (
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px]">
-                  Lớp chưa có ca học cố định nào. Vui lòng thiết lập ít nhất 1 ca học bên dưới.
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  {scheduleModalClass.weeklySchedules.map((slot, sIdx) => {
-                    const isEditing = editingSlotIdx === sIdx;
-                    return (
-                      <div
-                        key={`slot-${sIdx}`}
-                        className={`p-3 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
-                          isEditing
-                            ? 'bg-blue-50/80 border-blue-400 ring-2 ring-blue-200'
-                            : 'bg-white border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="w-6 h-6 rounded-lg bg-blue-100 text-blue-700 font-extrabold flex items-center justify-center text-[10px]">
-                            #{sIdx + 1}
-                          </span>
-                          <div>
-                            <span className="font-extrabold text-slate-900">
-                              {DAY_LABELS[slot.dayOfWeek] || `Thứ ${slot.dayOfWeek}`}: {String(slot.startTime || '').slice(0, 5)} - {String(slot.endTime || '').slice(0, 5)}
-                            </span>
-                            <div className="text-[11px] text-slate-500">
-                              Phòng học: <strong className="text-slate-800 font-bold">{slot.room || 'Chưa xếp'}</strong>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleStartEditSlot(slot, sIdx)}
-                            className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-700 font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                            Đổi Phòng / Giờ
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteWeeklySlot(sIdx)}
-                            disabled={scheduleSaving}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors disabled:opacity-50"
-                            title="Xóa ca học này"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* FORM THÊM / CẬP NHẬT CA HỌC */}
-            <form
-              onSubmit={handleSaveWeeklySlotAndGenerate}
-              className={`p-4 rounded-2xl border space-y-3 text-xs transition-colors ${
-                editingSlotIdx !== null ? 'bg-blue-50/50 border-blue-200' : 'bg-slate-50 border-slate-200'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <div className="font-extrabold text-slate-800 flex items-center gap-1.5">
-                  {editingSlotIdx !== null ? (
-                    <>
-                      <Edit3 className="w-4 h-4 text-blue-600" />
-                      <span>Cập nhật Ca học #{editingSlotIdx + 1} (Đổi phòng / giờ):</span>
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="w-4 h-4 text-slate-600" />
-                      <span>Thêm ca học mới vào tuần & đồng bộ buổi học:</span>
-                    </>
-                  )}
-                </div>
-                {editingSlotIdx !== null ? (
-                  <button
-                    type="button"
-                    onClick={handleCancelEditSlot}
-                    className="text-[11px] text-slate-600 hover:text-slate-900 underline font-bold cursor-pointer"
-                  >
-                    Hủy chỉnh sửa
-                  </button>
-                ) : (
-                  <span className="text-[10px] text-slate-500 font-semibold">Tự động đối chiếu phòng & GV</span>
-                )}
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <select
-                  value={scheduleSlotForm.dayOfWeek}
-                  onChange={(e) =>
-                    setScheduleSlotForm({ ...scheduleSlotForm, dayOfWeek: e.target.value })
-                  }
-                  className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white font-bold"
-                >
-                  {Object.entries(DAY_LABELS).map(([k, label]) => (
-                    <option key={k} value={k}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="time"
-                  value={scheduleSlotForm.startTime}
-                  onChange={(e) =>
-                    setScheduleSlotForm({ ...scheduleSlotForm, startTime: e.target.value })
-                  }
-                  className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white"
-                />
-                <input
-                  type="time"
-                  value={scheduleSlotForm.endTime}
-                  onChange={(e) =>
-                    setScheduleSlotForm({ ...scheduleSlotForm, endTime: e.target.value })
-                  }
-                  className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white"
-                />
-                <input
-                  type="text"
-                  placeholder="Phòng (VD: P.302)"
-                  value={scheduleSlotForm.room}
-                  onChange={(e) =>
-                    setScheduleSlotForm({ ...scheduleSlotForm, room: e.target.value })
-                  }
-                  className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white"
-                />
-              </div>
-
-              {/* Quick Room Suggestion Chips */}
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[10px] text-slate-500 font-bold">Gợi ý phòng:</span>
-                {['P.301', 'P.302', 'P.303', 'P.304', 'P.305', 'Lab 01', 'Lab 02'].map((rm) => (
-                  <button
-                    key={rm}
-                    type="button"
-                    onClick={() => setScheduleSlotForm({ ...scheduleSlotForm, room: rm })}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer transition-colors ${
-                      scheduleSlotForm.room === rm
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    {rm}
-                  </button>
-                ))}
-              </div>
-
-              {/* Realtime Conflict Alert */}
-              {scheduleSlotConflict && (
-                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-bold flex items-start gap-2 animate-fade">
-                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-extrabold text-rose-900">Không thể lưu do xung đột lịch / phòng:</div>
-                    <div className="mt-0.5 font-normal">{scheduleSlotConflict.message}</div>
-                  </div>
-                </div>
-              )}
-
-              <div className="flex justify-end gap-2">
-                {editingSlotIdx !== null && (
-                  <button
-                    type="button"
-                    onClick={handleCancelEditSlot}
-                    className="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold cursor-pointer"
-                  >
-                    Hủy
-                  </button>
-                )}
-                <button
-                  type="submit"
-                  disabled={scheduleSaving || !!scheduleSlotConflict}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {scheduleSaving
-                    ? 'Đang đồng bộ...'
-                    : editingSlotIdx !== null
-                    ? '💾 Lưu Thay Đổi Ca Học & Đồng Bộ'
-                    : '+ Lưu Ca Học & Sinh Buổi Học'}
-                </button>
-              </div>
-            </form>
-
-            <div className="space-y-2 text-xs">
-              <div className="font-extrabold text-slate-800">
-                Danh sách buổi học Offline đã sinh ({classSessions.length} buổi):
-              </div>
-              {sessionsLoading ? (
-                <p className="text-slate-500 py-4 text-center">Đang tải danh sách buổi học...</p>
-              ) : classSessions.length === 0 ? (
-                <p className="text-slate-500 py-4 text-center">
-                  Chưa có buổi học nào được sinh cho lớp này.
-                </p>
-              ) : (
-                <div className="max-h-60 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-2xl">
-                  {classSessions.map((ses) => (
-                    <div
-                      key={ses.sessionId}
-                      className="p-3 flex items-center justify-between gap-2 hover:bg-slate-50"
-                    >
-                      <div>
-                        <span className="font-extrabold text-slate-900">
-                          Buổi #{ses.sessionNo} • {ses.dayOfWeekLabel || ''} ({ses.sessionDate})
-                        </span>
-                        <div className="text-[11px] text-slate-500">
-                          Giờ: {String(ses.startTime || '').slice(0, 5)} -{' '}
-                          {String(ses.endTime || '').slice(0, 5)} • Phòng: <strong>{ses.room}</strong>
-                        </div>
-                      </div>
-                      <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-bold text-[10px]">
-                        {ses.status}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
         </div>
       )}
 
       {/* ========================================================================= */}
-      {/* MODAL 6: XẾP / CHUYỂN HỌC SINH & TỰ ĐỘNG TRÀN LỚP 20/20 (MGR_02, MGR_04, MGR_13) */}
+      {/* MODAL 6: XẾP / CHUYỂN HỌC SINH & TỰ ĐỘNG TRÀN LỚP 20/20 — coss.com/ui Dialog */}
       {/* ========================================================================= */}
-      {enrollModalClass && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <h3 className="text-base font-extrabold text-slate-900">
-                  Xếp / Chuyển Học Sinh Vào Lớp (Trần 20/20)
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Lớp đích: <strong className="text-slate-900">{enrollModalClass.name}</strong> (Hiện tại:{' '}
-                  <strong>
-                    {enrollModalClass.studentCount}/{enrollModalClass.maxCapacity} HS
-                  </strong>
-                  )
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEnrollModalClass(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      {enrollModalClass && (() => {
+        const sQuery = enrollStudentSearch.trim().toLowerCase();
+        const eligibleStudents = campusStudentsList
+          .filter(
+            (s) =>
+              (!s.campusId || !selectedCampus || String(s.campusId) === String(selectedCampus)) &&
+              (!sQuery ||
+                String(s.name || '').toLowerCase().includes(sQuery) ||
+                String(s.email || '').toLowerCase().includes(sQuery))
+          );
+        const pageSize = 5;
+        const totalPages = Math.max(1, Math.ceil(eligibleStudents.length / pageSize));
+        const safePage = Math.min(enrollStudentPage, totalPages);
+        const pagedStudents = eligibleStudents.slice((safePage - 1) * pageSize, safePage * pageSize);
+        const pickedStudentObj = campusStudentsList.find((s) => String(s.id) === String(studentIdToEnroll));
 
-            <form onSubmit={handleEnrollOrTransferStudentSubmit} className="space-y-4 text-xs">
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-medium">
-                Quy tắc BR-16: Mỗi lớp tối đa <strong>20 học sinh</strong>. Nếu lớp đã đạt 20/20 học sinh, hệ thống sẽ tự động mở lớp chuyên đề song song mới và chuyển học sinh thứ 21 sang lớp mới.
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5">
-                  Chọn học viên trong cơ sở hoặc nhập Student UUID:
-                </label>
-                {campusStudentsList.length > 0 && (
-                  <select
-                    value={studentIdToEnroll}
-                    onChange={(e) => setStudentIdToEnroll(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white font-bold text-slate-900 mb-2"
-                  >
-                    <option value="">-- Chọn học viên từ danh sách cơ sở --</option>
-                    {campusStudentsList
-                      .filter(
-                        (s) =>
-                          !s.campusId ||
-                          !selectedCampus ||
-                          String(s.campusId) === String(selectedCampus)
-                      )
-                      .map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} ({s.email})
-                        </option>
-                      ))}
-                  </select>
-                )}
-                <input
-                  type="text"
-                  value={studentIdToEnroll}
-                  onChange={(e) => setStudentIdToEnroll(e.target.value)}
-                  placeholder="Hoặc dán trực tiếp mã UUID học sinh..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-mono text-xs"
-                />
-              </div>
-
-              {enrollResultNotice && (
-                <div
-                  className={`p-3.5 rounded-2xl border text-xs font-bold space-y-1 ${
-                    enrollResultNotice.isOverflowTriggered
-                      ? 'bg-indigo-50 border-indigo-300 text-indigo-950'
-                      : 'bg-emerald-50 border-emerald-300 text-emerald-950'
-                  }`}
-                >
-                  <div>{enrollResultNotice.message}</div>
-                  <div className="text-[11px] font-semibold">
-                    Lớp chính thức: <strong>{enrollResultNotice.enrolledClassName}</strong> • Sĩ số:{' '}
-                    <strong>
-                      {enrollResultNotice.currentEnrolledCount}/{enrollResultNotice.maxCapacity} HS
-                    </strong>{' '}
-                    {enrollResultNotice.isFull ? '(20/20 FULL)' : ''}
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-zinc-950/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+            onClick={() => {
+              setEnrollModalClass(null);
+              setEnrollStudentSearch('');
+              setEnrollStudentPage(1);
+            }}
+          >
+            <div
+              className="bg-white rounded-xl max-w-md w-full border border-zinc-200 shadow-2xl ring-1 ring-zinc-950/5 overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-5 py-4 bg-zinc-50/70 border-b border-zinc-200 flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+                    <Users className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-semibold text-zinc-950">Xếp / Chuyển học sinh vào lớp</h3>
+                    <p className="text-xs text-zinc-600 mt-0.5 truncate">
+                      {String(enrollModalClass.name || '').replace(/—/g, '·')} ·{' '}
+                      <span className="font-semibold text-zinc-900 tabular-nums">
+                        {enrollModalClass.studentCount}/{enrollModalClass.maxCapacity} HS
+                      </span>
+                    </p>
                   </div>
                 </div>
-              )}
-
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setEnrollModalClass(null)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold cursor-pointer"
+                  onClick={() => {
+                    setEnrollModalClass(null);
+                    setEnrollStudentSearch('');
+                    setEnrollStudentPage(1);
+                  }}
+                  aria-label="Đóng"
+                  className="w-8 h-8 rounded-lg hover:bg-zinc-100 text-zinc-600 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleEnrollOrTransferStudentSubmit}>
+                <div className="p-5 space-y-3 text-xs">
+                  <p className="text-xs text-zinc-600">
+                    Mỗi lớp tối đa <strong className="font-semibold text-zinc-900">20 học sinh</strong>. Khi lớp đã đủ 20/20, hệ thống tự động mở lớp song song mới cho học sinh tiếp theo.
+                  </p>
+
+                  {/* Search student */}
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={enrollStudentSearch}
+                      onChange={(e) => {
+                        setEnrollStudentSearch(e.target.value);
+                        setEnrollStudentPage(1);
+                      }}
+                      placeholder="Tìm theo tên hoặc email học viên trong cơ sở..."
+                      className="w-full h-9 pl-8 pr-3 rounded-lg border border-zinc-200 bg-zinc-50/60 focus:bg-white text-xs text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+
+                  {pickedStudentObj && (
+                    <div className="px-3 py-2 rounded-lg bg-blue-50/80 border border-blue-100 flex items-center justify-between gap-2 text-xs">
+                      <span className="text-blue-900 truncate">
+                        Đang chọn: <strong className="font-semibold">{pickedStudentObj.name}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setStudentIdToEnroll('')}
+                        className="text-blue-700 hover:underline font-medium shrink-0 cursor-pointer"
+                      >
+                        Bỏ chọn
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Paginated 5-per-page Student List (Fixed min-height so pagination buttons never jump!) */}
+                  <div className="rounded-xl border border-zinc-200 divide-y divide-zinc-100 overflow-hidden min-h-[290px] bg-white">
+                    {pagedStudents.length === 0 ? (
+                      <div className="py-8 text-center text-xs text-zinc-600">
+                        Không tìm thấy học viên phù hợp trong cơ sở.
+                      </div>
+                    ) : (
+                      pagedStudents.map((s) => {
+                        const isPicked = String(studentIdToEnroll) === String(s.id);
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => setStudentIdToEnroll(s.id)}
+                            className={`w-full px-4 py-2.5 text-left flex items-center justify-between gap-3 cursor-pointer transition-colors ${
+                              isPicked ? 'bg-blue-50/80' : 'bg-white hover:bg-zinc-50'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className={`text-sm font-medium truncate ${isPicked ? 'text-blue-700' : 'text-zinc-950'}`}>
+                                {s.name}
+                              </div>
+                              <div className="text-xs text-zinc-600 truncate">{s.email}</div>
+                            </div>
+                            <span
+                              className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                                isPicked
+                                  ? 'border-blue-600 bg-blue-600 text-white'
+                                  : 'border-zinc-300 bg-white'
+                              }`}
+                            >
+                              {isPicked && <CheckCircle2 className="w-3 h-3" />}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {/* Compact Pagination Footer */}
+                  {eligibleStudents.length > pageSize && (
+                    <div className="flex items-center justify-between text-xs text-zinc-600">
+                      <span className="tabular-nums">
+                        Trang {safePage} / {totalPages} ({eligibleStudents.length} học viên)
+                      </span>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={safePage <= 1}
+                          onClick={() => setEnrollStudentPage((p) => Math.max(1, p - 1))}
+                          className="h-7 px-2.5 rounded-md border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                        >
+                          Trước
+                        </button>
+                        <button
+                          type="button"
+                          disabled={safePage >= totalPages}
+                          onClick={() => setEnrollStudentPage((p) => Math.min(totalPages, p + 1))}
+                          className="h-7 px-2.5 rounded-md border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                        >
+                          Sau
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {enrollResultNotice && (
+                    <div
+                      className={`p-3 rounded-lg border text-xs space-y-1 ${
+                        enrollResultNotice.isOverflowTriggered
+                          ? 'bg-blue-50 border-blue-200 text-blue-900'
+                          : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      }`}
+                    >
+                      <div className="font-semibold">{enrollResultNotice.message}</div>
+                      <div className="text-xs">
+                        Lớp chính thức: <strong>{enrollResultNotice.enrolledClassName}</strong> · Sĩ số:{' '}
+                        <strong className="tabular-nums">
+                          {enrollResultNotice.currentEnrolledCount}/{enrollResultNotice.maxCapacity} HS
+                        </strong>{' '}
+                        {enrollResultNotice.isFull ? '(Đầy 20/20)' : ''}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="px-5 py-3.5 bg-zinc-50 border-t border-zinc-200 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEnrollModalClass(null);
+                      setEnrollStudentSearch('');
+                      setEnrollStudentPage(1);
+                    }}
+                    className="h-9 px-3.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-medium cursor-pointer transition-colors"
+                  >
+                    Đóng
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={enrollBusy || !studentIdToEnroll}
+                    className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium cursor-pointer disabled:opacity-50 transition-colors"
+                  >
+                    {enrollBusy ? 'Đang xử lý...' : 'Xác nhận xếp lớp'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ========================================================================= */}
+      {/* MODAL 7: XEM DANH SÁCH HỌC SINH TRONG Ô MA TRẬN XẾP LỚP (MỚI XẾP / TẤT CẢ) */}
+      {/* ========================================================================= */}
+      {clusterRosterModal && (() => {
+        const allIds = Array.isArray(clusterRosterModal.studentIds) ? clusterRosterModal.studentIds : [];
+        const newCount = Number(clusterRosterModal.newStudentsAssignedCount || 0);
+        const existingCount = Math.max(0, allIds.length - newCount);
+        const studentLookup = new Map(campusStudentsList.map((s) => [String(s.id).toLowerCase(), s]));
+
+        const enriched = allIds.map((sid, idx) => {
+          const key = String(sid || '').toLowerCase();
+          const info = studentLookup.get(key);
+          const isNew = newCount > 0 && idx >= existingCount;
+          return {
+            id: sid,
+            name: info?.name || `Học viên #${String(sid || '').slice(0, 8).toUpperCase()}`,
+            email: info?.email || '',
+            isNew
+          };
+        });
+
+        // Show newest first when viewing ALL so newly added students are immediately visible
+        const newList = enriched.filter((s) => s.isNew);
+        const activeTab = clusterRosterTab === 'NEW' && newList.length === 0 ? 'ALL' : clusterRosterTab;
+        const visibleList =
+          activeTab === 'NEW'
+            ? newList
+            : [...newList, ...enriched.filter((s) => !s.isNew)];
+
+        const pageSize = 5;
+        const totalPages = Math.max(1, Math.ceil(visibleList.length / pageSize));
+        const safePage = Math.min(clusterRosterPage, totalPages);
+        const pagedList = visibleList.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+        return (
+          <div
+            className="fixed inset-0 z-50 bg-zinc-950/40 backdrop-blur-[1px] flex items-center justify-center p-4"
+            onClick={() => setClusterRosterModal(null)}
+          >
+            <div
+              className="bg-white rounded-xl max-w-md w-full border border-zinc-200 shadow-2xl ring-1 ring-zinc-950/5 overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-5 py-4 bg-zinc-50/70 border-b border-zinc-200 flex items-start justify-between gap-3">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-100 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+                    <Users className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-semibold text-zinc-950 truncate">
+                      {String(clusterRosterModal.className || '').replace(/—/g, '·')}
+                    </h3>
+                    <p className="text-xs text-zinc-600 mt-0.5 tabular-nums">
+                      Sĩ số {clusterRosterModal.studentCount}/20 HS
+                      {newCount > 0 ? ` · +${newCount} học sinh mới xếp bổ sung` : ''}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setClusterRosterModal(null)}
+                  aria-label="Đóng"
+                  className="w-8 h-8 rounded-lg hover:bg-zinc-100 text-zinc-600 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-3">
+                {newList.length > 0 && (
+                  <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-zinc-100 text-xs font-medium">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setClusterRosterTab('NEW');
+                        setClusterRosterPage(1);
+                      }}
+                      className={`px-3 py-1 rounded-md cursor-pointer transition-colors ${
+                        activeTab === 'NEW' ? 'bg-white text-zinc-950 shadow-2xs' : 'text-zinc-600 hover:text-zinc-900'
+                      }`}
+                    >
+                      Mới xếp (+{newList.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setClusterRosterTab('ALL');
+                        setClusterRosterPage(1);
+                      }}
+                      className={`px-3 py-1 rounded-md cursor-pointer transition-colors ${
+                        activeTab === 'ALL' ? 'bg-white text-zinc-950 shadow-2xs' : 'text-zinc-600 hover:text-zinc-900'
+                      }`}
+                    >
+                      Tất cả ({enriched.length})
+                    </button>
+                  </div>
+                )}
+
+                <div className="rounded-xl border border-zinc-200 divide-y divide-zinc-100 overflow-hidden h-[310px] bg-white">
+                  {pagedList.length === 0 ? (
+                    <div className="h-full flex items-center justify-center text-xs text-zinc-600">
+                      Chưa có học sinh nào trong danh sách này.
+                    </div>
+                  ) : (
+                    pagedList.map((stu) => {
+                      const initials = String(stu.name || 'HS')
+                        .replace(/^Học viên\s*#/i, '')
+                        .trim()
+                        .split(/\s+/)
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map((p) => p[0])
+                        .join('')
+                        .toUpperCase() || 'HS';
+
+                      return (
+                        <div
+                          key={stu.id}
+                          className="h-[62px] px-4 flex items-center justify-between gap-3 hover:bg-zinc-50/70 transition-colors"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span
+                              className={`w-8 h-8 rounded-full text-xs font-semibold flex items-center justify-center shrink-0 ${
+                                stu.isNew
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                                  : 'bg-zinc-100 text-zinc-700 border border-zinc-200/80'
+                              }`}
+                            >
+                              {initials}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-sm font-medium text-zinc-950 truncate">{stu.name}</div>
+                              <div className="text-xs text-zinc-600 truncate">
+                                {stu.email || 'Chưa cập nhật email'}
+                              </div>
+                            </div>
+                          </div>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-xs font-medium shrink-0 ${
+                              stu.isNew
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+                                : 'bg-zinc-100 text-zinc-700'
+                            }`}
+                          >
+                            {stu.isNew ? 'Mới xếp' : 'Đang học'}
+                          </span>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Fixed-height pagination slot so switching between Mới xếp & Tất cả never jumps */}
+                <div className="h-7 flex items-center justify-between text-xs text-zinc-600">
+                  <span className="tabular-nums">
+                    {visibleList.length > pageSize
+                      ? `Trang ${safePage} / ${totalPages} (${visibleList.length} học sinh)`
+                      : `Tổng ${visibleList.length} học sinh`}
+                  </span>
+                  {visibleList.length > pageSize && (
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={safePage <= 1}
+                        onClick={() => setClusterRosterPage((p) => Math.max(1, p - 1))}
+                        className="h-7 px-2.5 rounded-md border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                      >
+                        Trước
+                      </button>
+                      <button
+                        type="button"
+                        disabled={safePage >= totalPages}
+                        onClick={() => setClusterRosterPage((p) => Math.min(totalPages, p + 1))}
+                        className="h-7 px-2.5 rounded-md border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                      >
+                        Sau
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="px-5 py-3.5 bg-zinc-50 border-t border-zinc-200 flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => setClusterRosterModal(null)}
+                  className="h-9 px-4 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-800 text-xs font-medium cursor-pointer transition-colors"
                 >
                   Đóng
                 </button>
-                <button
-                  type="submit"
-                  disabled={enrollBusy}
-                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold cursor-pointer disabled:opacity-50"
-                >
-                  {enrollBusy ? 'Đang xử lý...' : 'Xác Nhận Xếp Lớp'}
-                </button>
               </div>
-            </form>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

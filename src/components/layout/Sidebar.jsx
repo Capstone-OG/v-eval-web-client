@@ -315,45 +315,49 @@ export default function Sidebar({
 
         return [
           {
-            sectionTitle: 'Điều Phối Học Thuật Cơ Sở',
+            sectionTitle: 'Vận hành cơ sở',
             items: [
               {
                 id: 'dashboard',
-                label: 'Tổng quan & Đối sánh Cơ sở',
-                sublabel: 'Bản đồ nhiệt lớp & Xuất báo cáo',
+                label: 'Tổng quan cơ sở',
+                tooltip: 'Bản đồ nhiệt 4 miền & đối sánh chất lượng lớp',
                 icon: Building2,
                 active: activeTab === 'dashboard' || activeTab === 'analytics',
                 onClick: () => setActiveTab('dashboard')
               },
               {
                 id: 'classes_schedule',
-                label: 'Lớp học, Lịch học & Phân công GV',
-                sublabel: 'Đợt học, Trần 20 HS & Thời khóa biểu',
+                label: 'Lớp học & Lịch giảng',
+                tooltip: 'Đợt học, khóa học, lớp học & phân công giảng viên',
                 icon: Calendar,
                 active: activeTab === 'classes_schedule',
                 onClick: () => setActiveTab('classes_schedule')
               },
               {
-                id: 'roadmap_approval',
-                label: 'Duyệt Lộ Trình Cơ Sở',
-                sublabel: 'Duyệt lộ trình HS & chuyển ngoại lệ',
-                icon: ClipboardCheck,
-                active: activeTab === 'roadmap_approval',
-                onClick: () => setActiveTab('roadmap_approval'),
-                badge: 'Cơ sở'
-              },
-              {
                 id: 'clustering',
-                label: 'Xếp lớp Đầu vào & Phân cụm AI',
-                sublabel: 'K-Means 4 miền & Gán Giáo viên',
+                label: 'Xếp lớp 4 Miền × 3 Cấp',
+                tooltip: 'Xếp lớp đầu vào theo ngưỡng năng lực 4 Miền × 3 Cấp bậc',
                 icon: Sparkles,
                 active: activeTab === 'clustering',
                 onClick: () => setActiveTab('clustering')
+              }
+            ]
+          },
+          {
+            sectionTitle: 'Chất lượng & Phê duyệt',
+            items: [
+              {
+                id: 'roadmap_approval',
+                label: 'Duyệt lộ trình học',
+                tooltip: 'Rà soát và phê duyệt lộ trình học viên cơ sở',
+                icon: ClipboardCheck,
+                active: activeTab === 'roadmap_approval',
+                onClick: () => setActiveTab('roadmap_approval')
               },
               {
                 id: 'escalations',
-                label: 'Cảnh báo Cấp 3 & Họp 3 bên',
-                sublabel: 'Can thiệp học viên nguy cơ cao',
+                label: 'Cảnh báo & Họp 3 bên',
+                tooltip: 'Can thiệp học viên nguy cơ cao Cấp 3 & lưu biên bản',
                 icon: Activity,
                 active: activeTab === 'escalations',
                 onClick: () => setActiveTab('escalations')
@@ -361,27 +365,18 @@ export default function Sidebar({
               {
                 id: 'ai_moderation',
                 label: 'Kiểm duyệt Gia sư AI',
-                sublabel: 'Duyệt báo cáo AI từ Giáo viên',
+                tooltip: 'Thẩm định đề xuất sửa lời giải & bẫy tư duy từ Giảng viên',
                 icon: Bot,
                 active: activeTab === 'ai_moderation',
-                onClick: () => setActiveTab('ai_moderation'),
-                badge: 'Duyệt'
+                onClick: () => setActiveTab('ai_moderation')
               },
               {
                 id: 'outcomes',
-                label: 'Đánh giá Hiệu quả Đào tạo',
-                sublabel: 'Điểm thi ĐGNL thật & Tiến bộ khóa',
+                label: 'Hiệu quả đào tạo',
+                tooltip: 'Điểm thi ĐGNL thật & mức tiến bộ của khóa',
                 icon: TrendingUp,
                 active: activeTab === 'outcomes' || activeTab === 'training_reports',
                 onClick: () => setActiveTab('outcomes')
-              },
-              {
-                id: 'history',
-                label: 'Lịch sử làm bài HS',
-                sublabel: 'Tra cứu bài làm & thời gian từng câu',
-                icon: History,
-                active: activeTab === 'history',
-                onClick: () => setActiveTab('history')
               }
             ]
           }
@@ -643,8 +638,10 @@ export default function Sidebar({
     ];
   }
 
+  const isManagerSidebar = role === 'manager';
+
   return (
-    <aside className={`${mobile ? 'flex w-full min-h-full p-5' : (isCollapsed ? 'hidden lg:flex w-20 p-3 h-full sticky top-0 overflow-y-auto' : 'hidden lg:flex w-72 p-5 h-full sticky top-0 overflow-y-auto')} flex-col border-r border-slate-200/80 bg-gradient-to-b from-slate-50/80 to-white select-none shrink-0 transition-all duration-200`}>
+    <aside className={`${mobile ? 'flex w-full min-h-full p-5' : (isCollapsed ? 'hidden lg:flex w-20 p-3 h-full sticky top-0 overflow-y-auto' : (isManagerSidebar ? 'hidden lg:flex w-[272px] px-4 py-5 h-full sticky top-0 overflow-y-auto' : 'hidden lg:flex w-72 p-5 h-full sticky top-0 overflow-y-auto'))} flex-col ${isManagerSidebar ? 'border-r border-zinc-200 bg-white' : 'border-r border-slate-200/80 bg-gradient-to-b from-slate-50/80 to-white'} select-none shrink-0 transition-all duration-200`}>
       <div className="space-y-6 shrink-0">
         {/* Brand Identity Header - Synchronized with Home Page (PublicHeader.jsx) */}
         <div className={`flex items-center px-1 ${!isCollapsed ? 'justify-between gap-2' : 'justify-center'}`}>
@@ -688,10 +685,16 @@ export default function Sidebar({
           {navSections.map((section) => (
             <div key={section.sectionTitle} className="space-y-1.5">
               {!isCollapsed ? (
-                <div className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-2">
-                  <span className="truncate">{section.sectionTitle}</span>
-                  <span className="h-px flex-1 min-w-3 bg-slate-200/80" />
-                </div>
+                isManagerSidebar ? (
+                  <div className="px-3 pb-1 text-xs font-medium text-zinc-500">
+                    {section.sectionTitle}
+                  </div>
+                ) : (
+                  <div className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-600 flex items-center gap-2">
+                    <span className="truncate">{section.sectionTitle}</span>
+                    <span className="h-px flex-1 min-w-3 bg-slate-200/80" />
+                  </div>
+                )
               ) : (
                 <div className="h-px w-8 mx-auto bg-slate-200 my-2" />
               )}
@@ -816,16 +819,43 @@ export default function Sidebar({
                       <button
                         key={item.id}
                         type="button"
-                        title={item.label}
+                        title={item.tooltip ? `${item.label} — ${item.tooltip}` : item.label}
                         aria-current={item.active ? 'page' : undefined}
                         onClick={() => { item.onClick?.(); onNavigate?.(); }}
-                        className={`w-full flex items-center justify-center p-2.5 rounded-xl transition-colors cursor-pointer bg-transparent ${
+                        className={`w-full flex items-center justify-center p-2.5 rounded-lg transition-colors cursor-pointer ${
                           item.active
-                            ? 'text-indigo-600'
-                            : 'text-slate-500 hover:text-slate-900'
+                            ? (isManagerSidebar ? 'bg-blue-50 text-blue-600' : 'bg-transparent text-indigo-600')
+                            : (isManagerSidebar ? 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900' : 'bg-transparent text-slate-500 hover:text-slate-900')
                         }`}
                       >
                         <Icon className="w-5 h-5 shrink-0" />
+                      </button>
+                    );
+                  }
+
+                  if (isManagerSidebar) {
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-current={item.active ? 'page' : undefined}
+                        onClick={() => {
+                          item.onClick?.();
+                          onNavigate?.();
+                        }}
+                        title={item.tooltip || item.label}
+                        className={`w-full h-11 flex items-center gap-3 px-3.5 rounded-xl text-left text-sm transition-colors cursor-pointer ${
+                          item.active
+                            ? 'bg-blue-600 text-white font-semibold shadow-xs'
+                            : 'text-zinc-700 hover:bg-zinc-100/80 hover:text-zinc-950 font-medium'
+                        }`}
+                      >
+                        <Icon
+                          className={`w-[18px] h-[18px] shrink-0 ${
+                            item.active ? 'text-white' : 'text-zinc-500'
+                          }`}
+                        />
+                        <span className="truncate flex-1">{item.label}</span>
                       </button>
                     );
                   }

@@ -20,7 +20,7 @@ import {
 import { practiceService } from '../../services/practiceService';
 import { userService } from '../../services/userService';
 import { parentTeacherMessagingStore } from '../../utils/parentTeacherMessagingStore';
-import { Building2, MessageSquare, Send, ArrowUpRight } from 'lucide-react';
+import { Building2, MessageSquare, Send, ArrowUpRight, Search, ArrowRight } from 'lucide-react';
 import { PieChart, Pie, Cell } from 'recharts';
 import { toast } from '../../context/ToastContext';
 import EarlyWarningDetailModal from '../modals/EarlyWarningDetailModal';
@@ -183,6 +183,10 @@ export default function EarlyWarningsMentorPanel({
   const [dashboardData, setDashboardData] = useState(null);
   const [detailTarget, setDetailTarget] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [managerSearch, setManagerSearch] = useState('');
+  const [managerPage, setManagerPage] = useState(1);
+  const [selectedManagerAlertId, setSelectedManagerAlertId] = useState(null);
+  const [managerDrawerTab, setManagerDrawerTab] = useState('MEETING');
 
   // Resolve Intervention Modal State
   const [resolveTarget, setResolveTarget] = useState(null);
@@ -514,8 +518,880 @@ export default function EarlyWarningsMentorPanel({
     [parentMessages]
   );
 
+  const formatCompactDateTime = (val) => {
+    if (!val) return '';
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return '';
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())} · ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+  };
+
+  const cleanAlertMessage = (msg) =>
+    String(msg || '')
+      .replace(/—/g, '·')
+      .replace(/^\s*(?:\[Cấp\s*\d+[^\]]*\]\s*|Cảnh báo nguy cơ cao\s*\(Mức Đỏ\)\s*:\s*)/i, '')
+      .trim();
+
+  const resolveStudyHoursDisplay = (al) => {
+    if (al.weeklyStudyHours !== null && al.weeklyStudyHours !== undefined) {
+      return `${al.weeklyStudyHours}${al.committedStudyHours ? `/${al.committedStudyHours}h` : 'h'}`;
+    }
+    const m = String(al.message || '').match(/(\d+(?:[.,]\d+)?)\s*(?:giờ|h)(?:\s*\/\s*(\d+(?:[.,]\d+)?)\s*(?:giờ|h))?/i);
+    if (m) {
+      const hrs = m[1].replace(',', '.');
+      const cap = m[2] ? m[2].replace(',', '.') : '10';
+      return `${hrs}/${cap}h`;
+    }
+    return null;
+  };
+
+  const summarizeAlertReason = (al) => {
+    const parts = [];
+    const studyText = resolveStudyHoursDisplay(al);
+    if (studyText) {
+      parts.push(`Tự học thấp (${studyText})`);
+    }
+    const readyMatch = String(al.message || '').match(/sẵn sàng thi\s*(\d+(?:[.,]\d+)?\/100)/i);
+    if (readyMatch) {
+      parts.push(`Sẵn sàng thi ${readyMatch[1]}`);
+    }
+    if (al.studyCommitmentPct !== null && al.studyCommitmentPct !== undefined) {
+      parts.push(`Cam kết ${al.studyCommitmentPct}%`);
+    }
+    if (Number(al.flaggedSubmissionsCount || 0) > 0) {
+      parts.push(`${al.flaggedSubmissionsCount} bài vi phạm`);
+    }
+    if (parts.length > 0) return parts.join(' · ');
+    return cleanAlertMessage(al.message);
+  };
+
+  const openManagerDrawer = (al, tab = 'MEETING') => {
+    setSelectedManagerAlertId(al.alertId);
+    setManagerDrawerTab(tab);
+    setCounselingTarget(null);
+    setResolveTarget(null);
+    setCounselingDate(
+      al.counselingDate
+        ? (() => {
+            const d = new Date(al.counselingDate);
+            if (Number.isNaN(d.getTime())) return getDefaultFutureDateTimeLocal();
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+          })()
+        : getDefaultFutureDateTimeLocal()
+    );
+    setCounselingFormat(al.counselingFormat === 'ONLINE' ? 'ONLINE' : 'OFFLINE');
+    setCounselingLocation(al.counselingLocation || 'Phòng tư vấn học đường - Cơ sở chính');
+    const suggested = al.proposedTargetScore
+      ? al.proposedTargetScore
+      : al.targetScore
+        ? al.targetScore
+        : al.currentPredictedScore
+          ? Math.min(1200, Math.round((al.currentPredictedScore + 100) / 10) * 10)
+          : 900;
+    setProposedTargetScore(suggested);
+    setMentorNotes(
+      al.currentPredictedScore
+        ? `Đề xuất lộ trình củng cố mốc khả thi ${suggested}đ dựa trên kết quả hiện tại (${al.currentPredictedScore}đ).`
+        : `Đề xuất lộ trình củng cố mốc mục tiêu ${suggested}đ.`
+    );
+    setResolutionNotes('');
+  };
+
+  const handleInlineManagerSchedule = async (e, al) => {
+    e.preventDefault();
+    if (!al || submittingCounseling) return;
+    const chosenMs = new Date(counselingDate).getTime();
+    if (Number.isNaN(chosenMs) || chosenMs <= Date.now()) {
+      toast.warning('Thời gian hẹn họp 3 bên phải nằm trong tương lai!');
+      return;
+    }
+    const numericScore = Number(proposedTargetScore);
+    if (Number.isNaN(numericScore) || numericScore < 0 || numericScore > 1200) {
+      toast.warning('Điểm mục tiêu đề xuất phải nằm trong thang 0 đến 1200 điểm!');
+      return;
+    }
+    setSubmittingCounseling(true);
+    try {
+      const res = await practiceService.scheduleAlertCounseling(al.alertId, {
+        mentorId: currentUser?.id,
+        counselingDate: new Date(counselingDate).toISOString(),
+        counselingFormat,
+        counselingLocation,
+        proposedTargetScore: numericScore,
+        mentorNotes
+      });
+      toast.success(res?.message || `Đã lưu lịch họp 3 bên cho ${al.studentName}!`);
+      await loadAlertsDashboard(true);
+    } catch (err) {
+      toast.error(err?.message || 'Không thể lưu lịch họp 3 bên lúc này.');
+    } finally {
+      setSubmittingCounseling(false);
+    }
+  };
+
+  const handleInlineManagerResolve = async (e, al) => {
+    e.preventDefault();
+    if (!al || !resolutionNotes.trim() || submittingResolve) return;
+    setSubmittingResolve(true);
+    try {
+      const res = await practiceService.resolveEarlyWarningAlert(al.alertId, {
+        mentorId: currentUser?.id,
+        resolutionNotes: resolutionNotes.trim()
+      });
+      toast.success(res?.message || `Đã lưu biên bản và đóng cảnh báo cho ${al.studentName}!`);
+      setResolutionNotes('');
+      await loadAlertsDashboard(true);
+    } catch (err) {
+      toast.error(err?.message || 'Không thể lưu biên bản lúc này.');
+    } finally {
+      setSubmittingResolve(false);
+    }
+  };
+
+  const selectedManagerAlert = useMemo(
+    () => (selectedManagerAlertId ? alerts.find((a) => a.alertId === selectedManagerAlertId) || null : null),
+    [alerts, selectedManagerAlertId]
+  );
+
   return (
     <>
+      {isManagerMode ? (() => {
+        const q = managerSearch.trim().toLowerCase();
+        const countUnscheduled = alerts.filter((a) => !a.resolvedAt && !a.counselingDate).length;
+        const countScheduled = alerts.filter((a) => !a.resolvedAt && Boolean(a.counselingDate)).length;
+        const countResolved = alerts.filter((a) => Boolean(a.resolvedAt)).length;
+
+        const filteredManagerAlerts = alerts.filter((a) => {
+          const isRes = Boolean(a.resolvedAt);
+          const hasMeeting = Boolean(a.counselingDate);
+          if (statusFilter === 'UNSCHEDULED' && (isRes || hasMeeting)) return false;
+          if (statusFilter === 'SCHEDULED' && (isRes || !hasMeeting)) return false;
+          if (statusFilter === 'ACTIVE' && isRes) return false;
+          if (statusFilter === 'RESOLVED' && !isRes) return false;
+          if (!q) return true;
+          return (
+            String(a.studentName || '').toLowerCase().includes(q) ||
+            String(a.message || '').toLowerCase().includes(q)
+          );
+        });
+        const pageSize = 8;
+        const totalPages = Math.max(1, Math.ceil(filteredManagerAlerts.length / pageSize));
+        const safePage = Math.min(managerPage, totalPages);
+        const startIdx = (safePage - 1) * pageSize;
+        const endIdx = Math.min(startIdx + pageSize, filteredManagerAlerts.length);
+        const pagedAlerts = filteredManagerAlerts.slice(startIdx, endIdx);
+        const unreadParentMsgs = parentMessages.filter((m) => m.status === 'unread' || !m.reply).length;
+
+        return (
+          <div className="space-y-5">
+            {/* 1. Flat 3-Column Stat Strip (Matches Tab 1 KPI Strip, Zero nested cards) */}
+            <section className="rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200">
+              <div className="p-5 space-y-2">
+                <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
+                  <span>Cảnh báo Cấp 3 (Mức đỏ)</span>
+                  <span className="w-7 h-7 rounded-lg bg-zinc-100 text-zinc-700 inline-flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-4 h-4" />
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[28px] leading-tight font-bold tracking-tight text-zinc-950 tabular-nums">
+                    {kpiStats.total}
+                  </span>
+                  <span className="text-xs text-zinc-600">hồ sơ thuộc cơ sở</span>
+                </div>
+              </div>
+
+              <div className="p-5 space-y-2">
+                <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
+                  <span>Chờ họp 3 bên</span>
+                  <span className="w-7 h-7 rounded-lg bg-rose-50 text-rose-700 inline-flex items-center justify-center shrink-0">
+                    <CalendarClock className="w-4 h-4" />
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[28px] leading-tight font-bold tracking-tight text-rose-700 tabular-nums">
+                    {kpiStats.active}
+                  </span>
+                  <span className="text-xs text-zinc-600">cần triệu tập phụ huynh</span>
+                </div>
+              </div>
+
+              <div className="p-5 space-y-2">
+                <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
+                  <span>Đã họp &amp; Lưu biên bản</span>
+                  <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 inline-flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-4 h-4" />
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[28px] leading-tight font-bold tracking-tight text-emerald-700 tabular-nums">
+                    {kpiStats.resolved}
+                  </span>
+                  <span className="text-xs text-zinc-600">đã hoàn tất xử lý</span>
+                </div>
+              </div>
+            </section>
+
+            {/* 2. Unified Case Triage Table (Zero nested cards, >= 12px text, 8/page pagination) */}
+            <section className="rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] overflow-hidden">
+              <div className="px-5 py-4 border-b border-zinc-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-semibold text-zinc-950">
+                    Hồ sơ cảnh báo Cấp 3 ({filteredManagerAlerts.length})
+                  </h2>
+                  <p className="text-xs text-zinc-600 mt-0.5">
+                    Chọn học sinh để mở ngăn chi tiết lập lịch họp 3 bên, xem phản hồi phụ huynh và lưu biên bản.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-zinc-100 text-xs font-medium">
+                    {[
+                      { id: 'ALL', label: `Tất cả (${alerts.length})` },
+                      { id: 'UNSCHEDULED', label: `Chưa đặt lịch (${countUnscheduled})` },
+                      { id: 'SCHEDULED', label: `Đã đặt lịch (${countScheduled})` },
+                      { id: 'RESOLVED', label: `Đã đóng (${countResolved})` }
+                    ].map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => {
+                          setStatusFilter(st.id);
+                          setManagerPage(1);
+                        }}
+                        className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors tabular-nums ${
+                          statusFilter === st.id
+                            ? 'bg-white text-zinc-950 shadow-2xs'
+                            : 'text-zinc-600 hover:text-zinc-950'
+                        }`}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveMessageTarget(null);
+                      setIsMessageModalOpen(true);
+                    }}
+                    className="h-9 px-3.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Hộp thư Phụ huynh</span>
+                    {unreadParentMsgs > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-xs font-semibold tabular-nums">
+                        {unreadParentMsgs}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Flat Search & Class Filter Toolbar */}
+              <div className="px-5 py-3 border-b border-zinc-200 bg-zinc-50/50 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <div className="relative flex-1 max-w-sm">
+                  <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={managerSearch}
+                    onChange={(e) => {
+                      setManagerSearch(e.target.value);
+                      setManagerPage(1);
+                    }}
+                    placeholder="Tìm theo tên học sinh hoặc lý do cảnh báo..."
+                    className="w-full h-9 pl-8 pr-3 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
+                  />
+                </div>
+
+                <select
+                  value={classFilter}
+                  onChange={(e) => {
+                    setClassFilter(e.target.value);
+                    setManagerPage(1);
+                  }}
+                  aria-label="Lọc theo lớp"
+                  className="h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-800 focus:outline-none focus:border-blue-600 cursor-pointer max-w-xs"
+                >
+                  <option value="ALL">Tất cả các lớp cơ sở</option>
+                  {classesList.map((cls) => (
+                    <option key={cls.id || cls.classId} value={cls.id || cls.classId}>
+                      {String(cls.name || cls.className || `Lớp ${cls.code || cls.id}`).replace(/—/g, '·')}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Clean 5-Column Table */}
+              {loading && !dashboardData ? (
+                <div className="py-16 text-center text-xs text-zinc-600">
+                  <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
+                  Đang tải danh sách hồ sơ cảnh báo...
+                </div>
+              ) : filteredManagerAlerts.length === 0 ? (
+                <div className="py-16 px-5 text-center text-sm text-zinc-600">
+                  Không có hồ sơ cảnh báo Cấp 3 nào khớp bộ lọc hiện tại.
+                </div>
+              ) : (
+                <>
+                  <div className={`overflow-x-auto ${totalPages > 1 ? 'min-h-[540px]' : ''}`}>
+                    <table className="w-full text-left border-collapse">
+                      <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-semibold text-zinc-700">
+                        <tr>
+                          <th className="py-3 px-5 min-w-[280px]">Học sinh &amp; Lý do cảnh báo</th>
+                          <th className="py-3 px-4 text-center w-[150px] whitespace-nowrap">Dự kiến / Mục tiêu</th>
+                          <th className="py-3 px-4 text-center w-[150px] whitespace-nowrap">Tự học / Chuyên cần</th>
+                          <th className="py-3 px-4 text-left w-[170px] whitespace-nowrap">Tiến độ họp 3 bên</th>
+                          <th className="py-3 px-5 text-right w-[160px] whitespace-nowrap">Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-200">
+                        {pagedAlerts.map((alert) => {
+                          const isResolved = Boolean(alert.resolvedAt);
+                          const hasScore = alert.currentPredictedScore !== null && alert.currentPredictedScore !== undefined;
+                          const deficit = hasScore
+                            ? (alert.deficitScore ?? Math.max(0, (alert.targetScore || 0) - alert.currentPredictedScore))
+                            : 0;
+                          const initials = String(alert.studentName || 'HS')
+                            .trim()
+                            .split(/\s+/)
+                            .filter(Boolean)
+                            .slice(0, 2)
+                            .map((p) => p[0])
+                            .join('')
+                            .toUpperCase() || 'HS';
+
+                          const meetingMeta = isResolved
+                            ? { dot: 'bg-emerald-600', text: 'text-emerald-700', label: 'Đã lưu biên bản' }
+                            : alert.counselingDate
+                              ? alert.counselingStatus === 'PARENT_CONFIRMED'
+                                ? { dot: 'bg-emerald-600', text: 'text-emerald-700', label: 'Phụ huynh xác nhận' }
+                                : { dot: 'bg-blue-600', text: 'text-blue-700', label: 'Đã đặt lịch họp' }
+                              : { dot: 'bg-rose-600', text: 'text-rose-700', label: 'Chưa đặt lịch họp' };
+
+                          return (
+                            <tr
+                              key={alert.alertId}
+                              onClick={() => openManagerDrawer(alert, 'MEETING')}
+                              className="group bg-white hover:bg-zinc-50/80 transition-colors cursor-pointer"
+                            >
+                              <td className="py-3.5 px-5 align-middle">
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <span className="w-9 h-9 rounded-full bg-rose-50 border border-rose-200/80 text-rose-700 text-xs font-semibold flex items-center justify-center shrink-0">
+                                    {initials}
+                                  </span>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="text-sm font-semibold text-zinc-950 group-hover:text-blue-700 transition-colors truncate">
+                                      {alert.studentName || 'Học sinh V-Eval'}
+                                    </div>
+                                    <p
+                                      title={cleanAlertMessage(alert.message)}
+                                      className="text-xs text-zinc-600 truncate max-w-lg mt-0.5 tabular-nums"
+                                    >
+                                      {summarizeAlertReason(alert)}
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+
+                              <td className="py-3.5 px-4 text-center align-middle tabular-nums whitespace-nowrap">
+                                {hasScore ? (
+                                  <div>
+                                    <div className="text-xs font-semibold text-zinc-950">
+                                      {alert.currentPredictedScore}đ / {alert.targetScore}đ
+                                    </div>
+                                    <div
+                                      className={`text-xs font-medium mt-0.5 ${
+                                        deficit > 0 ? 'text-rose-700' : 'text-emerald-700'
+                                      }`}
+                                    >
+                                      {deficit > 0 ? `Thiếu ${deficit}đ` : 'Đạt mục tiêu'}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="text-xs text-zinc-500">Chưa có dự báo</span>
+                                )}
+                              </td>
+
+                              <td className="py-3.5 px-4 text-center align-middle tabular-nums whitespace-nowrap">
+                                {(() => {
+                                  const studyText = resolveStudyHoursDisplay(alert);
+                                  return (
+                                    <div className="space-y-0.5 text-xs">
+                                      {studyText ? (
+                                        <div className="font-medium text-zinc-900">
+                                          Tự học: {studyText}
+                                        </div>
+                                      ) : null}
+                                      {alert.attendanceRate !== null && alert.attendanceRate !== undefined ? (
+                                        <div
+                                          className={
+                                            alert.attendanceRate < 50
+                                              ? 'text-rose-700 font-medium'
+                                              : 'text-zinc-600'
+                                          }
+                                        >
+                                          Chuyên cần: {alert.attendanceRate}%
+                                        </div>
+                                      ) : null}
+                                      {!studyText && alert.attendanceRate == null && (
+                                        <span className="text-zinc-500">Chưa ghi nhận</span>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
+                              </td>
+
+                              <td className="py-3.5 px-4 align-middle whitespace-nowrap">
+                                <div className={`inline-flex items-center gap-1.5 text-xs font-medium ${meetingMeta.text}`}>
+                                  <span className={`w-2 h-2 rounded-full shrink-0 ${meetingMeta.dot}`} />
+                                  <span>{meetingMeta.label}</span>
+                                </div>
+                                {alert.counselingDate && !isResolved && (
+                                  <div className="text-xs text-zinc-600 mt-0.5 tabular-nums">
+                                    {formatCompactDateTime(alert.counselingDate)}
+                                  </div>
+                                )}
+                              </td>
+
+                              <td className="py-3.5 px-5 text-right align-middle whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openManagerDrawer(alert, 'MEETING');
+                                  }}
+                                  className="h-8 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg border border-zinc-200 bg-white group-hover:border-blue-600 group-hover:bg-blue-600 group-hover:text-white text-xs font-medium text-zinc-800 whitespace-nowrap transition-colors cursor-pointer"
+                                >
+                                  <span>Xử lý &amp; Lịch họp</span>
+                                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Pagination Footer */}
+                  {totalPages > 1 && (
+                    <div className="px-5 py-3 border-t border-zinc-200 bg-white flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-600">
+                      <span className="tabular-nums">
+                        Hiển thị <strong className="font-semibold text-zinc-900">{startIdx + 1}–{endIdx}</strong> / {filteredManagerAlerts.length} hồ sơ
+                      </span>
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={safePage <= 1}
+                          onClick={() => setManagerPage((p) => Math.max(1, p - 1))}
+                          className="h-8 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                        >
+                          Trước
+                        </button>
+                        <span className="px-2 tabular-nums font-medium text-zinc-800">
+                          Trang {safePage} / {totalPages}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={safePage >= totalPages}
+                          onClick={() => setManagerPage((p) => Math.min(totalPages, p + 1))}
+                          className="h-8 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                        >
+                          Sau
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+
+            {/* 3. Right Slide-Over Case Detail Drawer (Tripartite Meeting + Parent Notes + Minutes) */}
+            {selectedManagerAlert && (() => {
+              const al = selectedManagerAlert;
+              const isResolved = Boolean(al.resolvedAt);
+              const hasScore = al.currentPredictedScore !== null && al.currentPredictedScore !== undefined;
+              const deficit = hasScore
+                ? (al.deficitScore ?? Math.max(0, (al.targetScore || 0) - al.currentPredictedScore))
+                : 0;
+              const studentMsgs = parentMessages.filter((m) => String(m.studentId) === String(al.studentId));
+              const minuteEntries = al.resolutionNotes
+                ? String(al.resolutionNotes).split(/\s*\|\s*/).filter(Boolean)
+                : [];
+
+              return (
+                <div
+                  className="fixed inset-0 z-50 bg-zinc-950/35 backdrop-blur-[1px] flex justify-end"
+                  onClick={() => setSelectedManagerAlertId(null)}
+                >
+                  <div
+                    className="bg-white w-full max-w-xl h-full border-l border-zinc-200 shadow-2xl flex flex-col"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {/* Sticky Drawer Header + Inline Workspace Tabs */}
+                    <div className="px-6 pt-4 pb-0 bg-zinc-50/70 border-b border-zinc-200 shrink-0 space-y-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700">
+                            <span className="w-2 h-2 rounded-full bg-rose-600" />
+                            <span>Hồ sơ Cảnh báo Cấp 3</span>
+                          </div>
+                          <h3 className="text-base font-semibold text-zinc-950 mt-0.5 truncate">
+                            {al.studentName}
+                          </h3>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedManagerAlertId(null)}
+                          aria-label="Đóng"
+                          className="w-8 h-8 rounded-lg hover:bg-zinc-100 text-zinc-600 flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center gap-1 -mb-px">
+                        {[
+                          { id: 'MEETING', label: 'Hồ sơ & Lịch họp 3 bên' },
+                          { id: 'MINUTES', label: `Biên bản họp (${minuteEntries.length})` }
+                        ].map((tab) => (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setManagerDrawerTab(tab.id)}
+                            className={`px-3 py-2 text-xs font-medium border-b-2 cursor-pointer transition-colors ${
+                              managerDrawerTab === tab.id
+                                ? 'border-blue-600 text-blue-700'
+                                : 'border-transparent text-zinc-600 hover:text-zinc-950'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Scrollable Drawer Body */}
+                    <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 text-xs">
+                      {managerDrawerTab === 'MEETING' ? (
+                        <>
+                          {/* Key Metrics Grid */}
+                          <div className="rounded-xl border border-zinc-200 grid grid-cols-3 divide-x divide-zinc-200 bg-white">
+                            <div className="p-3.5">
+                              <div className="text-zinc-600">Dự kiến / Mục tiêu</div>
+                              <div className="text-sm font-semibold text-zinc-950 mt-1 tabular-nums">
+                                {hasScore ? `${al.currentPredictedScore}đ / ${al.targetScore}đ` : 'Chưa có'}
+                              </div>
+                              {hasScore && (
+                                <div className={`mt-0.5 font-medium ${deficit > 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
+                                  {deficit > 0 ? `Thiếu ${deficit}đ` : 'Đạt mục tiêu'}
+                                </div>
+                              )}
+                            </div>
+                            <div className="p-3.5">
+                              <div className="text-zinc-600">Tự học 7 ngày</div>
+                              <div className="text-sm font-semibold text-zinc-950 mt-1 tabular-nums">
+                                {resolveStudyHoursDisplay(al) || 'Chưa ghi nhận'}
+                              </div>
+                              {al.studyCommitmentPct != null && (
+                                <div className="text-zinc-600 mt-0.5 tabular-nums">Cam kết {al.studyCommitmentPct}%</div>
+                              )}
+                            </div>
+                            <div className="p-3.5">
+                              <div className="text-zinc-600">Chuyên cần lớp</div>
+                              <div className="text-sm font-semibold text-zinc-950 mt-1 tabular-nums">
+                                {al.attendanceRate != null ? `${al.attendanceRate}%` : 'Chưa có'}
+                              </div>
+                              {Number(al.flaggedSubmissionsCount || 0) > 0 && (
+                                <div className="text-rose-700 font-medium mt-0.5">
+                                  {al.flaggedSubmissionsCount} bài vi phạm
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Full Warning Reason (Structured scannable callout) */}
+                          <div className="space-y-2">
+                            <h4 className="text-sm font-semibold text-zinc-950">Nội dung cảnh báo</h4>
+                            <div className="rounded-lg bg-rose-50/50 border-l-2 border-rose-500 px-3.5 py-2.5 space-y-1.5">
+                              {cleanAlertMessage(al.message)
+                                .split(/\s*·\s*|\.\s+/)
+                                .map((s) => s.trim().replace(/\.$/, ''))
+                                .filter(Boolean)
+                                .map((line, idx) => (
+                                  <div key={idx} className="flex items-start gap-2 text-[13px] text-zinc-900 leading-relaxed">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0 mt-2" />
+                                    <span>{line}.</span>
+                                  </div>
+                                ))}
+                            </div>
+                          </div>
+
+                          {/* Teacher Escalation Note */}
+                          {al.escalatedAt && (
+                            <div className="pt-4 border-t border-zinc-200 space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <h4 className="text-sm font-semibold text-zinc-950">Bàn giao từ Giảng viên</h4>
+                                <span className="text-xs text-zinc-600 tabular-nums">
+                                  {formatCompactDateTime(al.escalatedAt)}
+                                </span>
+                              </div>
+                              {al.escalationNotes && (
+                                <p className="text-xs text-zinc-700 leading-relaxed max-w-prose">
+                                  {al.escalationNotes}
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Existing Scheduled Meeting Status */}
+                          {al.counselingDate && (
+                            <div className="p-4 rounded-xl bg-blue-50/50 border border-blue-200/80 space-y-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-semibold text-blue-900">Lịch họp hiện tại</span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-xs font-medium ${
+                                    al.counselingStatus === 'PARENT_CONFIRMED'
+                                      ? 'bg-emerald-50 text-emerald-700'
+                                      : al.counselingStatus === 'COMPLETED'
+                                        ? 'bg-zinc-100 text-zinc-700'
+                                        : 'bg-amber-50 text-amber-800'
+                                  }`}
+                                >
+                                  {al.counselingStatus === 'PARENT_CONFIRMED'
+                                    ? 'Phụ huynh đã xác nhận'
+                                    : al.counselingStatus === 'COMPLETED'
+                                      ? 'Đã hoàn tất họp'
+                                      : 'Chờ phụ huynh xác nhận'}
+                                </span>
+                              </div>
+                              <div className="text-xs text-zinc-800 tabular-nums">
+                                <strong>{formatCompactDateTime(al.counselingDate)}</strong> ·{' '}
+                                {al.counselingFormat === 'ONLINE' ? 'Trực tuyến' : 'Trực tiếp'} ·{' '}
+                                {al.counselingLocation || 'Cơ sở chính'}
+                              </div>
+                              {al.parentNotes && (
+                                <div className="pt-1.5 border-t border-blue-200/60 text-xs text-emerald-800">
+                                  <strong className="font-semibold">Phản hồi Phụ huynh:</strong> {al.parentNotes}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Inline Schedule Meeting Form (No nested modal needed!) */}
+                          {!isResolved && (
+                            <form
+                              onSubmit={(e) => handleInlineManagerSchedule(e, al)}
+                              className="pt-4 border-t border-zinc-200 space-y-3"
+                            >
+                              <h4 className="text-sm font-semibold text-zinc-950">
+                                {al.counselingDate ? 'Cập nhật lịch họp 3 bên' : 'Lập lịch họp 3 bên mới'}
+                              </h4>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                  <label className="block font-medium text-zinc-700 mb-1">Ngày &amp; giờ hẹn</label>
+                                  <input
+                                    type="datetime-local"
+                                    required
+                                    value={counselingDate}
+                                    onChange={(e) => setCounselingDate(e.target.value)}
+                                    className="w-full h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-blue-600"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="block font-medium text-zinc-700 mb-1">Mục tiêu đề xuất (0–1200đ)</label>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={1200}
+                                    step={10}
+                                    required
+                                    value={proposedTargetScore}
+                                    onChange={(e) => setProposedTargetScore(e.target.value)}
+                                    className="w-full h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-900 tabular-nums focus:outline-none focus:border-blue-600"
+                                  />
+                                </div>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                  <label className="block font-medium text-zinc-700 mb-1">Hình thức họp</label>
+                                  <select
+                                    value={counselingFormat}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setCounselingFormat(val);
+                                      setCounselingLocation(
+                                        val === 'ONLINE'
+                                          ? 'Google Meet trực tuyến (link gửi qua cổng phụ huynh)'
+                                          : 'Phòng tư vấn học đường - Cơ sở chính'
+                                      );
+                                    }}
+                                    className="w-full h-9 px-2.5 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-blue-600"
+                                  >
+                                    <option value="OFFLINE">Trực tiếp tại cơ sở</option>
+                                    <option value="ONLINE">Trực tuyến (Google Meet)</option>
+                                  </select>
+                                </div>
+                                <div>
+                                  <label className="block font-medium text-zinc-700 mb-1">Địa điểm / Link họp</label>
+                                  <input
+                                    type="text"
+                                    required
+                                    value={counselingLocation}
+                                    onChange={(e) => setCounselingLocation(e.target.value)}
+                                    className="w-full h-9 px-3 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-blue-600"
+                                  />
+                                </div>
+                              </div>
+
+                              <div>
+                                <label className="block font-medium text-zinc-700 mb-1">Ghi chú gửi Phụ huynh &amp; Giảng viên</label>
+                                <textarea
+                                  rows={2}
+                                  value={mentorNotes}
+                                  onChange={(e) => setMentorNotes(e.target.value)}
+                                  className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 focus:outline-none focus:border-blue-600"
+                                />
+                              </div>
+
+                              <div className="flex justify-end">
+                                <button
+                                  type="submit"
+                                  disabled={submittingCounseling}
+                                  className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                                >
+                                  <CalendarClock className="w-3.5 h-3.5" />
+                                  <span>{submittingCounseling ? 'Đang lưu lịch...' : al.counselingDate ? 'Cập nhật lịch họp' : 'Lưu lịch họp 3 bên'}</span>
+                                </button>
+                              </div>
+                            </form>
+                          )}
+
+                          {/* Parent Messages Shortcut */}
+                          {studentMsgs.length > 0 && (
+                            <div className="pt-4 border-t border-zinc-200">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveMessageTarget({ studentId: al.studentId, studentName: al.studentName });
+                                  setIsMessageModalOpen(true);
+                                }}
+                                className="h-9 px-3.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/80 text-blue-700 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                              >
+                                <MessageSquare className="w-3.5 h-3.5" />
+                                <span>Xem tin nhắn từ Phụ huynh ({studentMsgs.length})</span>
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          {/* Saved Minutes List */}
+                          <div className="space-y-2">
+                            <h4 className="text-sm font-semibold text-zinc-950">
+                              Lịch sử biên bản xử lý ({minuteEntries.length})
+                            </h4>
+                            {minuteEntries.length === 0 ? (
+                              <p className="text-xs text-zinc-600">Chưa có biên bản họp nào được lưu cho hồ sơ này.</p>
+                            ) : (
+                              <div className="rounded-xl border border-zinc-200 divide-y divide-zinc-200 overflow-hidden">
+                                {minuteEntries.map((entry, idx) => (
+                                  <div key={idx} className="px-4 py-3 text-xs text-zinc-700 leading-relaxed">
+                                    {entry}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Inline Resolve & Save Minutes Form */}
+                          {!isResolved && (
+                            <form
+                              onSubmit={(e) => handleInlineManagerResolve(e, al)}
+                              className="pt-4 border-t border-zinc-200 space-y-3"
+                            >
+                              <h4 className="text-sm font-semibold text-zinc-950">
+                                Ghi nhận biên bản họp &amp; Đóng cảnh báo
+                              </h4>
+
+                              <div className="space-y-1.5">
+                                <div className="text-xs font-medium text-zinc-600">Chọn nhanh mẫu biên bản:</div>
+                                <div className="flex flex-col gap-1.5">
+                                  {QUICK_RESOLUTION_TEMPLATES.map((tpl, i) => (
+                                    <button
+                                      key={i}
+                                      type="button"
+                                      onClick={() => setResolutionNotes(tpl)}
+                                      className="text-left px-3 py-2 rounded-lg border border-zinc-200 bg-zinc-50/70 hover:bg-blue-50/60 hover:border-blue-200 text-xs text-zinc-700 cursor-pointer transition-colors"
+                                    >
+                                      + {tpl}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <div>
+                                <label className="block font-medium text-zinc-700 mb-1">
+                                  Nội dung biên bản can thiệp <span className="text-rose-600">*</span>
+                                </label>
+                                <textarea
+                                  rows={4}
+                                  required
+                                  value={resolutionNotes}
+                                  onChange={(e) => setResolutionNotes(e.target.value)}
+                                  placeholder="Nhập kết luận buổi họp 3 bên và cam kết hỗ trợ học sinh..."
+                                  className="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
+                                />
+                              </div>
+
+                              <div className="flex justify-end">
+                                <button
+                                  type="submit"
+                                  disabled={submittingResolve || !resolutionNotes.trim()}
+                                  className="h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                                >
+                                  <FileCheck2 className="w-3.5 h-3.5" />
+                                  <span>{submittingResolve ? 'Đang lưu...' : 'Lưu biên bản & Đóng cảnh báo'}</span>
+                                </button>
+                              </div>
+                            </form>
+                          )}
+                        </>
+                      )}
+                    </div>
+
+                    {/* Sticky Drawer Footer */}
+                    <div className="px-6 py-3.5 bg-zinc-50 border-t border-zinc-200 flex items-center justify-between gap-2 shrink-0">
+                      {isResolved ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Đã đóng hồ sơ ({new Date(al.resolvedAt).toLocaleDateString('vi-VN')})</span>
+                        </span>
+                      ) : (
+                        <span className="text-xs text-zinc-600">
+                          {managerDrawerTab === 'MEETING' ? 'Bước 1: Đặt lịch họp 3 bên' : 'Bước 2: Lưu biên bản để đóng hồ sơ'}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedManagerAlertId(null)}
+                        className="h-9 px-4 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-800 text-xs font-medium cursor-pointer transition-colors"
+                      >
+                        Đóng
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        );
+      })() : (
       <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-300/90 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-5">
         {/* Clean Header with Class Selector beside Title + Single-Line Actions */}
         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 pb-4 border-b border-slate-100">
@@ -1316,6 +2192,7 @@ export default function EarlyWarningsMentorPanel({
           </div>
         </div>
       </div>
+      )}
 
       {detailTarget && <EarlyWarningDetailModal alert={detailTarget} onClose={() => setDetailTarget(null)} />}
 
