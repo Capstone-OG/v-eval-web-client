@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scopeInteractions } from '../src/utils/aiTutorScoping.js';
+import {
+  scopeInteractions,
+  resolveWorkflowStage,
+  canTeacherEditInteraction,
+  getReportedAiMessageText
+} from '../src/utils/aiTutorScoping.js';
 
 const mockInteractions = [
   {
@@ -150,5 +155,55 @@ test('manager role sees reported or escalated interactions scoped by campus whil
   });
 
   assert.deepEqual(result.map((item) => item.id), ['mgr-1']);
+});
+
+test('manager role excludes raw PENDING_TEACHER_REVIEW reports not yet submitted by teacher', () => {
+  const managerItems = [
+    { id: 'raw-unhandled', campus_id: 'campus-td', student_reported: true, workflow_status: 'PENDING_TEACHER_REVIEW' },
+    { id: 'pending-mgr', campus_id: 'campus-td', student_reported: true, workflow_status: 'PENDING_MANAGER_REVIEW' },
+    { id: 'returned-gv', campus_id: 'campus-td', student_reported: true, workflow_status: 'REJECTED_RETURN_TO_TEACHER' },
+    { id: 'approved-mgr', campus_id: 'campus-td', student_reported: true, workflow_status: 'APPROVED_BY_MANAGER' }
+  ];
+
+  const result = scopeInteractions({
+    interactions: managerItems,
+    isManager: true,
+    managerCampusId: 'campus-td',
+    selectedClassId: 'all'
+  });
+
+  assert.deepEqual(result.map((item) => item.id), ['pending-mgr', 'returned-gv', 'approved-mgr']);
+});
+
+test('teacher role with selectedClassId=all sees reported items across all assigned classes', () => {
+  const result = scopeInteractions({
+    interactions: mockInteractions,
+    isTeacher: true,
+    selectedClassId: 'all',
+    teacherClasses: [
+      { id: 'cls-1', name: 'Lớp 12A1' },
+      { id: 'cls-3', name: 'Lớp 12A3' }
+    ]
+  });
+
+  assert.deepEqual(result.map((i) => i.id), ['int-1', 'int-4']);
+});
+
+test('canTeacherEditInteraction locks during PENDING_MANAGER_REVIEW and APPROVED_BY_MANAGER, unlocks on REJECTED', () => {
+  assert.equal(canTeacherEditInteraction({ student_reported: true, workflow_status: 'PENDING_TEACHER_REVIEW' }), true);
+  assert.equal(canTeacherEditInteraction({ student_reported: true, workflow_status: 'REJECTED_RETURN_TO_TEACHER' }), true);
+  assert.equal(canTeacherEditInteraction({ student_reported: true, workflow_status: 'PENDING_MANAGER_REVIEW' }), false);
+  assert.equal(canTeacherEditInteraction({ student_reported: true, workflow_status: 'APPROVED_BY_MANAGER' }), false);
+  assert.equal(resolveWorkflowStage({ student_reported: false }), 'NORMAL');
+  assert.equal(
+    getReportedAiMessageText({
+      ai_guidance_transcript: [
+        { role: 'student', text: 'Câu hỏi' },
+        { role: 'tutor', text: 'Gợi ý bước 1' },
+        { role: 'tutor', text: 'Gợi ý bước 2 bị sai' }
+      ]
+    }),
+    'Gợi ý bước 2 bị sai'
+  );
 });
 
