@@ -169,6 +169,9 @@ const formatSkillUnlockReason = (sk, lessonName = '', skillsInScope = []) => {
   if (pct > 0) {
     return `Đã mở · Đã đánh giá đạt ${pct}% (cần ≥85% để hoàn thành)`;
   }
+  if (String(sk.sourceType || '').toUpperCase() === 'REMEDIAL') {
+    return 'Đã mở · Chặng bổ sung củng cố nền tảng khi sai 3 câu liên tiếp';
+  }
   if (sk.isPrescriptionBoost || String(sk.sourceType || '').toUpperCase() === 'PRESCRIPTION') {
     return 'Đã mở · Chặng ưu tiên được bổ sung từ Toa bù điểm';
   }
@@ -559,7 +562,49 @@ export default function RoadmapDagSkillTree({
   }, [dagData?.chapters, searchQuery, selectedGradeFilter]);
 
   const visibleSkills = useMemo(() => {
-    const raw = dagData?.skillNodes || [];
+    const raw = [...(dagData?.skillNodes || [])];
+
+    // Bảo vệ hiển thị trên chế độ Cá nhân: kể cả khi Backend chưa restart bản mới,
+    // vẫn hợp nhất đầy đủ các node ĐÃ HOÀN THÀNH của đúng miền từ danh sách nodes để không bao giờ bị biến mất sau khi học xong!
+    if (dagMode === 'personal') {
+      const existingIds = new Set(raw.map((s) => String(s.skillId || '').toLowerCase()));
+      nodes.forEach((n) => {
+        if (n._fsmStatus !== 'COMPLETED') return;
+        const domKey = classifyDomainFallback(n);
+        if (domKey !== effectiveDomain) return;
+        const sid = String(n.skillId || n.nodeId || '').toLowerCase();
+        if (!sid || existingIds.has(sid)) return;
+        existingIds.add(sid);
+        raw.push({
+          skillId: n.skillId || n.nodeId,
+          roadmapNodeId: n.nodeId,
+          stepOrder: n.stepOrder || 0,
+          name: n.skillName || 'Kỹ năng đã hoàn thành',
+          domainKey: domKey,
+          subjectName: n.subjectName || domKey,
+          gradeLevel: n._gradeLevel || Number(n.gradeLevel || 0),
+          chapterKey: `${domKey}::${n.subjectName || domKey}::${n._gradeLevel || 0}::${n.chapterName || 'Chuyên đề'}`,
+          chapterName: n.chapterName || 'Chuyên đề tổng hợp',
+          lessonName: n.lessonName || '',
+          topoLayer: 1,
+          masteryPlt: Math.max(0.85, Number(n.masteryPlt || 0.85)),
+          status: 'COMPLETED',
+          inRoadmap: true,
+          isPruned: Boolean(n.isPruned),
+          currentPlarStep: n.currentPlarStep || 'COMPLETED',
+          questionCount: 0,
+          hasMaterial: true,
+          prerequisiteSkillIds: [],
+          prerequisiteSkillNames: [],
+          dependentSkillIds: [],
+          unlockReason: `Đạt ${Math.round(Math.max(0.85, Number(n.masteryPlt || 0.85)) * 100)}%`,
+          isPrescriptionBoost: Boolean(n.isPrescriptionBoost),
+          sourceType: n.sourceType || 'DIAGNOSTIC',
+          reopenedCount: Number(n.reopenedCount || 0)
+        });
+      });
+    }
+
     const q = searchQuery.trim().toLowerCase();
     return raw.filter((sk) => {
       if (selectedGradeFilter > 0 && sk.gradeLevel !== selectedGradeFilter) return false;
@@ -569,7 +614,7 @@ export default function RoadmapDagSkillTree({
       }
       return true;
     });
-  }, [dagData?.skillNodes, searchQuery, selectedGradeFilter]);
+  }, [dagData?.skillNodes, dagMode, nodes, effectiveDomain, searchQuery, selectedGradeFilter]);
 
   // Build Layered Left->Right DAG Layout
   const graph = useMemo(() => {
@@ -902,7 +947,10 @@ export default function RoadmapDagSkillTree({
 
   const activePersonalNode = useMemo(() => nodes.find((n) => n._fsmStatus === 'IN_PROGRESS') || null, [nodes]);
   const totalExpandedPersonal = useMemo(() => {
-    const sum = (dagData?.domainSummaries || []).reduce((acc, s) => acc + (Number(s.inRoadmapSkills) || 0), 0);
+    const sum = (dagData?.domainSummaries || []).reduce(
+      (acc, s) => acc + Math.max(Number(s.completedSkills) || 0, Number(s.inRoadmapSkills) || 0),
+      0
+    );
     return sum > 0 ? sum : nodes.length;
   }, [dagData?.domainSummaries, nodes.length]);
   const hoveredItem = hoveredId ? graph.nodeMap.get(hoveredId) || null : null;
@@ -915,8 +963,10 @@ export default function RoadmapDagSkillTree({
           {DOMAIN_GROUPS.map((dom) => {
             const Icon = dom.icon;
             const sum = summariesByKey.get(dom.key);
-            const total = dagMode === 'personal' ? (sum?.inRoadmapSkills ?? 0) : (sum?.totalSkills ?? 0);
             const done = sum?.completedSkills ?? 0;
+            const total = dagMode === 'personal'
+              ? Math.max(done, sum?.inRoadmapSkills ?? 0)
+              : (sum?.totalSkills ?? 0);
             const isSelected = effectiveDomain === dom.key;
             return (
               <button
@@ -1249,7 +1299,7 @@ export default function RoadmapDagSkillTree({
                         <span className={`text-[9.5px] font-bold uppercase tracking-wider truncate ${
                           graph.kind === 'skill' && isDone
                             ? 'text-emerald-700'
-                            : graph.kind === 'skill' && (d.isPrescriptionBoost || String(d.sourceType || '').toUpperCase() === 'PRESCRIPTION')
+                            : graph.kind === 'skill' && (d.isPrescriptionBoost || ['PRESCRIPTION', 'REMEDIAL'].includes(String(d.sourceType || '').toUpperCase()))
                               ? 'text-amber-700'
                               : graph.kind === 'skill' && d.priorityRole === 'CORE'
                                 ? 'text-rose-600'
@@ -1263,8 +1313,10 @@ export default function RoadmapDagSkillTree({
                             ? `${d.subjectName}${d.gradeLevel ? ` ${d.gradeLevel}` : ''}`
                             : isDone
                               ? `Đã đạt${d.stepOrder > 0 ? ` · #${d.stepOrder}` : ''}`
-                              : (d.isPrescriptionBoost || String(d.sourceType || '').toUpperCase() === 'PRESCRIPTION')
-                                ? `Toa bù điểm${d.stepOrder > 0 ? ` · #${d.stepOrder}` : ''}`
+                              : String(d.sourceType || '').toUpperCase() === 'REMEDIAL'
+                                ? `Chặng bổ sung${d.stepOrder > 0 ? ` · #${d.stepOrder}` : ''}`
+                                : (d.isPrescriptionBoost || String(d.sourceType || '').toUpperCase() === 'PRESCRIPTION')
+                                  ? `Toa bù điểm${d.stepOrder > 0 ? ` · #${d.stepOrder}` : ''}`
                                 : d.priorityRole === 'CORE'
                                   ? `Ưu tiên${d.stepOrder > 0 ? ` · #${d.stepOrder}` : ''}`
                                   : d.priorityRole === 'PREREQ'

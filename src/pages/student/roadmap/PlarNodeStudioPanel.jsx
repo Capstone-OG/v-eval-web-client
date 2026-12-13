@@ -262,11 +262,18 @@ export default function PlarNodeStudioPanel({
   onOpenAiTutorWithContext,
   onNodeCompleted,
   onNodeEvaluated,
-  onSelectNextNode
+  onSelectNextNode,
+  onOpenSupplementarySkill
 }) {
   const [detail, setDetail] = useState(null);
   const [materials, setMaterials] = useState([]);
   const [stage, setStage] = useState(null);
+  const stageRef = useRef(null);
+  stageRef.current = stage;
+  const detailRef = useRef(null);
+  detailRef.current = detail;
+  const materialsRef = useRef([]);
+  materialsRef.current = materials;
   const [selectedTab, setSelectedTab] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -337,16 +344,36 @@ export default function PlarNodeStudioPanel({
   const [remedialAnswers, setRemedialAnswers] = useState({});
   const [remedialResult, setRemedialResult] = useState(null);
   const [remedialBusy, setRemedialBusy] = useState(false);
+  const [mappedRemedialStage, setMappedRemedialStage] = useState(null);
+  const [lastRemedialTriggerAnswer, setLastRemedialTriggerAnswer] = useState(null);
+  const sessionFlaggedIdsRef = useRef(new Set());
 
   // Phase R (Reflect) state
   const [confidenceRating, setConfidenceRating] = useState(4);
   const [learnedSummary, setLearnedSummary] = useState('');
   const [mistakeNotes, setMistakeNotes] = useState('');
   const [reflectBusy, setReflectBusy] = useState(false);
-  const [flagTarget, setFlagTarget] = useState(null); // { mode: 'preview' | 'apply', question }
+  const [flagTarget, setFlagTarget] = useState(null); // { mode: 'preview' | 'apply' | 'remedial', question }
   const [flagBusy, setFlagBusy] = useState(false);
   const [flagNotice, setFlagNotice] = useState('');
   const [holdPreviewReview, setHoldPreviewReview] = useState(false);
+
+  const isInvalidPreviewStepBanner = (msg = '') => {
+    const s = String(msg || '');
+    return (
+      s.includes('StageProgress.InvalidStep') ||
+      (s.includes('Tiến trình chặng học hiện đang ở bước') && s.includes('mở khóa luyện tập APPLY'))
+    );
+  };
+
+  const setSafeError = useCallback((rawMsg) => {
+    const s = String(rawMsg || '').trim();
+    if (!s || isInvalidPreviewStepBanner(s)) {
+      setError('');
+      return;
+    }
+    setError(s);
+  }, []);
 
   const isValidOptionText = (txt = '') => {
     const clean = String(txt || '').trim();
@@ -361,10 +388,136 @@ export default function PlarNodeStudioPanel({
     return /\b(the|and|for|with|that|this|from|have|has|was|were|said|asked|told|she|her|his|before|after|which|what|choose)\b/i.test(clean);
   };
 
+  const normalizeReplacementCandidate = useCallback((item, fallbackOrder = 1) => {
+    if (!item) return null;
+    const qid = String(item.questionId || item.id || '').trim();
+    if (!qid) return null;
+    const stem = String(item.contentLatex || item.content || '').trim();
+    if (!stem) return null;
+    const newOpts = Array.isArray(item.options) && item.options.length > 0
+      ? item.options.map((o, idx) => ({
+          optionId: String(o.optionId || o.key || ['A', 'B', 'C', 'D'][idx]).toUpperCase(),
+          content: o.content || o.text || ''
+        }))
+      : [
+          { optionId: 'A', content: item.optionA || '' },
+          { optionId: 'B', content: item.optionB || '' },
+          { optionId: 'C', content: item.optionC || '' },
+          { optionId: 'D', content: item.optionD || '' }
+        ].filter((o) => isValidOptionText(o.content));
+    if (newOpts.filter((o) => isValidOptionText(o.content)).length < 2) return null;
+    return {
+      questionId: qid,
+      questionOrder: fallbackOrder,
+      content: stem,
+      difficultyLevel: Number(item.difficultyLevel || 2),
+      options: newOpts,
+      passageTitle: item.passageTitle || '',
+      passageContent: item.passageContent || '',
+      passageImageUrl: item.passageImageUrl || '',
+      _correctOption: String(item._correctOption || item.correctOption || item.answer || '').trim().toUpperCase(),
+      _explanation: item._explanation || item.explanation || item.solutionLatex || ''
+    };
+  }, []);
+
+  const findReplacementQuestion = useCallback(async ({ excludeIds = new Set(), fallbackOrder = 1 } = {}) => {
+    const curDetail = detailRef.current;
+    const currentSubj = resolveSubjectCode(curDetail?.subjectName || node?.subjectName, curDetail?.domainCode || node?.domainCode);
+    const blocked = new Set([...Array.from(excludeIds).map((x) => String(x)), ...getFlaggedQuestionIdSet(), ...Array.from(sessionFlaggedIdsRef.current)]);
+
+    const pickFromList = (rawList) => {
+      if (!Array.isArray(rawList)) return null;
+      for (const item of rawList) {
+        const norm = normalizeReplacementCandidate(item, fallbackOrder);
+        if (!norm) continue;
+        if (blocked.has(String(norm.questionId))) continue;
+        if (currentSubj !== 'ENG' && looksLikeEnglishQuestion(norm.content)) continue;
+        return norm;
+      }
+      return null;
+    };
+
+    // 1. Ưu tiên rút từ localPool hiện tại nếu có câu chưa dùng
+    const fromLocal = pickFromList(localPoolRef.current);
+    if (fromLocal) return fromLocal;
+
+    // 2. Truy vấn câu hỏi thuộc trực tiếp kỹ năng đang học
+    if (node?.skillId) {
+      try {
+        const res = await contentService.getQuestionsBySkill(node.skillId);
+        const rawList = Array.isArray(res) ? res : (res?.questions || res?.data?.questions || []);
+        const directMatch = pickFromList(rawList);
+        if (directMatch) return directMatch;
+      } catch {
+        // continue to sibling skills fallback
+      }
+    }
+
+    // 3. Nếu kỹ năng hiện tại chỉ có đúng 3 câu vừa dùng, mở rộng sang các kỹ năng cùng Bài / Chương trong cây SGK
+    try {
+      const curRes = await contentService.getCurriculum();
+      const domains = Array.isArray(curRes) ? curRes : (curRes?.domains || curRes?.data || []);
+      const siblingSkillIds = [];
+      const targetChapter = String(curDetail?.chapterName || node?.chapterName || '').trim().toLowerCase();
+      const targetLesson = String(curDetail?.lessonName || node?.lessonName || '').trim().toLowerCase();
+      const selfId = String(node?.skillId || '').toLowerCase();
+
+      domains.forEach((dom) => {
+        (dom.chapters || []).forEach((ch) => {
+          const chMatch = targetChapter && String(ch.name || '').trim().toLowerCase() === targetChapter;
+          (ch.lessons || []).forEach((les) => {
+            const lesMatch = targetLesson && String(les.name || '').trim().toLowerCase() === targetLesson;
+            if (!chMatch && !lesMatch) return;
+            (les.patterns || []).forEach((pat) => {
+              const pid = String(pat.patternId || pat.skillId || pat.id || '').trim();
+              if (pid && pid.toLowerCase() !== selfId) {
+                siblingSkillIds.push({ id: pid, sameLesson: lesMatch });
+              }
+            });
+          });
+        });
+      });
+
+      siblingSkillIds.sort((a, b) => Number(b.sameLesson) - Number(a.sameLesson));
+      for (const sib of siblingSkillIds.slice(0, 6)) {
+        try {
+          const sibRes = await contentService.getQuestionsBySkill(sib.id);
+          const sibList = Array.isArray(sibRes) ? sibRes : (sibRes?.questions || sibRes?.data?.questions || []);
+          const sibMatch = pickFromList(sibList);
+          if (sibMatch) return sibMatch;
+        } catch {
+          // try next sibling
+        }
+      }
+    } catch {
+      // ignore curriculum lookup failure
+    }
+
+    // 4. Fallback cuối từ ngân hàng câu hỏi cùng môn
+    if (typeof contentService.getQuestions === 'function') {
+      try {
+        const bankRes = await contentService.getQuestions({ page: 1, pageSize: 40 });
+        const bankItems = Array.isArray(bankRes) ? bankRes : (bankRes?.items || bankRes?.questions || bankRes?.data?.items || []);
+        const bankMatch = pickFromList(bankItems);
+        if (bankMatch) return bankMatch;
+      } catch {
+        // ignore
+      }
+    }
+
+    return null;
+  }, [node?.subjectName, node?.domainCode, node?.chapterName, node?.lessonName, node?.skillId, normalizeReplacementCandidate]);
+
   const handleConfirmFlagPlarQuestion = async ({ reasonCode, note }) => {
     if (!flagTarget?.question) return;
     const q = flagTarget.question;
+    const flaggedIdStr = String(q.questionId || '');
     setFlagBusy(true);
+    if (flaggedIdStr) {
+      sessionFlaggedIdsRef.current.add(flaggedIdStr);
+      localAnsweredIdsRef.current.add(flaggedIdStr);
+    }
+
     const opts = (q.options || []).map((o) => o.content || o.text || '');
     addFlaggedQuestion({
       questionId: q.questionId,
@@ -373,100 +526,110 @@ export default function PlarNodeStudioPanel({
       subjectName: node?.subjectName || node?.domainName || '',
       questionContent: q.content || '',
       options: opts,
-      correctOption: answerFeedback?.correctOption || '',
-      explanation: answerFeedback?.explanation || '',
+      correctOption: answerFeedback?.correctOption || q._correctOption || '',
+      explanation: answerFeedback?.explanation || q._explanation || '',
       difficultyLevel: q.difficultyLevel || 2,
       reasonCode,
       note,
-      sourcePage: flagTarget.mode === 'preview' ? 'Lộ trình PLAR • Pha Preview' : 'Lộ trình PLAR • Pha Apply'
+      sourcePage:
+        flagTarget.mode === 'preview'
+          ? 'Lộ trình PLAR • Pha Preview'
+          : flagTarget.mode === 'remedial'
+            ? 'Lộ trình PLAR • Gói bổ trợ BR-03'
+            : 'Lộ trình PLAR • Pha Apply'
     });
 
     if (flagTarget.mode === 'preview') {
-      const usedIds = new Set([...(stage?.previewQuestions || []).map((x) => String(x.questionId)), ...getFlaggedQuestionIdSet()]);
-      const currentSubj = resolveSubjectCode(detail?.subjectName || node?.subjectName, detail?.domainCode || node?.domainCode);
+      const usedIds = new Set([
+        ...(stage?.previewQuestions || []).map((x) => String(x.questionId)),
+        flaggedIdStr
+      ]);
+      const found = await findReplacementQuestion({
+        excludeIds: usedIds,
+        fallbackOrder: q.questionOrder || 1
+      });
       let swapped = false;
-      if (node?.skillId) {
-        try {
-          const res = await contentService.getQuestionsBySkill(node.skillId);
-          const rawList = Array.isArray(res) ? res : (res?.questions || res?.data?.questions || []);
-          const found = rawList.find((item) => {
-            const qid = String(item.questionId || item.id || '');
-            if (!qid || usedIds.has(qid)) return false;
-            const stem = item.contentLatex || item.content || '';
-            if (!stem.trim()) return false;
-            if (currentSubj !== 'ENG' && looksLikeEnglishQuestion(stem)) return false;
-            const candidateOpts = Array.isArray(item.options) && item.options.length > 0
-              ? item.options.map((o) => o.content || '')
-              : [item.optionA || '', item.optionB || '', item.optionC || '', item.optionD || ''];
-            const validOptCount = candidateOpts.filter(isValidOptionText).length;
-            if (validOptCount < 2) return false;
-            return true;
-          });
-          if (found) {
-            const newOpts = Array.isArray(found.options) && found.options.length > 0
-              ? found.options.map((o, idx) => ({
-                  optionId: o.key || ['A', 'B', 'C', 'D'][idx],
-                  content: o.content || ''
-                }))
-              : [
-                  { optionId: 'A', content: found.optionA || '' },
-                  { optionId: 'B', content: found.optionB || '' },
-                  { optionId: 'C', content: found.optionC || '' },
-                  { optionId: 'D', content: found.optionD || '' }
-                ];
-            const replacement = {
-              questionId: String(found.questionId || found.id),
-              questionOrder: q.questionOrder,
-              content: found.contentLatex || found.content || '',
-              difficultyLevel: Number(found.difficultyLevel || 2),
-              options: newOpts
-            };
-            setStage((prev) => {
-              const nextQs = (prev?.previewQuestions || []).map((item) =>
-                item.questionId === q.questionId ? replacement : item
+      if (found) {
+        setStage((prev) => {
+          const nextQs = (prev?.previewQuestions || []).map((item) =>
+            String(item.questionId) === flaggedIdStr ? found : item
+          );
+          if (studentId && node?.nodeId) {
+            try {
+              const nextAns = { ...previewAnswers };
+              delete nextAns[q.questionId];
+              localStorage.setItem(
+                `veval_plar_preview_${studentId}_${node.nodeId}`,
+                JSON.stringify({
+                  previewQuestions: nextQs,
+                  previewAnswers: nextAns,
+                  previewResult: null,
+                  savedAt: new Date().toISOString()
+                })
               );
-              if (studentId && node?.nodeId) {
-                try {
-                  const nextAns = { ...previewAnswers };
-                  delete nextAns[q.questionId];
-                  localStorage.setItem(
-                    `veval_plar_preview_${studentId}_${node.nodeId}`,
-                    JSON.stringify({
-                      previewQuestions: nextQs,
-                      previewAnswers: nextAns,
-                      previewResult: null,
-                      savedAt: new Date().toISOString()
-                    })
-                  );
-                } catch { /* ignore */ }
-              }
-              return { ...prev, previewQuestions: nextQs };
-            });
-            setPreviewAnswers((prev) => {
-              const next = { ...prev };
-              delete next[q.questionId];
-              return next;
-            });
-            // Mở khóa lại để học sinh có thể chọn đáp án trên câu mới vừa đổi và nộp lại bài khởi động
-            setPreviewResult(null);
-            swapped = true;
+            } catch { /* ignore */ }
           }
-        } catch {
-          // ignore
-        }
+          return { ...prev, previewQuestions: nextQs };
+        });
+        setPreviewAnswers((prev) => {
+          const next = { ...prev };
+          delete next[q.questionId];
+          return next;
+        });
+        setPreviewResult(null);
+        swapped = true;
       }
       const msg = swapped
         ? 'Đã gửi báo cáo lỗi thành công và tự động đổi sang câu hỏi mới!'
-        : 'Đã gửi báo cáo lỗi thành công tới Giảng viên / Ban quản lý để xét duyệt.';
+        : 'Đã ghi nhận báo lỗi câu hỏi. Ngân hàng chuyên đề hiện chưa còn câu thay thế khác.';
+      setFlagNotice(msg);
+      toast.success(msg, 'Báo cáo lỗi thành công');
+    } else if (flagTarget.mode === 'remedial') {
+      const usedIds = new Set([
+        ...(remedialPkg?.questions || []).map((x) => String(x.questionId)),
+        flaggedIdStr
+      ]);
+      const found = await findReplacementQuestion({
+        excludeIds: usedIds,
+        fallbackOrder: q.questionOrder || 1
+      });
+      let swapped = false;
+      if (found) {
+        setRemedialPkg((prev) =>
+          prev
+            ? {
+                ...prev,
+                questions: (prev.questions || []).map((item) =>
+                  String(item.questionId) === flaggedIdStr ? found : item
+                )
+              }
+            : prev
+        );
+        setRemedialAnswers((prev) => {
+          const next = { ...prev };
+          delete next[q.questionId];
+          return next;
+        });
+        setRemedialResult(null);
+        swapped = true;
+      }
+      const msg = swapped
+        ? 'Đã gửi báo cáo lỗi thành công và tự động đổi sang câu bổ trợ mới!'
+        : 'Đã gửi báo cáo lỗi câu hỏi tới Giảng viên / Ban quản lý.';
       setFlagNotice(msg);
       toast.success(msg, 'Báo cáo lỗi thành công');
     } else {
-      // Pha Apply: đổi ngay sang câu hỏi thích ứng kế tiếp
+      // Pha Apply: truyền danh sách câu đã báo lỗi để Backend & Frontend đổi ngay sang câu hỏi mới khác 100%
       setSelectedOption('');
       setAnswerFeedback(null);
       try {
-        await loadNextAdaptiveQuestion(stage.stageProgressId);
-        const msg = 'Đã gửi báo cáo lỗi thành công và tự động đổi sang câu hỏi mới!';
+        const swappedQ = await loadNextAdaptiveQuestion(stage.stageProgressId, {
+          excludeQuestionIds: Array.from(new Set([...getFlaggedQuestionIdSet(), ...sessionFlaggedIdsRef.current])),
+          previousQuestionId: flaggedIdStr
+        });
+        const msg = swappedQ
+          ? 'Đã gửi báo cáo lỗi thành công và tự động đổi sang câu hỏi mới!'
+          : 'Đã gửi báo cáo lỗi thành công tới Giảng viên / Ban quản lý để xét duyệt.';
         setFlagNotice(msg);
         toast.success(msg, 'Báo cáo lỗi thành công');
       } catch {
@@ -491,6 +654,33 @@ export default function PlarNodeStudioPanel({
     setRemedialResult(null);
     setRemedialAnswers({});
     try {
+      if (isCurriculumSkillMode) {
+        const flagged = new Set([...getFlaggedQuestionIdSet(), ...sessionFlaggedIdsRef.current]);
+        const pool = (localPoolRef.current || []).filter((q) => !flagged.has(String(q.questionId)));
+        const sortedEasy = [...(pool.length > 0 ? pool : localPoolRef.current || [])]
+          .sort((a, b) => Number(a.difficultyLevel || 2) - Number(b.difficultyLevel || 2))
+          .slice(0, 3)
+          .map((q, idx) => ({
+            ...q,
+            questionOrder: idx + 1
+          }));
+        if (sortedEasy.length === 0) {
+          throw new Error('Gói bổ trợ chưa có câu hỏi. Vui lòng xem lại lý thuyết.');
+        }
+        const sName = cleanPatternTitle(detailRef.current?.skillName || node?.skillName || 'Chuyên đề nền tảng');
+        const matList = materialsRef.current || [];
+        setRemedialPkg({
+          stageProgressId,
+          title: `Gói Củng Cố Nền Tảng — ${sName}`,
+          instruction: `Bạn vừa sai 3 câu liên tiếp ở chuyên đề "${sName}". Hãy ôn nhanh phương pháp cốt lõi và hoàn thành ${sortedEasy.length} câu cơ bản dưới đây (hoặc chuyển sang học Chặng bổ sung nền tảng vừa được mở trên lộ trình).`,
+          summaryFormula: matList[0]?.content
+            ? String(matList[0].content).slice(0, 520)
+            : `1. Đọc kỹ giả thiết cốt lõi của chuyên đề ${sName}.\n2. Áp dụng công thức cơ bản từng bước và kiểm tra đơn vị / điều kiện xác định trước khi khoanh đáp án.`,
+          questions: sortedEasy
+        });
+        return;
+      }
+
       const pkg = await practiceService.getStageRemedial(stageProgressId);
       if (!Array.isArray(pkg?.questions) || pkg.questions.length === 0) {
         throw new Error('Gói bổ trợ chưa có câu hỏi. Vui lòng tải lại gói bổ trợ.');
@@ -499,39 +689,189 @@ export default function PlarNodeStudioPanel({
     } catch (err) {
       const message = err?.data?.detail || err?.message || 'Không thể tải gói cứu trợ phụ đạo BR-03.';
       setRemedialError(message);
-      setError(message);
+      setSafeError(message);
     } finally {
       setRemedialBusy(false);
     }
-  }, []);
+  }, [isCurriculumSkillMode, node?.skillName, setSafeError]);
 
-  const loadNextAdaptiveQuestion = useCallback(async (stageProgressId) => {
+  // Tự động tìm & map Chặng bổ sung nền tảng vào Lộ trình + Sơ đồ DAG cá nhân khi học sinh sai 3 câu liên tiếp (dự phòng cả khi BE chưa restart hoặc học từ node DAG ngoài lộ trình)
+  const ensureSupplementaryStageMapped = useCallback(async (backendRes = null) => {
+    const notifyRoadmapRefresh = (mapped) => {
+      practiceService.invalidateStudentCaches(studentId);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('veval:flow6-updated', { detail: { type: 'remedial_stage_mapped', ...mapped } }));
+        window.dispatchEvent(new CustomEvent('veval:submission-updated'));
+      }
+    };
+
+    if (backendRes?.remedialSkillId || backendRes?.remedialNodeId) {
+      const mapped = {
+        nodeId: backendRes.remedialNodeId || null,
+        skillId: backendRes.remedialSkillId || null,
+        skillName: backendRes.remedialSkillName || 'Chuyên đề nền tảng bổ trợ'
+      };
+      setMappedRemedialStage(mapped);
+      notifyRoadmapRefresh(mapped);
+      return mapped;
+    }
+
+    // Fallback phía Frontend: tìm kỹ năng tiên quyết / liền trước cùng Bài hoặc Chương rồi gọi startPrescriptionStage để map ngay vào Roadmap & DAG
+    try {
+      const curRes = await contentService.getCurriculum();
+      const domains = Array.isArray(curRes) ? curRes : (curRes?.domains || curRes?.data || []);
+      const selfId = String(node?.skillId || '').toLowerCase();
+      const targetChapter = String(detail?.chapterName || node?.chapterName || '').trim().toLowerCase();
+      let candidateSkill = null;
+
+      for (const dom of domains) {
+        for (const ch of dom.chapters || []) {
+          const flatPatterns = [];
+          (ch.lessons || []).forEach((les) => {
+            (les.patterns || []).forEach((pat) => {
+              const sid = String(pat.patternId || pat.skillId || pat.id || '').trim();
+              if (sid) {
+                flatPatterns.push({
+                  skillId: sid,
+                  name: pat.name || 'Kỹ năng nền tảng',
+                  chapterName: ch.name || '',
+                  lessonName: les.name || '',
+                  subjectName: detail?.subjectName || node?.subjectName || dom.title || dom.name || '',
+                  prerequisiteIds: Array.isArray(pat.prerequisiteIds) ? pat.prerequisiteIds : []
+                });
+              }
+            });
+          });
+
+          const idx = flatPatterns.findIndex((p) => p.skillId.toLowerCase() === selfId);
+          if (idx >= 0) {
+            const curPat = flatPatterns[idx];
+            const explicitPreId = (curPat.prerequisiteIds || [])[0];
+            if (explicitPreId) {
+              candidateSkill = flatPatterns.find((p) => p.skillId.toLowerCase() === String(explicitPreId).toLowerCase()) || null;
+            }
+            if (!candidateSkill && idx > 0) {
+              candidateSkill = flatPatterns[idx - 1];
+            }
+            if (!candidateSkill && flatPatterns.length > 1) {
+              candidateSkill = flatPatterns.find((p) => p.skillId.toLowerCase() !== selfId) || null;
+            }
+            break;
+          } else if (!candidateSkill && targetChapter && String(ch.name || '').trim().toLowerCase() === targetChapter && flatPatterns.length > 0) {
+            candidateSkill = flatPatterns.find((p) => p.skillId.toLowerCase() !== selfId) || null;
+          }
+        }
+        if (candidateSkill) break;
+      }
+
+      if (candidateSkill?.skillId) {
+        const mappedRes = await practiceService.startPrescriptionStage({
+          skillId: candidateSkill.skillId,
+          studentId,
+          unlockPrerequisites: true
+        });
+        const mapped = {
+          nodeId: mappedRes?.recommendedStartNodeId || mappedRes?.roadmapNodeId || null,
+          skillId: candidateSkill.skillId,
+          skillName: candidateSkill.name,
+          chapterName: candidateSkill.chapterName,
+          lessonName: candidateSkill.lessonName,
+          subjectName: candidateSkill.subjectName
+        };
+        setMappedRemedialStage(mapped);
+        notifyRoadmapRefresh(mapped);
+        return mapped;
+      }
+    } catch {
+      // non-fatal if curriculum or prescription endpoint unreachable
+    }
+    return null;
+  }, [studentId, node?.skillId, node?.chapterName, node?.subjectName, detail?.chapterName, detail?.subjectName]);
+
+  const loadNextAdaptiveQuestion = useCallback(async (stageProgressId, options = {}) => {
+    const {
+      excludeQuestionIds = [],
+      previousQuestionId = null,
+      allowPracticeMore = false
+    } = options;
     setApplyBusy(true);
     setAnswerFeedback(null);
     setSelectedOption('');
     setApplyFinishedMsg('');
     try {
+      const flaggedSet = new Set([
+        ...getFlaggedQuestionIdSet(),
+        ...sessionFlaggedIdsRef.current,
+        ...(Array.isArray(excludeQuestionIds) ? excludeQuestionIds.map((x) => String(x)) : []),
+        ...(previousQuestionId ? [String(previousQuestionId)] : [])
+      ]);
+
       if (isCurriculumSkillMode) {
         const pool = localPoolRef.current || [];
         const answered = localAnsweredIdsRef.current;
-        let nextLocal = pool.find((item) => !answered.has(String(item.questionId)));
-        if (!nextLocal && pool.length > 0 && Number(stage?.bktMasteryPlt || 0) < 0.85) {
-          // Chưa đạt ngưỡng 85%: cho phép luyện lại từ đầu vòng câu hỏi thay vì tự động hoàn thành
-          localAnsweredIdsRef.current = new Set();
-          nextLocal = pool[0];
+        let nextLocal = pool.find(
+          (item) => !answered.has(String(item.questionId)) && !flaggedSet.has(String(item.questionId))
+        );
+        if (!nextLocal && previousQuestionId) {
+          nextLocal = await findReplacementQuestion({ excludeIds: new Set([...answered, ...flaggedSet]) });
+          if (nextLocal) {
+            localPoolRef.current = [...pool, nextLocal];
+          }
+        }
+        const curStage = stageRef.current;
+        if (!nextLocal && pool.length > 0 && (allowPracticeMore || Number(curStage?.bktMasteryPlt || 0) < 0.85)) {
+          localAnsweredIdsRef.current = new Set(flaggedSet);
+          nextLocal = pool.find((item) => !flaggedSet.has(String(item.questionId))) || null;
         }
         if (!nextLocal) {
           setCurrentQuestion(null);
           setStage((prev) => (prev ? { ...prev, currentStep: 'REFLECT' } : prev));
           setApplyFinishedMsg('Bạn đã đạt mục tiêu nắm vững kỹ năng này. Chuyển sang bước Tổng kết để ghi nhớ!');
-        } else {
-          setCurrentQuestion(nextLocal);
-          questionStartRef.current = Date.now();
+          return null;
         }
-        return;
+        setCurrentQuestion(nextLocal);
+        questionStartRef.current = Date.now();
+        return nextLocal;
       }
 
-      const next = await practiceService.getNextStageQuestion(stageProgressId);
+      // Nếu tiến trình trên Backend đang ở PREVIEW hoặc LEARN (ví dụ học sinh bấm Luyện ôn thêm trên chặng đã nắm vững),
+      // tự động mở khóa sang APPLY trước để không bao giờ phát sinh lỗi StageProgress.InvalidStep
+      const curStage = stageRef.current;
+      if (curStage?.currentStep && curStage.currentStep !== 'APPLY' && curStage.status !== 'COMPLETED') {
+        try {
+          await practiceService.trackStageVideo(stageProgressId, {
+            studentId,
+            watchedSeconds: 100,
+            totalSeconds: 100
+          });
+        } catch {
+          // ignore if already unlocked
+        }
+      }
+
+      let next = null;
+      try {
+        next = await practiceService.getNextStageQuestion(stageProgressId, {
+          excludeQuestionIds: Array.from(flaggedSet),
+          allowPracticeMore
+        });
+      } catch (innerErr) {
+        const innerMsg = innerErr?.data?.detail || innerErr?.message || '';
+        if (isInvalidPreviewStepBanner(innerMsg)) {
+          await practiceService.trackStageVideo(stageProgressId, {
+            studentId,
+            watchedSeconds: 100,
+            totalSeconds: 100
+          }).catch(() => null);
+          next = await practiceService.getNextStageQuestion(stageProgressId, {
+            excludeQuestionIds: Array.from(flaggedSet),
+            allowPracticeMore
+          });
+        } else {
+          throw innerErr;
+        }
+      }
+
       setStage((prev) => prev ? {
         ...prev,
         currentStep: next.currentStep || prev.currentStep,
@@ -542,22 +882,46 @@ export default function PlarNodeStudioPanel({
       if (next.status === 'REMEDIAL_REQUIRED') {
         setCurrentQuestion(null);
         await loadRemedialPackage(stageProgressId);
-        return;
+        return null;
+      }
+
+      // Nếu học sinh vừa Báo lỗi đổi câu nhưng Backend (chưa restart) vẫn trả lại đúng câu vừa báo lỗi -> tự động thay bằng câu khác từ Content Service!
+      if (
+        previousQuestionId &&
+        (!next?.questionId || String(next.questionId) === String(previousQuestionId) || flaggedSet.has(String(next.questionId)))
+      ) {
+        const fallbackQ = await findReplacementQuestion({ excludeIds: flaggedSet });
+        if (fallbackQ) {
+          setCurrentQuestion(fallbackQ);
+          questionStartRef.current = Date.now();
+          return fallbackQ;
+        }
       }
 
       if (next.isFinished || !next.questionId) {
+        if (allowPracticeMore) {
+          const extraQ = await findReplacementQuestion({ excludeIds: flaggedSet });
+          if (extraQ) {
+            setCurrentQuestion(extraQ);
+            questionStartRef.current = Date.now();
+            return extraQ;
+          }
+        }
         setCurrentQuestion(null);
         setApplyFinishedMsg(next.message || 'Bạn đã hoàn thành các câu hỏi thích ứng của chặng này.');
-      } else {
-        setCurrentQuestion(next);
-        questionStartRef.current = Date.now();
+        return null;
       }
+
+      setCurrentQuestion(next);
+      questionStartRef.current = Date.now();
+      return next;
     } catch (err) {
-      setError(err?.data?.detail || err?.message || 'Không tải được câu hỏi thích ứng tiếp theo.');
+      setSafeError(err?.data?.detail || err?.message || 'Không tải được câu hỏi thích ứng tiếp theo.');
+      return null;
     } finally {
       setApplyBusy(false);
     }
-  }, [loadRemedialPackage, isCurriculumSkillMode]);
+  }, [loadRemedialPackage, isCurriculumSkillMode, studentId, findReplacementQuestion, setSafeError]);
 
   // Boot node details + materials + PLAR StageProgress
   useEffect(() => {
@@ -578,6 +942,9 @@ export default function PlarNodeStudioPanel({
     setApplyFinishedMsg('');
     setRemedialPkg(null);
     setRemedialResult(null);
+    setMappedRemedialStage(null);
+    setLastRemedialTriggerAnswer(null);
+    sessionFlaggedIdsRef.current = new Set(getFlaggedQuestionIdSet());
     setReflectResult(null);
     setLearnedSummary('');
     setMistakeNotes('');
@@ -741,13 +1108,13 @@ export default function PlarNodeStudioPanel({
         if (err?.status === 403 || String(errCode).includes('Tuition.Required') || String(errMsg).toLowerCase().includes('học phí')) {
           setTuitionBlocked(true);
         } else {
-          setError(errMsg);
+          setSafeError(errMsg);
         }
       } finally {
         if (reqId === requestSeqRef.current) setLoading(false);
       }
     })();
-  }, [node?.nodeId, node?.skillId, studentId, isPaid, isCurriculumSkillMode, loadNextAdaptiveQuestion, loadRemedialPackage]);
+  }, [node?.nodeId, node?.skillId, studentId, isPaid, isCurriculumSkillMode, loadNextAdaptiveQuestion, loadRemedialPackage, setSafeError]);
 
   // Lưu tự động câu hỏi, đáp án & kết quả pha Khởi động (P) vào localStorage để F5/refresh không bị mất
   useEffect(() => {
@@ -896,23 +1263,28 @@ export default function PlarNodeStudioPanel({
             const nextAdv = isCorrect ? (stage.consecutiveAdvancedCorrect || 0) + 1 : 0;
             const nextWrong = isCorrect ? 0 : (stage.consecutiveIncorrect || 0) + 1;
             const achieved = isCorrect && nextPlt >= 0.85 && nextAdv >= 2;
+            const remedialTriggered = !isCorrect && nextWrong >= 3;
             return {
               isCorrect,
               correctOption: cor,
+              priorPlt: curPlt,
               explanation: currentQuestion._explanation || '',
               feedbackMessage: isCorrect
                 ? achieved
                   ? `Chính xác! Bạn đã đạt ngưỡng nắm vững ${Math.round(nextPlt * 100)}% — sẵn sàng chuyển sang bước Tổng kết.`
                   : `Chính xác! Độ nắm vững hiện tại: ${Math.round(nextPlt * 100)}% (cần >= 85% và đúng ít nhất 2 câu liên tiếp).`
-                : `Chưa chính xác. Đáp án đúng là ${cor}. Độ nắm vững hiện tại: ${Math.round(nextPlt * 100)}%.`,
+                : remedialTriggered
+                  ? 'Bạn vừa trả lời chưa đúng 3 câu liên tiếp. Hệ thống đã mở gói kiến thức bổ trợ và tự động map Chặng bổ sung nền tảng vào lộ trình của bạn.'
+                  : `Chưa chính xác. Đáp án đúng là ${cor}. Độ nắm vững hiện tại: ${Math.round(nextPlt * 100)}%.`,
               updatedBktMasteryPlt: nextPlt,
               newBktMasteryPlt: nextPlt,
               posteriorPlt: nextPlt,
               consecutiveAdvancedCorrect: nextAdv,
               consecutiveIncorrect: nextWrong,
               isMasteryAchieved: achieved,
+              isRemedialTriggered: remedialTriggered,
               currentStep: achieved ? 'REFLECT' : 'APPLY',
-              status: 'IN_PROGRESS'
+              status: remedialTriggered ? 'REMEDIAL_REQUIRED' : 'IN_PROGRESS'
             };
           })()
         : await practiceService.submitStageAnswer(stage.stageProgressId, {
@@ -966,15 +1338,25 @@ export default function PlarNodeStudioPanel({
         consecutiveIncorrect: res.consecutiveIncorrect
       } : prev);
       if (res.isRemedialTriggered || res.status === 'REMEDIAL_REQUIRED') {
+        setLastRemedialTriggerAnswer({
+          questionContent: currentQuestion?.content || '',
+          selectedOption,
+          correctOption: res.correctOption || '',
+          explanation: res.explanation || '',
+          feedbackMessage: res.feedbackMessage || ''
+        });
         setStage((prev) => prev ? { ...prev, status: 'REMEDIAL_REQUIRED' } : prev);
         setHoldPreviewReview(false);
         setSelectedTab('LEARN');
         setCurrentQuestion(null);
-        await loadRemedialPackage(stage.stageProgressId);
+        await Promise.all([
+          loadRemedialPackage(stage.stageProgressId),
+          ensureSupplementaryStageMapped(res)
+        ]);
       }
       onNodeEvaluated?.({ nodeId: node?.nodeId, evaluatedPlt: res.posteriorPlt, isEvaluatedOk: res.posteriorPlt >= 0.7 });
     } catch (err) {
-      setError(err?.data?.detail || err?.message || 'Không thể chấm câu trả lời thích ứng.');
+      setSafeError(err?.data?.detail || err?.message || 'Không thể chấm câu trả lời thích ứng.');
     } finally {
       setApplyBusy(false);
     }
@@ -1000,6 +1382,47 @@ export default function PlarNodeStudioPanel({
     setRemedialBusy(true);
     setError('');
     try {
+      if (isCurriculumSkillMode) {
+        const results = remedialPkg.questions.map((q) => {
+          const sel = String(remedialAnswers[q.questionId] || '').trim().toUpperCase();
+          const cor = String(q._correctOption || 'A').trim().toUpperCase();
+          return {
+            questionId: q.questionId,
+            selectedOption: sel,
+            correctOption: cor,
+            isCorrect: Boolean(sel && cor && sel === cor),
+            explanation: q._explanation || ''
+          };
+        });
+        const rightCount = results.filter((r) => r.isCorrect).length;
+        const passed = rightCount === results.length;
+        if (passed) {
+          setStage((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  status: 'IN_PROGRESS',
+                  currentStep: 'APPLY',
+                  consecutiveIncorrect: 0
+                }
+              : prev
+          );
+        }
+        setRemedialResult({
+          score: rightCount,
+          totalQuestions: results.length,
+          isRemedialPassed: passed,
+          currentStatus: passed ? 'IN_PROGRESS' : 'REMEDIAL_REQUIRED',
+          currentStep: 'APPLY',
+          consecutiveIncorrect: passed ? 0 : 3,
+          message: passed
+            ? `Xuất sắc! Bạn đã hoàn thành ${rightCount}/${results.length} câu bổ trợ nền tảng. Hãy quay lại phần Luyện tập để tiếp tục!`
+            : `Bạn trả lời đúng ${rightCount}/${results.length} câu bổ trợ. Hãy xem kỹ lời giải hoặc chuyển sang học Chặng bổ sung nền tảng trên lộ trình nhé!`,
+          results
+        });
+        return;
+      }
+
       const answers = remedialPkg.questions.map((q) => ({
         questionId: q.questionId,
         selectedOption: remedialAnswers[q.questionId] || '',
@@ -1009,10 +1432,22 @@ export default function PlarNodeStudioPanel({
         studentId,
         answers
       });
+      if (passedRemedial(res)) {
+        setStage((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: 'IN_PROGRESS',
+                currentStep: 'APPLY',
+                consecutiveIncorrect: 0
+              }
+            : prev
+        );
+      }
       // Keep the rescue result visible until the student chooses to resume APPLY.
       setRemedialResult(res);
     } catch (err) {
-      setError(err?.data?.detail || err?.message || 'Không thể nộp gói cứu trợ phụ đạo.');
+      setSafeError(err?.data?.detail || err?.message || 'Không thể nộp gói cứu trợ phụ đạo.');
     } finally {
       setRemedialBusy(false);
     }
@@ -1197,9 +1632,10 @@ export default function PlarNodeStudioPanel({
                   {ASSESSMENT_BADGES[node.assessmentStatus].label}
                 </span>
               )}
-              {(node.isPrescriptionBoost || String(node.sourceType || '').toUpperCase() === 'PRESCRIPTION') && (
+              {(node.isPrescriptionBoost || ['PRESCRIPTION', 'REMEDIAL'].includes(String(node.sourceType || '').toUpperCase())) && (
                 <span className="px-2.5 py-0.5 rounded-lg border border-[#DEC16B] bg-[#FFF6CC] text-[#7D5616] text-[11px] font-bold">
-                  Chặng bổ sung ưu tiên{Number(node.reopenedCount || 0) > 0 ? ` · Lượt #${Number(node.reopenedCount) + 1}` : ''}
+                  {String(node.sourceType || '').toUpperCase() === 'REMEDIAL' ? 'Chặng bổ sung nền tảng' : 'Chặng bổ sung ưu tiên'}
+                  {Number(node.reopenedCount || 0) > 0 ? ` · Lượt #${Number(node.reopenedCount) + 1}` : ''}
                 </span>
               )}
             </div>
@@ -1366,7 +1802,7 @@ export default function PlarNodeStudioPanel({
           </div>
         )}
 
-        {!loading && error && (
+        {!loading && error && !isInvalidPreviewStepBanner(error) && (
           <div role="alert" className="rounded-2xl border-[1.5px] border-[#E8B1A5] bg-[#FFF1EB] p-4 text-sm text-[#923C31] flex items-start gap-2.5">
             <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
             <span>{error}</span>
@@ -1674,6 +2110,295 @@ export default function PlarNodeStudioPanel({
         )}
 
         {/* =============================================================== */}
+        {/* REMEDIAL INTERVENTION PANEL & MAPPED SUPPLEMENTARY STAGE (TOP)  */}
+        {/* =============================================================== */}
+        {!loading && !tuitionBlocked && stage && stage.status === 'REMEDIAL_REQUIRED' && visibleTab !== 'PREVIEW' && (
+          <div ref={remedialPanelRef} className="space-y-4 scroll-mt-24 pb-4 border-b-2 border-dashed border-[#E4D6B8]">
+            <div className="rounded-2xl border-[1.5px] border-[#DEC16B] bg-[#FFF8DD] p-5 space-y-3 shadow-[2.5px_2.5px_0_rgba(197,149,40,0.18)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-[#7A5316] font-extrabold text-sm sm:text-base">
+                  <ShieldAlert className="w-5 h-5 text-[#B97D19] shrink-0" />
+                  <span>Củng cố nền tảng sau khi sai 3 câu liên tiếp</span>
+                </div>
+                <span className="rounded-full bg-white border border-[#E4CB7E] px-2.5 py-0.5 text-[11px] font-bold text-[#7A5316]">
+                  Hỗ trợ phụ đạo tự động
+                </span>
+              </div>
+
+              {lastRemedialTriggerAnswer?.correctOption && (
+                <div className="rounded-xl border border-[#E8B1A5] bg-[#FFF4F0] p-3 text-xs sm:text-[13px] text-[#7A2E25] space-y-1">
+                  <div className="font-bold">
+                    Đáp án đúng của câu vừa làm là <span className="underline">{lastRemedialTriggerAnswer.correctOption}</span> (bạn chọn {lastRemedialTriggerAnswer.selectedOption}).
+                  </div>
+                  {lastRemedialTriggerAnswer.explanation && (
+                    <div className="text-[#4E3833] leading-relaxed">
+                      <MathText text={lastRemedialTriggerAnswer.explanation} />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {mappedRemedialStage && (
+                <div className="rounded-xl border-[1.5px] border-[#8EC2A5] bg-[#ECF6F0] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#225C41]">
+                      Đã tự động map Chặng bổ sung nền tảng vào Lộ trình &amp; Sơ đồ DAG
+                    </div>
+                    <div className="text-sm font-bold text-[#1C4332] leading-snug">
+                      <MathText text={cleanPatternTitle(mappedRemedialStage.skillName || 'Chuyên đề nền tảng bổ trợ')} />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {(mappedRemedialStage.nodeId && onSelectNextNode) || (mappedRemedialStage.skillId && onOpenSupplementarySkill) ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (mappedRemedialStage.nodeId && onSelectNextNode) {
+                            onSelectNextNode(mappedRemedialStage.nodeId);
+                          } else if (onOpenSupplementarySkill) {
+                            onOpenSupplementarySkill({
+                              skillId: mappedRemedialStage.skillId,
+                              roadmapNodeId: mappedRemedialStage.nodeId || null,
+                              name: mappedRemedialStage.skillName,
+                              subjectName: mappedRemedialStage.subjectName || activeSubjectName,
+                              chapterName: mappedRemedialStage.chapterName || activeChapterName,
+                              lessonName: mappedRemedialStage.lessonName || activeLessonName,
+                              status: 'IN_PROGRESS',
+                              sourceType: 'REMEDIAL',
+                              isPrescriptionBoost: true
+                            });
+                          }
+                        }}
+                        className="student-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold cursor-pointer"
+                      >
+                        <span>Học Chặng bổ sung này ngay</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    ) : null}
+                    {onBackToMap && (
+                      <button
+                        type="button"
+                        onClick={onBackToMap}
+                        className="student-btn-paper inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold cursor-pointer"
+                      >
+                        <span>Xem trên Sơ đồ</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <p className="text-xs sm:text-[13px] text-[#6B4E17] leading-relaxed">
+                {remedialPkg?.instruction || 'Hãy xem lại tóm tắt công thức nền tảng và hoàn thành 3 câu hỏi cơ bản dưới đây để mở khóa lại phần Luyện tập.'}
+              </p>
+              {remedialPkg?.summaryFormula && (
+                <div className="mt-1 rounded-xl bg-white border border-[#E6D292] p-3.5 text-xs sm:text-[13px] text-[#35302A] whitespace-pre-wrap leading-relaxed font-sans">
+                  <MathText text={remedialPkg.summaryFormula} />
+                </div>
+              )}
+            </div>
+
+            {flagNotice && (
+              <div className="rounded-xl border border-[#A7D4BC] bg-[#ECF6F0] px-4 py-2.5 text-xs font-bold text-[#1E523A]">
+                {flagNotice}
+              </div>
+            )}
+
+            {!remedialBusy && (!remedialPkg?.questions?.length || remedialError) && (
+              <div role="alert" className="rounded-2xl border border-[#DEC16B] bg-[#FFFDF4] p-4 space-y-3">
+                <p className="text-sm text-[#6B4E17]">{remedialError || 'Chưa tải được câu hỏi bổ trợ. Bấm tải lại để tiếp tục.'}</p>
+                <button type="button" onClick={() => loadRemedialPackage(stage.stageProgressId)} className="student-btn-yellow px-4 py-2 text-xs font-bold cursor-pointer">
+                  Tải lại câu hỏi bổ trợ
+                </button>
+              </div>
+            )}
+            <div ref={remedialQuestionsRef} className="scroll-mt-24" />
+
+            {remedialBusy && !remedialPkg && (
+              <div className="py-6 text-center text-sm text-[#6B6356]">Đang tải bài tập bổ trợ nền tảng...</div>
+            )}
+
+            {remedialPkg?.questions?.map((q, qIdx) => {
+              const remFb = Array.isArray(remedialResult?.results)
+                ? remedialResult.results.find((r) => String(r.questionId) === String(q.questionId)) || remedialResult.results[qIdx]
+                : null;
+              const showRemReview = Boolean(remFb);
+              const chosenRem = remFb?.selectedOption || remedialAnswers[q.questionId];
+              return (
+              <fieldset
+                key={q.questionId}
+                className={`rounded-2xl border-[1.5px] p-4 sm:p-5 space-y-3.5 ${
+                  showRemReview
+                    ? remFb.isCorrect
+                      ? 'border-[#8EC2A5] bg-[#F6FCF8]'
+                      : 'border-[#E6A79A] bg-[#FFF9F7]'
+                    : 'border-[#E4CF92] bg-[#FFFDF9] shadow-[2px_2px_0_rgba(148,136,114,0.14)]'
+                }`}
+              >
+                <PassageContextBox
+                  title={q.passageTitle}
+                  content={q.passageContent}
+                  imageUrl={q.passageImageUrl}
+                />
+                <div className="flex items-start justify-between gap-2">
+                  <legend className="text-[14.5px] font-semibold text-[#2E2924] leading-relaxed font-sans">
+                    <span className="inline-block mr-2 rounded-lg bg-[#FFF6CC] border border-[#E4CB7E] px-2 py-0.5 text-xs font-bold text-[#7A5316]">
+                      Câu bổ trợ {q.questionOrder || qIdx + 1}
+                    </span>
+                    <ExamRichContent text={q.content} />
+                  </legend>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {showRemReview && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold ${
+                          remFb.isCorrect
+                            ? 'border-[#9ECDB2] bg-[#ECF6F0] text-[#225C41]'
+                            : 'border-[#E8B1A5] bg-[#FFF1EB] text-[#A43F34]'
+                        }`}
+                      >
+                        {remFb.isCorrect ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
+                        <span>{remFb.isCorrect ? 'Trả lời đúng' : 'Trả lời sai'}</span>
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setFlagTarget({ mode: 'remedial', question: q })}
+                      title="Báo lỗi câu hỏi & đổi câu bổ trợ mới"
+                      className="rounded-lg p-1.5 text-[#8A8174] hover:text-[#B94035] hover:bg-[#FFF1EB] transition-colors cursor-pointer"
+                    >
+                      <Flag className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {(q.options || []).map((opt) => {
+                    const optKey = opt.optionId || opt.key;
+                    const optText = opt.content || opt.text;
+                    const { isRightOpt, isWrongSelected, isActivePick } = resolveOptionReviewState({
+                      optionId: optKey,
+                      selectedOption: chosenRem,
+                      correctOption: remFb?.correctOption,
+                      showResult: showRemReview,
+                      isQuestionCorrect: remFb?.isCorrect,
+                    });
+                    const circleState = showRemReview
+                      ? isRightOpt
+                        ? String(chosenRem || '').toUpperCase() === String(optKey || '').toUpperCase()
+                          ? 'correct'
+                          : 'missed'
+                        : isWrongSelected
+                          ? 'wrong'
+                          : 'idle'
+                      : isActivePick
+                        ? 'selected'
+                        : 'idle';
+
+                    return (
+                      <label
+                        key={optKey}
+                        className={`group flex items-start gap-3 rounded-xl border-[1.5px] p-3 text-[13.5px] transition-all font-sans ${
+                          showRemReview ? 'cursor-default' : 'cursor-pointer'
+                        } ${
+                          isRightOpt
+                            ? 'border-[#69B18B] bg-[#ECF6F0] font-semibold text-[#1C4532]'
+                            : isWrongSelected
+                              ? 'border-[#E49C8B] bg-[#FFF2EE] font-semibold text-[#8E372D]'
+                              : isActivePick
+                                ? 'border-[#E4A495] bg-[#FFF9F7] font-semibold text-[#2F2420] shadow-[2px_2px_0_rgba(209,52,42,0.12)]'
+                                : 'border-[#DDD4C2] bg-white hover:border-[#CBBFA8] hover:bg-[#FFFDF8] text-[#35302A]'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name={`rem-${q.questionId}`}
+                          value={optKey}
+                          checked={remedialAnswers[q.questionId] === optKey}
+                          disabled={Boolean(remedialResult)}
+                          onChange={() => setRemedialAnswers((prev) => ({ ...prev, [q.questionId]: optKey }))}
+                          className="sr-only"
+                        />
+                        <AnswerLetterCircle
+                          letter={optKey}
+                          state={circleState}
+                          size="sm"
+                          className="mt-0.5"
+                        />
+                        <span className="flex-1 min-w-0 leading-relaxed pt-0.5">
+                          <MathText text={optText} />
+                          {isRightOpt && (
+                            <span className="ml-1.5 text-xs font-bold text-[#286348]">✓ Đúng</span>
+                          )}
+                          {isWrongSelected && (
+                            <span className="ml-1.5 text-xs font-bold text-[#B94035]">✗ Đã chọn</span>
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {showRemReview && remFb?.explanation && (
+                  <div className="rounded-xl border border-[#C2DBF0] bg-[#F7FBFF] p-3.5 text-xs sm:text-[13px] text-[#35302A] space-y-1 font-sans">
+                    <div className="font-bold text-[#225684]">Lời giải chi tiết:</div>
+                    <div className="leading-relaxed">
+                      <MathText text={remFb.explanation} />
+                    </div>
+                  </div>
+                )}
+              </fieldset>
+              );
+            })}
+
+            {remedialResult && (
+              <div className={`rounded-2xl border-[1.5px] p-4 text-sm flex flex-wrap items-center justify-between gap-3 ${
+                remedialPassed
+                  ? 'border-[#8EC2A5] bg-[#ECF6F0] text-[#1D523A]'
+                  : 'border-[#E6A79A] bg-[#FFF1EB] text-[#8E372D]'
+              }`}>
+                <p className="font-bold">{remedialResult.message}</p>
+                {(remedialPassed) ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!remedialPassed || applyBusy) return;
+                      await loadNextAdaptiveQuestion(stage.stageProgressId);
+                      setSelectedTab('APPLY');
+                    }}
+                    disabled={applyBusy}
+                    className="student-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs font-bold cursor-pointer shrink-0"
+                  >
+                    <span>Quay lại Luyện tập</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => loadRemedialPackage(stage.stageProgressId)}
+                    className="student-btn-yellow inline-flex items-center gap-2 px-4 py-2 text-xs font-bold cursor-pointer shrink-0"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Tải đợt bài bổ trợ mới</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {!remedialResult && remedialPkg?.questions?.length > 0 && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={handleSubmitRemedial}
+                  disabled={remedialBusy || remedialPkg.questions.some((q) => !remedialAnswers[q.questionId])}
+                  className="student-btn-yellow inline-flex items-center gap-2 disabled:opacity-50 px-6 py-2.5 text-sm font-bold cursor-pointer"
+                >
+                  <span>{remedialBusy ? 'Đang chấm bài bổ trợ...' : 'Nộp bài bổ trợ'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* =============================================================== */}
         {/* PHASE L: LEARN (OPTIONAL THEORY AND VIDEO)        */}
         {/* =============================================================== */}
         {!loading && !tuitionBlocked && stage && visibleTab === 'LEARN' && (
@@ -1899,215 +2624,6 @@ export default function PlarNodeStudioPanel({
         )}
 
         {/* =============================================================== */}
-        {/* REMEDIAL INTERVENTION PANEL (3 CONSECUTIVE WRONG)               */}
-        {/* =============================================================== */}
-        {!loading && !tuitionBlocked && stage && stage.status === 'REMEDIAL_REQUIRED' && (
-          <div ref={remedialPanelRef} className="space-y-5 scroll-mt-24">
-            <div className="rounded-2xl border-[1.5px] border-[#DEC16B] bg-[#FFF8DD] p-5 space-y-2.5 shadow-[2.5px_2.5px_0_rgba(197,149,40,0.18)]">
-              <div className="flex items-center gap-2 text-[#7A5316] font-extrabold text-sm">
-                <ShieldAlert className="w-5 h-5 text-[#B97D19]" />
-                <span>Ôn lại nền tảng (khi sai 3 câu liên tiếp)</span>
-              </div>
-              <p className="text-xs sm:text-[13px] text-[#6B4E17] leading-relaxed">
-                {remedialPkg?.instruction || 'Hãy xem lại tóm tắt công thức nền tảng và hoàn thành 3 câu hỏi cơ bản dưới đây để quay lại phần Luyện tập.'}
-              </p>
-              {remedialPkg?.summaryFormula && (
-                <div className="mt-2 rounded-xl bg-white border border-[#E6D292] p-3.5 text-xs sm:text-[13px] text-[#35302A] whitespace-pre-wrap leading-relaxed font-sans">
-                  <MathText text={remedialPkg.summaryFormula} />
-                </div>
-              )}
-            </div>
-
-            {!remedialBusy && (!remedialPkg?.questions?.length || remedialError) && (
-              <div role="alert" className="rounded-2xl border border-[#DEC16B] bg-[#FFFDF4] p-4 space-y-3">
-                <p className="text-sm text-[#6B4E17]">{remedialError || 'Chưa tải được câu hỏi bổ trợ. Bấm tải lại để tiếp tục.'}</p>
-                <button type="button" onClick={() => loadRemedialPackage(stage.stageProgressId)} className="student-btn-yellow px-4 py-2 text-xs font-bold cursor-pointer">
-                  Tải lại câu hỏi bổ trợ
-                </button>
-              </div>
-            )}
-            {remedialPkg?.questions?.length > 0 && (
-              <button type="button" onClick={() => remedialQuestionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="student-btn-paper px-4 py-2 text-xs font-bold cursor-pointer">
-                Đến phần câu hỏi bổ trợ ↓
-              </button>
-            )}
-            <div ref={remedialQuestionsRef} className="scroll-mt-24" />
-
-            {remedialBusy && !remedialPkg && (
-              <div className="py-6 text-center text-sm text-[#6B6356]">Đang tải bài tập bổ trợ nền tảng...</div>
-            )}
-
-            {remedialPkg?.questions?.map((q, qIdx) => {
-              const remFb = Array.isArray(remedialResult?.results)
-                ? remedialResult.results.find((r) => String(r.questionId) === String(q.questionId)) || remedialResult.results[qIdx]
-                : null;
-              const showRemReview = Boolean(remFb);
-              const chosenRem = remFb?.selectedOption || remedialAnswers[q.questionId];
-              return (
-              <fieldset
-                key={q.questionId}
-                className={`rounded-2xl border-[1.5px] p-4 sm:p-5 space-y-3.5 ${
-                  showRemReview
-                    ? remFb.isCorrect
-                      ? 'border-[#8EC2A5] bg-[#F6FCF8]'
-                      : 'border-[#E6A79A] bg-[#FFF9F7]'
-                    : 'border-[#E4CF92] bg-[#FFFDF9] shadow-[2px_2px_0_rgba(148,136,114,0.14)]'
-                }`}
-              >
-                <PassageContextBox
-                  title={q.passageTitle}
-                  content={q.passageContent}
-                  imageUrl={q.passageImageUrl}
-                />
-                <div className="flex items-start justify-between gap-2">
-                  <legend className="text-[14.5px] font-semibold text-[#2E2924] leading-relaxed font-sans">
-                    <span className="inline-block mr-2 rounded-lg bg-[#FFF6CC] border border-[#E4CB7E] px-2 py-0.5 text-xs font-bold text-[#7A5316]">
-                      Câu bổ trợ {q.questionOrder}
-                    </span>
-                    <ExamRichContent text={q.content} />
-                  </legend>
-                  {showRemReview && (
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-bold shrink-0 ${
-                        remFb.isCorrect
-                          ? 'border-[#9ECDB2] bg-[#ECF6F0] text-[#225C41]'
-                          : 'border-[#E8B1A5] bg-[#FFF1EB] text-[#A43F34]'
-                      }`}
-                    >
-                      {remFb.isCorrect ? <CheckCircle2 className="w-3 h-3" /> : <XCircle className="w-3 h-3" />}
-                      <span>{remFb.isCorrect ? 'Trả lời đúng' : 'Trả lời sai'}</span>
-                    </span>
-                  )}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {(q.options || []).map((opt) => {
-                    const optKey = opt.optionId || opt.key;
-                    const optText = opt.content || opt.text;
-                    const { isRightOpt, isWrongSelected, isActivePick } = resolveOptionReviewState({
-                      optionId: optKey,
-                      selectedOption: chosenRem,
-                      correctOption: remFb?.correctOption,
-                      showResult: showRemReview,
-                      isQuestionCorrect: remFb?.isCorrect,
-                    });
-                    const circleState = showRemReview
-                      ? isRightOpt
-                        ? String(chosenRem || '').toUpperCase() === String(optKey || '').toUpperCase()
-                          ? 'correct'
-                          : 'missed'
-                        : isWrongSelected
-                          ? 'wrong'
-                          : 'idle'
-                      : isActivePick
-                        ? 'selected'
-                        : 'idle';
-
-                    return (
-                      <label
-                        key={optKey}
-                        className={`group flex items-start gap-3 rounded-xl border-[1.5px] p-3 text-[13.5px] transition-all font-sans ${
-                          showRemReview ? 'cursor-default' : 'cursor-pointer'
-                        } ${
-                          isRightOpt
-                            ? 'border-[#69B18B] bg-[#ECF6F0] font-semibold text-[#1C4532]'
-                            : isWrongSelected
-                              ? 'border-[#E49C8B] bg-[#FFF2EE] font-semibold text-[#8E372D]'
-                              : isActivePick
-                                ? 'border-[#E4A495] bg-[#FFF9F7] font-semibold text-[#2F2420] shadow-[2px_2px_0_rgba(209,52,42,0.12)]'
-                                : 'border-[#DDD4C2] bg-white hover:border-[#CBBFA8] hover:bg-[#FFFDF8] text-[#35302A]'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name={`rem-${q.questionId}`}
-                          value={optKey}
-                          checked={remedialAnswers[q.questionId] === optKey}
-                          disabled={Boolean(remedialResult)}
-                          onChange={() => setRemedialAnswers((prev) => ({ ...prev, [q.questionId]: optKey }))}
-                          className="sr-only"
-                        />
-                        <AnswerLetterCircle
-                          letter={optKey}
-                          state={circleState}
-                          size="sm"
-                          className="mt-0.5"
-                        />
-                        <span className="flex-1 min-w-0 leading-relaxed pt-0.5">
-                          <MathText text={optText} />
-                          {isRightOpt && (
-                            <span className="ml-1.5 text-xs font-bold text-[#286348]">✓ Đúng</span>
-                          )}
-                          {isWrongSelected && (
-                            <span className="ml-1.5 text-xs font-bold text-[#B94035]">✗ Đã chọn</span>
-                          )}
-                        </span>
-                      </label>
-                    );
-                  })}
-                </div>
-                {showRemReview && remFb?.explanation && (
-                  <div className="rounded-xl border border-[#C2DBF0] bg-[#F7FBFF] p-3.5 text-xs sm:text-[13px] text-[#35302A] space-y-1 font-sans">
-                    <div className="font-bold text-[#225684]">Lời giải chi tiết:</div>
-                    <div className="leading-relaxed">
-                      <MathText text={remFb.explanation} />
-                    </div>
-                  </div>
-                )}
-              </fieldset>
-              );
-            })}
-
-            {remedialResult && (
-              <div className={`rounded-2xl border-[1.5px] p-4 text-sm flex flex-wrap items-center justify-between gap-3 ${
-                remedialPassed
-                  ? 'border-[#8EC2A5] bg-[#ECF6F0] text-[#1D523A]'
-                  : 'border-[#E6A79A] bg-[#FFF1EB] text-[#8E372D]'
-              }`}>
-                <p className="font-bold">{remedialResult.message}</p>
-                {(remedialPassed) ? (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (!remedialPassed || applyBusy) return;
-                      await loadNextAdaptiveQuestion(stage.stageProgressId);
-                      setSelectedTab('APPLY');
-                    }}
-                    disabled={applyBusy}
-                    className="student-btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs font-bold cursor-pointer shrink-0"
-                  >
-                    <span>Quay lại Luyện tập</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => loadRemedialPackage(stage.stageProgressId)}
-                    className="student-btn-yellow inline-flex items-center gap-2 px-4 py-2 text-xs font-bold cursor-pointer shrink-0"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Tải đợt bài bổ trợ mới</span>
-                  </button>
-                )}
-              </div>
-            )}
-
-            {!remedialResult && remedialPkg?.questions?.length > 0 && (
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={handleSubmitRemedial}
-                  disabled={remedialBusy || remedialPkg.questions.some((q) => !remedialAnswers[q.questionId])}
-                  className="student-btn-yellow inline-flex items-center gap-2 disabled:opacity-50 px-6 py-2.5 text-sm font-bold cursor-pointer"
-                >
-                  <span>{remedialBusy ? 'Đang chấm bài bổ trợ...' : 'Nộp bài bổ trợ'}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* =============================================================== */}
         {/* PHASE A: APPLY (ADAPTIVE PRACTICE SHEET)                        */}
         {/* =============================================================== */}
         {!loading && !tuitionBlocked && stage && visibleTab === 'APPLY' && stage.status !== 'REMEDIAL_REQUIRED' && (
@@ -2296,7 +2812,7 @@ export default function PlarNodeStudioPanel({
                 </p>
                 <button
                   type="button"
-                  onClick={() => loadNextAdaptiveQuestion(stage.stageProgressId)}
+                  onClick={() => loadNextAdaptiveQuestion(stage.stageProgressId, { allowPracticeMore: true })}
                   className="student-btn-primary px-4 py-2 text-xs font-bold cursor-pointer shrink-0"
                 >
                   Luyện ôn thêm câu hỏi

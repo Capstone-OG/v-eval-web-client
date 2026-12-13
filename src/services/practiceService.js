@@ -1010,8 +1010,19 @@ export const practiceService = {
     });
   },
 
-  async getNextStageQuestion(stageProgressId) {
-    return (await apiClient.get(`/api/practice/stages/${stageProgressId}/next-question`)).data;
+  async getNextStageQuestion(stageProgressId, { excludeQuestionIds = [], allowPracticeMore = false } = {}) {
+    const params = new URLSearchParams();
+    if (Array.isArray(excludeQuestionIds) && excludeQuestionIds.length > 0) {
+      const cleaned = excludeQuestionIds.map((x) => String(x || '').trim()).filter(Boolean);
+      if (cleaned.length > 0) {
+        params.set('excludeQuestionIds', cleaned.join(','));
+      }
+    }
+    if (allowPracticeMore) {
+      params.set('allowPracticeMore', 'true');
+    }
+    const qs = params.toString();
+    return (await apiClient.get(`/api/practice/stages/${stageProgressId}/next-question${qs ? `?${qs}` : ''}`)).data;
   },
 
   async submitStageAnswer(stageProgressId, { studentId, questionId, selectedOption, timeSpentSeconds = 15, patternId = 'STANDARD' }) {

@@ -60,17 +60,28 @@ const inferGradeFromText = (chapterName = '', lessonName = '', skillName = '') =
   return 0;
 };
 
+const isBoostedOrRemedialNode = (node) =>
+  Boolean(node?.isPrescriptionBoost) ||
+  ['PRESCRIPTION', 'REMEDIAL'].includes(String(node?.sourceType || '').toUpperCase());
+
 const resolveAssessmentStatus = (node) => {
-  const isPresc = Boolean(node?.isPrescriptionBoost) || String(node?.sourceType || '').toUpperCase() === 'PRESCRIPTION';
   if (String(node?.status || '').toUpperCase() === 'COMPLETED') return 'COMPLETED';
-  if (isPresc) return 'WEAK';
+  if (isBoostedOrRemedialNode(node)) return 'WEAK';
   const raw = String(node?.assessmentStatus || '').toUpperCase();
   if (raw === 'WEAK' || raw === 'MASTERED' || raw === 'COMPLETED' || raw === 'UNASSESSED') {
     return raw;
   }
   const plt = Number(node?.masteryPlt || 0);
+  if (plt >= 0.85) return 'COMPLETED';
   if (plt >= 0.7) return 'MASTERED';
   if (plt > 0) return 'WEAK';
+  return 'UNASSESSED';
+};
+
+const classifyNodeZone = (node) => {
+  if (node?._fsmStatus === 'COMPLETED') return 'COMPLETED';
+  if (isBoostedOrRemedialNode(node) || node?._assessmentStatus === 'WEAK') return 'WEAK';
+  if (node?._assessmentStatus === 'MASTERED') return 'MASTERED';
   return 'UNASSESSED';
 };
 
@@ -184,7 +195,7 @@ function RoadmapLessonRow({ node, isSelected, onSelect }) {
               )}
               {isCompleted && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-extrabold">
-                  ✓ Đã hoàn thành P-L-A-R
+                  {node.isPruned && !node.currentPlarStep ? '✓ Đã đạt chuẩn (≥85%)' : '✓ Đã hoàn thành P-L-A-R'}
                 </span>
               )}
               {!isCompleted && node._assessmentStatus === 'MASTERED' && (
@@ -202,9 +213,12 @@ function RoadmapLessonRow({ node, isSelected, onSelect }) {
                   Ưu tiên
                 </span>
               )}
-              {(node.isPrescriptionBoost || String(node.sourceType || '').toUpperCase() === 'PRESCRIPTION') && (
+              {isBoostedOrRemedialNode(node) && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-300 text-amber-800 px-2 py-0.5 text-[10px] font-extrabold">
-                  ⚡ Toa bù điểm{Number(node.reopenedCount || 0) > 0 ? ` · Ôn lại #${node.reopenedCount}` : ''}
+                  {String(node.sourceType || '').toUpperCase() === 'REMEDIAL'
+                    ? 'Chặng bổ sung nền tảng'
+                    : 'Toa bù điểm'}
+                  {Number(node.reopenedCount || 0) > 0 ? ` · Ôn lại #${node.reopenedCount}` : ''}
                 </span>
               )}
             </div>
@@ -632,19 +646,26 @@ export default function ConnectedRoadmapPage({
       : null;
 
     return sorted
-      .filter((n) => !n.isPruned && n.status !== 'SKIPPED_PRUNED')
+      .filter((n) => {
+        const st = String(n.status || '').toUpperCase();
+        // Chỉ ẩn những node bị Giảng viên cắt bỏ (SKIPPED_PRUNED hoặc isPruned nhưng chưa COMPLETED);
+        // LUÔN GIỮ toàn bộ các bài học sinh đã hoàn thành / đạt chuẩn >= 85% (COMPLETED) để hiển thị trong DAG & bộ lọc Đã hoàn thành!
+        if (st === 'SKIPPED_PRUNED') return false;
+        if (n.isPruned && st !== 'COMPLETED' && n._assessmentStatus !== 'COMPLETED') return false;
+        return true;
+      })
       .map((n) => {
         if (!isRoadmapApproved) {
           return { ...n, _fsmStatus: 'LOCKED' };
         }
-        const isDone = String(n.status || '').toUpperCase() === 'COMPLETED';
+        const isDone = String(n.status || '').toUpperCase() === 'COMPLETED' || n._assessmentStatus === 'COMPLETED';
         const isMasteredOnly = !isDone && n._assessmentStatus === 'MASTERED';
         const hasOngoingPlar = !isDone && ACTIVE_PLAR_STEPS.has(String(n.currentPlarStep || '').toUpperCase());
         const isExplicitOpen =
           !isDone &&
           (String(n.status || '').toUpperCase() === 'IN_PROGRESS' ||
             String(n.status || '').toUpperCase() === 'UNLOCKED' ||
-            Boolean(n.isPrescriptionBoost));
+            isBoostedOrRemedialNode(n));
         const isCurrent = (firstActiveNode && n.nodeId === firstActiveNode.nodeId) || hasOngoingPlar || isExplicitOpen || isMasteredOnly;
         return {
           ...n,
@@ -658,51 +679,105 @@ export default function ConnectedRoadmapPage({
     [allNodes]
   );
 
-  const zoneCounts = useMemo(() => {
+  // Thống kê tổng quát toàn lộ trình (cho thanh tiến độ chung & huy hiệu tab Ưu tiên)
+  const globalZoneCounts = useMemo(() => {
     let weak = 0;
     let mastered = 0;
     let unassessed = 0;
     let completed = 0;
     allNodes.forEach((n) => {
-      if (n._fsmStatus === 'COMPLETED') {
-        completed++;
-      } else if (n._assessmentStatus === 'WEAK' || n.isPrescriptionBoost || String(n.sourceType || '').toUpperCase() === 'PRESCRIPTION') {
-        weak++;
-      } else if (n._assessmentStatus === 'MASTERED') {
-        mastered++;
-      } else {
-        unassessed++;
-      }
+      const z = classifyNodeZone(n);
+      if (z === 'COMPLETED') completed++;
+      else if (z === 'WEAK') weak++;
+      else if (z === 'MASTERED') mastered++;
+      else unassessed++;
     });
     return { all: allNodes.length, completed, weak, mastered, ok: completed + mastered, unassessed };
   }, [allNodes]);
 
+  // Thống kê khớp chính xác 100% với bộ lọc Môn + Khối lớp + Từ khóa hiện tại để số trên từng mục dropdown không bao giờ lệch với danh sách bên dưới
+  const zoneCounts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    let all = 0;
+    let weak = 0;
+    let mastered = 0;
+    let unassessed = 0;
+    let completed = 0;
+    allNodes.forEach((n) => {
+      if (selectedSubjectFilter !== 'ALL') {
+        const subj = n.subjectName || n.domainName || 'Chuyên đề chung';
+        if (subj !== selectedSubjectFilter) return;
+      }
+      if (selectedGradeFilter > 0 && n._gradeLevel !== selectedGradeFilter) return;
+      if (q) {
+        const hay = `${n.skillName || ''} ${n.chapterName || ''} ${n.lessonName || ''} ${n.subjectName || ''}`.toLowerCase();
+        if (!hay.includes(q)) return;
+      }
+      all++;
+      const z = classifyNodeZone(n);
+      if (z === 'COMPLETED') completed++;
+      else if (z === 'WEAK') weak++;
+      else if (z === 'MASTERED') mastered++;
+      else unassessed++;
+    });
+    return { all, completed, weak, mastered, ok: completed + mastered, unassessed };
+  }, [allNodes, selectedSubjectFilter, selectedGradeFilter, searchQuery]);
+
+  const matchesActiveZone = useCallback((n) => {
+    if (zoneFilter === 'ALL') return true;
+    return classifyNodeZone(n) === zoneFilter;
+  }, [zoneFilter]);
+
   const availableSubjects = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     const map = new Map();
     allNodes.forEach((n) => {
+      if (!matchesActiveZone(n)) return;
+      if (selectedGradeFilter > 0 && n._gradeLevel !== selectedGradeFilter) return;
+      if (q) {
+        const hay = `${n.skillName || ''} ${n.chapterName || ''} ${n.lessonName || ''} ${n.subjectName || ''}`.toLowerCase();
+        if (!hay.includes(q)) return;
+      }
       const key = n.subjectName || n.domainName || 'Chuyên đề chung';
       map.set(key, (map.get(key) || 0) + 1);
     });
-    return Array.from(map.entries()).map(([name, count]) => ({ name, count }));
-  }, [allNodes]);
+    if (selectedSubjectFilter !== 'ALL' && !map.has(selectedSubjectFilter)) {
+      map.set(selectedSubjectFilter, 0);
+    }
+    return Array.from(map.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'vi'))
+      .map(([name, count]) => ({ name, count }));
+  }, [allNodes, matchesActiveZone, selectedGradeFilter, searchQuery, selectedSubjectFilter]);
 
   const availableGrades = useMemo(() => {
-    const set = new Set();
+    const q = searchQuery.trim().toLowerCase();
+    const counts = new Map();
     allNodes.forEach((n) => {
-      if (n._gradeLevel >= 10 && n._gradeLevel <= 12) set.add(n._gradeLevel);
+      if (!(n._gradeLevel >= 10 && n._gradeLevel <= 12)) return;
+      if (mainTab !== 'DAG' && !matchesActiveZone(n)) return;
+      if (mainTab !== 'DAG' && selectedSubjectFilter !== 'ALL') {
+        const subj = n.subjectName || n.domainName || 'Chuyên đề chung';
+        if (subj !== selectedSubjectFilter) return;
+      }
+      if (q) {
+        const hay = `${n.skillName || ''} ${n.chapterName || ''} ${n.lessonName || ''} ${n.subjectName || ''}`.toLowerCase();
+        if (!hay.includes(q)) return;
+      }
+      counts.set(n._gradeLevel, (counts.get(n._gradeLevel) || 0) + 1);
     });
-    return Array.from(set).sort((a, b) => a - b);
-  }, [allNodes]);
+    if (selectedGradeFilter >= 10 && selectedGradeFilter <= 12 && !counts.has(selectedGradeFilter)) {
+      counts.set(selectedGradeFilter, 0);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([grade, count]) => ({ grade, count }));
+  }, [allNodes, mainTab, matchesActiveZone, selectedSubjectFilter, searchQuery, selectedGradeFilter]);
 
   const filteredNodes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return allNodes
       .filter((n) => {
-        const isPresc = Boolean(n.isPrescriptionBoost) || String(n.sourceType || '').toUpperCase() === 'PRESCRIPTION';
-        if (zoneFilter === 'COMPLETED' && n._fsmStatus !== 'COMPLETED') return false;
-        if (zoneFilter === 'WEAK' && (n._fsmStatus === 'COMPLETED' || (n._assessmentStatus !== 'WEAK' && !isPresc))) return false;
-        if (zoneFilter === 'MASTERED' && (n._fsmStatus === 'COMPLETED' || n._assessmentStatus !== 'MASTERED')) return false;
-        if (zoneFilter === 'UNASSESSED' && (n._fsmStatus === 'COMPLETED' || isPresc || n._assessmentStatus !== 'UNASSESSED')) return false;
+        if (!matchesActiveZone(n)) return false;
 
         if (selectedSubjectFilter !== 'ALL') {
           const subj = n.subjectName || n.domainName || 'Chuyên đề chung';
@@ -719,12 +794,12 @@ export default function ConnectedRoadmapPage({
         return true;
       })
       .sort((a, b) => {
-        const ap = (a.isPrescriptionBoost || String(a.sourceType || '').toUpperCase() === 'PRESCRIPTION') ? 1 : 0;
-        const bp = (b.isPrescriptionBoost || String(b.sourceType || '').toUpperCase() === 'PRESCRIPTION') ? 1 : 0;
+        const ap = isBoostedOrRemedialNode(a) ? 1 : 0;
+        const bp = isBoostedOrRemedialNode(b) ? 1 : 0;
         if (ap !== bp) return bp - ap;
         return Number(a.stepOrder || 0) - Number(b.stepOrder || 0);
       });
-  }, [allNodes, zoneFilter, selectedSubjectFilter, selectedGradeFilter, searchQuery]);
+  }, [allNodes, matchesActiveZone, selectedSubjectFilter, selectedGradeFilter, searchQuery]);
 
   // Group filtered nodes cleanly by Subject + Grade + Chapter to avoid dumping 337 flat cards
   const chapterGroups = useMemo(() => {
@@ -776,7 +851,7 @@ export default function ConnectedRoadmapPage({
           <div className="flex items-center gap-2">
             {roadmap && (
               <span className="hidden md:inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-xs font-bold text-slate-600">
-                <span>Tiến độ: <strong className="text-emerald-600">{Math.round((zoneCounts.ok / Math.max(1, allNodes.length)) * 100)}%</strong> ({zoneCounts.ok}/{allNodes.length})</span>
+                <span>Tiến độ: <strong className="text-emerald-600">{Math.round((globalZoneCounts.ok / Math.max(1, allNodes.length)) * 100)}%</strong> ({globalZoneCounts.ok}/{allNodes.length})</span>
                 {Number(roadmap.targetScore) > 0 && (
                   <>
                     <span className="text-slate-300">•</span>
@@ -962,16 +1037,17 @@ export default function ConnectedRoadmapPage({
             onOpenAiTutorWithContext={onOpenAiTutorWithContext}
             onNodeCompleted={() => load({ silent: true })}
             onNodeEvaluated={() => load({ silent: true })}
-            onSelectNextNode={
-              matchedQuickNode
-                ? (nextId) => {
-                    setQuickStudySkill(null);
-                    setSelectedNodeId(nextId);
-                    load({ silent: true });
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }
-                : undefined
-            }
+            onSelectNextNode={(nextId) => {
+              setQuickStudySkill(null);
+              setSelectedNodeId(nextId);
+              load({ silent: true });
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenSupplementarySkill={(sk) => {
+              setQuickStudySkill(sk);
+              load({ silent: true });
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         );
       })()}
@@ -998,6 +1074,15 @@ export default function ConnectedRoadmapPage({
             onNodeEvaluated={() => load({ silent: true })}
             onSelectNextNode={(nextId) => {
               setSelectedNodeId(nextId);
+              load({ silent: true });
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenSupplementarySkill={(sk) => {
+              if (sk?.roadmapNodeId) {
+                setSelectedNodeId(sk.roadmapNodeId);
+              } else {
+                setQuickStudySkill(sk);
+              }
               load({ silent: true });
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
@@ -1036,6 +1121,20 @@ export default function ConnectedRoadmapPage({
             onOpenAiTutorWithContext={onOpenAiTutorWithContext}
             onNodeCompleted={() => load({ silent: true })}
             onNodeEvaluated={() => load({ silent: true })}
+            onSelectNextNode={(nextId) => {
+              setQuickStudySkill(null);
+              handleOpenNodeStudio(nextId);
+              load({ silent: true });
+            }}
+            onOpenSupplementarySkill={(sk) => {
+              if (sk?.roadmapNodeId) {
+                setQuickStudySkill(null);
+                handleOpenNodeStudio(sk.roadmapNodeId);
+              } else {
+                setQuickStudySkill(sk);
+              }
+              load({ silent: true });
+            }}
           />
         );
       })()}
@@ -1070,7 +1169,7 @@ export default function ConnectedRoadmapPage({
                 >
                   <span>Ưu tiên</span>
                   <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums ${mainTab === 'LIST' ? 'bg-[#5A534A] text-[#FBF1B8]' : 'bg-[#FFFFFF] border border-[#C0B6A4] text-[#3A352F]'}`}>
-                    {zoneCounts.weak}
+                    {globalZoneCounts.weak}
                   </span>
                 </button>
               </div>
@@ -1085,7 +1184,7 @@ export default function ConnectedRoadmapPage({
                   <option value="WEAK">Ưu tiên &amp; Bù điểm ({zoneCounts.weak})</option>
                   <option value="ALL">Toàn bộ ({zoneCounts.all})</option>
                   <option value="MASTERED">Đã nắm vững — qua bài thi ({zoneCounts.mastered})</option>
-                  <option value="COMPLETED">Đã hoàn thành — xong 4 bước ({zoneCounts.completed})</option>
+                  <option value="COMPLETED">Đã hoàn thành ({zoneCounts.completed})</option>
                   <option value="UNASSESSED">Chưa đánh giá ({zoneCounts.unassessed})</option>
                 </select>
               )}
@@ -1109,7 +1208,7 @@ export default function ConnectedRoadmapPage({
                 className="hidden lg:inline-flex items-center gap-1.5 rounded-xl bg-[#FAF6E8] border-[1.5px] border-[#8A8174] px-2.5 h-9 text-[11px] font-bold text-[#4F483F] tabular-nums"
               >
                 {roadmap.isTeacherApproved && <CheckCircle2 className="w-3.5 h-3.5 text-[#4F7562] shrink-0" />}
-                <span><strong className="font-bold text-[#357A5A] tabular-nums">{Math.round((zoneCounts.ok / Math.max(1, allNodes.length)) * 100)}%</strong> ({zoneCounts.ok}/{allNodes.length})</span>
+                <span><strong className="font-bold text-[#357A5A] tabular-nums">{Math.round((globalZoneCounts.ok / Math.max(1, allNodes.length)) * 100)}%</strong> ({globalZoneCounts.ok}/{allNodes.length})</span>
                 {Number(roadmap.targetScore) > 0 && (
                   <>
                     <span className="text-[#8C8272]">·</span>
@@ -1141,7 +1240,9 @@ export default function ConnectedRoadmapPage({
                 >
                   <option value={0}>Lớp 10–12</option>
                   {availableGrades.map((g) => (
-                    <option key={g} value={g}>Lớp {g}</option>
+                    <option key={g.grade} value={g.grade}>
+                      Lớp {g.grade}{mainTab !== 'DAG' ? ` (${g.count})` : ''}
+                    </option>
                   ))}
                 </select>
               )}
@@ -1222,19 +1323,34 @@ export default function ConnectedRoadmapPage({
           ) : chapterGroups.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 py-10 px-4 text-center text-sm text-slate-500 space-y-2.5">
               <div>
-                {zoneFilter === 'WEAK' && zoneCounts.weak === 0 && zoneCounts.all > 0 && !searchQuery && selectedSubjectFilter === 'ALL' && selectedGradeFilter === 0
+                {zoneFilter === 'WEAK' && globalZoneCounts.weak === 0 && globalZoneCounts.all > 0 && !searchQuery && selectedSubjectFilter === 'ALL' && selectedGradeFilter === 0
                   ? 'Hiện không còn chuyên đề ưu tiên cần khắc phục.'
-                  : 'Không có bài học nào khớp với bộ lọc hiện tại.'}
+                  : 'Không có bài học nào khớp với tổ hợp bộ lọc hiện tại.'}
               </div>
-              {zoneFilter === 'WEAK' && zoneCounts.weak === 0 && zoneCounts.all > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setZoneFilter('ALL')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-50 cursor-pointer transition-colors"
-                >
-                  Xem tất cả ({zoneCounts.all})
-                </button>
-              )}
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {(selectedSubjectFilter !== 'ALL' || selectedGradeFilter > 0 || searchQuery.trim()) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedSubjectFilter('ALL');
+                      setSelectedGradeFilter(0);
+                      setSearchQuery('');
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#9ECDB2] bg-white px-3.5 py-1.5 text-xs font-bold text-[#225C41] hover:bg-[#ECF6F0] cursor-pointer transition-colors"
+                  >
+                    Xóa lọc môn / khối lớp / từ khóa
+                  </button>
+                )}
+                {zoneFilter !== 'ALL' && globalZoneCounts.all > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setZoneFilter('ALL')}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-50 cursor-pointer transition-colors"
+                  >
+                    Xem toàn bộ ({globalZoneCounts.all})
+                  </button>
+                )}
+              </div>
             </div>
           ) : (
             <div className="space-y-3">
