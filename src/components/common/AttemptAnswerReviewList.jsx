@@ -43,6 +43,7 @@ export default function AttemptAnswerReviewList({
   groupByDomain = false,
   onAskAiTutor,
   allowAiTutor = true,
+  actorLabel = 'Bạn',
 }) {
   const reviewRef = useRef(null);
   const [filterMinHeight, setFilterMinHeight] = useState(0);
@@ -394,7 +395,7 @@ export default function AttemptAnswerReviewList({
                           )}
                           {isWrongChosen && (
                             <Typography component="span" variant="caption" sx={{ ml: 1, fontWeight: 800, color: 'error.dark' }}>
-                              (Bạn đã chọn)
+                              ({actorLabel} đã chọn)
                             </Typography>
                           )}
                         </Box>
@@ -408,7 +409,7 @@ export default function AttemptAnswerReviewList({
                     size="small"
                     variant="outlined"
                     color={q.isCorrect ? 'success' : 'error'}
-                    label={`Bạn chọn: ${q.chosen || 'Bỏ trống'}`}
+                    label={`${actorLabel} chọn: ${q.chosen || 'Bỏ trống'}`}
                   />
                   {q.correct && (
                     <Chip size="small" color="success" label={`Đáp án đúng: ${q.correct}`} />
