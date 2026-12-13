@@ -1918,12 +1918,12 @@ export default function EarlyWarningsMentorPanel({
               return (
                 <div
                   key={alert.alertId}
-                  className={`p-5 rounded-2xl border-2 transition-all space-y-3 ${
+                  className={`px-4 py-3 rounded-2xl border-2 transition-all space-y-2 ${
                     isResolved ? 'border-emerald-200 bg-emerald-50/25' : meta.rowCls
                   }`}
                 >
-                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold flex items-center gap-1.5 ${meta.badgeCls}`}>
                         <TierIcon className="w-3.5 h-3.5" />
                         {meta.label}
@@ -1931,17 +1931,16 @@ export default function EarlyWarningsMentorPanel({
                       <span className="text-sm font-black text-slate-900">
                         {alert.studentName || 'Học sinh V-Eval'}
                       </span>
-                      <button type="button" onClick={() => setDetailTarget(alert)}
-                        className="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50">
-                        Xem chi tiết
-                      </button>
                       {alert.currentPredictedScore !== null && alert.currentPredictedScore !== undefined && (
                         <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">
-                          Điểm dự kiến: <strong className="text-indigo-700">{alert.currentPredictedScore}đ</strong> / Mục tiêu:{' '}
-                          <strong>{alert.targetScore}đ</strong>{' '}
-                          <span className="text-rose-600 font-extrabold">
-                            (Thiếu {alert.deficitScore ?? Math.max(0, (alert.targetScore || 0) - alert.currentPredictedScore)}đ)
-                          </span>
+                          Điểm dự kiến: <strong className="text-indigo-700">{alert.currentPredictedScore}đ</strong>
+                          {alert.targetScore !== null && alert.targetScore !== undefined && (
+                            Number(alert.currentPredictedScore) >= Number(alert.targetScore) ? (
+                              <span className="ml-2 text-emerald-700">Đã đạt điểm mục tiêu</span>
+                            ) : (
+                              <span className="ml-2 text-rose-600">Còn thiếu {Math.max(0, Number(alert.targetScore) - Number(alert.currentPredictedScore))}đ</span>
+                            )
+                          )}
                         </span>
                       )}
                       {alert.weeklyStudyHours !== null && alert.weeklyStudyHours !== undefined && (
@@ -1953,11 +1952,6 @@ export default function EarlyWarningsMentorPanel({
                           )}
                         </span>
                       )}
-                      {alert.attendanceRate !== null && alert.attendanceRate !== undefined && (
-                        <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">
-                          Điểm danh lớp: <strong className={alert.attendanceRate < 50 ? 'text-rose-600' : 'text-emerald-700'}>{alert.attendanceRate}%</strong>
-                        </span>
-                      )}
                       {Number(alert.flaggedSubmissionsCount || 0) > 0 && (
                         <span className="px-2.5 py-0.5 rounded-lg bg-rose-100 border border-rose-300 text-xs font-black text-rose-800">
                           Cờ thi thử: {alert.flaggedSubmissionsCount} bài vi phạm
@@ -1965,7 +1959,7 @@ export default function EarlyWarningsMentorPanel({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex shrink-0 flex-col items-start lg:items-end gap-1.5 lg:max-w-sm">
                       {isResolved ? (
                         <span className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold flex items-center gap-1.5">
                           <CheckCircle2 className="w-3.5 h-3.5" />
@@ -2046,18 +2040,25 @@ export default function EarlyWarningsMentorPanel({
                           )}
                         </>
                       )}
+                      <button type="button" onClick={() => setDetailTarget(alert)}
+                        className="group inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-indigo-200/80 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 shadow-xs transition-colors hover:border-indigo-300 hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 cursor-pointer">
+                        <span>Xem chi tiết</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none" />
+                      </button>
                     </div>
                   </div>
 
                   <p className="text-xs text-slate-800 font-medium leading-relaxed">
-                    {alert.message}
+                    {String(alert.message || '')
+                      .replace(/^Cảnh báo nguy cơ cao \(Mức Đỏ\):\s*/i, '')
+                      .replace(/Học sinh ghi nhận thời lượng tự học tuần chỉ đạt\s*/i, 'Tự học ')
+                      .replace(/\(dưới định mức tối thiểu\s*([^)]*)\)/i, '(tối thiểu $1)')
+                      .replace(/chỉ số sẵn sàng thi/i, 'sẵn sàng thi')
+                      .replace(/Cần can thiệp sư phạm khẩn cấp từ Mentor\./i, 'Cần giảng viên hỗ trợ sớm.')}
                   </p>
 
                   {/* Banner hướng dẫn phân cấp xử lý sư phạm */}
-                  <div className="w-full p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-slate-200 text-slate-800 text-[10px] font-extrabold uppercase shrink-0 w-fit">
-                      {meta.tierLabel || 'Phân cấp'}
-                    </span>
+                  <div className="w-full px-3 py-2 rounded-lg bg-slate-50 border border-slate-200/80 text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center gap-1.5">
                     <span className="font-bold text-slate-900 shrink-0">
                       {meta.handlerLabel}:
                     </span>

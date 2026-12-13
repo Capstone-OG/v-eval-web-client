@@ -3,11 +3,9 @@ import {
   Users,
   AlertTriangle,
   Search,
-  Sparkles,
   RefreshCw,
   Layers,
   Zap,
-  Split,
   ShieldAlert,
   Eye,
   ChevronLeft,
@@ -29,6 +27,7 @@ import ClassMicroGroupsModal from '../modals/ClassMicroGroupsModal';
 import EarlyWarningsMentorPanel from './EarlyWarningsMentorPanel';
 import TeacherProctoringReviewModal from '../modals/TeacherProctoringReviewModal';
 import TeacherStudentDetailPage from './TeacherStudentDetailPage';
+import TeacherHeatmapProView from './TeacherHeatmapProView';
 import { toast } from '../../context/ToastContext';
 import { isProctoringFlagged } from '../../utils/proctoringEvidence';
 import MathText from '../common/MathText';
@@ -61,21 +60,21 @@ const getPaginationTokens = (current, total) => {
 const RISK_BADGE_MAP = {
   HIGH_RISK: {
     label: 'Cần kèm cặp',
-    cls: 'bg-rose-600 text-white shadow-xs',
-    dotCls: 'bg-rose-500',
-    textCls: 'text-rose-700'
+    cls: 'bg-[#FCE3E1] text-[#8C1922] border border-[#EEACA8]',
+    dotCls: 'bg-[#C83E3B]',
+    textCls: 'text-[#8C1922]'
   },
   MEDIUM_RISK: {
     label: 'Cần theo dõi',
-    cls: 'bg-amber-100 text-amber-800 border border-amber-200',
-    dotCls: 'bg-amber-500',
-    textCls: 'text-amber-700'
+    cls: 'bg-[#FBF3DA] text-[#73420A] border border-[#EAD494]',
+    dotCls: 'bg-[#D49A2A]',
+    textCls: 'text-[#73420A]'
   },
   SAFE: {
     label: 'Tiến độ tốt',
-    cls: 'bg-emerald-100 text-emerald-800 border border-emerald-200',
-    dotCls: 'bg-emerald-500',
-    textCls: 'text-emerald-700'
+    cls: 'bg-[#E2F3EC] text-[#0E5138] border border-[#B4DFCE]',
+    dotCls: 'bg-[#137A55]',
+    textCls: 'text-[#0E5138]'
   }
 };
 
@@ -106,6 +105,7 @@ function DownwardSelect({
   prefixBadge = null,
   align = 'left',
   buttonClassName = '',
+  wrapperClassName = 'inline-block',
   menuMinWidth = 'min-w-[200px]',
   title = ''
 }) {
@@ -133,7 +133,7 @@ function DownwardSelect({
   const selectedOption = options.find((opt) => opt.value === value) || options[0];
 
   return (
-    <div ref={rootRef} className="relative inline-block max-w-full" title={title}>
+    <div ref={rootRef} className={`relative max-w-full ${wrapperClassName}`} title={title}>
       <button
         type="button"
         aria-label={ariaLabel}
@@ -144,7 +144,7 @@ function DownwardSelect({
         {prefixBadge}
         <span className="truncate">{selectedOption?.label || ''}</span>
         <ChevronDown
-          className={`w-4 h-4 shrink-0 transition-transform duration-150 ${prefixBadge ? 'text-indigo-500 ml-2 mr-2.5' : 'text-slate-400 ml-1.5'
+          className={`w-4 h-4 shrink-0 transition-transform duration-150 ${prefixBadge ? 'text-blue-700 ml-2 mr-2.5' : 'text-slate-500 ml-1.5'
             } ${open ? 'rotate-180' : ''}`}
         />
       </button>
@@ -153,7 +153,7 @@ function DownwardSelect({
         <div
           role="listbox"
           className={`absolute top-full mt-1.5 z-50 ${align === 'right' ? 'right-0' : 'left-0'
-            } ${menuMinWidth} max-w-[360px] max-h-64 overflow-y-auto rounded-2xl bg-white border-2 border-slate-200 shadow-[0_16px_34px_-6px_rgba(0,0,0,0.18),0_6px_14px_-2px_rgba(0,0,0,0.08)] p-1.5 space-y-0.5`}
+            } ${menuMinWidth} max-w-[360px] max-h-64 overflow-y-auto rounded-2xl bg-white border-2 border-slate-300 shadow-[0_18px_38px_-8px_rgba(15,23,42,0.22),0_6px_14px_-2px_rgba(15,23,42,0.10)] p-1.5 space-y-0.5`}
         >
           {options.map((opt) => {
             const isSelected = opt.value === value;
@@ -168,12 +168,12 @@ function DownwardSelect({
                   setOpen(false);
                 }}
                 className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold flex items-center justify-between gap-3 transition-colors cursor-pointer ${isSelected
-                  ? 'bg-indigo-50 text-indigo-700'
-                  : 'text-slate-700 hover:bg-slate-100/80 hover:text-slate-900'
+                  ? 'bg-blue-50 text-blue-800'
+                  : 'text-slate-700 hover:bg-slate-100/90 hover:text-slate-950'
                   }`}
               >
                 <span className="truncate">{opt.label}</span>
-                {isSelected && <Check className="w-3.5 h-3.5 text-indigo-600 shrink-0" />}
+                {isSelected && <Check className="w-3.5 h-3.5 text-blue-700 shrink-0" />}
               </button>
             );
           })}
@@ -198,6 +198,12 @@ export default function TeacherDashboardView({
   const dashboardContainerRef = useRef(null);
   const savedScrollRef = useRef({ container: null, top: 0, windowY: 0 });
   const [studentDetailState, setStudentDetailState] = useState(null);
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (initialView) {
@@ -648,6 +654,43 @@ export default function TeacherDashboardView({
     return null;
   }, [heatmap?.rows, columns]);
 
+  const classMasteryBreakdown = useMemo(() => {
+    const allCells = (heatmap?.rows || []).flatMap((r) =>
+      (r.skillCells || []).filter((c) => c && c.plt !== undefined && c.plt !== null)
+    );
+    const total = allCells.length;
+    if (total === 0) {
+      return { total: 0, lowShare: 0, midShare: 0, highShare: 0 };
+    }
+    let low = 0;
+    let mid = 0;
+    let high = 0;
+    for (const c of allCells) {
+      const val = Number(c.plt || 0);
+      if (val < 0.5) low += 1;
+      else if (val < 0.75) mid += 1;
+      else high += 1;
+    }
+    const lowShare = Math.round((low / total) * 100);
+    const midShare = Math.round((mid / total) * 100);
+    const highShare = Math.max(0, 100 - lowShare - midShare);
+    return { total, lowShare, midShare, highShare };
+  }, [heatmap?.rows]);
+
+  const safeStudentsCount = useMemo(() => {
+    return (heatmap?.rows || []).filter((row) => {
+      if (row.riskStatus === 'HIGH_RISK' || row.riskStatus === 'MEDIUM_RISK') return false;
+      const validCells = (row.skillCells || []).filter(
+        (c) => c && c.plt !== undefined && c.plt !== null
+      );
+      if (validCells.length === 0) return true;
+      const avgPct = Math.round(
+        (validCells.reduce((acc, c) => acc + Number(c.plt || 0), 0) / validCells.length) * 100
+      );
+      return avgPct >= 75;
+    }).length;
+  }, [heatmap?.rows]);
+
   const hasActiveFilters = Boolean(
     searchQuery.trim() || minMasteryFilter !== '' || riskFilter !== 'ALL'
   );
@@ -667,25 +710,25 @@ export default function TeacherDashboardView({
   const studentEndIdx = Math.min(studentStartOffset + STUDENTS_PER_PAGE, filteredRows.length);
 
   const renderStudentPagination = () => (
-    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-xs min-h-[42px]">
-      <span className="text-slate-500 font-medium">
+    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t-2 border-slate-200/80 text-xs min-h-[44px]">
+      <span className="text-slate-600 font-semibold tabular-nums">
         {filteredRows.length === 0 ? (
-          <>Hiển thị <strong className="text-slate-800">0</strong> học sinh</>
+          <>Hiển thị <strong className="text-slate-900">0</strong> học sinh</>
         ) : (
           <>
-            Hiển thị <strong className="text-slate-800">{studentStartIdx}–{studentEndIdx}</strong> /{' '}
-            <strong className="text-slate-800">{filteredRows.length}</strong> học sinh
+            Hiển thị <strong className="text-slate-900">{studentStartIdx}–{studentEndIdx}</strong> /{' '}
+            <strong className="text-slate-900">{filteredRows.length}</strong> học sinh
           </>
         )}
       </span>
 
       {totalStudentPages > 1 && (
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             disabled={safeStudentPage <= 1}
             onClick={() => setStudentPage((p) => Math.max(1, p - 1))}
-            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="p-1.5 rounded-xl border-2 border-slate-300/90 bg-white hover:bg-blue-50 hover:border-blue-400 text-slate-700 shadow-[0_3px_8px_-3px_rgba(15,23,42,0.10)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
             aria-label="Trang trước"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -693,7 +736,7 @@ export default function TeacherDashboardView({
 
           {getPaginationTokens(safeStudentPage, totalStudentPages).map((token) =>
             typeof token === 'string' ? (
-              <span key={token} className="px-1.5 text-slate-400">
+              <span key={token} className="px-1.5 text-slate-500">
                 …
               </span>
             ) : (
@@ -701,9 +744,9 @@ export default function TeacherDashboardView({
                 key={token}
                 type="button"
                 onClick={() => setStudentPage(token)}
-                className={`min-w-[30px] h-[30px] px-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${safeStudentPage === token
-                  ? 'bg-blue-700 text-white'
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                className={`min-w-[32px] h-[32px] px-2 rounded-xl text-xs font-extrabold tabular-nums transition-colors cursor-pointer ${safeStudentPage === token
+                  ? 'bg-blue-700 text-white border-2 border-blue-700 shadow-[0_6px_14px_-4px_rgba(29,78,216,0.45)]'
+                  : 'bg-white border-2 border-slate-300/90 text-slate-700 hover:bg-blue-50 hover:border-blue-400 shadow-[0_3px_8px_-3px_rgba(15,23,42,0.08)]'
                   }`}
               >
                 {token}
@@ -715,7 +758,7 @@ export default function TeacherDashboardView({
             type="button"
             disabled={safeStudentPage >= totalStudentPages}
             onClick={() => setStudentPage((p) => Math.min(totalStudentPages, p + 1))}
-            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            className="p-1.5 rounded-xl border-2 border-slate-300/90 bg-white hover:bg-blue-50 hover:border-blue-400 text-slate-700 shadow-[0_3px_8px_-3px_rgba(15,23,42,0.10)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
             aria-label="Trang sau"
           >
             <ChevronRight className="w-4 h-4" />
@@ -736,96 +779,279 @@ export default function TeacherDashboardView({
 
   return (
     <div ref={dashboardContainerRef} className="space-y-6 animate-fade">
-      {/* Header Info Banner & Top Navigation Tabs (ẩn khi vào trang chi tiết học sinh) */}
-      {!isShowingStudentDetail && (
-        <>
-          <div className="bg-slate-900 rounded-3xl p-5 lg:p-6 text-white border border-slate-800 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/35 text-blue-200 text-[11px] font-bold uppercase tracking-wider">
-                  <Sparkles className="w-3.5 h-3.5 text-blue-300" />
-                  Góc Giảng Dạy & Hỗ Trợ Học Sinh
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-emerald-500/20 border-emerald-400/35 text-emerald-200">
-                  ● Dữ liệu mới nhất
-                </span>
+      {/* Sculptural Architectural Masthead (Blue Time Monolith + Crisp Editorial Body + Color-Coded SVG Cockpit + Integrated Tab Dock) */}
+      {!isShowingStudentDetail && (() => {
+        const ringRadius = 39;
+        const ringCircumference = 2 * Math.PI * ringRadius;
+        const hasBreakdown = classMasteryBreakdown.total > 0;
+        const segHighLen = hasBreakdown ? (classMasteryBreakdown.highShare / 100) * ringCircumference : 0;
+        const segMidLen = hasBreakdown ? (classMasteryBreakdown.midShare / 100) * ringCircumference : 0;
+        const segLowLen = hasBreakdown ? (classMasteryBreakdown.lowShare / 100) * ringCircumference : 0;
+        const masteryTierBadge =
+          classAvgMastery === null
+            ? { label: 'Chưa có dữ liệu', cls: 'bg-slate-100 text-slate-600 border-slate-200' }
+            : classAvgMastery < 50
+              ? { label: 'Cần ôn nền', cls: 'bg-[#FCE3E1] text-[#8C1922] border-[#EEACA8]' }
+              : classAvgMastery < 75
+                ? { label: 'Đang tiến bộ', cls: 'bg-[#FBF3DA] text-[#73420A] border-[#EAD494]' }
+                : { label: 'Đạt chuẩn', cls: 'bg-blue-50 text-blue-800 border-blue-200' };
+
+        return (
+          <section className="overflow-hidden rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_22px_48px_-14px_rgba(15,23,42,0.18),0_8px_20px_-6px_rgba(15,23,42,0.09)]">
+            {/* Upper 3-Zone Architectural Deck */}
+            <div className="flex flex-col xl:flex-row">
+              {/* Zone 1 + Zone 2: Left Royal Blue Monolith + Crisp White Editorial Title & Actions */}
+              <div className="flex-1 flex flex-col sm:flex-row min-w-0 border-b-2 xl:border-b-0 xl:border-r-2 border-slate-200/90">
+                {/* Zone 1: Sculpted Royal Blue Vertical Time Monolith */}
+                <div className="relative sm:w-[132px] bg-gradient-to-b from-[#1D4ED8] to-[#1E3A8A] text-white px-4 py-4 sm:py-5 flex flex-row sm:flex-col items-center sm:items-start justify-between gap-3 shrink-0 overflow-hidden border-b-2 sm:border-b-0 sm:border-r-2 border-blue-900/40">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-8 -bottom-8 w-28 h-28 rounded-full border-[14px] border-white/[0.08]"
+                  />
+                  <div className="relative space-y-1">
+                    <div className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-blue-200/90">
+                      V-Eval
+                    </div>
+                    <div className="text-2xl sm:text-[26px] font-black font-mono tabular-nums tracking-tight leading-none">
+                      {now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                    </div>
+                    <div className="text-[11px] text-blue-100/95 font-semibold">
+                      {now.toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' })}
+                    </div>
+                  </div>
+
+                  <div className="relative sm:w-full sm:pt-3 sm:border-t sm:border-white/20 flex items-center gap-1.5 text-[11px] font-bold text-blue-100 font-mono tabular-nums">
+                    <Users className="w-3.5 h-3.5 text-blue-200 shrink-0" />
+                    <span>{classesList.length} lớp</span>
+                  </div>
+                </div>
+
+                {/* Zone 2: Crisp Architectural White Editorial Canvas */}
+                <div className="flex-1 bg-gradient-to-br from-white via-white to-blue-50/40 px-5 py-5 lg:px-6 flex flex-col justify-between gap-4 min-w-0">
+                  <div className="space-y-2">
+                    <h1 className="text-xl sm:text-[24px] font-black tracking-tight text-slate-900 leading-[1.2]">
+                      Theo Dõi Tiến Độ &amp;{' '}
+                      <span className="text-blue-700">Mức Độ Hiểu Bài</span> Của Lớp
+                    </h1>
+                    <p className="text-xs sm:text-[13px] text-slate-600 max-w-xl leading-relaxed">
+                      Nắm bắt tình hình học tập của từng học sinh, phát hiện nhanh các em gặp khó khăn để xếp nhóm bồi dưỡng kịp thời.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenMicroGroups(null)}
+                      disabled={!selectedClassId}
+                      className="inline-flex items-center gap-2 px-4.5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 border-2 border-blue-700 hover:border-blue-800 text-white font-extrabold text-xs shadow-[0_10px_22px_-6px_rgba(29,78,216,0.48)] transition-all hover:-translate-y-[1px] cursor-pointer disabled:opacity-50"
+                    >
+                      <Layers className="w-4 h-4" />
+                      <span>Xếp Nhóm Học Tập (3–5 Em)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleForceAggregate}
+                      disabled={aggregating || !selectedClassId}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-blue-50/80 border-2 border-slate-300/95 hover:border-blue-500 text-slate-800 hover:text-blue-800 font-bold text-xs shadow-[0_6px_14px_-5px_rgba(15,23,42,0.10)] transition-all cursor-pointer disabled:opacity-50"
+                      title="Cập nhật kết quả bài làm mới nhất của học sinh"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 text-blue-700 ${aggregating ? 'animate-spin' : ''}`} />
+                      <span>{aggregating ? 'Đang cập nhật...' : 'Cập Nhật Dữ Liệu'}</span>
+                    </button>
+                  </div>
+                </div>
               </div>
 
-              <h1 className="text-xl lg:text-2xl font-extrabold text-white tracking-tight">
-                Theo Dõi Tiến Độ & Mức Độ Hiểu Bài Của Lớp
-              </h1>
-              <p className="text-xs text-slate-200 max-w-xl">
-                Nắm bắt tình hình học tập của từng học sinh, phát hiện nhanh các em gặp khó khăn để xếp nhóm bồi dưỡng kịp thời.
-              </p>
+              {/* Zone 3: Unified Color-Coded SVG Ring Cockpit (không còn khúc Nhịp học sinh) */}
+              <div className="xl:w-[445px] shrink-0 bg-white px-5 py-5 lg:px-6 flex flex-col sm:flex-row items-center gap-5">
+                {/* Large Multi-Segment Precision SVG Ring (TB lớp + Sĩ số + Phân bổ 3 màu) */}
+                <div className="relative w-[112px] h-[112px] shrink-0 flex items-center justify-center">
+                  <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90" aria-hidden="true">
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r="46.5"
+                      fill="none"
+                      stroke="#CBD5E1"
+                      strokeWidth="1.2"
+                      strokeDasharray="2 4.5"
+                    />
+                    <circle
+                      cx="50"
+                      cy="50"
+                      r={ringRadius}
+                      fill="none"
+                      stroke="#E2E8F0"
+                      strokeWidth="8.5"
+                    />
+                    {segHighLen > 0 && (
+                      <circle
+                        cx="50"
+                        cy="50"
+                        r={ringRadius}
+                        fill="none"
+                        stroke="#1D4ED8"
+                        strokeWidth="8.5"
+                        strokeDasharray={`${segHighLen} ${ringCircumference}`}
+                        strokeDashoffset={0}
+                        className="transition-all duration-700 ease-out"
+                      />
+                    )}
+                    {segMidLen > 0 && (
+                      <circle
+                        cx="50"
+                        cy="50"
+                        r={ringRadius}
+                        fill="none"
+                        stroke="#D49A2A"
+                        strokeWidth="8.5"
+                        strokeDasharray={`${segMidLen} ${ringCircumference}`}
+                        strokeDashoffset={-segHighLen}
+                        className="transition-all duration-700 ease-out"
+                      />
+                    )}
+                    {segLowLen > 0 && (
+                      <circle
+                        cx="50"
+                        cy="50"
+                        r={ringRadius}
+                        fill="none"
+                        stroke="#C83E3B"
+                        strokeWidth="8.5"
+                        strokeDasharray={`${segLowLen} ${ringCircumference}`}
+                        strokeDashoffset={-(segHighLen + segMidLen)}
+                        className="transition-all duration-700 ease-out"
+                      />
+                    )}
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className="font-mono text-2xl font-black tracking-tight text-slate-900 tabular-nums leading-none">
+                      {classAvgMastery !== null ? `${classAvgMastery}%` : '—'}
+                    </span>
+                    <span className="mt-1 px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-extrabold font-mono text-slate-700 tabular-nums leading-none">
+                      {heatmap?.totalStudents ?? 0} HS
+                    </span>
+                  </div>
+                </div>
+
+                {/* Right: Class Header + 3 Color-Coded Signal Rows */}
+                <div className="flex-1 w-full min-w-0 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-sm font-black text-slate-900 truncate" title={currentClassName}>
+                        {currentClassName}
+                      </div>
+                      <div className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                        {columns.length} chuyên đề đang theo dõi
+                      </div>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-full border text-[10px] font-extrabold shrink-0 ${masteryTierBadge.cls}`}>
+                      {masteryTierBadge.label}
+                    </span>
+                  </div>
+
+                  {/* Integrated Color-Keyed Status Rows */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-blue-50/75 border border-blue-200/80 text-xs">
+                      <span className="inline-flex items-center gap-2 font-bold text-slate-800 min-w-0">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#1D4ED8] shrink-0" />
+                        <span className="truncate">Đạt chuẩn</span>
+                      </span>
+                      <span className="font-mono text-[11px] font-black text-blue-900 tabular-nums shrink-0">
+                        {safeStudentsCount}/{totalClassStudents} HS · {classMasteryBreakdown.highShare}%
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#FBF3DA]/65 border border-[#EAD494]/90 text-xs">
+                      <span className="inline-flex items-center gap-2 font-bold text-slate-800 min-w-0">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#D49A2A] shrink-0" />
+                        <span className="truncate">Cần củng cố</span>
+                      </span>
+                      <span className="font-mono text-[11px] font-black text-[#73420A] tabular-nums shrink-0">
+                        {bimodalCount} CĐ · Ôn {classMasteryBreakdown.midShare}%
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleSwitchView('heatmap');
+                        setRiskFilter((prev) => (prev === 'HIGH_RISK' ? 'ALL' : 'HIGH_RISK'));
+                        setStudentPage(1);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl border text-xs transition-all cursor-pointer ${riskFilter === 'HIGH_RISK'
+                        ? 'bg-[#FCE3E1] border-[#C83E3B] ring-2 ring-[#C83E3B]/20'
+                        : 'bg-[#FCE3E1]/60 hover:bg-[#FCE3E1] border-[#EEACA8]'
+                        }`}
+                      title="Bấm để lọc nhanh danh sách học sinh cần hỗ trợ"
+                    >
+                      <span className="inline-flex items-center gap-2 font-bold text-slate-800 min-w-0">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#C83E3B] shrink-0" />
+                        <span className="truncate">Cần hỗ trợ</span>
+                      </span>
+                      <span className="font-mono text-[11px] font-black text-[#8C1922] tabular-nums shrink-0">
+                        {highRiskCount} em · Yếu {classMasteryBreakdown.lowShare}%
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <button
-                onClick={handleForceAggregate}
-                disabled={aggregating || !selectedClassId}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/25 text-white font-bold text-xs transition-colors disabled:opacity-50 cursor-pointer"
-                title="Cập nhật kết quả bài làm mới nhất của học sinh"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 text-sky-200 ${aggregating ? 'animate-spin' : ''}`} />
-                <span>{aggregating ? 'Đang cập nhật...' : 'Cập Nhật Dữ Liệu'}</span>
-              </button>
+            {/* Bottom Integrated Tactile Tab Dock */}
+            <div className="border-t-2 border-slate-200/90 bg-slate-100/80 px-4 sm:px-5 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSwitchView('heatmap')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${activeView === 'heatmap'
+                    ? 'bg-blue-700 text-white border-blue-700 shadow-[0_8px_18px_-5px_rgba(29,78,216,0.48)]'
+                    : 'bg-white text-slate-700 border-slate-200/90 hover:border-blue-300 hover:text-blue-800 shadow-[0_2px_6px_-2px_rgba(15,23,42,0.06)]'
+                    }`}
+                >
+                  <LayoutGrid className={`w-4 h-4 ${activeView === 'heatmap' ? 'text-blue-100' : 'text-slate-500'}`} />
+                  <span>Tiến Độ Học Tập Theo Chuyên Đề</span>
+                </button>
 
-              <button
-                onClick={() => handleOpenMicroGroups(null)}
-                disabled={!selectedClassId}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#FACC15] hover:bg-[#eab308] text-slate-950 font-black text-xs shadow-sm transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <Layers className="w-4 h-4" />
-                <span>Xếp Nhóm Học Tập (3–5 Em)</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => handleSwitchView('warnings')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${activeView === 'warnings'
+                    ? 'bg-blue-700 text-white border-blue-700 shadow-[0_8px_18px_-5px_rgba(29,78,216,0.48)]'
+                    : 'bg-white text-slate-700 border-slate-200/90 hover:border-blue-300 hover:text-blue-800 shadow-[0_2px_6px_-2px_rgba(15,23,42,0.06)]'
+                    }`}
+                >
+                  <AlertTriangle className={`w-4 h-4 ${activeView === 'warnings' ? 'text-blue-100' : 'text-slate-500'}`} />
+                  <span>Học Sinh Cần Hỗ Trợ</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSwitchView('proctoring')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold border-2 transition-all cursor-pointer ${activeView === 'proctoring'
+                    ? 'bg-blue-700 text-white border-blue-700 shadow-[0_8px_18px_-5px_rgba(29,78,216,0.48)]'
+                    : 'bg-white text-slate-700 border-slate-200/90 hover:border-blue-300 hover:text-blue-800 shadow-[0_2px_6px_-2px_rgba(15,23,42,0.06)]'
+                    }`}
+                >
+                  <ShieldAlert className={`w-4 h-4 ${activeView === 'proctoring' ? 'text-blue-100' : 'text-slate-500'}`} />
+                  <span>Giám Sát &amp; Ảnh Thi Thử</span>
+                  {flaggedOnlyCount > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black font-mono tabular-nums leading-none ${activeView === 'proctoring'
+                        ? 'bg-white text-blue-800'
+                        : 'bg-[#8C1922] text-white'
+                        }`}
+                    >
+                      {flaggedOnlyCount}
+                    </span>
+                  )}
+                </button>
+              </div>
             </div>
-          </div>
-
-          {/* Top Navigation Tabs */}
-          <div className="flex flex-wrap items-center gap-2 p-1.5 bg-slate-100 rounded-2xl border-2 border-slate-300/90 shadow-[0_10px_24px_-6px_rgba(0,0,0,0.12)]">
-            <button
-              type="button"
-              onClick={() => handleSwitchView('heatmap')}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer ${activeView === 'heatmap'
-                ? 'bg-white text-indigo-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              <LayoutGrid className="w-4 h-4 text-indigo-600" />
-              <span>Tiến Độ Học Tập Theo Chuyên Đề</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSwitchView('warnings')}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer ${activeView === 'warnings'
-                ? 'bg-white text-indigo-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              <AlertTriangle className="w-4 h-4 text-amber-500" />
-              <span>Học Sinh Cần Hỗ Trợ</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSwitchView('proctoring')}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer ${activeView === 'proctoring'
-                ? 'bg-white text-indigo-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              <ShieldAlert className="w-4 h-4 text-rose-600" />
-              <span>Giám Sát &amp; Ảnh Thi Thử</span>
-              {flaggedOnlyCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black tabular-nums">
-                  {flaggedOnlyCount}
-                </span>
-              )}
-            </button>
-          </div>
-        </>
-      )}
+          </section>
+        );
+      })()}
 
       {/* Stabilized Tab Content Stage: giữ min-height đồng bộ tránh giật scroll khi chuyển tab */}
       <div className="space-y-6 min-h-[780px] [overflow-anchor:none]">
@@ -843,75 +1069,15 @@ export default function TeacherDashboardView({
           />
         ) : activeView === 'heatmap' && (
           <>
-            {/* Quick KPI Strip: 4 ô gọn, hiện đại (đổi Dữ liệu lúc -> Điểm TB lớp) */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-              <div className="bg-white rounded-2xl p-3.5 px-4 border border-slate-200 shadow-xs flex items-center justify-between">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Sĩ số lớp</span>
-                  <div className="text-xl font-black text-slate-900 mt-0.5 tabular-nums">
-                    {heatmap?.totalStudents ?? 0} học sinh
-                  </div>
-                </div>
-                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
-                  <Users className="w-4 h-4" />
-                </div>
-              </div>
-
-              <div className="bg-white rounded-2xl p-3.5 px-4 border border-slate-200 shadow-xs flex items-center justify-between">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Cần hỗ trợ</span>
-                  <div className="text-xl font-black text-rose-700 mt-0.5 tabular-nums">
-                    {highRiskCount} em
-                  </div>
-                </div>
-                <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center shrink-0">
-                  <AlertTriangle className="w-4 h-4" />
-                </div>
-              </div>
-
-              <div className="bg-white rounded-2xl p-3.5 px-4 border border-slate-200 shadow-xs flex items-center justify-between">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Cần củng cố</span>
-                  <div className="text-xl font-black text-blue-700 mt-0.5 tabular-nums">
-                    {bimodalCount} chuyên đề
-                  </div>
-                </div>
-                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
-                  <Split className="w-4 h-4" />
-                </div>
-              </div>
-
-              <div className="bg-white rounded-2xl p-3.5 px-4 border border-slate-200 shadow-xs flex items-center justify-between">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">Điểm TB lớp</span>
-                  <div
-                    className={`text-xl font-black mt-0.5 tabular-nums ${classAvgMastery === null
-                      ? 'text-slate-600'
-                      : classAvgMastery < 50
-                        ? 'text-rose-700'
-                        : classAvgMastery < 75
-                          ? 'text-amber-700'
-                          : 'text-emerald-700'
-                      }`}
-                  >
-                    {classAvgMastery !== null ? `${classAvgMastery}%` : '—'}
-                  </div>
-                </div>
-                <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-                  <BarChart3 className="w-4 h-4" />
-                </div>
-              </div>
-            </div>
-
             {/* Compact Pedagogical Alerts Strip */}
             {(heatmap?.pedagogicalAlerts || []).length > 0 && (
-              <div className="px-4 py-2.5 rounded-2xl bg-rose-50 border border-rose-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="px-4 py-3 rounded-2xl bg-[#FCE3E1]/65 border-2 border-[#EEACA8] shadow-[0_10px_24px_-8px_rgba(140,25,34,0.16)] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 text-xs">
-                  <AlertTriangle className="w-4 h-4 text-rose-700 shrink-0" />
-                  <span className="font-semibold text-rose-950">
+                  <AlertTriangle className="w-4 h-4 text-[#8C1922] shrink-0" />
+                  <span className="font-bold text-slate-900">
                     Phát hiện {heatmap.pedagogicalAlerts.length} chuyên đề cần bồi dưỡng
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-900 text-[11px] font-semibold">
+                  <span className="px-2 py-0.5 rounded-full bg-white border border-[#EEACA8] text-[#8C1922] text-[11px] font-bold">
                     {heatmap.pedagogicalAlerts.filter((a) => a.alertLevel === 'CRITICAL_RED').length} khẩn cấp (&lt; 50%)
                   </span>
                 </div>
@@ -919,7 +1085,7 @@ export default function TeacherDashboardView({
                 <button
                   type="button"
                   onClick={() => setIsAlertsModalOpen(true)}
-                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs flex items-center gap-1.5 transition-colors cursor-pointer ml-auto"
+                  className="px-3.5 py-1.5 rounded-xl bg-[#8C1922] hover:bg-[#701219] text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer ml-auto shadow-xs"
                 >
                   <Zap className="w-3.5 h-3.5" />
                   <span>Xem danh sách ({heatmap.pedagogicalAlerts.length})</span>
@@ -929,12 +1095,12 @@ export default function TeacherDashboardView({
 
             {/* Main Progress Section */}
             <div className="space-y-4">
-              <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-300/90 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-4">
-                {/* Row 1: Class Selector Title + Quiet Timestamp + View Format & Export */}
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div className="bg-white rounded-2xl p-5 sm:p-6 border-2 border-slate-300/90 shadow-[0_18px_40px_-10px_rgba(15,23,42,0.15),0_6px_16px_-4px_rgba(15,23,42,0.08)] space-y-4">
+                {/* Row 1: Class Selector Title + Quiet Count + Unified Segmented View Switcher */}
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b-2 border-slate-200/80">
                   <div className="flex flex-wrap items-center gap-2.5 min-w-0">
                     {loadingClasses ? (
-                      <div className="text-sm text-slate-400 font-medium animate-pulse py-1">
+                      <div className="text-sm text-slate-500 font-medium animate-pulse py-1">
                         Đang tải danh sách lớp...
                       </div>
                     ) : classesList.length === 0 ? (
@@ -959,66 +1125,72 @@ export default function TeacherDashboardView({
                           };
                         })}
                         prefixBadge={
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-2 mr-3 bg-indigo-50/85 border-r border-slate-200/80 text-[11px] font-bold text-indigo-700 shrink-0 select-none rounded-l-[10px]">
-                            <Users className="w-3.5 h-3.5 text-indigo-600" />
+                          <span className="inline-flex items-center gap-1.5 px-3 py-2 mr-3 bg-blue-50/90 border-r-2 border-slate-200 text-[11px] font-extrabold text-blue-800 shrink-0 select-none rounded-l-[10px]">
+                            <Users className="w-3.5 h-3.5 text-blue-700" />
                             <span>{classesList.length > 1 ? `Chọn lớp (${classesList.length})` : 'Lớp'}</span>
                           </span>
                         }
-                        buttonClassName="rounded-xl border-2 border-slate-300/90 hover:border-indigo-300 bg-white shadow-[0_8px_18px_-6px_rgba(0,0,0,0.10)] text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight pr-0.5 max-w-[340px] sm:max-w-[440px]"
+                        buttonClassName="rounded-xl border-2 border-slate-300/95 hover:border-blue-500 bg-white shadow-[0_8px_18px_-6px_rgba(15,23,42,0.12)] text-sm sm:text-[15px] font-bold text-slate-900 tracking-tight pr-0.5 max-w-[340px] sm:max-w-[440px]"
                         menuMinWidth="min-w-[280px] sm:min-w-[320px]"
                       />
                     )}
 
-                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-medium">
+                    <span className="inline-flex items-center px-3 py-1 rounded-full bg-slate-100 border border-slate-300/80 text-slate-800 text-xs font-bold font-mono tabular-nums">
                       {filteredRows.length} học sinh
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    {/* Toggle View Format (Ma Trận vs Thẻ Học Sinh) */}
-                    <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {/* Unified Segmented View Format Dock (Ma trận | Thẻ học sinh | Heatmap mới) */}
+                    <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl border-2 border-slate-300/90 shadow-[0_6px_14px_-5px_rgba(15,23,42,0.10)]">
                       <button
                         type="button"
                         onClick={() => setViewFormat('table')}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-black text-xs transition-all cursor-pointer ${viewFormat === 'table'
-                          ? 'bg-white text-blue-950 shadow-xs'
-                          : 'text-slate-700 hover:text-slate-900'
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-extrabold text-xs transition-all cursor-pointer ${viewFormat === 'table'
+                          ? 'bg-blue-700 text-white shadow-sm'
+                          : 'text-slate-700 hover:text-slate-950 hover:bg-white/70'
                           }`}
                         title="Xem dạng bảng ma trận"
                       >
-                        <Table className="w-3.5 h-3.5 text-blue-700" />
+                        <Table className={`w-3.5 h-3.5 ${viewFormat === 'table' ? 'text-blue-100' : 'text-slate-500'}`} />
                         <span>Ma trận</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => setViewFormat('cards')}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-black text-xs transition-all cursor-pointer ${viewFormat === 'cards'
-                          ? 'bg-white text-blue-950 shadow-xs'
-                          : 'text-slate-700 hover:text-slate-900'
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-extrabold text-xs transition-all cursor-pointer ${viewFormat === 'cards'
+                          ? 'bg-blue-700 text-white shadow-sm'
+                          : 'text-slate-700 hover:text-slate-950 hover:bg-white/70'
                           }`}
                         title="Xem dạng thẻ học sinh trực quan"
                       >
-                        <LayoutGrid className="w-3.5 h-3.5 text-blue-700" />
+                        <LayoutGrid className={`w-3.5 h-3.5 ${viewFormat === 'cards' ? 'text-blue-100' : 'text-slate-500'}`} />
                         <span>Thẻ học sinh</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setViewFormat((prev) => (prev === 'heatmap_v2' ? 'table' : 'heatmap_v2'))}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-extrabold text-xs transition-all cursor-pointer ${viewFormat === 'heatmap_v2'
+                          ? 'bg-blue-700 text-white shadow-sm'
+                          : 'text-slate-700 hover:text-slate-950 hover:bg-white/70'
+                          }`}
+                        title="Mở bản Heatmap trực quan mới (Preview) để đánh giá trước khi áp dụng chính thức"
+                      >
+                        <BarChart3 className={`w-3.5 h-3.5 ${viewFormat === 'heatmap_v2' ? 'text-blue-100' : 'text-slate-500'}`} />
+                        <span>Heatmap mới</span>
                       </button>
                     </div>
                   </div>
                 </div>
 
-                {/* Row 2: Caption + Compact Inline Filters */}
-                <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
-                  <p className="text-xs text-slate-600">
-                    {viewFormat === 'table'
-                      ? `Hiển thị ${visibleColumns.length} chuyên đề ưu tiên của lớp (tổng ${columns.length} chuyên đề). Bấm vào tên học sinh hoặc Đánh giá để xem hồ sơ chi tiết.`
-                      : 'Theo dõi từng học sinh cùng các chuyên đề cần hỗ trợ kịp thời.'}
-                  </p>
-
-                  {/* Right: Compact Inline Filters */}
-                  <div className="flex flex-wrap items-center gap-2">
+                {/* Row 2: 3 Horizontal Filter Controls (căn ngang đều nhau 1 hàng) */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                  <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {/* Search Student */}
-                    <div className="relative flex-1 sm:flex-initial sm:w-44">
-                      <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <div className="relative w-full">
+                      <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="text"
                         value={searchQuery}
@@ -1027,7 +1199,7 @@ export default function TeacherDashboardView({
                           setStudentPage(1);
                         }}
                         placeholder="Tìm học sinh..."
-                        className="w-full h-8 pl-8 pr-7 rounded-xl bg-slate-50 border border-slate-300 text-xs font-medium text-slate-900 placeholder:text-slate-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors"
+                        className="w-full h-9.5 pl-8.5 pr-7 rounded-xl bg-white border-2 border-slate-300/90 shadow-[0_4px_10px_-4px_rgba(15,23,42,0.08)] text-xs font-semibold text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600/15 focus:border-blue-600 transition-colors"
                       />
                       {searchQuery && (
                         <button
@@ -1037,9 +1209,9 @@ export default function TeacherDashboardView({
                             setStudentPage(1);
                           }}
                           aria-label="Xóa tìm kiếm"
-                          className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
                         >
-                          <X className="w-3 h-3" />
+                          <X className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
@@ -1047,7 +1219,7 @@ export default function TeacherDashboardView({
                     {/* Mastery Filter */}
                     <DownwardSelect
                       ariaLabel="Lọc mức độ hiểu bài"
-                      align="right"
+                      align="left"
                       value={minMasteryFilter}
                       onChange={(val) => {
                         setMinMasteryFilter(val);
@@ -1058,8 +1230,9 @@ export default function TeacherDashboardView({
                         { value: '0.55', label: 'Chưa hiểu (≤ 55%)' },
                         { value: '0.70', label: 'Cần ôn thêm (≤ 70%)' }
                       ]}
-                      buttonClassName="h-8 px-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-300 text-xs font-medium text-slate-800"
-                      menuMinWidth="min-w-[180px]"
+                      wrapperClassName="block w-full"
+                      buttonClassName="w-full justify-between h-9.5 px-3 rounded-xl bg-white hover:bg-blue-50/60 border-2 border-slate-300/90 hover:border-blue-400 shadow-[0_4px_10px_-4px_rgba(15,23,42,0.08)] text-xs font-bold text-slate-800"
+                      menuMinWidth="min-w-full"
                     />
 
                     {/* Risk Filter */}
@@ -1077,37 +1250,38 @@ export default function TeacherDashboardView({
                         { value: 'MEDIUM_RISK', label: 'Cần theo dõi' },
                         { value: 'SAFE', label: 'Tiến độ tốt' }
                       ]}
-                      buttonClassName="h-8 px-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-300 text-xs font-medium text-slate-800"
-                      menuMinWidth="min-w-[165px]"
+                      wrapperClassName="block w-full"
+                      buttonClassName="w-full justify-between h-9.5 px-3 rounded-xl bg-white hover:bg-blue-50/60 border-2 border-slate-300/90 hover:border-blue-400 shadow-[0_4px_10px_-4px_rgba(15,23,42,0.08)] text-xs font-bold text-slate-800"
+                      menuMinWidth="min-w-full"
                     />
-
-                    {hasActiveFilters && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSearchQuery('');
-                          setMinMasteryFilter('');
-                          setRiskFilter('ALL');
-                          setStudentPage(1);
-                        }}
-                        className="h-8 px-2.5 rounded-xl text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 transition-colors cursor-pointer"
-                      >
-                        Đặt lại
-                      </button>
-                    )}
                   </div>
+
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setMinMasteryFilter('');
+                        setRiskFilter('ALL');
+                        setStudentPage(1);
+                      }}
+                      className="h-9.5 px-3.5 rounded-xl border-2 border-slate-300/90 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 transition-colors cursor-pointer shrink-0"
+                    >
+                      Đặt lại
+                    </button>
+                  )}
                 </div>
               </div>
 
               {/* DỮ LIỆU CHÍNH: BẢNG MA TRẬN HOẶC THẺ HỌC SINH */}
               {loadingHeatmap ? (
-                <div className="bg-white rounded-2xl border border-slate-200 py-16 text-center space-y-3 animate-pulse">
-                  <RefreshCw className="w-6 h-6 text-slate-500 animate-spin mx-auto" />
-                  <div className="text-xs font-medium text-slate-600">Đang tải bảng theo dõi lớp học...</div>
+                <div className="bg-white rounded-2xl border-2 border-slate-300/90 shadow-[0_16px_34px_-10px_rgba(15,23,42,0.14)] py-16 text-center space-y-3 animate-pulse">
+                  <RefreshCw className="w-6 h-6 text-blue-700 animate-spin mx-auto" />
+                  <div className="text-xs font-semibold text-slate-600">Đang tải bảng theo dõi lớp học...</div>
                 </div>
               ) : !selectedClassId ? (
-                <div className="py-12 text-center bg-white rounded-2xl border border-dashed border-slate-300 space-y-1.5">
-                  <div className="text-sm font-semibold text-slate-800">
+                <div className="py-12 text-center bg-white rounded-2xl border-2 border-dashed border-slate-300 shadow-[0_12px_26px_-8px_rgba(15,23,42,0.10)] space-y-1.5">
+                  <div className="text-sm font-bold text-slate-800">
                     Chưa có thông tin phân công lớp giảng dạy cho tài khoản của bạn.
                   </div>
                   <p className="text-xs text-slate-600">
@@ -1115,8 +1289,8 @@ export default function TeacherDashboardView({
                   </p>
                 </div>
               ) : columns.length === 0 ? (
-                <div className="py-12 text-center bg-white rounded-2xl border border-slate-200 space-y-2">
-                  <div className="text-sm font-semibold text-slate-800">
+                <div className="py-12 text-center bg-white rounded-2xl border-2 border-slate-300/90 shadow-[0_14px_30px_-10px_rgba(15,23,42,0.12)] space-y-2">
+                  <div className="text-sm font-bold text-slate-800">
                     {heatmap?.totalStudents === 0
                       ? 'Lớp học hiện chưa có dữ liệu học sinh hoặc bài làm nào.'
                       : 'Không có chuyên đề nào khớp với bộ lọc hiện tại.'}
@@ -1132,17 +1306,27 @@ export default function TeacherDashboardView({
                         setDomainFilter('ALL');
                         setMinMasteryFilter('');
                       }}
-                      className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer transition-colors"
+                      className="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold cursor-pointer transition-colors shadow-sm"
                     >
                       Hiển thị tất cả
                     </button>
                   )}
                 </div>
+              ) : viewFormat === 'heatmap_v2' ? (
+                /* BẢN XEM TRƯỚC: HEATMAP TRỰC QUAN MỚI */
+                <TeacherHeatmapProView
+                  heatmap={heatmap}
+                  columns={columns}
+                  rows={filteredRows}
+                  totalClassStudents={totalClassStudents}
+                  onOpenStudentDetail={openStudentDetail}
+                  onOpenMicroGroups={handleOpenMicroGroups}
+                />
               ) : viewFormat === 'cards' ? (
-                /* ĐỊNH DẠNG 1: THẺ HỌC SINH TRỰC QUAN (TOP-LEVEL CARDS — KHÔNG LỒNG THẺ) */
+                /* ĐỊNH DẠNG 1: THẺ HỌC SINH TRỰC QUAN (EDITORIAL 2PX BORDER + SHADOW) */
                 <div className="space-y-4">
                   {paginatedStudentCards.length === 0 ? (
-                    <div className="min-h-[320px] flex items-center justify-center rounded-2xl bg-white border border-slate-200 text-xs font-semibold text-slate-600">
+                    <div className="min-h-[320px] flex items-center justify-center rounded-2xl bg-white border-2 border-slate-300/90 shadow-[0_14px_30px_-10px_rgba(15,23,42,0.12)] text-xs font-bold text-slate-600">
                       Không tìm thấy học sinh phù hợp với bộ lọc hiện tại.
                     </div>
                   ) : (
@@ -1155,132 +1339,134 @@ export default function TeacherDashboardView({
                         return (
                           <div
                             key={st.studentId}
-                            className={`bg-white rounded-2xl p-5 border shadow-xs hover:shadow-md transition-all duration-200 flex flex-col justify-between space-y-4 group ${isCriticalRisk
-                              ? 'border-rose-300 hover:border-rose-400'
-                              : 'border-slate-200 hover:border-blue-300'
+                            className={`overflow-hidden bg-white rounded-2xl border-2 shadow-[0_12px_28px_-8px_rgba(15,23,42,0.13),0_4px_10px_-3px_rgba(15,23,42,0.06)] hover:shadow-[0_18px_36px_-10px_rgba(29,78,216,0.18),0_6px_14px_-4px_rgba(15,23,42,0.08)] transition-all duration-200 flex flex-col justify-between group ${isCriticalRisk
+                              ? 'border-[#EEACA8] hover:border-[#C83E3B]'
+                              : 'border-slate-300/90 hover:border-blue-400'
                               }`}
                           >
-                            <div className="space-y-3.5">
-                              {/* Card Header: Avatar, Name, Risk & Theta */}
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="flex items-center gap-3 min-w-0">
-                                  <div className="w-10 h-10 rounded-2xl bg-blue-700 text-white font-black text-sm flex items-center justify-center shrink-0">
-                                    {String(st.studentName || 'H').charAt(0)}
-                                  </div>
-                                  <div className="min-w-0">
-                                    <h3
-                                      onClick={() => openStudentDetail(st, 'all')}
-                                      className="font-extrabold text-slate-900 text-sm truncate hover:text-blue-700 transition-colors cursor-pointer"
-                                    >
-                                      {st.studentName}
-                                    </h3>
-                                    <div className="flex items-center gap-1.5 mt-0.5">
-                                      <span className="text-xs font-semibold text-slate-600">Đánh giá:</span>
-                                      <span className="text-xs font-extrabold text-blue-700">{profLabel}</span>
-                                    </div>
-                                  </div>
+                            {/* Editorial Top Band */}
+                            <div className="bg-blue-50/70 border-b-2 border-slate-200/80 px-4 py-3 flex items-center justify-between gap-2.5">
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-9 h-9 rounded-xl bg-blue-700 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
+                                  {String(st.studentName || 'H').charAt(0)}
                                 </div>
-
-                                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shrink-0 ${riskInfo.cls}`}>
-                                  {riskInfo.label}
-                                </span>
-                              </div>
-
-                              {/* Overall Mastery Progress Bar (flat inline section — no nested card) */}
-                              <div className="space-y-1.5 pt-3 border-t border-slate-100">
-                                <div className="flex items-center justify-between text-xs">
-                                  <span className="font-bold text-slate-700">Độ hiểu bài toàn diện:</span>
-                                  <strong
-                                    className={`font-black text-xs tabular-nums ${st.avgPlt < 50
-                                      ? 'text-rose-700'
-                                      : st.avgPlt < 75
-                                        ? 'text-amber-700'
-                                        : 'text-emerald-700'
-                                      }`}
+                                <div className="min-w-0">
+                                  <h3
+                                    onClick={() => openStudentDetail(st, 'all')}
+                                    className="font-extrabold text-slate-900 text-sm truncate hover:text-blue-700 transition-colors cursor-pointer"
                                   >
-                                    {st.avgPlt}%
-                                  </strong>
-                                </div>
-                                <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                                  <div
-                                    className={`h-full rounded-full transition-all duration-500 ${st.avgPlt < 50
-                                      ? 'bg-rose-500'
-                                      : st.avgPlt < 75
-                                        ? 'bg-amber-500'
-                                        : 'bg-emerald-500'
-                                      }`}
-                                    style={{ width: `${Math.max(5, st.avgPlt)}%` }}
-                                  />
-                                </div>
-                              </div>
-
-                              {/* Weak Spots / Gaps */}
-                              <div className="space-y-1.5">
-                                <div className="flex items-center justify-between text-xs font-extrabold text-slate-700">
-                                  <span className="flex items-center gap-1">
-                                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                                    <span>Chuyên đề cần hỗ trợ ({st.weakSkillsTotal}):</span>
-                                  </span>
-                                  {st.weakSkillsTotal > 0 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => openStudentDetail(st, 'weak')}
-                                      className="text-rose-700 hover:text-rose-800 font-extrabold cursor-pointer"
-                                    >
-                                      Xem tất cả →
-                                    </button>
-                                  )}
-                                </div>
-
-                                {st.weakSkills.length === 0 ? (
-                                  <p className="text-xs text-emerald-800 font-semibold italic bg-emerald-50 px-2.5 py-2 rounded-lg">
-                                    ✓ Em đang nắm vững tốt các chuyên đề đã học.
-                                  </p>
-                                ) : (
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {st.weakSkills.map((sk) => (
-                                      <span
-                                        key={sk.skillId}
-                                        title={sk.skillName}
-                                        className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-50 border border-rose-200 text-rose-900 flex items-center gap-1.5 truncate max-w-[210px]"
-                                      >
-                                        <span className="truncate">{sk.skillName}</span>
-                                        <span className="font-black text-rose-800 bg-rose-100 px-1 py-0.2 rounded text-[11px]">
-                                          {sk.pct}%
-                                        </span>
-                                      </span>
-                                    ))}
+                                    {st.studentName}
+                                  </h3>
+                                  <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-600">
+                                    <span>Đánh giá:</span>
+                                    <span className="font-extrabold text-blue-800">{profLabel}</span>
                                   </div>
-                                )}
+                                </div>
                               </div>
+
+                              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shrink-0 ${riskInfo.cls}`}>
+                                {riskInfo.label}
+                              </span>
                             </div>
 
-                            {/* Action Buttons */}
-                            <div className="flex items-center gap-2 pt-3 border-t border-slate-100">
-                              <button
-                                type="button"
-                                onClick={() => openStudentDetail(st, 'all')}
-                                className="flex-1 py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 font-extrabold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                                <span>Chi tiết bài làm</span>
-                              </button>
+                            <div className="p-4 flex-1 flex flex-col justify-between space-y-4">
+                              <div className="space-y-3.5">
+                                {/* Overall Mastery Progress Bar */}
+                                <div className="space-y-1.5">
+                                  <div className="flex items-center justify-between text-xs">
+                                    <span className="font-bold text-slate-700">Độ hiểu bài toàn diện</span>
+                                    <strong
+                                      className={`font-black font-mono text-xs tabular-nums ${st.avgPlt < 50
+                                        ? 'text-[#8C1922]'
+                                        : st.avgPlt < 75
+                                          ? 'text-[#73420A]'
+                                          : 'text-[#0E5138]'
+                                        }`}
+                                    >
+                                      {st.avgPlt}%
+                                    </strong>
+                                  </div>
+                                  <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                                    <div
+                                      className={`h-full rounded-full transition-all duration-500 ${st.avgPlt < 50
+                                        ? 'bg-[#C83E3B]'
+                                        : st.avgPlt < 75
+                                          ? 'bg-[#D49A2A]'
+                                          : 'bg-[#137A55]'
+                                        }`}
+                                      style={{ width: `${Math.max(5, st.avgPlt)}%` }}
+                                    />
+                                  </div>
+                                </div>
 
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleOpenMicroGroups(
-                                    st.weakSkills[0]?.skillName || null,
-                                    st.weakSkills[0]?.skillId || null,
-                                    [st.studentId]
-                                  )
-                                }
-                                className="py-2 px-3 rounded-xl bg-[#FACC15] hover:bg-[#eab308] text-slate-950 font-black text-xs transition-all flex items-center justify-center gap-1 cursor-pointer shadow-xs"
-                                title="Xếp nhóm bồi dưỡng riêng cho em này"
-                              >
-                                <Zap className="w-3.5 h-3.5" />
-                                <span>Kèm cặp</span>
-                              </button>
+                                {/* Weak Spots / Gaps */}
+                                <div className="space-y-1.5">
+                                  <div className="flex items-center justify-between text-xs font-extrabold text-slate-700">
+                                    <span className="flex items-center gap-1.5">
+                                      <AlertTriangle className="w-3.5 h-3.5 text-slate-500" />
+                                      <span>Chuyên đề cần hỗ trợ ({st.weakSkillsTotal})</span>
+                                    </span>
+                                    {st.weakSkillsTotal > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => openStudentDetail(st, 'weak')}
+                                        className="text-blue-700 hover:text-blue-900 font-extrabold cursor-pointer"
+                                      >
+                                        Xem tất cả →
+                                      </button>
+                                    )}
+                                  </div>
+
+                                  {st.weakSkills.length === 0 ? (
+                                    <p className="text-xs text-[#0E5138] font-semibold bg-[#E2F3EC]/70 border border-[#B4DFCE] px-3 py-2 rounded-xl">
+                                      ✓ Em đang nắm vững tốt các chuyên đề đã học.
+                                    </p>
+                                  ) : (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {st.weakSkills.map((sk) => (
+                                        <span
+                                          key={sk.skillId}
+                                          title={sk.skillName}
+                                          className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#FCE3E1]/80 border border-[#EEACA8] text-[#8C1922] flex items-center gap-1.5 truncate max-w-[210px]"
+                                        >
+                                          <span className="truncate">{sk.skillName}</span>
+                                          <span className="font-mono font-black bg-white/80 px-1 rounded text-[11px] tabular-nums">
+                                            {sk.pct}%
+                                          </span>
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Action Buttons */}
+                              <div className="flex items-center gap-2 pt-3 border-t-2 border-slate-100">
+                                <button
+                                  type="button"
+                                  onClick={() => openStudentDetail(st, 'all')}
+                                  className="flex-1 py-2 px-3 rounded-xl bg-white hover:bg-blue-50 border-2 border-slate-300/90 hover:border-blue-500 text-slate-800 hover:text-blue-800 font-extrabold text-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>Chi tiết bài làm</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleOpenMicroGroups(
+                                      st.weakSkills[0]?.skillName || null,
+                                      st.weakSkills[0]?.skillId || null,
+                                      [st.studentId]
+                                    )
+                                  }
+                                  className="py-2 px-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 border-2 border-blue-700 text-white font-extrabold text-xs transition-all flex items-center justify-center gap-1 cursor-pointer shadow-xs"
+                                  title="Xếp nhóm bồi dưỡng riêng cho em này"
+                                >
+                                  <Zap className="w-3.5 h-3.5" />
+                                  <span>Kèm cặp</span>
+                                </button>
+                              </div>
                             </div>
                           </div>
                         );
@@ -1293,12 +1479,12 @@ export default function TeacherDashboardView({
               ) : (
                 /* ĐỊNH DẠNG 2: BẢNG MA TRẬN NHIỆT */
                 <div className="space-y-3">
-                  <div className="rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col justify-between min-h-[516px] bg-white">
+                  <div className="rounded-2xl border-2 border-slate-300/90 shadow-[0_18px_40px_-10px_rgba(15,23,42,0.15),0_6px_16px_-4px_rgba(15,23,42,0.08)] overflow-hidden flex flex-col justify-between min-h-[516px] bg-white">
                     <div className="overflow-x-auto flex-1">
                       <table className="w-full text-left text-xs border-collapse">
                         <thead>
-                          <tr className="border-b border-slate-200 bg-slate-50 text-slate-700">
-                            <th className="p-3.5 font-extrabold min-w-[200px] sticky left-0 bg-slate-50 z-10">
+                          <tr className="border-b-2 border-slate-300/90 bg-blue-50/75 text-slate-800">
+                            <th className="p-3.5 font-extrabold min-w-[210px] sticky left-0 bg-blue-50 z-10 border-r-2 border-slate-200/90 text-slate-900">
                               Học sinh
                             </th>
                             {visibleColumns.map((col) => {
@@ -1306,10 +1492,10 @@ export default function TeacherDashboardView({
                               const strugglingInCol = strugglingCountBySkill.get(col.skillId) || 0;
                               const colPill =
                                 col.alertStatus === 'CRITICAL_RED'
-                                  ? 'bg-rose-100 text-rose-800 border-rose-200'
+                                  ? 'bg-[#FCE3E1] text-[#8C1922] border-[#EEACA8]'
                                   : col.alertStatus === 'WARNING_AMBER'
-                                    ? 'bg-amber-100 text-amber-900 border-amber-200'
-                                    : 'bg-emerald-100 text-emerald-900 border-emerald-200';
+                                    ? 'bg-[#FBF3DA] text-[#73420A] border-[#EAD494]'
+                                    : 'bg-white text-blue-900 border-blue-200';
                               return (
                                 <th key={col.skillId} className="p-3 text-center min-w-[165px] align-top">
                                   <div className="space-y-1.5">
@@ -1317,17 +1503,17 @@ export default function TeacherDashboardView({
                                       <MathText text={col.skillName} />
                                     </div>
                                     <div className="flex flex-wrap items-center justify-center gap-1">
-                                      <span className={`px-2 py-0.5 rounded-md border text-[11px] font-black ${colPill}`}>
+                                      <span className={`px-2 py-0.5 rounded-md border font-mono tabular-nums text-[11px] font-black ${colPill}`}>
                                         TB: {avgPct}%
                                       </span>
                                       {strugglingInCol > 0 && (
-                                        <span className="text-[11px] font-bold text-rose-700 whitespace-nowrap">
-                                          · {strugglingInCol}/{totalClassStudents} em cần hỗ trợ
+                                        <span className="text-[11px] font-bold text-[#8C1922] whitespace-nowrap">
+                                          · {strugglingInCol}/{totalClassStudents} cần hỗ trợ
                                         </span>
                                       )}
                                       {col.isBimodal && (
                                         <span
-                                          className="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold flex items-center gap-0.5"
+                                          className="px-1.5 py-0.5 rounded-md bg-white text-blue-800 border border-blue-300 text-[11px] font-extrabold flex items-center gap-0.5"
                                           title="Nhiều em trong lớp chưa nắm vững chuyên đề này, nên phân nhóm ôn tập"
                                         >
                                           <AlertTriangle className="w-3 h-3" />
@@ -1339,17 +1525,17 @@ export default function TeacherDashboardView({
                                 </th>
                               );
                             })}
-                            <th className="p-3.5 font-extrabold text-center min-w-[140px] whitespace-nowrap">Đánh giá</th>
-                            <th className="p-3.5 font-extrabold text-center min-w-[136px] whitespace-nowrap">Thao tác</th>
+                            <th className="p-3.5 font-extrabold text-center min-w-[140px] whitespace-nowrap text-slate-900">Đánh giá</th>
+                            <th className="p-3.5 font-extrabold text-center min-w-[136px] whitespace-nowrap text-slate-900">Thao tác</th>
                           </tr>
                         </thead>
 
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-slate-200/90">
                           {filteredRows.length === 0 ? (
                             <tr>
                               <td
                                 colSpan={visibleColumns.length + 3}
-                                className="py-10 text-center text-xs text-slate-600"
+                                className="py-10 text-center text-xs font-semibold text-slate-600"
                               >
                                 Không tìm thấy học sinh phù hợp với bộ lọc hiện tại.
                               </td>
@@ -1363,13 +1549,13 @@ export default function TeacherDashboardView({
                               ).length;
 
                               return (
-                                <tr key={row.studentId} className="hover:bg-blue-50/30 transition-all">
+                                <tr key={row.studentId} className="hover:bg-blue-50/40 transition-colors">
                                   <td
-                                    className="p-3.5 font-bold text-slate-900 sticky left-0 bg-white z-10 cursor-pointer"
+                                    className="p-3.5 font-bold text-slate-900 sticky left-0 bg-white z-10 border-r-2 border-slate-200/80 cursor-pointer"
                                     onClick={() => openStudentDetail(row, 'all')}
                                   >
                                     <div className="flex items-center gap-2.5">
-                                      <div className="w-8 h-8 rounded-full bg-blue-700 text-white font-extrabold flex items-center justify-center text-xs shrink-0">
+                                      <div className="w-8 h-8 rounded-xl bg-blue-700 text-white font-extrabold flex items-center justify-center text-xs shrink-0 shadow-2xs">
                                         {String(row.studentName || 'H').charAt(0)}
                                       </div>
                                       <div>
@@ -1377,7 +1563,7 @@ export default function TeacherDashboardView({
                                           {row.studentName}
                                         </div>
                                         <div className="text-[11px] font-semibold text-slate-600">
-                                          Đánh giá: <span className="font-extrabold text-blue-700">{formatStudentProficiency(row.thetaScore)}</span>
+                                          Đánh giá: <span className="font-extrabold text-blue-800">{formatStudentProficiency(row.thetaScore)}</span>
                                         </div>
                                       </div>
                                     </div>
@@ -1395,10 +1581,10 @@ export default function TeacherDashboardView({
                                     const cellStyle = !hasData
                                       ? 'bg-slate-100 text-slate-600 border border-slate-200'
                                       : plt < 0.5
-                                        ? 'bg-rose-100 text-rose-800 border border-rose-200 ring-1 ring-rose-500/10'
+                                        ? 'bg-[#FCE3E1] text-[#8C1922] border border-[#EEACA8]'
                                         : plt < 0.75
-                                          ? 'bg-amber-100 text-amber-900 border border-amber-200'
-                                          : 'bg-emerald-100 text-emerald-900 border border-emerald-200';
+                                          ? 'bg-[#FBF3DA] text-[#73420A] border border-[#EAD494]'
+                                          : 'bg-[#E2F3EC] text-[#0E5138] border border-[#B4DFCE]';
 
                                     return (
                                       <td key={col.skillId} className="p-3 text-center">
@@ -1410,7 +1596,7 @@ export default function TeacherDashboardView({
                                                 ? `Cập nhật: ${new Date(cell.lastUpdated).toLocaleString('vi-VN')} • Mức độ hiểu: ${pct}%`
                                                 : col.skillName
                                           }
-                                          className={`inline-flex items-center justify-center min-w-[56px] px-2.5 py-1.5 rounded-xl font-black text-xs transition-transform hover:scale-105 cursor-default ${cellStyle}`}
+                                          className={`inline-flex items-center justify-center min-w-[58px] px-2.5 py-1.5 rounded-xl font-mono font-black text-xs tabular-nums transition-transform hover:scale-105 cursor-default ${cellStyle}`}
                                         >
                                           {hasData ? `${pct}%` : '—'}
                                         </span>
@@ -1423,7 +1609,7 @@ export default function TeacherDashboardView({
                                       <button
                                         type="button"
                                         onClick={() => openStudentDetail(row, 'weak')}
-                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-[11px] font-extrabold transition-colors cursor-pointer whitespace-nowrap"
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FCE3E1] hover:bg-[#F1B4B0]/60 text-[#8C1922] border border-[#EEACA8] text-[11px] font-extrabold transition-colors cursor-pointer whitespace-nowrap"
                                         title={`Xem ${studentWeakCount} chuyên đề dưới 50% của ${row.studentName}`}
                                       >
                                         <span>{studentWeakCount} chuyên đề cần cải thiện</span>
@@ -1445,7 +1631,7 @@ export default function TeacherDashboardView({
                                     <button
                                       type="button"
                                       onClick={() => openStudentDetail(row, 'all')}
-                                      className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-800 font-extrabold rounded-xl text-[11px] transition-all inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                                      className="px-3 py-1.5 bg-white hover:bg-blue-50 border-2 border-slate-300/90 hover:border-blue-500 text-slate-800 hover:text-blue-800 font-extrabold rounded-xl text-[11px] shadow-2xs transition-all inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
                                     >
                                       <Eye className="w-3.5 h-3.5 shrink-0" />
                                       <span>Xem chi tiết</span>
@@ -1460,18 +1646,18 @@ export default function TeacherDashboardView({
                     </div>
 
                     {/* Subtle Legend & Interaction Hint Footer */}
-                    <div className="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                    <div className="px-4 py-3 bg-slate-50/85 border-t-2 border-slate-200/90 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 font-medium">
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                         <span className="inline-flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-rose-500" />
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#C83E3B]" />
                           <span>&lt; 50% Chưa nắm vững</span>
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-amber-500" />
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#D49A2A]" />
                           <span>50–74% Đang tiến bộ</span>
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#137A55]" />
                           <span>≥ 75% Đã nắm chắc</span>
                         </span>
                         <span className="inline-flex items-center gap-1.5 text-slate-600">
@@ -1503,18 +1689,18 @@ export default function TeacherDashboardView({
 
         {/* VIEW 3: PROCTORING & ACADEMIC INTEGRITY QUEUE */}
         {activeView === 'proctoring' && (
-          <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-300/90 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-4">
+          <div className="bg-white rounded-2xl p-5 sm:p-6 border-2 border-slate-300/90 shadow-[0_18px_40px_-10px_rgba(15,23,42,0.15),0_6px_16px_-4px_rgba(15,23,42,0.08)] space-y-4">
             {/* Header Toolbar */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b-2 border-slate-200/90">
               <div className="flex items-start gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-2xl bg-rose-50 border-2 border-rose-200 text-rose-600 flex items-center justify-center shrink-0 shadow-2xs">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 border-2 border-blue-200 text-blue-700 flex items-center justify-center shrink-0 shadow-2xs">
                   <ShieldAlert className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
                   <h2 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
                     Giám Sát Thi Thử &amp; Ảnh Webcam Học Sinh Phụ Trách
                   </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-xs text-slate-600 mt-0.5">
                     Xem và trích xuất ảnh chụp webcam giám sát của học sinh thuộc lớp bạn phụ trách (bao gồm cả bài có cảnh báo rời màn hình lẫn bài thi bình thường).
                   </p>
                 </div>
@@ -1522,7 +1708,7 @@ export default function TeacherDashboardView({
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <div className="relative flex-1 sm:flex-initial sm:w-52">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={proctoringSearch}
@@ -1531,7 +1717,7 @@ export default function TeacherDashboardView({
                       setProctoringPage(1);
                     }}
                     placeholder="Tìm học sinh, đề thi..."
-                    className="w-full h-[38px] pl-8 pr-7 rounded-xl bg-white border-2 border-slate-300/85 shadow-[0_6px_14px_-4px_rgba(0,0,0,0.08)] text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/15 focus:border-indigo-400 transition-colors"
+                    className="w-full h-[38px] pl-8 pr-7 rounded-xl bg-white border-2 border-slate-300/90 shadow-[0_6px_14px_-4px_rgba(15,23,42,0.08)] text-xs font-semibold text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-600/15 focus:border-blue-600 transition-colors"
                   />
                   {proctoringSearch && (
                     <button
@@ -1541,14 +1727,14 @@ export default function TeacherDashboardView({
                         setProctoringPage(1);
                       }}
                       aria-label="Xóa từ khóa tìm kiếm"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
 
-                <div className="inline-flex rounded-xl bg-slate-100 p-1 border-2 border-slate-300/85 shadow-[0_6px_14px_-4px_rgba(0,0,0,0.10)]">
+                <div className="inline-flex rounded-xl bg-slate-100 p-1 border-2 border-slate-300/90 shadow-[0_6px_14px_-4px_rgba(15,23,42,0.10)]">
                   <button
                     type="button"
                     onClick={() => {
@@ -1556,8 +1742,8 @@ export default function TeacherDashboardView({
                       setProctoringPage(1);
                     }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer tabular-nums ${proctoringFilter === 'all'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-blue-700 text-white shadow-xs'
+                      : 'text-slate-700 hover:text-slate-950'
                       }`}
                   >
                     Tất cả bài thi ({flaggedExams.length})
@@ -1569,8 +1755,8 @@ export default function TeacherDashboardView({
                       setProctoringPage(1);
                     }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer tabular-nums ${proctoringFilter === 'flagged'
-                      ? 'bg-rose-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#8C1922] text-white shadow-xs'
+                      : 'text-slate-700 hover:text-slate-950'
                       }`}
                   >
                     Bài có cảnh báo ({flaggedOnlyCount})
@@ -1581,9 +1767,9 @@ export default function TeacherDashboardView({
                   type="button"
                   onClick={() => loadFlaggedExams({ silent: hasLoadedFlagged })}
                   disabled={loadingFlagged || refreshingFlagged}
-                  className="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 font-extrabold text-xs rounded-xl border-2 border-slate-300/85 shadow-[0_6px_14px_-4px_rgba(0,0,0,0.08)] transition-all cursor-pointer disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-blue-50 text-slate-800 hover:text-blue-800 font-extrabold text-xs rounded-xl border-2 border-slate-300/90 hover:border-blue-500 shadow-[0_6px_14px_-4px_rgba(15,23,42,0.08)] transition-all cursor-pointer disabled:opacity-50"
                 >
-                  <RefreshCw className={`w-3.5 h-3.5 text-indigo-600 ${loadingFlagged || refreshingFlagged ? 'animate-spin' : ''}`} />
+                  <RefreshCw className={`w-3.5 h-3.5 text-blue-700 ${loadingFlagged || refreshingFlagged ? 'animate-spin' : ''}`} />
                   <span>Làm mới</span>
                 </button>
               </div>
@@ -1670,26 +1856,26 @@ export default function TeacherDashboardView({
                   <div className="overflow-x-auto flex-1">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
-                        <tr className="border-b-2 border-slate-300 bg-slate-100/90 text-slate-700">
-                          <th className="p-3.5 font-extrabold text-[11px] uppercase tracking-wider text-slate-600 min-w-[185px]">
+                        <tr className="border-b-2 border-slate-300/90 bg-blue-50/75 text-slate-800">
+                          <th className="p-3.5 font-extrabold text-[11px] uppercase tracking-wider text-slate-700 min-w-[185px]">
                             Thí sinh
                           </th>
-                          <th className="p-3.5 font-extrabold text-[11px] uppercase tracking-wider text-slate-600 min-w-[230px]">
+                          <th className="p-3.5 font-extrabold text-[11px] uppercase tracking-wider text-slate-700 min-w-[230px]">
                             Đề thi
                           </th>
-                          <th className="p-3.5 font-extrabold text-[11px] uppercase tracking-wider text-slate-600 text-center whitespace-nowrap">
+                          <th className="p-3.5 font-extrabold text-[11px] uppercase tracking-wider text-slate-700 text-center whitespace-nowrap">
                             Thời gian nộp
                           </th>
-                          <th className="p-3.5 font-extrabold text-[11px] uppercase tracking-wider text-slate-600 text-center whitespace-nowrap">
+                          <th className="p-3.5 font-extrabold text-[11px] uppercase tracking-wider text-slate-700 text-center whitespace-nowrap">
                             Ảnh webcam
                           </th>
-                          <th className="p-3.5 font-extrabold text-[11px] uppercase tracking-wider text-slate-600 text-center whitespace-nowrap">
+                          <th className="p-3.5 font-extrabold text-[11px] uppercase tracking-wider text-slate-700 text-center whitespace-nowrap">
                             Chuyển tab khi thi
                           </th>
-                          <th className="p-3.5 font-extrabold text-[11px] uppercase tracking-wider text-slate-600 text-center whitespace-nowrap">
+                          <th className="p-3.5 font-extrabold text-[11px] uppercase tracking-wider text-slate-700 text-center whitespace-nowrap">
                             Trạng thái xét duyệt
                           </th>
-                          <th className="p-3.5 font-extrabold text-[11px] uppercase tracking-wider text-slate-600 text-center whitespace-nowrap">
+                          <th className="p-3.5 font-extrabold text-[11px] uppercase tracking-wider text-slate-700 text-center whitespace-nowrap">
                             Thao tác
                           </th>
                         </tr>
@@ -1728,16 +1914,16 @@ export default function TeacherDashboardView({
                             <tr
                               key={exam.submissionId}
                               className={`transition-colors ${rowFlagged
-                                ? 'bg-rose-50/35 hover:bg-rose-50/65'
-                                : 'bg-white hover:bg-indigo-50/35'
+                                ? 'bg-[#FCE3E1]/30 hover:bg-[#FCE3E1]/55'
+                                : 'bg-white hover:bg-blue-50/40'
                                 }`}
                             >
                               <td className="p-3.5 font-bold text-slate-900">
                                 <div className="flex items-center gap-2.5">
                                   <div
-                                    className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs shrink-0 border shadow-2xs ${rowFlagged
-                                      ? 'bg-rose-100 border-rose-300 text-rose-700'
-                                      : 'bg-indigo-100 border-indigo-200 text-indigo-700'
+                                    className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs shrink-0 border shadow-2xs ${rowFlagged
+                                      ? 'bg-[#FCE3E1] border-[#EEACA8] text-[#8C1922]'
+                                      : 'bg-blue-50 border-blue-200 text-blue-800'
                                       }`}
                                   >
                                     {String(resolvedStudentName || 'H').charAt(0).toUpperCase()}
@@ -1779,8 +1965,8 @@ export default function TeacherDashboardView({
                               <td className="p-3.5 text-center whitespace-nowrap">
                                 <span
                                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black tabular-nums border ${snapshotsCount > 0
-                                    ? 'bg-indigo-50 text-indigo-700 border-indigo-300/90'
-                                    : 'bg-slate-100 text-slate-500 border-slate-300/80'
+                                    ? 'bg-blue-50 text-blue-800 border-blue-200'
+                                    : 'bg-slate-100 text-slate-600 border-slate-300/80'
                                     }`}
                                 >
                                   <Camera className="w-3.5 h-3.5" />
@@ -1838,9 +2024,9 @@ export default function TeacherDashboardView({
                                     });
                                     setSelectedReviewId(exam.submissionId);
                                   }}
-                                  className={`min-w-[144px] justify-center px-3.5 py-2 text-white font-black rounded-xl text-xs transition-all shadow-sm inline-flex items-center gap-1.5 cursor-pointer ${rowFlagged
-                                    ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-600/20'
-                                    : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20'
+                                  className={`min-w-[144px] justify-center px-3.5 py-2 text-white font-extrabold rounded-xl text-xs transition-all shadow-sm inline-flex items-center gap-1.5 cursor-pointer ${rowFlagged
+                                    ? 'bg-[#8C1922] hover:bg-[#701219]'
+                                    : 'bg-blue-700 hover:bg-blue-800'
                                     }`}
                                 >
                                   {rowFlagged ? (
@@ -1870,7 +2056,7 @@ export default function TeacherDashboardView({
                         <span>Hợp lệ</span>
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-indigo-500" />
+                        <span className="w-2 h-2 rounded-full bg-blue-700" />
                         <span>Đã lưu ảnh webcam</span>
                       </span>
                     </div>
@@ -1923,9 +2109,9 @@ export default function TeacherDashboardView({
                           key={token}
                           type="button"
                           onClick={() => setProctoringPage(token)}
-                          className={`min-w-[32px] h-[32px] px-2 rounded-lg text-xs font-extrabold tabular-nums transition-colors cursor-pointer ${safeProctoringPage === token
-                            ? 'bg-indigo-600 text-white shadow-xs border-2 border-indigo-600'
-                            : 'bg-white border-2 border-slate-200 text-slate-600 hover:bg-slate-50 hover:border-slate-300'
+                          className={`min-w-[32px] h-[32px] px-2 rounded-xl text-xs font-extrabold tabular-nums transition-colors cursor-pointer ${safeProctoringPage === token
+                            ? 'bg-blue-700 text-white shadow-xs border-2 border-blue-700'
+                            : 'bg-white border-2 border-slate-300/90 text-slate-700 hover:bg-blue-50 hover:border-blue-400'
                             }`}
                         >
                           {token}
@@ -1978,9 +2164,9 @@ export default function TeacherDashboardView({
       {
         isAlertsModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-fade">
-            <div className="bg-white rounded-3xl max-w-3xl w-full border border-slate-200 shadow-2xl flex flex-col max-h-[85vh] overflow-hidden animate-scale-up">
+            <div className="bg-white rounded-2xl max-w-3xl w-full border-2 border-slate-300 shadow-[0_24px_56px_-12px_rgba(15,23,42,0.28)] flex flex-col max-h-[85vh] overflow-hidden animate-scale-up">
               {/* Modal Header */}
-              <div className="p-5 lg:p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+              <div className="p-5 lg:p-6 border-b-2 border-slate-200 flex items-center justify-between bg-blue-50/75">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
                     <AlertTriangle className="w-5 h-5" />
@@ -1999,7 +2185,7 @@ export default function TeacherDashboardView({
                         <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-500 font-medium">
                           <span>Lớp: <strong className="text-slate-900">{currentClass?.name || heatmap?.className || 'Lớp phụ trách'}</strong></span>
                           <span className="text-slate-300">•</span>
-                          <span>Mã: <strong className="text-indigo-600 font-bold">{currentClass?.code || selectedClassId?.slice(0, 8)}</strong></span>
+                          <span>Mã: <strong className="text-blue-700 font-bold">{currentClass?.code || selectedClassId?.slice(0, 8)}</strong></span>
                           <span className="text-slate-300">•</span>
                           <span>Sĩ số: <strong className="text-slate-900">{heatmap?.totalStudents || (heatmap?.rows || []).length || 0} học sinh</strong></span>
                         </div>
@@ -2069,9 +2255,9 @@ export default function TeacherDashboardView({
                           <button
                             type="button"
                             onClick={() => setExpandedAlertSkillId(isExpanded ? null : alert.skillId)}
-                            className="mt-1 text-[11px] font-extrabold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            className="mt-1 text-[11px] font-extrabold text-blue-700 hover:text-blue-900 inline-flex items-center gap-1 cursor-pointer transition-colors"
                           >
-                            <Users className="w-3.5 h-3.5 text-indigo-500" />
+                            <Users className="w-3.5 h-3.5 text-blue-600" />
                             <span>
                               {isExpanded
                                 ? 'Thu gọn danh sách học sinh ▲'

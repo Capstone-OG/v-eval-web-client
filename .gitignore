@@ -31,3 +31,7 @@ run_backend.bat
 TestResults/
 [Tt]est[Rr]esults/
 *.cobertura.xml
+
+# Local AI / design notes
+DESIGN.md
+PRODUCT.md

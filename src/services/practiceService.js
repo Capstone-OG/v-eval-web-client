@@ -1388,6 +1388,14 @@ export const practiceService = {
     ).data;
   },
 
+  async getMyAiTutorInteractions({ limit = 50, offset = 0 } = {}) {
+    return (
+      await apiClient.get(
+        `/api/practice/ai-tutor/my-interactions?limit=${limit}&offset=${offset}`
+      )
+    ).data;
+  },
+
   async overrideTutorExemplar({ interactionId, archetypePatternId, questionLatex, goldenSolution, correctOption, explanationSteps }) {
     return (
       await apiClient.post(`/api/practice/ai-tutor/interactions/${interactionId}/override-exemplar`, {
