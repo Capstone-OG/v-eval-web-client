@@ -100,10 +100,9 @@ export default function TextbookIngestView({ onBack, onNavigateTab, role = 'dire
   // Skeleton Cấu Trúc SGK (Tự động nạp dữ liệu đã lưu từ Persistent Storage)
   const [skeleton, setSkeleton] = useState(() => {
     const saved = getSavedTextbookData(initCtx.selectedSourceId, initCtx.fileName);
-    const preset = getGdptPreset(initCtx.subjectCode || 'PHYS', initCtx.grade || 10);
     const baseChapters = saved?.skeleton?.chapters && saved.skeleton.chapters.length > 0
       ? saved.skeleton.chapters
-      : (preset?.chapters || []);
+      : [];
     const merged = mergeSavedExercisesIntoChapters(baseChapters, saved);
 
     return {
@@ -111,7 +110,7 @@ export default function TextbookIngestView({ onBack, onNavigateTab, role = 'dire
       subjectCode: saved?.skeleton?.subjectCode || initCtx.subjectCode || 'PHYS',
       subjectName: saved?.skeleton?.subjectName || initCtx.subjectName || 'Vật lí',
       grade: saved?.skeleton?.grade || initCtx.grade || 10,
-      bookEdition: saved?.skeleton?.bookEdition || initCtx.bookEdition || preset?.bookEdition || 'Cánh Diều',
+      bookEdition: saved?.skeleton?.bookEdition || initCtx.bookEdition || 'Cánh Diều',
       versionTag: saved?.skeleton?.versionTag || initCtx.versionTag || '2025-2026',
       isVersionLocked: false,
       status: 'ACCEPTED',

@@ -212,10 +212,9 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
 
   const [skeleton, setSkeleton] = useState(() => {
     const saved = getSavedTextbookData(initCtx.selectedSourceId, initCtx.fileName);
-    const preset = getGdptPreset(initCtx.subjectCode || 'PHYS', initCtx.grade || 10);
     const baseChapters = saved?.skeleton?.chapters && saved.skeleton.chapters.length > 0
       ? saved.skeleton.chapters
-      : (preset?.chapters || []);
+      : [];
     const merged = mergeSavedExercisesIntoChapters(baseChapters, saved);
 
     return {
@@ -223,7 +222,7 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
       subjectCode: saved?.skeleton?.subjectCode || initCtx.subjectCode || 'PHYS',
       subjectName: saved?.skeleton?.subjectName || initCtx.subjectName || 'Vật lí',
       grade: saved?.skeleton?.grade || initCtx.grade || 10,
-      bookEdition: saved?.skeleton?.bookEdition || initCtx.bookEdition || preset?.bookEdition || 'Cánh Diều',
+      bookEdition: saved?.skeleton?.bookEdition || initCtx.bookEdition || 'Cánh Diều',
       versionTag: saved?.skeleton?.versionTag || initCtx.versionTag || '2025-2026',
       isVersionLocked: false,
       status: 'ACCEPTED',
@@ -937,11 +936,7 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
             }
 
             if (!les.keyFormulas || les.keyFormulas.length === 0) {
-              let matchedFormulas = matchedLessonPreset?.keyFormulas || [];
-              if (matchedFormulas.length === 0 && (targetSub === 'PHYS' || targetSub === 'Vật lí')) {
-                matchedFormulas = ['v = \\frac{s}{t}', 'a = \\frac{\\Delta v}{\\Delta t}', 'F = m \\cdot a'];
-              }
-              les.keyFormulas = matchedFormulas;
+              les.keyFormulas = matchedLessonPreset?.keyFormulas || [];
             }
 
             // Nạp và đa dạng hóa dạng bài (Bloom L1 - L4) từ preset nếu bài học chỉ có <= 1 dạng chung chung
@@ -1656,11 +1651,10 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
       return;
     }
 
-    // Nếu chưa có bản nạp DB cho môn/lớp này thì load khung GDPT 2018 mặc định
+    // Chưa có bản nạp DB cho môn/lớp này -> trả trạng thái trống thực tế (không dựng khung mẫu)
     selectedSourceIdRef.current = '';
     setSelectedSourceId('');
     setSourceChunks([]);
-    const newPreset = getGdptPreset(normSub, numGrade);
     setSkeleton(prev => ({
       ...prev,
       fileName: '',
@@ -1668,7 +1662,7 @@ export default function TextbookStandardView({ onBack, onNavigateTab, isSidebarC
       subjectName: newSubName,
       grade: numGrade,
       totalPages: 0,
-      chapters: (newPreset?.chapters && newPreset.chapters.length > 0) ? newPreset.chapters : []
+      chapters: []
     }));
   };
 

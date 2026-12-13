@@ -93,63 +93,7 @@ import DiagnosticSkillProfile from './DiagnosticSkillProfile';
 import DiagnosticAllSkillsPage from './DiagnosticAllSkillsPage';
 import { completedDiagnosticExamIds, DIAGNOSTIC_TARGET } from './diagnosticEligibility';
 import { DOMAINS } from './diagnosticData';
-import { sampleQuestionsForDiagnostic } from '../../data/mockData';
 import { cleanVietnameseDiacritics } from '../../utils/vietnameseUtils';
-
-// Danh mục bài kiểm tra khảo thí chuẩn hóa V-ACT
-const EXAM_LIST = [
-  {
-    id: 'diag_30_vact',
-    title: 'Bài Khảo Sát Năng Lực Đầu Vào 30 Câu V-ACT 2026',
-    courseName: 'Khóa Khảo Thí & Chẩn Đoán Năng Lực Ban Đầu (V-Eval Core)',
-    schoolName: 'Hệ Thống Khảo Thí V-Eval Capstone & ĐHQG-HCM',
-    openTime: '08:00 01/10/2026',
-    closeTime: '23:59 31/10/2026',
-    status: 'OPEN',
-    questionCount: 30,
-    durationMinutes: 45,
-    domainsCount: 5,
-    proctoredMode: 'Azota Fullscreen Anti-Cheat Proctored',
-    defaultCode: 'VACT2026',
-    badge: 'ĐỀ MẪU NỔI BẬT',
-    badgeColor: 'bg-blue-600 text-white',
-    description: 'Kiểm tra kiến thức Ngôn ngữ, Logic, Toán học, KHTN và KHXH để nhận kết quả đánh giá cùng gợi ý ôn tập.'
-  },
-  {
-    id: 'full_120_mock',
-    title: 'Đề Thi Thử Tổng Hợp ĐGNL ĐHQG-HCM Mã Đề 101',
-    courseName: 'Khóa Luyện Thi Chuyên Sâu ĐGNL ĐHQG-HCM 900+',
-    schoolName: 'Hội Đồng Khảo Thí V-Eval & Trung Tâm ĐHQG-HCM',
-    openTime: '06:00 05/10/2026',
-    closeTime: '23:59 25/10/2026',
-    status: 'OPEN',
-    questionCount: 120,
-    durationMinutes: 150,
-    domainsCount: 3,
-    proctoredMode: 'Azota Fullscreen Anti-Cheat Proctored',
-    defaultCode: 'HCM120',
-    badge: 'ĐỀ THI THỬ TỔNG HỢP',
-    badgeColor: 'bg-purple-600 text-white',
-    description: 'Đề thi thử gồm 120 câu, chia thành 3 phần theo cấu trúc ĐGNL ĐHQG-HCM, chấm trên thang điểm 1200.'
-  },
-  {
-    id: 'logic_15_quick',
-    title: 'Đề Kiểm Tra Nhanh Tư Duy Logic & Phân Tích Biểu Đồ',
-    courseName: 'Chuyên Đề Tư Duy Logic & Phân Tích Số Liệu Nâng Cao',
-    schoolName: 'V-Eval AI Psychometrics Lab',
-    openTime: '00:00 01/10/2026',
-    closeTime: '23:59 31/12/2026',
-    status: 'OPEN',
-    questionCount: 15,
-    durationMinutes: 20,
-    domainsCount: 1,
-    proctoredMode: 'Azota Fullscreen Anti-Cheat Proctored',
-    defaultCode: 'LOGIC15',
-    badge: 'CHUYÊN SÂU AI',
-    badgeColor: 'bg-emerald-600 text-white',
-    description: 'Bài kiểm tra phản xạ 15 câu đo lường tốc độ xử lý câu hỏi logic, suy luận mệnh đề và đọc hiểu biểu đồ số liệu.'
-  }
-];
 
 // Hàm chuyển đổi DTO đề thi từ Content Service thành cấu trúc câu hỏi hiển thị
 function transformBackendExamToQuestions(examDto) {
@@ -820,20 +764,6 @@ export default function DiagnosticAssessmentPage({
     setModalCodeError('');
     setSelectedExamForModal(null);
     await handleStartAssessment();
-  };
-
-  const handleQuickEnterCode = (e) => {
-    e?.preventDefault();
-    const clean = accessCodeInput.trim().toUpperCase();
-    if (!clean) {
-      setAccessCodeError('Vui lòng nhập mã phòng thi (ví dụ: VACT2026)!');
-      return;
-    }
-    const matched = EXAM_LIST.find(
-      (ex) => ex.defaultCode.toUpperCase() === clean || ex.id.toUpperCase() === clean
-    ) || EXAM_LIST[0];
-    setAccessCodeError('');
-    handleOpenExamModal(matched);
   };
 
   const handleCopyCode = (code) => {
