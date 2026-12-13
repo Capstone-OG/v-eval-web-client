@@ -366,6 +366,44 @@ export function clearAllSessions(userId) {
   }
 }
 
+export function extractApprovedCorrection(item) {
+  if (!item || typeof item !== 'object') return null;
+  const wf = String(item.workflow_status || item.workflowStatus || '').trim().toUpperCase();
+  if (wf !== 'APPROVED_BY_MANAGER') return null;
+
+  const prop = item.teacher_proposal || item.teacherProposal || {};
+  const rawSteps = prop.socratic_steps || prop.socraticSteps || [];
+  const socraticSteps = Array.isArray(rawSteps)
+    ? rawSteps.map((s) => String(s || '').trim()).filter(Boolean)
+    : typeof rawSteps === 'string'
+      ? rawSteps.split('\n').map((s) => s.trim()).filter(Boolean)
+      : [];
+
+  const goldenSolution = String(prop.golden_solution || prop.goldenSolution || '').trim();
+  const teacherNotes = String(item.teacher_notes || item.teacherNotes || prop.teacher_notes || '').trim();
+  const trapName = String(prop.trap_name || prop.trapName || '').trim();
+  const trapExplanation = String(prop.trap_explanation || prop.trapExplanation || '').trim();
+  const trapSocraticHint = String(prop.trap_socratic_hint || prop.trapSocraticHint || '').trim();
+
+  if (!goldenSolution && socraticSteps.length === 0 && !teacherNotes && !trapName && !trapExplanation) {
+    return null;
+  }
+
+  return {
+    interactionId: String(item.id || item.interaction_id || item.interactionId || ''),
+    actionType: String(item.teacher_action_type || item.teacherActionType || prop.action_type || 'PEDAGOGICAL_FIX').toUpperCase(),
+    teacherName: item.teacher_name || item.teacherName || prop.teacher_name || 'Giảng viên phụ trách',
+    teacherNotes,
+    goldenSolution,
+    socraticSteps,
+    trapName,
+    trapExplanation,
+    trapSocraticHint,
+    managerNotes: String(item.manager_notes || item.managerNotes || '').trim(),
+    approvedAt: item.manager_reviewed_at || item.managerReviewedAt || item.teacher_handled_at || item.created_at || null
+  };
+}
+
 /**
  * Đồng bộ hóa và gộp các tương tác từ Supabase Cloud API vào bộ lưu trữ cục bộ
  */
@@ -376,9 +414,50 @@ export function mergeCloudInteractions(userId, cloudInteractions = []) {
 
   const deletedIds = getDeletedSessionIds(userId);
   const localSessions = getSessions(userId);
-  const existingIds = new Set(localSessions.map(s => s.id));
+
+  const cloudById = new Map();
+  cloudInteractions.forEach((item) => {
+    const id = item?.id ? String(item.id) : null;
+    if (id) cloudById.set(id, item);
+  });
+
+  // 1. Hydrate existing local sessions' AI messages with server workflow status & approved corrections
+  let didHydrateExisting = false;
+  const updatedLocalSessions = localSessions.map((session) => {
+    let sessionChanged = false;
+    const nextMessages = (session.messages || []).map((m) => {
+      if (m.sender !== 'ai' || !m.interactionId) return m;
+      const cloudItem = cloudById.get(String(m.interactionId));
+      if (!cloudItem) return m;
+
+      const serverReported = Boolean(cloudItem.student_reported ?? cloudItem.studentReported);
+      const nextWf = cloudItem.workflow_status || cloudItem.workflowStatus || m.workflowStatus || null;
+      const nextApproved = extractApprovedCorrection(cloudItem);
+      const prevApprovedJson = JSON.stringify(m.approvedCorrection || null);
+      const nextApprovedJson = JSON.stringify(nextApproved || null);
+
+      if (
+        Boolean(m.isReported) !== serverReported ||
+        m.workflowStatus !== nextWf ||
+        prevApprovedJson !== nextApprovedJson
+      ) {
+        sessionChanged = true;
+        didHydrateExisting = true;
+        return {
+          ...m,
+          isReported: Boolean(m.isReported || serverReported),
+          workflowStatus: nextWf,
+          approvedCorrection: nextApproved
+        };
+      }
+      return m;
+    });
+    return sessionChanged ? { ...session, messages: nextMessages } : session;
+  });
+
+  const existingIds = new Set(updatedLocalSessions.map((s) => s.id));
   const existingQuestionIds = new Set(
-    localSessions.map(s => s.questionId).filter(Boolean)
+    updatedLocalSessions.map((s) => s.questionId).filter(Boolean)
   );
 
   const convertedSessions = [];
@@ -401,13 +480,26 @@ export function mergeCloudInteractions(userId, cloudInteractions = []) {
       ? item.ai_guidance_transcript
       : [];
 
-    const messages = rawTranscript.map((t, idx) => ({
-      sender: t.role === 'user' || t.role === 'student' ? 'user' : 'ai',
-      text: formatAiTranscriptMessage(t),
-      timestamp: formatSessionTime(item.created_at || new Date()),
-      topicLabel: item.pattern_name || null,
-      interactionId: interactionId
-    }));
+    const approvedCorrection = extractApprovedCorrection(item);
+    const serverReported = Boolean(item.student_reported ?? item.studentReported);
+    const wfStatus = item.workflow_status || item.workflowStatus || null;
+
+    const messages = rawTranscript.map((t, idx, arr) => {
+      const isAi = !(t.role === 'user' || t.role === 'student');
+      const isLastAi = isAi && !arr.slice(idx + 1).some((x) => x.role !== 'user' && x.role !== 'student');
+      return {
+        sender: isAi ? 'ai' : 'user',
+        text: formatAiTranscriptMessage(t),
+        timestamp: formatSessionTime(item.created_at || new Date()),
+        topicLabel: item.pattern_name || null,
+        interactionId: interactionId,
+        ...(isLastAi ? {
+          isReported: serverReported,
+          workflowStatus: wfStatus,
+          approvedCorrection
+        } : {})
+      };
+    });
 
     const validSelectedOpt = normalizeTutorOptionLetter(item.student_selected_option);
     if (messages.length === 0 && validSelectedOpt) {
@@ -422,7 +514,10 @@ export function mergeCloudInteractions(userId, cloudInteractions = []) {
         text: item.misconception_explanation || 'Thầy đã ghi nhận phản hồi và đang hỗ trợ em giải quyết câu hỏi này.',
         timestamp: formatSessionTime(item.created_at || new Date()),
         topicLabel: item.pattern_name || null,
-        interactionId: interactionId
+        interactionId: interactionId,
+        isReported: serverReported,
+        workflowStatus: wfStatus,
+        approvedCorrection
       });
     }
 
@@ -444,8 +539,8 @@ export function mergeCloudInteractions(userId, cloudInteractions = []) {
     });
   }
 
-  if (convertedSessions.length > 0) {
-    const merged = [...localSessions, ...convertedSessions].sort((a, b) => {
+  if (convertedSessions.length > 0 || didHydrateExisting) {
+    const merged = [...updatedLocalSessions, ...convertedSessions].sort((a, b) => {
       const timeA = new Date(a.updatedAt || a.createdAt || 0).getTime();
       const timeB = new Date(b.updatedAt || b.createdAt || 0).getTime();
       return timeB - timeA;
@@ -473,6 +568,7 @@ export const aiSessionManager = {
   deleteSession,
   clearAllSessions,
   mergeCloudInteractions,
+  extractApprovedCorrection,
   cleanDoubledWords,
   isReportableAiMessage
 };
