@@ -7,7 +7,6 @@ import { ThemeProvider } from '@mui/material/styles'
 import vevalMuiTheme from './theme/muiTheme.js'
 import { ToastProvider } from './context/ToastContext.jsx'
 import FormValidationBoundary from './components/common/FormValidationBoundary.jsx'
-import GlobalLoadingIndicator from './components/common/GlobalLoadingIndicator.jsx'
 import AppErrorBoundary from './components/common/AppErrorBoundary.jsx'
 import AppErrorPage from './components/common/AppErrorPage.jsx'
 
@@ -19,7 +18,6 @@ createRoot(document.getElementById('root')).render(
       {previewError ? <AppErrorPage /> : (
       <ThemeProvider theme={vevalMuiTheme}>
         <ToastProvider>
-          <GlobalLoadingIndicator />
           <FormValidationBoundary><App /></FormValidationBoundary>
         </ToastProvider>
       </ThemeProvider>

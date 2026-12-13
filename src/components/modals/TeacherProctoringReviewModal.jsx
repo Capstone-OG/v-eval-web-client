@@ -46,6 +46,8 @@ export default function TeacherProctoringReviewModal({
       .then((data) => {
         if (!active) return;
         setDetail(data);
+        setVerdict(data?.mentorVerdict === 'DISQUALIFIED' ? 'DISQUALIFIED' : 'APPROVED');
+        setNotes(data?.mentorNotes || '');
       })
       .catch((err) => {
         if (!active) return;
@@ -62,6 +64,7 @@ export default function TeacherProctoringReviewModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting || loading || !detail) return;
     if (!notes.trim()) {
       toast.error('Vui lòng nhập ghi chú / biên bản giải trình sư phạm trước khi xác nhận thẩm duyệt.');
       return;
@@ -69,7 +72,7 @@ export default function TeacherProctoringReviewModal({
 
     try {
       setSubmitting(true);
-      await practiceService.submitMentorReview(submissionId, {
+      const result = await practiceService.submitMentorReview(submissionId, {
         verdict,
         notes: notes.trim()
       });
@@ -81,7 +84,7 @@ export default function TeacherProctoringReviewModal({
       );
 
       if (onReviewSubmitted) {
-        onReviewSubmitted({ submissionId, verdict, notes: notes.trim() });
+        await onReviewSubmitted(result);
       }
       onClose();
     } catch (err) {

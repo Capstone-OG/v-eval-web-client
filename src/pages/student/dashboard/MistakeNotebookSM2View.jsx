@@ -898,8 +898,6 @@ export default function MistakeNotebookSM2View({
         toast.success('Xuất sắc! Bạn đã nắm vững hoàn toàn câu này!');
       } else if (res?.isCorrect) {
         toast.success('Chính xác! Đã cập nhật lịch nhắc ôn tiếp theo.');
-      } else {
-        toast.warning('Chưa chính xác! Sổ tay sẽ nhắc bạn ôn lại vào ngày mai.');
       }
     } catch (err) {
       toast.error(err?.message || 'Không thể nộp câu trả lời.');

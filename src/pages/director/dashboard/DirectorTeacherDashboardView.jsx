@@ -30,7 +30,7 @@ import TeacherProctoringReviewModal from '../../../components/modals/TeacherProc
 import TeacherStudentDetailPage from './DirectorTeacherStudentDetailPage.jsx';
 import TeacherHeatmapProView from './DirectorTeacherHeatmapProView.jsx';
 import { toast } from '../../../context/ToastContext.jsx';
-import { isProctoringFlagged } from '../../../utils/proctoringEvidence.js';
+import { getMockSubmissionTime, isProctoringFlagged } from '../../../utils/proctoringEvidence.js';
 import MathText from '../../../components/common/MathText.jsx';
 
 const STUDENTS_PER_PAGE = 6;
@@ -1861,10 +1861,7 @@ export default function DirectorTeacherDashboardView({
                             exam.examTitle ||
                             examTitleMap.get(String(exam.examId || '').toLowerCase()) ||
                             'Đề thi thử ĐGNL';
-                          const submittedTime =
-                            exam.submittedAt ||
-                            (exam.status !== 'IN_PROGRESS' ? exam.completedAt : null) ||
-                            exam.startedAt;
+                          const submittedTime = getMockSubmissionTime(exam);
                           const { timeStr, dateStr } = formatProctoringTimestamp(submittedTime);
                           const shortStudentCode = exam.studentId
                             ? `#${String(exam.studentId).slice(-6).toUpperCase()}`

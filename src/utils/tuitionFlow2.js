@@ -10,6 +10,32 @@ export const MIN_TARGET_SCORE = 400;
 export const MAX_TARGET_SCORE = 1200;
 export const TARGET_SCORE_PRESETS = [750, 850, 950, 1050];
 
+export function isCourseExpired(pkg, now = new Date()) {
+  const end = /^(\d{4}-\d{2}-\d{2})/.exec(String(pkg?.endDate || ''))?.[1];
+  if (!end) return false;
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(now);
+  return today > end;
+}
+
+export function getCourseProgressLabel(pkg, now = new Date()) {
+  if (isCourseExpired(pkg, now)) return 'Đã kết thúc';
+  const progress = Number(pkg?.courseProgressPct || 0);
+  if (progress > 0) return `Đã học ${progress}%`;
+
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(now);
+  const start = /^(\d{4}-\d{2}-\d{2})/.exec(String(pkg?.startDate || ''))?.[1];
+  const end = /^(\d{4}-\d{2}-\d{2})/.exec(String(pkg?.endDate || ''))?.[1];
+  if (end && today > end) return 'Đã kết thúc';
+  if (start) return today >= start ? 'Đã khai giảng' : 'Chưa khai giảng';
+  return String(pkg?.termStatus || '').toUpperCase() === 'ONGOING'
+    ? 'Đã khai giảng'
+    : 'Chưa khai giảng';
+}
+
 export function clampTargetScore(raw, fallback = DEFAULT_TARGET_SCORE) {
   const num = Number(raw);
   if (!Number.isFinite(num) || num <= 0) return fallback;
@@ -92,8 +118,8 @@ export function mergeCourseWithQuote(pkg, quote) {
       exemptSkills: [],
       makeupSkills: [],
       placementPreview: null,
-      startDate: null,
-      endDate: null
+      startDate: pkg.startDate || null,
+      endDate: pkg.endDate || null
     };
   }
 
@@ -138,8 +164,8 @@ export function mergeCourseWithQuote(pkg, quote) {
     exemptSkills: [],
     makeupSkills: [],
     placementPreview: quote.placementPreview || null,
-    startDate: quote.startDate || null,
-    endDate: quote.endDate || null
+    startDate: quote.startDate || pkg.startDate || null,
+    endDate: quote.endDate || pkg.endDate || null
   };
 }
 
@@ -254,7 +280,7 @@ export function resolveCoursePaymentLink({
     return { state: 'paid', transaction: paidTx };
   }
 
-  if (pkg.isEnrollmentClosed) {
+  if (pkg.isEnrollmentClosed || isCourseExpired(pkg)) {
     return { state: 'closed', transaction: null };
   }
 

@@ -16,7 +16,18 @@ export function createMockExamService(client = apiClient) {
       return data;
     },
     async submit(submissionId, answers) {
-      return (await client.post(`/api/practice/mock-exams/${encodeURIComponent(submissionId)}/submit`, { answers })).data;
+      const endpoint = `/api/practice/mock-exams/${encodeURIComponent(submissionId)}`;
+      const isFinished = (result) => ['COMPLETED', 'UNDER_REVIEW', 'DISQUALIFIED'].includes(result?.status);
+      try {
+        const { data } = await client.post(`${endpoint}/submit`, { answers });
+        if (!isFinished(data)) throw new Error('Máy chủ chưa xác nhận nộp bài thành công. Bài làm được giữ lại để thử gửi lại.');
+        return data;
+      } catch (error) {
+        // A timed-out request may already have saved the result on the server.
+        const existing = await client.get(endpoint).then((response) => response.data).catch(() => null);
+        if (existing?.submissionId === submissionId && isFinished(existing)) return existing;
+        throw error;
+      }
     },
     async getResult(submissionId) {
       return (await client.get(`/api/practice/mock-exams/${encodeURIComponent(submissionId)}`)).data;

@@ -1,5 +1,10 @@
 const FLAGGED_STATUSES = new Set(['FLAGGED_FOR_REVIEW', 'FLAGGED', 'UNDER_REVIEW']);
 
+export function getMockSubmissionTime(record) {
+  if (String(record?.status || '').toUpperCase() === 'IN_PROGRESS') return null;
+  return record?.submittedAt || record?.completedAt || null;
+}
+
 const CRC32_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
@@ -26,6 +31,9 @@ function crc32(bytes) {
  */
 export function isProctoringFlagged(record) {
   if (!record || typeof record !== 'object') return false;
+  const verdict = String(record.mentorVerdict || '').toUpperCase();
+  if (verdict === 'APPROVED' || verdict === 'DISQUALIFIED'
+    || String(record.status || '').toUpperCase() === 'DISQUALIFIED') return false;
   const tabCount = Number(record.tabDepartureCount ?? record.tabDepartures ?? 0);
   const integrity = String(record.integrityStatus || '').toUpperCase();
   const status = String(record.status || record.proctoringStatus || '').toUpperCase();
@@ -64,11 +72,7 @@ export function normalizeTeacherMockSubmission(item, { studentNameMap, examTitle
   const score =
     item?.totalScore ?? item?.score ?? item?.rawScore ?? null;
 
-  const submittedAt =
-    item?.submittedAt
-    || (item?.status !== 'IN_PROGRESS' ? item?.completedAt : null)
-    || item?.startedAt
-    || null;
+  const submittedAt = getMockSubmissionTime(item);
 
   const snapshotsCount =
     item?.snapshotsCount

@@ -25,6 +25,8 @@ import { setTuitionPaid } from '../../../components/curriculum/curriculumAccess.
 import { formatCompactClassLabel } from '../../../utils/parentDashboardAnalytics.js';
 import {
   clampTargetScore,
+  getCourseProgressLabel,
+  isCourseExpired,
   computeCoursePriceBreakdown,
   formatVnd,
   isPendingTransactionAmountCurrent,
@@ -244,6 +246,9 @@ export default function StudentTuitionPaymentView({
         id: c.courseId,
         courseId: c.courseId,
         termId: matchedTerm?.termId || null,
+        termStatus: matchedTerm?.status || null,
+        startDate: matchedTerm?.startDate || null,
+        endDate: matchedTerm?.endDate || null,
         code: c.code,
         name: c.name,
         planType: c.planType || `TERM_${dotNumber}`,
@@ -329,6 +334,10 @@ export default function StudentTuitionPaymentView({
       notifyError('Học viên đã kích hoạt đợt học hiện tại, các đợt học khác đang tạm khóa.');
       return;
     }
+    if (isCourseExpired(pkg)) {
+      notifyError('Khóa học đã hết hạn, không thể đăng ký hoặc thanh toán.');
+      return;
+    }
     if (pkg?.isEnrollmentClosed) {
       notifyError(pkg.blockReason || 'Khóa học đã vượt ngưỡng tiến độ tuyển sinh 30%.');
       return;
@@ -376,8 +385,18 @@ export default function StudentTuitionPaymentView({
     }
   };
 
+  const isTransactionExpired = (transaction) => isCourseExpired(
+    resolvedPackages.find((pkg) => transaction?.courseId
+      ? String(pkg.courseId).toLowerCase() === String(transaction.courseId).toLowerCase()
+      : pkg.name === transaction?.courseName)
+  );
+
   const handleResumePayment = async (transaction) => {
-    if (resumeBusy.current || isLoading) return;
+    if (resumeBusy.current || isLoading || coursesLoading) return;
+    if (isTransactionExpired(transaction)) {
+      notifyError('Khóa học đã hết hạn, không thể tiếp tục thanh toán.');
+      return;
+    }
     if (isPaid) {
       notifyError('Học viên đã kích hoạt đợt học hiện tại, không thể tiếp tục giao dịch đợt khác.');
       return;
@@ -616,7 +635,7 @@ export default function StudentTuitionPaymentView({
                         <button
                           type="button"
                           onClick={() => handleResumePayment(tx)}
-                          disabled={resumingOrder !== null || isLoading}
+                          disabled={resumingOrder !== null || isLoading || coursesLoading || isTransactionExpired(tx)}
                           className="mr-2 my-0.5 inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-600 disabled:opacity-50 cursor-pointer disabled:cursor-wait"
                         >
                           <CreditCard className="h-3 w-3" />
@@ -794,7 +813,8 @@ export default function StudentTuitionPaymentView({
                     }`}
                   >
                     {otherCourses.map(({ pkg, link }) => {
-                      const isClosed = link.state === 'closed';
+                      const isExpired = isCourseExpired(pkg);
+                const isClosed = link.state === 'closed';
                       const periodText = String(pkg.description || '').replace(/^Thời gian:\s*/i, '').trim();
                       const breakdown = computeCoursePriceBreakdown(pkg);
                       const hasDiscount = pkg.discountAmount > 0 && pkg.passedSessions > 0;
@@ -816,10 +836,10 @@ export default function StudentTuitionPaymentView({
                                 }`}
                               >
                                 <Lock className="w-3 h-3" />
-                                <span>{isClosed ? 'Đã ngừng nhận' : 'Đã khóa'}</span>
+                                <span>{isExpired ? 'Đã hết hạn' : isClosed ? 'Đã ngừng nhận' : 'Đã khóa'}</span>
                               </span>
                               <span className={`text-[11px] font-semibold ${isClosed ? 'text-rose-600' : 'text-slate-500'}`}>
-                                {pkg.courseProgressPct > 0 ? `Đã học ${pkg.courseProgressPct}%` : 'Chưa khai giảng'}
+                                {getCourseProgressLabel(pkg)}
                               </span>
                             </div>
 
@@ -845,7 +865,7 @@ export default function StudentTuitionPaymentView({
                               <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200/80 space-y-1.5 text-xs">
                                 <div className="flex items-start gap-1.5 text-rose-700 font-semibold">
                                   <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                                  <span>Đã vượt ngưỡng {pkg.maxEnrollmentProgressPct}% tiến độ nên tạm đóng nhận học viên mới.</span>
+                                  <span>{isExpired ? 'Khóa học đã hết hạn, không thể đăng ký hoặc thanh toán.' : `Đã vượt ngưỡng ${pkg.maxEnrollmentProgressPct}% tiến độ nên tạm đóng nhận học viên mới.`}</span>
                                 </div>
                                 <div className="text-[11px] text-slate-600 pl-5">
                                   Còn {breakdown.remainingSessions}/{breakdown.totalSessions} buổi · Đơn giá {formatVnd(pkg.unitPrice)}/buổi
@@ -1000,6 +1020,7 @@ export default function StudentTuitionPaymentView({
               }`}
             >
               {linkedPackages.map(({ pkg, link }) => {
+                const isExpired = isCourseExpired(pkg);
                 const isClosed = link.state === 'closed';
                 const isPending = link.state === 'pending';
                 const isOpen = link.state === 'open';
@@ -1062,7 +1083,7 @@ export default function StudentTuitionPaymentView({
                               ) : isClosed ? (
                                 <>
                                   <Lock className="w-3 h-3" />
-                                  <span>Đã ngừng nhận</span>
+                                  <span>{isExpired ? 'Đã hết hạn' : 'Đã ngừng nhận'}</span>
                                 </>
                               ) : (
                                 <span>{pkg.badge}</span>
@@ -1077,7 +1098,7 @@ export default function StudentTuitionPaymentView({
                           </div>
 
                           <span className={`text-[11px] font-semibold whitespace-nowrap ${isClosed ? 'text-rose-600' : 'text-slate-500'}`}>
-                            {pkg.courseProgressPct > 0 ? `Đã học ${pkg.courseProgressPct}%` : 'Chưa khai giảng'}
+                            {getCourseProgressLabel(pkg)}
                           </span>
                         </div>
 
@@ -1113,7 +1134,7 @@ export default function StudentTuitionPaymentView({
                             <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200/80 space-y-1.5 text-xs">
                               <div className="flex items-start gap-1.5 text-rose-700 font-semibold">
                                 <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                                <span>Vượt ngưỡng {pkg.maxEnrollmentProgressPct}% tiến độ nên tạm đóng nhận học viên mới.</span>
+                                <span>{isExpired ? 'Khóa học đã hết hạn, không thể đăng ký hoặc thanh toán.' : `Vượt ngưỡng ${pkg.maxEnrollmentProgressPct}% tiến độ nên tạm đóng nhận học viên mới.`}</span>
                               </div>
                               {pkg.suggestedCourse?.name && (
                                 <div className="text-[11px] text-slate-600 pl-5">
@@ -1408,7 +1429,7 @@ export default function StudentTuitionPaymentView({
                 <button
                   type="button"
                   onClick={() => handleResumePayment(selectedReceipt)}
-                  disabled={resumingOrder !== null || isLoading}
+                  disabled={resumingOrder !== null || isLoading || coursesLoading || isTransactionExpired(selectedReceipt)}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer disabled:cursor-wait"
                 >
                   <CreditCard className="h-4 w-4" />

@@ -18,7 +18,7 @@ import { ExamRoomBody, ExamRoomHeader, ExamSubmitConfirmation } from './ExamRoom
 import AttemptAnswerReviewList from '../../../components/common/AttemptAnswerReviewList.jsx';
 import FlagQuestionModal from '../../../components/common/FlagQuestionModal.jsx';
 import { toast } from '../../../context/ToastContext.jsx';
-import { enqueueBackgroundMockSubmit } from '../../../utils/backgroundMockSubmit.js';
+
 import { addFlaggedQuestion } from '../../../utils/questionFlagStore.js';
 
 const ENABLE_MOCK_EXAM_PROCTORING = true;
@@ -447,7 +447,7 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     window.dispatchEvent(new CustomEvent('veval:submission-updated', { detail: { studentId } }));
     toast.success(data.isUnderReview || data.status === 'UNDER_REVIEW' ? 'Đã nộp bài. Kết quả đang chờ thẩm định.' : 'Đã nộp bài thi thử thành công!');
   };
-  const submit = async (overrideAnswers, { skipPreSubmitSnapshot = false, runInBackground = true } = {}) => {
+  const submit = async (overrideAnswers, { skipPreSubmitSnapshot = false } = {}) => {
     if (submitBusy.current || !session || (result && !result.pendingServerSync) || owner.current !== session.studentId) return;
     const validOverride =
       overrideAnswers && typeof overrideAnswers === 'object' && !('nativeEvent' in overrideAnswers) && typeof overrideAnswers.preventDefault !== 'function'
@@ -456,37 +456,6 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     const answersPayloadSource = validOverride || draft.current?.answers || answersRef.current || answers;
     const answersPayload = mockExamAnswers(session.questions, answersPayloadSource, clock.current.snapshot(Date.now()));
     const finalFrame = !skipPreSubmitSnapshot && cameraStatus === 'active' ? captureFrameDataUrl() : null;
-
-    // Nộp chạy nền & thoát tab phòng thi ngay lập tức để học sinh không phải ngồi chờ chấm 120 câu
-    if (runInBackground && typeof onClose === 'function') {
-      submitBusy.current = true;
-      setConfirmSubmit(false);
-      setShowViolation(false);
-      setResumePrompt(false);
-      setNeedsFullscreenEntry(false);
-      try { sessionStorage.removeItem(mockExamDraftKey(studentId)); } catch { /* ignore */ }
-      draft.current = null;
-      stopCamera();
-      exitFullscreen();
-
-      enqueueBackgroundMockSubmit({
-        submissionId: session.submissionId,
-        studentId,
-        examId: session.examId,
-        examTitle: session.examTitle || 'Đề thi thử V-ACT',
-        questions: session.questions || [],
-        answersPayload,
-        answersMap: answersPayloadSource,
-        tabSwitchCount,
-        finalFrame,
-        uploadSnapshotFn: uploadCapturedSnapshot,
-        mapDetailFn: mapMockDetailAnswersToReview
-      });
-
-      toast.success('Đã nộp bài thi thử thành công! Kết quả sẽ sớm hiển thị tại Lịch sử làm bài.');
-      onClose();
-      return;
-    }
 
     submitBusy.current = true; setBusy(true); setError(''); persist();
     try {
@@ -582,7 +551,7 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     const next = { ...flagged, [questionId]: !flagged[questionId] };
     setFlagged(next); draft.current.flagged = next; persist();
   };
-  const close = () => { persist(); onClose(); };
+  const close = () => { if (submitBusy.current) return; persist(); onClose(); };
   const roomQuestions = session?.questions.map((item) => ({ id: item.questionId, content: item.content,
     options: item.options.map((option) => option.content), optionIds: item.options.map((option) => option.optionId),
     skill_name: item.skillName, domain_name: 'Thi thử V-ACT', bloom: item.difficultyLevel, levelLabel: 'Độ khó',
