@@ -224,15 +224,15 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
             } else if (interactions.length > 0) {
               const classMap = new Map();
               interactions.forEach((item) => {
-                const cId = item.class_id || item.classId || 'class_01';
+                const cId = item.class_id || item.classId;
                 const cName = item.class_name || item.className || 'Lớp phụ trách';
-                if (!classMap.has(cId)) {
+                if (cId && !classMap.has(cId)) {
                   classMap.set(cId, { id: cId, name: cName });
                 }
               });
               formatted = Array.from(classMap.values());
             } else {
-              formatted = [{ id: 'class_01', name: 'Lớp Nền tảng (Foundation) 01' }];
+              formatted = [];
             }
           }
 
@@ -242,15 +242,15 @@ export default function AiTutorModerationView({ currentUser, onBackToDashboard, 
               const exists = formatted.some((c) => String(c.id).toLowerCase() === String(prev).toLowerCase());
               return exists ? prev : formatted[0].id;
             });
+          } else {
+            setSelectedClassFilter('');
           }
         }
       } catch (err) {
         console.warn('[AiTutorModerationView] Failed to fetch teacher classes:', err?.message);
         if (isMounted) {
-          const fallbackId = currentUser?.classId || 'class_01';
-          const fallbackName = currentUser?.className || 'Lớp Nền tảng (Foundation) 01';
-          setTeacherClasses([{ id: fallbackId, name: fallbackName }]);
-          setSelectedClassFilter(fallbackId);
+          setTeacherClasses([]);
+          setSelectedClassFilter('');
         }
       } finally {
         if (isMounted) setLoadingTeacherClasses(false);
