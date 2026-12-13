@@ -21,6 +21,7 @@ import {
 import {
   SUBJECT_OPTIONS,
   EXAM_CATEGORY_OPTIONS,
+  formatSubjectLabel,
   formatTimerSeconds
 } from '../../utils/examParserUtils';
 import aiService from '../../services/aiService';
@@ -152,26 +153,34 @@ export default function ExamWorkspaceHeader({
     }
   };
 
+  const readOnlyMeta = isReadOnly || isLocked;
+  const effectiveCategoryValue = EXAM_CATEGORY_OPTIONS.some((c) => c.value === currentExam.examCategory)
+    ? currentExam.examCategory
+    : '';
+  const effectiveCategoryLabel =
+    EXAM_CATEGORY_OPTIONS.find((c) => c.value === currentExam.examCategory)?.label || '';
+
   return (
-    <header className="rounded-2xl border border-[#E7E5DF] bg-white shadow-[0_2px_10px_rgba(15,23,42,0.04)] px-4 py-2.5 space-y-2 print:hidden">
+    <header className="rounded-2xl border-2 border-slate-300/90 bg-white shadow-[0_12px_30px_-8px_rgba(71,85,105,0.22),0_4px_12px_-4px_rgba(71,85,105,0.12)] overflow-hidden print:hidden">
       {/* Row 1: Back + Title + Primary Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0 flex-1">
+      <div className="px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
           {showBackToBank && (
             <button
               type="button"
               onClick={handleCloseExamToBank}
-              title="Quay lại Kho Đề"
-              aria-label="Quay lại Kho Đề"
-              className="p-2 rounded-xl border border-[#E5E3DC] bg-[#FAF9F6] hover:bg-[#EEF2F7] text-[#1E3A5F] flex items-center justify-center shrink-0 cursor-pointer"
+              title="Quay lại danh sách kho đề"
+              aria-label="Quay lại danh sách kho đề"
+              className="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-slate-700 text-xs font-semibold shrink-0 cursor-pointer transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Kho đề</span>
             </button>
           )}
 
-          <div className="min-w-0 flex-1 flex items-center gap-2 flex-wrap">
-            {isLocked ? (
-              <h1 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+          <div className="min-w-0 flex-1 flex items-center gap-2.5 flex-wrap">
+            {readOnlyMeta ? (
+              <h1 className="text-sm sm:text-base font-bold text-slate-900 truncate">
                 {currentExam.title}
               </h1>
             ) : (
@@ -180,16 +189,16 @@ export default function ExamWorkspaceHeader({
                 value={currentExam.title}
                 onChange={(e) => mutateExam((prev) => ({ ...prev, title: e.target.value }))}
                 placeholder="Nhập tiêu đề đề thi..."
-                className="flex-1 min-w-[180px] max-w-lg px-2.5 py-1 rounded-xl border border-transparent hover:border-[#DCD9D0] focus:border-[#2C4C7E] bg-[#FAF9F6] focus:bg-white text-sm sm:text-[15px] font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2C4C7E]/15"
+                className="flex-1 min-w-[180px] max-w-lg px-3 py-1.5 rounded-xl border-2 border-transparent hover:border-slate-200 focus:border-blue-500 bg-slate-50 focus:bg-white text-sm sm:text-[15px] font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/15 transition-all"
               />
             )}
 
             {currentExam.source === 'database' && (
               <span
-                className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border shrink-0 ${
+                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
                   currentExam.isPublished
                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
                 }`}
               >
                 {currentExam.isPublished ? 'Đã duyệt' : 'Chờ duyệt'}
@@ -199,13 +208,13 @@ export default function ExamWorkspaceHeader({
         </div>
 
         {/* Right Action Controls */}
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <button
             type="button"
             onClick={() => setBlueprintOpen(true)}
-            className="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-xs font-bold text-indigo-800 flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[36px] px-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
-            <Compass className="w-3.5 h-3.5 text-indigo-600" />
+            <Compass className="w-3.5 h-3.5 text-blue-600" />
             <span>Ma Trận</span>
           </button>
 
@@ -215,27 +224,22 @@ export default function ExamWorkspaceHeader({
               setDbModalOpen(true);
               fetchDatabaseExams(false);
             }}
-            className="px-2.5 py-1.5 rounded-xl border border-[#E5E3DC] bg-white hover:bg-[#FAF9F6] text-xs font-bold text-slate-700 flex items-center gap-1 cursor-pointer"
+            className="min-h-[36px] px-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
-            <Database className="w-3.5 h-3.5 text-[#1E3A5F]" />
-            <span className="hidden lg:inline">Đổi Đề ({dbExams.length})</span>
+            <Database className="w-3.5 h-3.5 text-blue-600" />
+            <span>Đổi Đề ({dbExams.length})</span>
           </button>
 
-          {isReadOnly ? (
-            <div className="px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-bold flex items-center gap-1.5 shadow-2xs">
-              <BookOpen className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Chế độ xem đề thi</span>
-            </div>
-          ) : (
+          {!isReadOnly && (
             <>
               <button
                 type="button"
                 onClick={toggleLock}
                 title={isLocked ? 'Mở khóa chỉnh sửa' : 'Khóa chỉnh sửa'}
-                className={`p-1.5 rounded-xl border cursor-pointer ${
+                className={`p-2 rounded-xl border-2 cursor-pointer transition-colors ${
                   isLocked
-                    ? 'bg-amber-50 border-amber-300 text-amber-800'
-                    : 'bg-white border-[#E5E3DC] text-slate-600 hover:bg-[#FAF9F6]'
+                    ? 'bg-slate-100 border-slate-300 text-slate-800'
+                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                 }`}
               >
                 {isLocked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
@@ -250,10 +254,10 @@ export default function ExamWorkspaceHeader({
                     onClick={handleSaveExamToDb}
                     title={!canSave ? 'Chưa có thay đổi nào để lưu' : isTeacher ? 'Lưu bản nháp' : 'Lưu đề thi'}
                     aria-label={isTeacher ? 'Lưu bản nháp' : 'Lưu đề thi'}
-                    className={`p-1.5 rounded-xl flex items-center justify-center transition-colors ${
+                    className={`p-2 rounded-xl border-2 flex items-center justify-center transition-colors ${
                       canSave
-                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer disabled:opacity-60'
-                        : 'bg-slate-100 border border-slate-200 text-slate-400 cursor-not-allowed'
+                        ? 'bg-blue-600 hover:bg-blue-700 border-blue-600 text-white shadow-xs cursor-pointer disabled:opacity-60'
+                        : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
                     }`}
                   >
                     {savingExam ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
@@ -261,7 +265,6 @@ export default function ExamWorkspaceHeader({
                 );
               })()}
 
-              {/* Action theo vai trò Maker vs Checker */}
               {isTeacher ? (
                 <button
                   type="button"
@@ -269,7 +272,7 @@ export default function ExamWorkspaceHeader({
                   onClick={() => {
                     toast.success('Đã gửi đề thi lên Giám đốc Học thuật chờ duyệt!');
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  className="min-h-[36px] px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 border-2 border-blue-600 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                   title="Gửi đề thi lên Giám đốc Học thuật phê duyệt xuất bản toàn hệ thống"
                 >
                   <Send className="w-3.5 h-3.5" />
@@ -281,7 +284,7 @@ export default function ExamWorkspaceHeader({
                     type="button"
                     disabled={publishingExam}
                     onClick={() => handlePublishExam(currentExam)}
-                    className="px-3 py-1.5 rounded-xl bg-[#1E3A5F] hover:bg-[#162C49] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                    className="min-h-[36px] px-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 border-2 border-blue-600 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                   >
                     {publishingExam ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
                     <span>Phê Duyệt</span>
@@ -295,7 +298,7 @@ export default function ExamWorkspaceHeader({
                   onClick={() => requestDeleteExam(currentExam)}
                   title="Xóa đề thi"
                   aria-label="Xóa đề thi"
-                  className="p-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 flex items-center justify-center cursor-pointer"
+                  className="p-2 rounded-xl bg-white hover:bg-rose-50 border-2 border-slate-200 hover:border-rose-200 text-rose-600 flex items-center justify-center cursor-pointer transition-colors"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -305,8 +308,8 @@ export default function ExamWorkspaceHeader({
         </div>
       </div>
 
-      {/* Row 2: Page-Specific Sub-Tabs/Shortcuts + Compact Exam Metadata */}
-      <div className="pt-2.5 border-t border-[#ECEAE4] flex flex-wrap items-center justify-between gap-2.5">
+      {/* Row 2: Sub-Tabs + Clean Exam Metadata */}
+      <div className="px-4 sm:px-5 py-3 border-t-2 border-slate-100 bg-slate-50/55 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 flex-wrap">
           {leftRow2Slot}
 
@@ -318,9 +321,9 @@ export default function ExamWorkspaceHeader({
                   controller.setIngestPart('bloom');
                   onNavigateTab?.('exam-ingest');
                 }}
-                className="px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[34px] px-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+                <Sparkles className="w-3.5 h-3.5 text-blue-600" />
                 <span>Tạo Câu Hỏi</span>
               </button>
 
@@ -330,12 +333,12 @@ export default function ExamWorkspaceHeader({
                   disabled={generatingSolutions || (allQuestions || []).length === 0}
                   onClick={handleAutoGenerateExplanations}
                   title="Tự động tạo lời giải chi tiết cho các câu chưa có lời giải trong đề"
-                  className="px-2.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50/80 hover:bg-amber-100 text-amber-900 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="min-h-[34px] px-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {generatingSolutions ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-700" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
                   ) : (
-                    <Wand2 className="w-3.5 h-3.5 text-amber-700" />
+                    <Wand2 className="w-3.5 h-3.5 text-blue-600" />
                   )}
                   <span>
                     {generatingSolutions
@@ -348,86 +351,114 @@ export default function ExamWorkspaceHeader({
           )}
         </div>
 
-        {/* Compact Exam Metadata (MUI Select) */}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <Select
-            size="small"
-            disabled={isLocked}
-            value={currentExam.subjectCode || 'GENERAL'}
-            onChange={(e) => mutateExam((prev) => ({ ...prev, subjectCode: e.target.value }))}
-            sx={{
-              height: 30,
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              color: '#1E3A5F',
-              bgcolor: '#FAF9F6',
-              borderRadius: '10px',
-              '& .MuiOutlinedInput-notchedOutline': { borderColor: '#cbd5e1' },
-              '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#94a3b8' },
-              '& .MuiSelect-select': { py: 0.5, pl: 1.25, pr: '28px !important' }
-            }}
-            MenuProps={{
-              PaperProps: {
-                sx: { borderRadius: '10px', mt: 0.5, border: '1px solid #cbd5e1', boxShadow: '0 8px 24px rgba(15,23,42,0.1)' }
-              }
-            }}
-          >
-            {SUBJECT_OPTIONS.map((s) => (
-              <MenuItem key={s.code} value={s.code} sx={{ fontSize: '0.78rem', fontWeight: 600, py: 0.75 }}>
-                {s.label}
-              </MenuItem>
-            ))}
-          </Select>
+        {/* Clean Exam Metadata */}
+        {readOnlyMeta ? (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 font-medium tabular-nums">
+            <span className="px-2.5 py-1 rounded-lg bg-white border-2 border-slate-200 text-slate-800 font-semibold">
+              {formatSubjectLabel(currentExam.subjectCode || 'GENERAL')}
+            </span>
+            {effectiveCategoryLabel && (
+              <span className="px-2.5 py-1 rounded-lg bg-white border-2 border-slate-200 text-slate-600 font-medium">
+                {effectiveCategoryLabel}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border-2 border-slate-200 text-slate-700 font-semibold">
+              <Clock className="w-3.5 h-3.5 text-blue-600" />
+              <span>{currentExam.durationMinutes} phút</span>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border-2 border-slate-200 text-slate-700 font-semibold">
+              <Layers className="w-3.5 h-3.5 text-blue-600" />
+              <span>
+                {stats.totalQuestions} câu
+                {stats.totalPassages > 0 ? ` · ${stats.totalPassages} chùm` : ''}
+              </span>
+            </span>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <Select
+              size="small"
+              value={currentExam.subjectCode || 'GENERAL'}
+              onChange={(e) => mutateExam((prev) => ({ ...prev, subjectCode: e.target.value }))}
+              sx={{
+                height: 32,
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                color: '#1e293b',
+                bgcolor: '#ffffff',
+                borderRadius: '10px',
+                '& .MuiOutlinedInput-notchedOutline': { borderColor: '#cbd5e1', borderWidth: '2px' },
+                '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#94a3b8' },
+                '& .MuiSelect-select': { py: 0.5, pl: 1.25, pr: '28px !important' }
+              }}
+              MenuProps={{
+                PaperProps: {
+                  sx: { borderRadius: '10px', mt: 0.5, border: '2px solid #e2e8f0', boxShadow: '0 8px 24px rgba(71,85,105,0.16)' }
+                }
+              }}
+            >
+              {SUBJECT_OPTIONS.map((s) => (
+                <MenuItem key={s.code} value={s.code} sx={{ fontSize: '0.78rem', fontWeight: 600, py: 0.75 }}>
+                  {s.label}
+                </MenuItem>
+              ))}
+            </Select>
 
-          <Select
-            size="small"
-            disabled={isLocked}
-            value={currentExam.examCategory || 'TOPIC'}
-            onChange={(e) => mutateExam((prev) => ({ ...prev, examCategory: e.target.value }))}
-            sx={{
-              height: 30,
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              color: '#334155',
-              bgcolor: '#FAF9F6',
-              borderRadius: '10px',
-              '& .MuiOutlinedInput-notchedOutline': { borderColor: '#cbd5e1' },
-              '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#94a3b8' },
-              '& .MuiSelect-select': { py: 0.5, pl: 1.25, pr: '28px !important' }
-            }}
-            MenuProps={{
-              PaperProps: {
-                sx: { borderRadius: '10px', mt: 0.5, border: '1px solid #cbd5e1', boxShadow: '0 8px 24px rgba(15,23,42,0.1)' }
-              }
-            }}
-          >
-            {EXAM_CATEGORY_OPTIONS.map((c) => (
-              <MenuItem key={c.value} value={c.value} sx={{ fontSize: '0.78rem', fontWeight: 600, py: 0.75 }}>
-                {c.label}
-              </MenuItem>
-            ))}
-          </Select>
+            <Select
+              size="small"
+              displayEmpty
+              value={effectiveCategoryValue}
+              onChange={(e) => mutateExam((prev) => ({ ...prev, examCategory: e.target.value }))}
+              sx={{
+                height: 32,
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                color: '#334155',
+                bgcolor: '#ffffff',
+                borderRadius: '10px',
+                '& .MuiOutlinedInput-notchedOutline': { borderColor: '#cbd5e1', borderWidth: '2px' },
+                '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#94a3b8' },
+                '& .MuiSelect-select': { py: 0.5, pl: 1.25, pr: '28px !important' }
+              }}
+              MenuProps={{
+                PaperProps: {
+                  sx: { borderRadius: '10px', mt: 0.5, border: '2px solid #e2e8f0', boxShadow: '0 8px 24px rgba(71,85,105,0.16)' }
+                }
+              }}
+            >
+              {!effectiveCategoryValue && (
+                <MenuItem value="" sx={{ fontSize: '0.78rem', color: '#64748b' }}>
+                  Phân loại đề
+                </MenuItem>
+              )}
+              {EXAM_CATEGORY_OPTIONS.map((c) => (
+                <MenuItem key={c.value} value={c.value} sx={{ fontSize: '0.78rem', fontWeight: 600, py: 0.75 }}>
+                  {c.label}
+                </MenuItem>
+              ))}
+            </Select>
 
-          <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E5E3DC] bg-[#FAF9F6] text-xs font-semibold text-slate-700">
-            <Clock className="w-3.5 h-3.5 text-slate-400" />
-            <input
-              type="number"
-              min={5}
-              max={300}
-              disabled={isLocked}
-              value={currentExam.durationMinutes}
-              onChange={(e) =>
-                mutateExam((prev) => ({ ...prev, durationMinutes: Number(e.target.value) || 150 }))
-              }
-              className="w-11 bg-transparent font-mono font-bold text-slate-900 focus:outline-none text-center"
-            />
-            <span className="text-slate-500">ph</span>
-          </label>
+            <label className="inline-flex items-center gap-1 px-2.5 h-8 rounded-xl border-2 border-slate-200 bg-white text-xs font-semibold text-slate-700">
+              <Clock className="w-3.5 h-3.5 text-slate-400" />
+              <input
+                type="number"
+                min={5}
+                max={300}
+                value={currentExam.durationMinutes}
+                onChange={(e) =>
+                  mutateExam((prev) => ({ ...prev, durationMinutes: Number(e.target.value) || 150 }))
+                }
+                className="w-10 bg-transparent font-mono font-bold text-slate-900 focus:outline-none text-center"
+              />
+              <span className="text-slate-500">ph</span>
+            </label>
 
-          <span className="hidden xl:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#EEF2F7] text-[#1E3A5F] text-[11px] font-bold">
-            <Layers className="w-3 h-3" /> {stats.totalQuestions} câu · {stats.totalPassages} chùm
-          </span>
-        </div>
+            <span className="hidden xl:inline-flex items-center gap-1 px-2.5 h-8 rounded-xl bg-white border-2 border-slate-200 text-slate-700 text-xs font-semibold tabular-nums">
+              <Layers className="w-3.5 h-3.5 text-blue-600" />
+              <span>{stats.totalQuestions} câu · {stats.totalPassages} chùm</span>
+            </span>
+          </div>
+        )}
       </div>
     </header>
   );

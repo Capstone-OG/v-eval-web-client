@@ -53,6 +53,7 @@ export default function ScorePredictionPanel({
   studentId,
   mode = 'full',
   onOpenFullForecast,
+  onOpenPrescriptionInDag,
   onOpenPlarNode,
   onOpenAiTutorWithContext
 }) {
@@ -129,8 +130,8 @@ export default function ScorePredictionPanel({
 
   const handleStartPrescriptionPlar = async (item) => {
     if (!item) return;
-    // Nếu không có handler điều hướng vào không gian P-L-A-R hoặc thiếu skillId -> dùng modal dự phòng
-    if (!onOpenPlarNode || !item.skillId) {
+    // Nếu không có handler điều hướng vào Sơ đồ DAG / P-L-A-R hoặc thiếu skillId -> dùng modal dự phòng
+    if ((!onOpenPrescriptionInDag && !onOpenPlarNode) || !item.skillId) {
       setActivePrescription({ ...item, patternName: item.displayTitle });
       return;
     }
@@ -143,15 +144,28 @@ export default function ScorePredictionPanel({
         studentId,
         unlockPrerequisites: true
       });
-      if (res?.unmasteredPrerequisites?.length > 0) {
+      if (res?.targetNodeLocked && res?.unmasteredPrerequisites?.length > 0) {
+        const prereqNames = res.unmasteredPrerequisites.slice(0, 2).map((p) => p.skillName).join(', ');
+        toast.info(
+          `${res.message} Kiến thức nền đã mở trước: ${prereqNames}.`
+        );
+      } else if (res?.unmasteredPrerequisites?.length > 0) {
         const prereqNames = res.unmasteredPrerequisites.slice(0, 2).map((p) => p.skillName).join(', ');
         toast.info(
           `${res.message} Lưu ý kiến thức nền cần ôn kèm: ${prereqNames}.`
         );
       } else {
-        toast.success(res?.message || 'Đã chuyển chuyên đề vào nhóm ưu tiên Toa bù điểm trên Lộ trình!');
+        toast.success(res?.message || 'Đã đưa chuyên đề vào nhóm ưu tiên Toa bù điểm trên Lộ trình!');
       }
-      if (res?.roadmapNodeId) {
+      if (onOpenPrescriptionInDag) {
+        onOpenPrescriptionInDag({
+          nodeId: res?.roadmapNodeId || null,
+          skillId: res?.skillId || item.skillId,
+          domainCode: res?.domainCode || item.domainCode || null,
+          targetNodeLocked: Boolean(res?.targetNodeLocked),
+          recommendedStartNodeId: res?.recommendedStartNodeId || null
+        });
+      } else if (res?.roadmapNodeId) {
         onOpenPlarNode(res.roadmapNodeId);
       } else {
         setActivePrescription({ ...item, patternName: item.displayTitle });
@@ -278,10 +292,10 @@ export default function ScorePredictionPanel({
                   <Zap className="w-3.5 h-3.5" />
                   <span>
                     {startingSkillId === topPrescription.skillId
-                      ? 'Đang mở chặng P-L-A-R...'
+                      ? 'Đang đưa vào Sơ đồ DAG...'
                       : topPrescription.isRemedied
-                        ? 'Mở lại chặng P-L-A-R'
-                        : 'Học chặng P-L-A-R'}
+                        ? 'Mở lại trên Sơ đồ DAG'
+                        : 'Đưa vào Lộ trình (DAG)'}
                   </span>
                 </button>
                 {onOpenFullForecast && (
@@ -589,17 +603,17 @@ export default function ScorePredictionPanel({
                       ) : isDone ? (
                         <>
                           <CheckCircle2 className="w-4 h-4" />
-                          <span>Đã khắc phục • Mở lại ôn P-L-A-R</span>
+                          <span>Đã khắc phục • Mở lại trên Sơ đồ DAG</span>
                         </>
                       ) : item.prescriptionStatus === 'IN_PROGRESS' || item.prescriptionStatus === 'ADDED_TO_ROADMAP' ? (
                         <>
                           <ArrowRight className="w-4 h-4" />
-                          <span>Tiếp tục học chặng P-L-A-R</span>
+                          <span>Xem vị trí trên Sơ đồ DAG</span>
                         </>
                       ) : (
                         <>
                           <Zap className="w-4 h-4 text-amber-300" />
-                          <span>Học chặng P-L-A-R (+{item.deltaScore} điểm)</span>
+                          <span>Đưa vào Lộ trình DAG (+{item.deltaScore} điểm)</span>
                         </>
                       )}
                     </button>

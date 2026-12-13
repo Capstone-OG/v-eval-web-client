@@ -76,6 +76,7 @@ export default function PostExamOutcomeReportPanel({
   const [courseFilter, setCourseFilter] = useState('ALL');
   const [phaseFilter, setPhaseFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [studentPage, setStudentPage] = useState(1);
   const [selectedStudentItem, setSelectedStudentItem] = useState(null);
   const [verifyingId, setVerifyingId] = useState(null);
 
@@ -242,53 +243,89 @@ export default function PostExamOutcomeReportPanel({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Architectural Split-Panel Overview Header */}
-      <DirectorPageOverviewHeader
-        icon={TrendingUp}
-        accent="emerald"
-        title={
-          isDirector
-            ? 'Kết quả thi ĐGNL chính thức & Đối sánh liên cơ sở'
-            : resolveCampusTitle(effectiveManagerCampusId, report?.campusName)
-        }
-        subtitle="Thống kê mức tiến bộ điểm số thực tế, tỷ lệ đạt mục tiêu cá nhân và danh sách chi tiết kết quả thi ĐGNL ĐHQG-HCM."
-        statusTag={
-          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-            {isDirector ? 'Toàn hệ thống' : 'Cấp cơ sở'}
-          </span>
-        }
-        aside={
-          <>
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-              <span className="flex items-center gap-1.5">
-                <Filter className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
-                <span>Bộ lọc báo cáo</span>
-              </span>
-              <button
-                type="button"
-                onClick={loadReport}
-                disabled={loading}
-                className="inline-flex items-center gap-1 text-blue-700 hover:text-blue-900 font-semibold cursor-pointer disabled:opacity-50"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-                <span>Làm mới</span>
-              </button>
+    <div className="space-y-5 w-full pb-12">
+      {/* Header: Flat coss.com/ui Page Header for Manager; keep Director header untouched */}
+      {!isDirector ? (
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-zinc-200">
+          <div className="space-y-1 min-w-0">
+            <div className="text-xs font-medium text-zinc-600">
+              {resolveCampusTitle(effectiveManagerCampusId, report?.campusName)}
             </div>
+            <h1 className="text-2xl font-semibold tracking-tight text-zinc-950">
+              Đánh giá Hiệu quả Đào tạo
+            </h1>
+            <p className="text-sm text-zinc-600">
+              Thống kê mức tiến bộ điểm số thực tế, tỷ lệ đạt mục tiêu và kết quả thi ĐGNL chính thức.
+            </p>
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
-              <select
-                value={cohortYear}
-                onChange={(e) => setCohortYear(e.target.value)}
-                aria-label="Chọn năm thi"
-                className="w-full min-h-[40px] px-3 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 cursor-pointer"
-              >
-                <option value="ALL">Tất cả năm thi</option>
-                <option value="2026">Kỳ thi 2026</option>
-                <option value="2027">Kỳ thi 2027</option>
-              </select>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <select
+              value={cohortYear}
+              onChange={(e) => {
+                setCohortYear(e.target.value);
+                setStudentPage(1);
+              }}
+              aria-label="Chọn năm thi"
+              className="h-9 px-3 rounded-lg bg-white border border-zinc-200 text-xs font-medium text-zinc-800 focus:outline-none focus:border-blue-600 cursor-pointer"
+            >
+              <option value="ALL">Tất cả năm thi</option>
+              <option value="2026">Kỳ thi 2026</option>
+              <option value="2027">Kỳ thi 2027</option>
+            </select>
 
-              {isDirector && (
+            <button
+              type="button"
+              onClick={loadReport}
+              disabled={loading}
+              className="h-9 px-3.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-zinc-600 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <span>Làm mới</span>
+            </button>
+          </div>
+        </header>
+      ) : (
+        <DirectorPageOverviewHeader
+          icon={TrendingUp}
+          accent="emerald"
+          title="Kết quả thi ĐGNL chính thức & Đối sánh liên cơ sở"
+          subtitle="Thống kê mức tiến bộ điểm số thực tế, tỷ lệ đạt mục tiêu cá nhân và danh sách chi tiết kết quả thi ĐGNL ĐHQG-HCM."
+          statusTag={
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+              Toàn hệ thống
+            </span>
+          }
+          aside={
+            <>
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+                <span className="flex items-center gap-1.5">
+                  <Filter className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                  <span>Bộ lọc báo cáo</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={loadReport}
+                  disabled={loading}
+                  className="inline-flex items-center gap-1 text-blue-700 hover:text-blue-900 font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                  <span>Làm mới</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
+                <select
+                  value={cohortYear}
+                  onChange={(e) => setCohortYear(e.target.value)}
+                  aria-label="Chọn năm thi"
+                  className="w-full min-h-[40px] px-3 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 cursor-pointer"
+                >
+                  <option value="ALL">Tất cả năm thi</option>
+                  <option value="2026">Kỳ thi 2026</option>
+                  <option value="2027">Kỳ thi 2027</option>
+                </select>
+
                 <select
                   value={selectedCampusFilter}
                   onChange={(e) => {
@@ -308,11 +345,11 @@ export default function PostExamOutcomeReportPanel({
                     );
                   })}
                 </select>
-              )}
-            </div>
-          </>
-        }
-      />
+              </div>
+            </>
+          }
+        />
+      )}
 
       {/* Loading / Error / Report Content */}
       {loading ? (
@@ -340,8 +377,93 @@ export default function PostExamOutcomeReportPanel({
             <span>Đã ghi nhận: {overview?.sampleSize ?? 0} / {overview?.minimumRequiredSample ?? 5} học viên</span>
           </div>
         </div>
+      ) : !isDirector ? (
+        /* Flat 4-Column Stat Strip for Manager (Elevated hierarchy, semantic icon pills, >= 12px text) */
+        <section className="rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200">
+          <div className="p-5 space-y-2">
+            <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
+              <span>Mức tăng điểm TB</span>
+              <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 inline-flex items-center justify-center shrink-0">
+                <TrendingUp className="w-4 h-4" />
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[28px] leading-tight font-bold tracking-tight text-emerald-700 tabular-nums">
+                {formatSignedScore(overview.avgScoreGain)}
+              </span>
+              <span className="text-xs text-zinc-600">điểm</span>
+            </div>
+            <div className="text-xs text-zinc-600 tabular-nums">
+              Đầu vào <strong className="font-semibold text-zinc-900">{overview.avgBaselineScore ?? '—'}</strong> → Thi thật{' '}
+              <strong className="font-semibold text-blue-700">{overview.avgOfficialScore ?? '—'}</strong>
+            </div>
+          </div>
+
+          <div className="p-5 space-y-2">
+            <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
+              <span>Tỷ lệ đạt mục tiêu</span>
+              <span className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 inline-flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-4 h-4" />
+              </span>
+            </div>
+            <div className="text-[28px] leading-tight font-bold tracking-tight text-blue-700 tabular-nums">
+              {formatPct(overview.goalAchievementRate)}
+            </div>
+            <div className="space-y-1.5">
+              <div className="w-full h-2 rounded-full bg-zinc-100 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-blue-600"
+                  style={{ width: `${Math.min(100, Math.max(0, overview.goalAchievementRate || 0))}%` }}
+                />
+              </div>
+              <div className="text-xs text-zinc-600 tabular-nums">
+                Đạt mục tiêu: <strong className="font-semibold text-zinc-900">{overview.goalMetCount}/{overview.goalSampleSize}</strong> học viên
+              </div>
+            </div>
+          </div>
+
+          <div className="p-5 space-y-2">
+            <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
+              <span>Độ khớp vùng dự báo</span>
+              <span className="w-7 h-7 rounded-lg bg-zinc-100 text-zinc-700 inline-flex items-center justify-center shrink-0">
+                <BarChart3 className="w-4 h-4" />
+              </span>
+            </div>
+            <div className="text-[28px] leading-tight font-bold tracking-tight text-zinc-950 tabular-nums">
+              {formatPct(overview.semAccuracyRate)}
+            </div>
+            <div className="text-xs text-zinc-600 tabular-nums">
+              Sai số TB:{' '}
+              <strong className="font-semibold text-zinc-900">
+                {overview.meanAbsoluteError != null ? `${overview.meanAbsoluteError.toFixed(1)} điểm` : '—'}
+              </strong>{' '}
+              ({overview.forecastSampleSize} HV)
+            </div>
+          </div>
+
+          <div className="p-5 space-y-2">
+            <div className="flex items-center justify-between text-xs font-medium text-zinc-600">
+              <span>Phản hồi &amp; Hài lòng</span>
+              <span className="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 inline-flex items-center justify-center shrink-0">
+                <Users className="w-4 h-4" />
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-[28px] leading-tight font-bold tracking-tight text-zinc-950 tabular-nums">
+                {overview.sampleSize}
+              </span>
+              <span className="text-xs text-zinc-600">kết quả ghi nhận</span>
+            </div>
+            <div className="text-xs text-zinc-600 tabular-nums">
+              Báo điểm: <strong className="font-semibold text-zinc-900">{overview.withProofCount}</strong> ({overview.verifiedCount} xác thực) ·{' '}
+              <strong className="font-semibold text-amber-700">
+                {overview.avgCourseRating != null ? `${overview.avgCourseRating}/5` : '—'}
+              </strong>
+            </div>
+          </div>
+        </section>
       ) : (
-        /* 4 Executive KPI Cards */
+        /* 4 Executive KPI Cards (Director) */
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {/* KPI 1: Avg Score Gain */}
           <div className="relative overflow-hidden bg-white rounded-3xl border border-slate-200/90 p-5 space-y-3 shadow-xs">
@@ -548,111 +670,129 @@ export default function PostExamOutcomeReportPanel({
 
       {/* Breakdown By Course Table */}
       {!loading && !errorMsg && byCourse.length > 0 && (
-        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
-                <Award className="w-4 h-4" />
-              </div>
+        <section className={!isDirector ? 'rounded-xl border border-zinc-200/90 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.05)] overflow-hidden' : 'bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden'}>
+          <div className={!isDirector ? 'px-5 py-4 border-b border-zinc-200' : 'px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2'}>
+            {!isDirector ? (
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900">
-                  Tổng hợp theo từng Khóa ôn luyện
-                </h3>
-                <p className="text-[11px] text-slate-500">
-                  Bấm vào từng khóa học để lọc nhanh danh sách học viên tương ứng ở bảng bên dưới
+                <h2 className="text-base font-semibold text-zinc-950">
+                  Tổng hợp theo từng khóa ôn luyện
+                </h2>
+                <p className="text-xs text-zinc-600 mt-0.5">
+                  Chọn một khóa học để lọc nhanh danh sách học viên tương ứng ở bảng bên dưới.
                 </p>
               </div>
-            </div>
+            ) : (
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
+                  <Award className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Tổng hợp theo từng Khóa ôn luyện
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Bấm vào từng khóa học để lọc nhanh danh sách học viên tương ứng ở bảng bên dưới
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50/90 text-slate-500 font-extrabold uppercase tracking-wider text-[11px]">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className={!isDirector ? 'bg-zinc-50 border-b border-zinc-200 text-xs font-semibold text-zinc-700' : 'bg-slate-50/90 text-slate-500 font-extrabold uppercase tracking-wider text-[11px]'}>
                 <tr>
-                  <th className="px-6 py-3.5">Khóa đào tạo</th>
-                  {isDirector && <th className="px-4 py-3.5">Cơ sở</th>}
-                  <th className="px-4 py-3.5 text-center">Học viên</th>
-                  <th className="px-4 py-3.5 text-center">Điểm thi TB</th>
-                  <th className="px-4 py-3.5 text-center">Mức tăng TB</th>
-                  <th className="px-4 py-3.5">Đạt mục tiêu</th>
-                  <th className="px-4 py-3.5 text-right">Danh sách</th>
+                  <th className="px-5 py-3">Khóa đào tạo</th>
+                  {isDirector && <th className="px-4 py-3">Cơ sở</th>}
+                  <th className="px-4 py-3 text-center">Học viên</th>
+                  <th className="px-4 py-3 text-center">Điểm thi TB</th>
+                  <th className="px-4 py-3 text-center">Mức tăng TB</th>
+                  <th className="px-4 py-3">Đạt mục tiêu</th>
+                  <th className="px-5 py-3 text-right">Danh sách</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className={!isDirector ? 'divide-y divide-zinc-200' : 'divide-y divide-slate-100'}>
                 {byCourse.map((row, idx) => {
                   const isActiveCourse =
                     row.courseId && String(courseFilter) === String(row.courseId);
                   return (
                     <tr
                       key={`${row.courseId || 'none'}-${idx}`}
-                      onClick={() => row.courseId && handleDrillDownCourse(row.courseId)}
+                      onClick={() => {
+                        if (row.courseId) {
+                          handleDrillDownCourse(row.courseId);
+                          setStudentPage(1);
+                        }
+                      }}
                       className={`transition-colors cursor-pointer ${
-                        isActiveCourse ? 'bg-blue-50/70' : 'hover:bg-slate-50/60'
+                        isActiveCourse ? 'bg-blue-50/60' : 'hover:bg-zinc-50/80'
                       }`}
                     >
-                      <td className="px-6 py-4">
-                        <div className="font-extrabold text-slate-900">
+                      <td className="px-5 py-3.5">
+                        <div className="text-sm font-semibold text-zinc-950">
                           {formatCourseDisplayName(row.courseName) || 'Khóa luyện thi ĐGNL'}
                         </div>
                         {row.courseCode && (
-                          <div className="text-[11px] text-slate-400 font-mono mt-0.5">{row.courseCode}</div>
+                          <div className="text-xs text-zinc-600 font-mono mt-0.5">{row.courseCode}</div>
                         )}
                       </td>
                       {isDirector && (
-                        <td className="px-4 py-4 text-slate-600 font-semibold">
+                        <td className="px-4 py-3.5 text-slate-600 font-semibold">
                           {resolveCampusTitle(row.campusId, row.campusName)}
                         </td>
                       )}
-                      <td className="px-4 py-4 text-center">
-                        <span className="inline-flex items-center justify-center min-w-8 px-2.5 py-1 rounded-full bg-slate-100 font-bold text-slate-700">
-                          {row.sampleSize}
-                        </span>
+                      <td className="px-4 py-3.5 text-center tabular-nums">
+                        <span className="text-sm font-semibold text-zinc-900">{row.sampleSize}</span>
                       </td>
                       {row.isSuppressedByPrivacy ? (
                         <td
                           colSpan={3}
-                          className="px-4 py-4 text-center text-slate-500 font-medium bg-slate-50/50"
+                          className="px-4 py-3.5 text-center text-zinc-600 bg-zinc-50/50"
                         >
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold">
-                            <Lock className="w-3 h-3 text-slate-400" />
+                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600">
+                            <Lock className="w-3.5 h-3.5 text-zinc-500" />
                             <span>Ẩn trung bình khóa do dưới {row.minimumRequiredSample} học viên ({row.sampleSize}/{row.minimumRequiredSample})</span>
                           </span>
                         </td>
                       ) : (
                         <>
-                          <td className="px-4 py-4 text-center font-black text-slate-900 tabular-nums">
-                            {row.avgOfficialScore ?? '—'} <span className="text-[11px] font-normal text-slate-400">/ 1200</span>
+                          <td className="px-4 py-3.5 text-center tabular-nums">
+                            <span className="text-sm font-semibold text-zinc-950">{row.avgOfficialScore ?? '—'}</span>
+                            <span className="text-xs text-zinc-600"> / 1200</span>
                           </td>
-                          <td className="px-4 py-4 text-center">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-extrabold tabular-nums">
+                          <td className="px-4 py-3.5 text-center tabular-nums">
+                            <span className="text-sm font-semibold text-emerald-700">
                               {formatSignedScore(row.avgScoreGain)} điểm
                             </span>
                           </td>
-                          <td className="px-4 py-4 min-w-[160px]">
+                          <td className="px-4 py-3.5 min-w-[160px]">
                             <div className="flex items-center gap-2.5">
-                              <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
+                              <div className="flex-1 h-1.5 rounded-full bg-zinc-100 overflow-hidden">
                                 <div
                                   className="h-full rounded-full bg-blue-600"
                                   style={{ width: `${Math.min(100, Math.max(0, row.goalAchievementRate || 0))}%` }}
                                 />
                               </div>
-                              <span className="font-black text-blue-700 tabular-nums whitespace-nowrap">
+                              <span className="text-xs font-semibold text-blue-700 tabular-nums whitespace-nowrap">
                                 {formatPct(row.goalAchievementRate)} ({row.goalMetCount}/{row.goalSampleSize})
                               </span>
                             </div>
                           </td>
                         </>
                       )}
-                      <td className="px-4 py-4 text-right">
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            if (row.courseId) handleDrillDownCourse(row.courseId);
+                            if (row.courseId) {
+                              handleDrillDownCourse(row.courseId);
+                              setStudentPage(1);
+                            }
                           }}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-blue-300 hover:text-blue-700 text-slate-700 font-bold text-[11px] transition-colors cursor-pointer"
+                          className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-white border border-zinc-200 hover:bg-zinc-50 hover:border-zinc-300 text-zinc-800 font-medium text-xs transition-colors cursor-pointer"
                         >
-                          <Users className="w-3.5 h-3.5" />
+                          <Users className="w-3.5 h-3.5 text-zinc-600" />
                           <span>Xem {row.sampleSize} HV</span>
                         </button>
                       </td>
@@ -662,317 +802,368 @@ export default function PostExamOutcomeReportPanel({
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       )}
 
       {/* ===================================================================== */}
       {/* INDIVIDUAL STUDENT OUTCOME BREAKDOWN TABLE                            */}
       {/* ===================================================================== */}
-      {!loading && !errorMsg && (
-        <div
+      {!loading && !errorMsg && (() => {
+        const pageSize = 8;
+        const totalPages = Math.max(1, Math.ceil(filteredStudents.length / pageSize));
+        const safePage = Math.min(studentPage, totalPages);
+        const startIdx = (safePage - 1) * pageSize;
+        const endIdx = Math.min(startIdx + pageSize, filteredStudents.length);
+        const pagedStudents = !isDirector
+          ? filteredStudents.slice(startIdx, endIdx)
+          : filteredStudents;
+
+        return (
+        <section
           ref={studentSectionRef}
-          className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden"
+          className={!isDirector ? 'rounded-xl border border-zinc-200 bg-white overflow-hidden' : 'bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden'}
         >
           {/* Section Header & Search/Filters */}
-          <div className="p-6 border-b border-slate-100 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
-                  <GraduationCap className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-                    Danh sách chi tiết kết quả thi của từng học viên
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Hiển thị {filteredStudents.length} / {studentResults.length} bản ghi điểm thi ĐGNL chính thức • Bấm &ldquo;Chi tiết&rdquo; để xem hồ sơ đối sánh và giấy báo điểm
-                  </p>
-                </div>
-              </div>
-
-              {(courseFilter !== 'ALL' || phaseFilter !== 'ALL' || statusFilter !== 'ALL' || searchTerm) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCourseFilter('ALL');
-                    setPhaseFilter('ALL');
-                    setStatusFilter('ALL');
-                    setSearchTerm('');
-                  }}
-                  className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
-                >
-                  Xóa bộ lọc học viên
-                </button>
-              )}
+          <div className={!isDirector ? 'px-5 py-4 border-b border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3' : 'p-6 border-b border-slate-100 space-y-4'}>
+            <div>
+              <h2 className={!isDirector ? 'text-base font-semibold text-zinc-950' : 'text-sm sm:text-base font-extrabold text-slate-900'}>
+                Danh sách chi tiết kết quả thi của từng học viên ({filteredStudents.length})
+              </h2>
+              <p className={!isDirector ? 'text-xs text-zinc-600 mt-0.5' : 'text-[11px] text-slate-500'}>
+                Hiển thị {filteredStudents.length} / {studentResults.length} bản ghi điểm thi ĐGNL chính thức · Chọn học viên để xem hồ sơ đối sánh và giấy báo điểm.
+              </p>
             </div>
 
-            {/* Filter Controls Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 text-xs">
-              <div className="lg:col-span-5 relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Tìm tên học viên, email hoặc trường THPT..."
-                  className="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
-                />
-              </div>
+            {(courseFilter !== 'ALL' || phaseFilter !== 'ALL' || statusFilter !== 'ALL' || searchTerm) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCourseFilter('ALL');
+                  setPhaseFilter('ALL');
+                  setStatusFilter('ALL');
+                  setSearchTerm('');
+                  setStudentPage(1);
+                }}
+                className="self-start sm:self-auto h-8 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-medium transition-colors cursor-pointer"
+              >
+                Xóa bộ lọc
+              </button>
+            )}
+          </div>
 
-              <div className="lg:col-span-3">
-                <select
-                  value={courseFilter}
-                  onChange={(e) => setCourseFilter(e.target.value)}
-                  aria-label="Lọc theo khóa học"
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                >
-                  <option value="ALL">Tất cả khóa học</option>
-                  {courseOptions.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          {/* Filter Controls Row */}
+          <div className={!isDirector ? 'px-5 py-3 border-b border-zinc-200 bg-zinc-50/50 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 text-xs' : 'px-6 pb-4 pt-3 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 text-xs'}>
+            <div className="lg:col-span-5 relative">
+              <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setStudentPage(1);
+                }}
+                placeholder="Tìm tên học viên, email hoặc trường THPT..."
+                className="w-full h-9 pl-8 pr-3 rounded-lg bg-white border border-zinc-200 text-xs text-zinc-900 placeholder:text-zinc-500 focus:outline-none focus:border-blue-600"
+              />
+            </div>
 
-              <div className="lg:col-span-2">
-                <select
-                  value={phaseFilter}
-                  onChange={(e) => setPhaseFilter(e.target.value)}
-                  aria-label="Lọc theo đợt thi"
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                >
-                  <option value="ALL">Tất cả đợt thi</option>
-                  <option value="PHASE_1">Đợt 1 ĐGNL</option>
-                  <option value="PHASE_2">Đợt 2 ĐGNL</option>
-                </select>
-              </div>
+            <div className="lg:col-span-3">
+              <select
+                value={courseFilter}
+                onChange={(e) => {
+                  setCourseFilter(e.target.value);
+                  setStudentPage(1);
+                }}
+                aria-label="Lọc theo khóa học"
+                className="w-full h-9 px-3 rounded-lg bg-white border border-zinc-200 text-xs font-medium text-zinc-800 focus:outline-none focus:border-blue-600 cursor-pointer"
+              >
+                <option value="ALL">Tất cả khóa học</option>
+                {courseOptions.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-              <div className="lg:col-span-2">
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  aria-label="Lọc theo trạng thái mục tiêu"
-                  className="w-full px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 font-bold text-slate-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
-                >
-                  <option value="ALL">Mọi trạng thái</option>
-                  <option value="GOAL_MET">Đạt mục tiêu</option>
-                  <option value="GOAL_NOT_MET">Chưa đạt mục tiêu</option>
-                  <option value="WITH_PROOF">Có giấy báo điểm</option>
-                  <option value="VERIFIED">Đã xác thực</option>
-                </select>
-              </div>
+            <div className="lg:col-span-2">
+              <select
+                value={phaseFilter}
+                onChange={(e) => {
+                  setPhaseFilter(e.target.value);
+                  setStudentPage(1);
+                }}
+                aria-label="Lọc theo đợt thi"
+                className="w-full h-9 px-3 rounded-lg bg-white border border-zinc-200 text-xs font-medium text-zinc-800 focus:outline-none focus:border-blue-600 cursor-pointer"
+              >
+                <option value="ALL">Tất cả đợt thi</option>
+                <option value="PHASE_1">Đợt 1 ĐGNL</option>
+                <option value="PHASE_2">Đợt 2 ĐGNL</option>
+              </select>
+            </div>
+
+            <div className="lg:col-span-2">
+              <select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setStudentPage(1);
+                }}
+                aria-label="Lọc theo trạng thái mục tiêu"
+                className="w-full h-9 px-3 rounded-lg bg-white border border-zinc-200 text-xs font-medium text-zinc-800 focus:outline-none focus:border-blue-600 cursor-pointer"
+              >
+                <option value="ALL">Mọi trạng thái</option>
+                <option value="GOAL_MET">Đạt mục tiêu</option>
+                <option value="GOAL_NOT_MET">Chưa đạt mục tiêu</option>
+                <option value="WITH_PROOF">Có giấy báo điểm</option>
+                <option value="VERIFIED">Đã xác thực</option>
+              </select>
             </div>
           </div>
 
           {/* Student Table Body */}
           {studentResults.length === 0 ? (
             <div className="p-10 text-center space-y-2">
-              <div className="text-xs font-extrabold text-slate-700">
+              <div className="text-sm font-semibold text-zinc-800">
                 {overview?.sampleSize > 0
                   ? 'Máy chủ Practice Service đang chạy bản cũ trước khi cập nhật danh sách chi tiết học viên'
                   : 'Chưa có học viên nào nộp điểm thi ĐGNL chính thức'}
               </div>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
+              <p className="text-xs text-zinc-600 max-w-md mx-auto">
                 {overview?.sampleSize > 0
                   ? 'Hãy khởi động lại V-Eval-Practice_Service (:5261) và bấm "Làm mới" để tải đầy đủ danh sách học viên.'
                   : 'Khi học viên khai báo điểm thi ĐGNL Đợt 1 hoặc Đợt 2, danh sách chi tiết sẽ xuất hiện tại đây.'}
               </p>
             </div>
           ) : filteredStudents.length === 0 ? (
-            <div className="p-10 text-center text-xs font-semibold text-slate-500">
+            <div className="p-10 text-center text-sm text-zinc-600">
               Không tìm thấy học viên nào khớp với bộ lọc hiện tại.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50/90 text-slate-500 font-extrabold uppercase tracking-wider text-[11px]">
-                  <tr>
-                    <th className="px-6 py-3.5">Học viên</th>
-                    <th className="px-4 py-3.5">Khóa &amp; Đợt thi</th>
-                    <th className="px-4 py-3.5 text-center">Đầu vào &rarr; Dự báo</th>
-                    <th className="px-4 py-3.5 text-center">Điểm thi thật</th>
-                    <th className="px-4 py-3.5 text-center">Tiến bộ</th>
-                    <th className="px-4 py-3.5 text-center">Mục tiêu</th>
-                    <th className="px-4 py-3.5 text-center">Minh chứng</th>
-                    <th className="px-6 py-3.5 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredStudents.map((item) => {
-                    const gainPos = item.scoreGain != null && item.scoreGain >= 0;
-                    return (
-                      <tr
-                        key={item.examResultId}
-                        onClick={() => setSelectedStudentItem(item)}
-                        className="hover:bg-blue-50/40 transition-colors cursor-pointer"
-                      >
-                        {/* Student Identity */}
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white text-xs font-black flex items-center justify-center shrink-0">
-                              {getInitials(item.studentName)}
-                            </div>
-                            <div className="min-w-0">
-                              <div className="font-extrabold text-slate-900 truncate">
-                                {item.studentName || 'Học viên V-Eval'}
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-zinc-50 border-b border-zinc-200 text-xs font-semibold text-zinc-700">
+                    <tr>
+                      <th className="px-5 py-3">Học viên</th>
+                      <th className="px-4 py-3">Khóa &amp; Đợt thi</th>
+                      <th className="px-4 py-3 text-center whitespace-nowrap">Đầu vào → Dự báo</th>
+                      <th className="px-4 py-3 text-center whitespace-nowrap">Điểm thi thật</th>
+                      <th className="px-4 py-3 text-center whitespace-nowrap">Tiến bộ</th>
+                      <th className="px-4 py-3 text-center whitespace-nowrap">Mục tiêu</th>
+                      <th className="px-4 py-3 text-center whitespace-nowrap">Minh chứng</th>
+                      <th className="px-5 py-3 text-right whitespace-nowrap">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-200">
+                    {pagedStudents.map((item) => {
+                      const gainPos = item.scoreGain != null && item.scoreGain >= 0;
+                      const secondaryInfo = item.schoolName || item.studentEmail || '';
+                      return (
+                        <tr
+                          key={item.examResultId}
+                          onClick={() => setSelectedStudentItem(item)}
+                          className="group hover:bg-zinc-50/80 transition-colors cursor-pointer"
+                        >
+                          {/* Student Identity */}
+                          <td className="px-5 py-3.5 align-middle">
+                            <div className="flex items-center gap-3">
+                              <div className="w-9 h-9 rounded-full bg-blue-50 border border-blue-200/80 text-blue-700 text-xs font-semibold flex items-center justify-center shrink-0">
+                                {getInitials(item.studentName)}
                               </div>
-                              <div className="text-[11px] text-slate-500 truncate">
-                                {item.schoolName || item.studentEmail || 'Học viên chính quy'}
+                              <div className="min-w-0">
+                                <div className="text-sm font-semibold text-zinc-950 group-hover:text-blue-700 transition-colors truncate">
+                                  {item.studentName || 'Học viên V-Eval'}
+                                </div>
+                                {secondaryInfo && (
+                                  <div className="text-xs text-zinc-600 truncate mt-0.5">
+                                    {secondaryInfo}
+                                  </div>
+                                )}
                               </div>
                             </div>
-                          </div>
-                        </td>
+                          </td>
 
-                        {/* Course & Exam Phase */}
-                        <td className="px-4 py-4">
-                          <div className="font-bold text-slate-800">
-                            {formatCourseDisplayName(item.courseName) || 'Khóa luyện thi ĐGNL'}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-slate-500">
-                            <span className="font-semibold text-blue-700">
-                              {item.examPhase === 'PHASE_2' ? 'Đợt 2' : 'Đợt 1'} ({item.examYear})
-                            </span>
-                            <span>•</span>
-                            <span>{formatVnDate(item.examDate)}</span>
-                            {isDirector && item.campusId && (
-                              <>
-                                <span>•</span>
-                                <span className="text-slate-600 font-medium">
-                                  {String(item.campusId).toLowerCase().endsWith('afa6') ? 'CS1 Thủ Đức' : 'CS2 Quận 10'}
-                                </span>
-                              </>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Baseline -> Forecast */}
-                        <td className="px-4 py-4 text-center whitespace-nowrap tabular-nums">
-                          <span className="font-bold text-slate-700">
-                            {item.baselineScore != null ? item.baselineScore : '—'}
-                          </span>
-                          <ArrowRight className="w-3 h-3 text-slate-400 inline mx-1.5" />
-                          <span className="font-bold text-blue-700">
-                            {item.courseEndScore != null ? item.courseEndScore : '—'}
-                          </span>
-                        </td>
-
-                        {/* Official Score */}
-                        <td className="px-4 py-4 text-center whitespace-nowrap">
-                          <span className="text-sm font-black text-slate-950 tabular-nums">
-                            {item.officialScore}
-                          </span>
-                          <span className="text-[11px] text-slate-400 font-medium"> / 1200</span>
-                        </td>
-
-                        {/* Score Gain */}
-                        <td className="px-4 py-4 text-center whitespace-nowrap">
-                          {item.scoreGain != null ? (
-                            <span
-                              className={`inline-flex items-center px-2.5 py-1 rounded-full font-extrabold tabular-nums ${
-                                gainPos
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  : 'bg-amber-50 text-amber-700 border border-amber-200'
-                              }`}
-                            >
-                              {item.scoreGain >= 0 ? `+${item.scoreGain}` : item.scoreGain} điểm
-                            </span>
-                          ) : (
-                            <span className="text-[11px] text-slate-400 font-medium">Thiếu đầu vào</span>
-                          )}
-                        </td>
-
-                        {/* Goal Achievement */}
-                        <td className="px-4 py-4 text-center whitespace-nowrap">
-                          {item.isGoalMet === true ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200 font-extrabold">
-                              <CheckCircle2 className="w-3 h-3" />
-                              <span>Đạt ({item.targetScore})</span>
-                            </span>
-                          ) : item.isGoalMet === false ? (
-                            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold">
-                              Mục tiêu {item.targetScore}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400">—</span>
-                          )}
-                        </td>
-
-                        {/* Proof & Rating */}
-                        <td className="px-4 py-4 text-center whitespace-nowrap">
-                          <div className="inline-flex flex-col items-center gap-1">
-                            {item.isVerified ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
-                                <ShieldCheck className="w-3 h-3" />
-                                <span>Đã xác thực</span>
+                          {/* Course & Exam Phase */}
+                          <td className="px-4 py-3.5 align-middle">
+                            <div className="font-medium text-zinc-900">
+                              {formatCourseDisplayName(item.courseName) || 'Khóa luyện thi ĐGNL'}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-xs text-zinc-600 tabular-nums">
+                              <span className="font-medium text-blue-700">
+                                {item.examPhase === 'PHASE_2' ? 'Đợt 2' : 'Đợt 1'} ({item.examYear})
                               </span>
-                            ) : item.hasProofAttachment ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold">
-                                <FileCheck2 className="w-3 h-3" />
-                                <span>Có báo điểm</span>
+                              <span className="text-zinc-300">·</span>
+                              <span>{formatVnDate(item.examDate)}</span>
+                              {isDirector && item.campusId && (
+                                <>
+                                  <span className="text-zinc-300">·</span>
+                                  <span>
+                                    {String(item.campusId).toLowerCase().endsWith('afa6') ? 'CS1 Thủ Đức' : 'CS2 Quận 10'}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Baseline -> Forecast */}
+                          <td className="px-4 py-3.5 text-center align-middle whitespace-nowrap tabular-nums">
+                            <span className="font-medium text-zinc-700">
+                              {item.baselineScore != null ? item.baselineScore : '—'}
+                            </span>
+                            <ArrowRight className="w-3 h-3 text-zinc-400 inline mx-1.5" />
+                            <span className="font-semibold text-blue-700">
+                              {item.courseEndScore != null ? item.courseEndScore : '—'}
+                            </span>
+                          </td>
+
+                          {/* Official Score */}
+                          <td className="px-4 py-3.5 text-center align-middle whitespace-nowrap tabular-nums">
+                            <span className="text-sm font-semibold text-zinc-950">
+                              {item.officialScore}
+                            </span>
+                            <span className="text-xs text-zinc-600"> / 1200</span>
+                          </td>
+
+                          {/* Score Gain */}
+                          <td className="px-4 py-3.5 text-center align-middle whitespace-nowrap tabular-nums">
+                            {item.scoreGain != null ? (
+                              <span
+                                className={`text-sm font-semibold ${
+                                  gainPos ? 'text-emerald-700' : 'text-amber-700'
+                                }`}
+                              >
+                                {item.scoreGain >= 0 ? `+${item.scoreGain}` : item.scoreGain} điểm
                               </span>
                             ) : (
-                              <span className="text-[11px] text-slate-400 font-medium">Tự khai</span>
+                              <span className="text-xs text-zinc-500">Thiếu đầu vào</span>
                             )}
-                            {item.courseRating != null && (
-                              <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-600">
-                                <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
-                                <span>{item.courseRating}/5</span>
-                              </span>
-                            )}
-                          </div>
-                        </td>
+                          </td>
 
-                        {/* Action */}
-                        <td className="px-6 py-4 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedStudentItem(item);
-                            }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-blue-400 text-slate-700 hover:text-blue-700 font-bold text-xs transition-colors cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>Chi tiết</span>
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          {/* Goal Achievement */}
+                          <td className="px-4 py-3.5 text-center align-middle whitespace-nowrap tabular-nums">
+                            {item.isGoalMet === true ? (
+                              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                                <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                                <span>Đạt ({item.targetScore})</span>
+                              </span>
+                            ) : item.isGoalMet === false ? (
+                              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600">
+                                <span className="w-2 h-2 rounded-full bg-zinc-400" />
+                                <span>Mục tiêu {item.targetScore}</span>
+                              </span>
+                            ) : (
+                              <span className="text-zinc-500">—</span>
+                            )}
+                          </td>
+
+                          {/* Proof & Rating */}
+                          <td className="px-4 py-3.5 text-center align-middle whitespace-nowrap">
+                            <div className="inline-flex flex-col items-center gap-0.5">
+                              {item.isVerified ? (
+                                <span className="text-xs font-medium text-emerald-700">Đã xác thực</span>
+                              ) : item.hasProofAttachment ? (
+                                <span className="text-xs font-medium text-blue-700">Có báo điểm</span>
+                              ) : (
+                                <span className="text-xs text-zinc-600">Tự khai</span>
+                              )}
+                              {item.courseRating != null && (
+                                <span className="inline-flex items-center gap-0.5 text-xs font-medium text-amber-700 tabular-nums">
+                                  <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
+                                  <span>{item.courseRating}/5</span>
+                                </span>
+                              )}
+                            </div>
+                          </td>
+
+                          {/* Action */}
+                          <td className="px-5 py-3.5 text-right align-middle whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedStudentItem(item);
+                              }}
+                              className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg bg-white border border-zinc-200 group-hover:border-blue-600 group-hover:bg-blue-600 group-hover:text-white text-zinc-800 font-medium text-xs transition-colors cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Chi tiết</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {!isDirector && totalPages > 1 && (
+                <div className="px-5 py-3 border-t border-zinc-200 bg-white flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-600">
+                  <span className="tabular-nums">
+                    Hiển thị <strong className="font-semibold text-zinc-900">{startIdx + 1}–{endIdx}</strong> / {filteredStudents.length} học viên
+                  </span>
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={safePage <= 1}
+                      onClick={() => setStudentPage((p) => Math.max(1, p - 1))}
+                      className="h-8 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                    >
+                      Trước
+                    </button>
+                    <span className="px-2 tabular-nums font-medium text-zinc-800">
+                      Trang {safePage} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setStudentPage((p) => Math.min(totalPages, p + 1))}
+                      className="h-8 px-3 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-medium cursor-pointer disabled:opacity-40"
+                    >
+                      Sau
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
-        </div>
-      )}
+        </section>
+        );
+      })()}
 
       {/* ===================================================================== */}
-      {/* STUDENT OUTCOME DETAIL MODAL                                          */}
+      {/* STUDENT OUTCOME DETAIL MODAL — coss.com/ui Dialog                     */}
       {/* ===================================================================== */}
       {selectedStudentItem && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/40 backdrop-blur-[1px]"
           onClick={() => setSelectedStudentItem(null)}
         >
           <div
-            className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col"
+            className="relative w-full max-w-2xl bg-white rounded-xl shadow-2xl ring-1 ring-zinc-950/5 border border-zinc-200 overflow-hidden max-h-[92vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Modal Header */}
-            <div className="px-6 py-5 bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center text-sm font-black text-white shrink-0">
+            {/* Clean Light Header */}
+            <div className="px-6 py-4 bg-zinc-50/70 border-b border-zinc-200 flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-full bg-blue-50 border border-blue-200/80 flex items-center justify-center text-xs font-semibold text-blue-700 shrink-0">
                   {getInitials(selectedStudentItem.studentName)}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="text-base font-black tracking-tight truncate">
+                  <h3 className="text-base font-semibold text-zinc-950 truncate">
                     {selectedStudentItem.studentName || 'Học viên V-Eval'}
                   </h3>
-                  <p className="text-xs text-blue-200 truncate">
-                    {[selectedStudentItem.studentEmail, selectedStudentItem.schoolName]
+                  <p className="text-xs text-zinc-600 truncate">
+                    {[
+                      selectedStudentItem.courseName
+                        ? formatCourseDisplayName(selectedStudentItem.courseName)
+                        : selectedStudentItem.examPhaseLabel
+                          ? `${selectedStudentItem.examPhaseLabel} (${selectedStudentItem.examYear})`
+                          : '',
+                      selectedStudentItem.examDate ? `Thi ngày ${formatVnDate(selectedStudentItem.examDate)}` : ''
+                    ]
                       .filter(Boolean)
-                      .join(' • ') || 'Hồ sơ kết quả thi ĐGNL chính thức'}
+                      .join(' · ')}
                   </p>
                 </div>
               </div>
@@ -980,119 +1171,102 @@ export default function PostExamOutcomeReportPanel({
                 type="button"
                 onClick={() => setSelectedStudentItem(null)}
                 aria-label="Đóng chi tiết"
-                className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-lg hover:bg-zinc-100 text-zinc-600 flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Modal Body */}
             <div className="p-6 space-y-5 overflow-y-auto text-xs">
-              {/* Exam & Course Metadata Badges */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-600 text-white font-extrabold">
-                  <Award className="w-3.5 h-3.5" />
-                  <span>
-                    {selectedStudentItem.examPhaseLabel} ({selectedStudentItem.examYear})
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100 text-slate-700 font-semibold">
-                  <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                  <span>Ngày thi: {formatVnDate(selectedStudentItem.examDate)}</span>
-                </span>
-                {selectedStudentItem.courseName && (
-                  <span className="px-3 py-1 rounded-xl bg-indigo-50 text-indigo-800 border border-indigo-100 font-bold">
-                    {formatCourseDisplayName(selectedStudentItem.courseName)}
-                  </span>
-                )}
-              </div>
-
-              {/* 4 Score Milestones Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-                  <div className="text-[11px] font-semibold text-slate-500">Điểm đầu vào</div>
-                  <div className="text-xl font-black text-slate-900 mt-1 tabular-nums">
+              {/* Flat 4-Column Score Strip (Zero rainbow/black cards) */}
+              <div className="rounded-xl border border-zinc-200 bg-white grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-zinc-200">
+                <div className="p-4">
+                  <div className="text-xs font-medium text-zinc-600">Điểm đầu vào</div>
+                  <div className="text-xl font-semibold text-zinc-950 mt-1 tabular-nums">
                     {selectedStudentItem.baselineScore ?? '—'}
                   </div>
-                  <div className="text-[10px] text-slate-400 mt-0.5">Thang 1200</div>
+                  <div className="text-xs text-zinc-600 mt-0.5">Thang 1200</div>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-blue-50/50 border border-blue-200/80">
-                  <div className="text-[11px] font-semibold text-blue-700">Dự báo trước thi</div>
-                  <div className="text-xl font-black text-blue-700 mt-1 tabular-nums">
+                <div className="p-4">
+                  <div className="text-xs font-medium text-zinc-600">Dự báo trước thi</div>
+                  <div className="text-xl font-semibold text-blue-700 mt-1 tabular-nums">
                     {selectedStudentItem.courseEndScore ?? '—'}
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">
+                  <div className="text-xs text-zinc-600 mt-0.5 tabular-nums">
                     {selectedStudentItem.courseEndScoreMin != null && selectedStudentItem.courseEndScoreMax != null
-                      ? `Vùng: ${selectedStudentItem.courseEndScoreMin}–${selectedStudentItem.courseEndScoreMax}`
+                      ? `Vùng ${selectedStudentItem.courseEndScoreMin}–${selectedStudentItem.courseEndScoreMax}`
                       : 'Trước kỳ thi'}
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/80">
-                  <div className="text-[11px] font-semibold text-emerald-700">Mục tiêu cá nhân</div>
-                  <div className="text-xl font-black text-emerald-700 mt-1 tabular-nums">
+                <div className="p-4">
+                  <div className="text-xs font-medium text-zinc-600">Mục tiêu cá nhân</div>
+                  <div className="text-xl font-semibold text-zinc-950 mt-1 tabular-nums">
                     {selectedStudentItem.targetScore ?? '—'}
                   </div>
-                  <div className="text-[10px] text-emerald-700 font-bold mt-0.5">
+                  <div
+                    className={`text-xs font-medium mt-0.5 ${
+                      selectedStudentItem.isGoalMet === true ? 'text-emerald-700' : 'text-zinc-600'
+                    }`}
+                  >
                     {selectedStudentItem.isGoalMet === true
-                      ? '✓ Đã đạt mục tiêu'
+                      ? 'Đạt mục tiêu'
                       : selectedStudentItem.isGoalMet === false
-                        ? `Cách mục tiêu ${selectedStudentItem.targetScore - selectedStudentItem.officialScore} điểm`
-                        : 'Chưa đặt mục tiêu'}
+                        ? `Thiếu ${selectedStudentItem.targetScore - selectedStudentItem.officialScore} điểm`
+                        : 'Chưa đặt'}
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-slate-900 text-white">
-                  <div className="text-[11px] font-semibold text-blue-200">Điểm thi thật</div>
-                  <div className="text-2xl font-black text-white mt-0.5 tabular-nums">
+                <div className="p-4 bg-blue-50/70">
+                  <div className="text-xs font-semibold text-blue-700">Điểm thi thật</div>
+                  <div className="text-2xl font-bold text-blue-700 mt-1 tabular-nums">
                     {selectedStudentItem.officialScore}
                   </div>
-                  <div className="text-[11px] font-extrabold text-emerald-300 mt-0.5">
-                    {selectedStudentItem.scoreGain != null
-                      ? `${selectedStudentItem.scoreGain >= 0 ? '+' : ''}${selectedStudentItem.scoreGain} điểm vs đầu vào`
-                      : 'Chưa có đầu vào'}
+                  <div className="mt-1">
+                    {selectedStudentItem.scoreGain != null ? (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200/80 text-xs font-semibold text-emerald-700 tabular-nums">
+                        {selectedStudentItem.scoreGain >= 0 ? '+' : ''}{selectedStudentItem.scoreGain} điểm
+                      </span>
+                    ) : (
+                      <span className="text-xs text-zinc-600">Chưa có đầu vào</span>
+                    )}
                   </div>
                 </div>
               </div>
 
-              {/* Visual Progress Scale (0 - 1200) */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
-                  <span>Biểu đồ đối sánh trên thang điểm ĐGNL (0 – 1200)</span>
-                  <span className="text-slate-800">{selectedStudentItem.officialScore} / 1200 điểm</span>
+              {/* Clean Progress Scale (0 - 1200) */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-zinc-700">Đối sánh trên thang điểm ĐGNL (0 – 1200)</span>
+                  <span className="font-semibold text-zinc-950 tabular-nums">
+                    {selectedStudentItem.officialScore} / 1200 điểm
+                  </span>
                 </div>
-                <div className="relative pt-1 pb-1">
-                  <div className="h-3 w-full rounded-full bg-slate-200 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-600 to-emerald-500"
-                      style={{
-                        width: `${Math.min(100, Math.max(0, (selectedStudentItem.officialScore / 1200) * 100))}%`
-                      }}
-                    />
-                  </div>
+                <div className="h-2 w-full rounded-full bg-zinc-100 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-blue-600"
+                    style={{
+                      width: `${Math.min(100, Math.max(0, (selectedStudentItem.officialScore / 1200) * 100))}%`
+                    }}
+                  />
                 </div>
                 {selectedStudentItem.forecastEvalNote && (
-                  <p className="text-[11px] text-slate-500">{selectedStudentItem.forecastEvalNote}</p>
+                  <p className="text-xs text-zinc-600">{selectedStudentItem.forecastEvalNote}</p>
                 )}
               </div>
 
-              {/* Proof Attachment & Verification Box */}
-              <div className="p-4 rounded-2xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="font-extrabold text-slate-900 flex items-center gap-1.5">
-                    <FileCheck2 className="w-4 h-4 text-blue-600" />
-                    <span>Giấy báo điểm &amp; Xác thực học vụ</span>
-                  </div>
-                  <p className="text-[11px] text-slate-500">
-                    Trạng thái hiện tại:{' '}
-                    <strong className={selectedStudentItem.isVerified ? 'text-emerald-700' : 'text-slate-700'}>
-                      {selectedStudentItem.isVerified
-                        ? 'Đã được học vụ đối chiếu xác thực'
-                        : selectedStudentItem.hasProofAttachment
-                          ? 'Học viên đã đính kèm giấy báo điểm (chờ xác thực)'
-                          : 'Học viên tự khai báo (chưa đính kèm ảnh giấy báo điểm)'}
-                    </strong>
+              {/* Proof Attachment & Verification Row */}
+              <div className="pt-4 border-t border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="text-sm font-semibold text-zinc-950">Giấy báo điểm &amp; Xác thực học vụ</div>
+                  <p className="text-xs text-zinc-600">
+                    {selectedStudentItem.isVerified
+                      ? 'Đã được học vụ đối chiếu xác thực.'
+                      : selectedStudentItem.hasProofAttachment
+                        ? 'Học viên đã đính kèm giấy báo điểm (chờ xác thực).'
+                        : 'Học viên tự khai báo (chưa đính kèm giấy báo điểm).'}
                   </p>
                 </div>
 
@@ -1102,10 +1276,10 @@ export default function PostExamOutcomeReportPanel({
                       href={selectedStudentItem.proofImageUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold transition-colors"
+                      className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-medium transition-colors"
                     >
                       <span>Xem giấy báo điểm</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
+                      <ExternalLink className="w-3.5 h-3.5 text-zinc-600" />
                     </a>
                   )}
 
@@ -1113,13 +1287,13 @@ export default function PostExamOutcomeReportPanel({
                     type="button"
                     disabled={verifyingId === selectedStudentItem.examResultId}
                     onClick={() => handleToggleVerify(selectedStudentItem)}
-                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl font-extrabold transition-colors cursor-pointer disabled:opacity-60 ${
+                    className={`h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-60 ${
                       selectedStudentItem.isVerified
-                        ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                        : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                        ? 'border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700'
+                        : 'bg-blue-600 hover:bg-blue-700 text-white'
                     }`}
                   >
-                    <ShieldCheck className="w-4 h-4" />
+                    <ShieldCheck className="w-3.5 h-3.5" />
                     <span>
                       {verifyingId === selectedStudentItem.examResultId
                         ? 'Đang lưu...'
@@ -1133,11 +1307,10 @@ export default function PostExamOutcomeReportPanel({
 
               {/* Student Course Rating & Feedback */}
               {(selectedStudentItem.courseRating != null || selectedStudentItem.courseFeedback) && (
-                <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-200/70 space-y-2">
+                <div className="pt-4 border-t border-zinc-200 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-slate-800 flex items-center gap-1.5">
-                      <MessageSquareQuote className="w-4 h-4 text-amber-600" />
-                      <span>Phản hồi của học viên về khóa ôn luyện</span>
+                    <span className="text-sm font-semibold text-zinc-950">
+                      Phản hồi của học viên về khóa ôn luyện
                     </span>
                     {selectedStudentItem.courseRating != null && (
                       <div className="flex items-center gap-0.5">
@@ -1147,7 +1320,7 @@ export default function PostExamOutcomeReportPanel({
                             className={`w-3.5 h-3.5 ${
                               s <= selectedStudentItem.courseRating
                                 ? 'text-amber-500 fill-amber-400'
-                                : 'text-slate-300'
+                                : 'text-zinc-300'
                             }`}
                           />
                         ))}
@@ -1155,7 +1328,7 @@ export default function PostExamOutcomeReportPanel({
                     )}
                   </div>
                   {selectedStudentItem.courseFeedback && (
-                    <p className="text-slate-700 italic leading-relaxed">
+                    <p className="text-xs text-zinc-700 leading-relaxed pl-3 border-l-2 border-zinc-300">
                       &ldquo;{selectedStudentItem.courseFeedback}&rdquo;
                     </p>
                   )}
@@ -1164,11 +1337,11 @@ export default function PostExamOutcomeReportPanel({
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end shrink-0">
+            <div className="px-6 py-3.5 bg-zinc-50 border-t border-zinc-200 flex justify-end shrink-0">
               <button
                 type="button"
                 onClick={() => setSelectedStudentItem(null)}
-                className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition-colors cursor-pointer"
+                className="h-9 px-4 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-zinc-800 text-xs font-medium transition-colors cursor-pointer"
               >
                 Đóng
               </button>

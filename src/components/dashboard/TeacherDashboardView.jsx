@@ -23,7 +23,6 @@ import {
   TrendingUp,
   Clock
 } from 'lucide-react';
-import PromotionRecommendationsPanel from '../classes/PromotionRecommendationsPanel';
 import { practiceService } from '../../services/practiceService';
 import contentService from '../../services/contentService';
 import ClassMicroGroupsModal from '../modals/ClassMicroGroupsModal';
@@ -229,7 +228,6 @@ export default function TeacherDashboardView({
 
   // Pedagogical Alerts Modal
   const [isAlertsModalOpen, setIsAlertsModalOpen] = useState(false);
-  const [promotionPendingCount, setPromotionPendingCount] = useState(0);
   const [expandedAlertSkillId, setExpandedAlertSkillId] = useState(null);
 
   const openStudentDetail = (studentRow, initialFilter = 'all') => {
@@ -822,23 +820,6 @@ export default function TeacherDashboardView({
               {flaggedOnlyCount > 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black tabular-nums">
                   {flaggedOnlyCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSwitchView('promotions')}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer ${activeView === 'promotions'
-                ? 'bg-white text-indigo-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              <TrendingUp className="w-4 h-4 text-indigo-600" />
-              <span>Gợi Ý Lên Lớp Nâng Cao</span>
-              {promotionPendingCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black tabular-nums">
-                  {promotionPendingCount}
                 </span>
               )}
             </button>
@@ -1968,15 +1949,6 @@ export default function TeacherDashboardView({
               </div>
             </div>
           </div>
-        )}
-
-        {/* VIEW 4: PROMOTION RECOMMENDATIONS (>80% MASTERY) */}
-        {activeView === 'promotions' && (
-          <PromotionRecommendationsPanel
-            teacherId={currentUser?.userId || currentUser?.id || null}
-            availableClasses={classesList}
-            onCountChange={setPromotionPendingCount}
-          />
         )}
       </div>
 

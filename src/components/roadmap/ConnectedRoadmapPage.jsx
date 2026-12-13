@@ -301,6 +301,7 @@ function RoadmapLessonRow({ node, isSelected, onSelect }) {
 export default function ConnectedRoadmapPage({
   viewMode = 'map', // 'map' (Core Flow 2: Lộ trình cá nhân hóa) | 'study' (Core Flow 3: Luyện tập P-L-A-R)
   initialNodeId = null,
+  dagFocus = null,
   onOpenPlarNode,
   onBackToRoadmap,
   onNavigateDiagnostic,
@@ -340,6 +341,13 @@ export default function ConnectedRoadmapPage({
       setSelectedNodeId(initialNodeId);
     }
   }, [initialNodeId]);
+
+  useEffect(() => {
+    if (dagFocus?.ts) {
+      setWorkspaceMode('map');
+      setMainTab('DAG');
+    }
+  }, [dagFocus?.ts]);
 
   const creatingRef = useRef(false);
   const user = tokenStorage.getUser();
@@ -1117,6 +1125,7 @@ export default function ConnectedRoadmapPage({
               nodes={allNodes}
               studentId={roadmap?.studentId}
               selectedNodeId={selectedNode?.nodeId}
+              dagFocus={dagFocus}
               onSelectNode={handleOpenNodeStudio}
               onStudySkill={(sk) => {
                 setQuickStudySkill(sk);

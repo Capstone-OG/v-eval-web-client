@@ -43,8 +43,7 @@ export const ROLE_MENUS = {
   ],
   administrator: [
     ['dashboard', 'Tổng quan hệ thống'], ['users', 'Quản lý tài khoản'],
-    ['campuses', 'Quản lý cơ sở'],
-    ['system_settings', 'Cấu hình hệ thống'],
+    ['campuses', 'Quản lý cơ sở'], ['operations', 'Giám sát & Sao lưu'],
   ],
   parent: [
     ['dashboard', 'Tổng quan học tập của con'], ['children', 'Liên kết học sinh'],
