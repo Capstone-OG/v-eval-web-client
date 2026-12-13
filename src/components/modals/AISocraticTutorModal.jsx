@@ -11,6 +11,7 @@ import {
   Layers,
   HelpCircle,
   Check,
+  CheckCircle2,
   Target,
   MessageSquare,
   Clock,
@@ -25,6 +26,7 @@ import { practiceService } from '../../services/practiceService';
 import { tokenStorage } from '../../services/apiClient';
 import {
   aiSessionManager,
+  extractApprovedCorrection,
   formatSessionTime,
   isReportableAiMessage
 } from '../../utils/aiSessionManager';
@@ -53,6 +55,7 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
   const [reportSuccess, setReportSuccess] = useState(false);
   const [reportError, setReportError] = useState('');
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
+  const [cloudFeedbackById, setCloudFeedbackById] = useState({});
 
   const abortControllerRef = useRef(null);
   const chatBottomRef = useRef(null);
@@ -122,6 +125,41 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
 
     setSessions(loaded);
   }, [isOpen, initialContext, currentUserId]);
+
+  // Sync reported & approved teacher corrections from server so students see approved edits under their chat history
+  useEffect(() => {
+    if (!isOpen || !currentUserId || currentUserId === 'guest_student') return;
+    let isMounted = true;
+    const syncStudentFeedback = async () => {
+      try {
+        const items = await practiceService.getMyAiTutorInteractions({ limit: 50 });
+        if (!isMounted || !Array.isArray(items)) return;
+
+        const feedbackMap = {};
+        items.forEach((item) => {
+          const id = item?.id ? String(item.id) : null;
+          if (!id) return;
+          feedbackMap[id] = {
+            workflowStatus: item.workflow_status || item.workflowStatus || null,
+            isReported: Boolean(item.student_reported ?? item.studentReported),
+            approvedCorrection: extractApprovedCorrection(item)
+          };
+        });
+        setCloudFeedbackById(feedbackMap);
+
+        const synced = aiSessionManager.mergeCloudInteractions(currentUserId, items);
+        if (isMounted && Array.isArray(synced)) {
+          setSessions(synced);
+        }
+      } catch {
+        // Non-blocking fallback when offline or unauthenticated
+      }
+    };
+    syncStudentFeedback();
+    return () => {
+      isMounted = false;
+    };
+  }, [isOpen, currentUserId]);
 
   // Active session object
   const activeSession = useMemo(() => {
@@ -679,6 +717,16 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
             <div className="flex-1 p-3 sm:p-5 overflow-y-auto space-y-4">
               {messages.map((m, idx) => {
                 const isAI = m.sender === 'ai';
+                const serverFeedback = m.interactionId ? cloudFeedbackById[String(m.interactionId)] : null;
+                const approvedCorrection = serverFeedback?.approvedCorrection || m.approvedCorrection || null;
+                const effectiveWorkflow = serverFeedback?.workflowStatus || m.workflowStatus || null;
+                const isUnderReview =
+                  (Boolean(m.isReported) || serverFeedback?.isReported) &&
+                  !approvedCorrection &&
+                  (effectiveWorkflow === 'PENDING_TEACHER_REVIEW' ||
+                    effectiveWorkflow === 'PENDING_MANAGER_REVIEW' ||
+                    effectiveWorkflow === 'REJECTED_RETURN_TO_TEACHER');
+
                 return (
                   <div key={idx} className={`flex flex-col ${isAI ? 'items-start' : 'items-end'}`}>
                     <div className="flex items-start gap-2.5 max-w-[94%] sm:max-w-[85%]">
@@ -707,8 +755,8 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
                               {(() => {
                                 const isStreamingCurrentMsg = isTyping && idx === messages.length - 1;
                                 const canReport = isReportableAiMessage(m) && !isStreamingCurrentMsg;
-                                const isDisabled = Boolean(m.isReported) || !canReport;
-                                const reportTitle = m.isReported
+                                const isDisabled = Boolean(m.isReported || serverFeedback?.isReported) || !canReport;
+                                const reportTitle = (m.isReported || serverFeedback?.isReported)
                                   ? 'Đã gửi báo cáo cho Giáo viên phụ trách'
                                   : isStreamingCurrentMsg
                                     ? 'Đang nhận phản hồi từ máy chủ AI...'
@@ -727,7 +775,7 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
                                     }}
                                     disabled={isDisabled}
                                     className={`flex items-center gap-1 transition-colors ${
-                                      m.isReported
+                                      (m.isReported || serverFeedback?.isReported)
                                         ? 'text-rose-600 font-bold cursor-default'
                                         : canReport
                                           ? 'text-slate-400 hover:text-rose-600 cursor-pointer'
@@ -736,7 +784,7 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
                                     title={reportTitle}
                                   >
                                     <Flag className="w-3 h-3" />
-                                    <span>{m.isReported ? 'Đã báo cáo' : 'Góp ý'}</span>
+                                    <span>{(m.isReported || serverFeedback?.isReported) ? 'Đã báo cáo' : 'Góp ý'}</span>
                                   </button>
                                 );
                               })()}
@@ -747,6 +795,72 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
                         )}
                       </div>
                     </div>
+
+                    {isAI && isUnderReview && (
+                      <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800 max-w-[94%] sm:max-w-[85%]">
+                        <Clock className="w-3 h-3 text-amber-600 shrink-0" />
+                        <span>Giảng viên &amp; Quản lý Học vụ đang xem xét chỉnh sửa phản hồi này cho em.</span>
+                      </div>
+                    )}
+
+                    {isAI && approvedCorrection && (
+                      <div className="mt-2 p-3.5 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-xs text-slate-800 space-y-2 max-w-[94%] sm:max-w-[85%] shadow-2xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-emerald-200/80">
+                          <span className="inline-flex items-center gap-1.5 font-extrabold text-emerald-900">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>Nội dung chỉnh sửa đã được duyệt</span>
+                          </span>
+                          <span className="text-[10px] font-bold text-emerald-700 bg-white/80 px-2 py-0.5 rounded-full border border-emerald-200">
+                            {approvedCorrection.teacherName}
+                            {approvedCorrection.approvedAt
+                              ? ` · ${new Date(approvedCorrection.approvedAt).toLocaleDateString('vi-VN')}`
+                              : ''}
+                          </span>
+                        </div>
+
+                        {approvedCorrection.goldenSolution && (
+                          <div className="space-y-1">
+                            <p className="text-[11px] font-bold text-emerald-900">Hướng dẫn chuẩn hóa:</p>
+                            <div className="p-2.5 rounded-xl bg-white border border-emerald-200/80 text-xs text-slate-900 leading-relaxed">
+                              <MathText text={approvedCorrection.goldenSolution} />
+                            </div>
+                          </div>
+                        )}
+
+                        {approvedCorrection.socraticSteps?.length > 0 && (
+                          <div className="space-y-1">
+                            <p className="text-[11px] font-bold text-emerald-900">Các bước gợi mở chuẩn:</p>
+                            <ol className="list-decimal list-inside space-y-0.5 text-[11.5px] text-slate-800 bg-white/80 p-2.5 rounded-xl border border-emerald-100">
+                              {approvedCorrection.socraticSteps.map((step, sIdx) => (
+                                <li key={sIdx}>
+                                  <MathText text={step} />
+                                </li>
+                              ))}
+                            </ol>
+                          </div>
+                        )}
+
+                        {approvedCorrection.teacherNotes && (
+                          <p className="text-[11.5px] text-slate-700 leading-relaxed">
+                            <strong className="text-emerald-900">Nhận xét từ Giảng viên:</strong>{' '}
+                            {approvedCorrection.teacherNotes}
+                          </p>
+                        )}
+
+                        {(approvedCorrection.trapName || approvedCorrection.trapExplanation) && (
+                          <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 text-[11px] text-amber-950 space-y-0.5">
+                            {approvedCorrection.trapName && (
+                              <p className="font-bold">Lưu ý bẫy hay gặp: {approvedCorrection.trapName}</p>
+                            )}
+                            {approvedCorrection.trapExplanation && <p>{approvedCorrection.trapExplanation}</p>}
+                            {approvedCorrection.trapSocraticHint && (
+                              <p className="italic text-amber-900">Gợi ý: {approvedCorrection.trapSocraticHint}</p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <span className="text-[10px] text-slate-400 mt-1 px-1">{m.timestamp}</span>
                   </div>
                 );

@@ -11,6 +11,7 @@ import {
   deleteSession,
   findSessionByQuestionId,
   mergeCloudInteractions,
+  extractApprovedCorrection,
   clearAllSessions,
   cleanDoubledWords,
   isReportableAiMessage
@@ -194,5 +195,47 @@ test('aiSessionManager - isReportableAiMessage rejects placeholder/fallback with
   assert.equal(isReportableAiMessage({ sender: 'ai', interactionId: '' }), false);
   assert.equal(isReportableAiMessage({ sender: 'ai', interactionId: 'local-fallback' }), false);
   assert.equal(isReportableAiMessage({ sender: 'ai', interactionId: 'a1111111-2222-3333-4444-555555555555' }), true);
+});
+
+test('aiSessionManager - hydrates existing local messages with approved teacher correction', () => {
+  const student = 'user_approved_sync';
+  clearAllSessions(student);
+  const intId = 'b1111111-2222-3333-4444-555555555555';
+
+  createSession(student, {
+    title: 'Câu hỏi tiệm cận',
+    questionId: 'Q_APP_01',
+    initialMessages: [
+      { sender: 'user', text: 'Thầy ơi chỉ em bài này' },
+      { sender: 'ai', text: 'Mẫu bằng 0 nên có 2 tiệm cận', interactionId: intId, isReported: true }
+    ]
+  });
+
+  const merged = mergeCloudInteractions(student, [
+    {
+      id: intId,
+      question_id: 'Q_APP_01',
+      student_reported: true,
+      workflow_status: 'APPROVED_BY_MANAGER',
+      teacher_name: 'Thầy Minh Khôi',
+      teacher_notes: 'Cần loại nghiệm trùng ở tử số trước khi kết luận.',
+      manager_reviewed_at: '2026-12-13T09:00:00Z',
+      teacher_proposal: {
+        action_type: 'EXEMPLAR',
+        golden_solution: 'Xét $x = 1$ làm cả tử và mẫu bằng 0 nên chỉ có $x = -1$ là tiệm cận đứng.',
+        socratic_steps: ['Bước 1: Tìm nghiệm mẫu', 'Bước 2: Thế vào tử kiểm tra rút gọn']
+      }
+    }
+  ]);
+
+  assert.equal(merged.length, 1);
+  const aiMsg = merged[0].messages.find((m) => m.interactionId === intId);
+  assert.ok(aiMsg?.approvedCorrection);
+  assert.equal(aiMsg.approvedCorrection.teacherName, 'Thầy Minh Khôi');
+  assert.match(aiMsg.approvedCorrection.goldenSolution, /tiệm cận đứng/);
+  assert.equal(aiMsg.approvedCorrection.socraticSteps.length, 2);
+
+  // Non-approved items should return null from extractApprovedCorrection
+  assert.equal(extractApprovedCorrection({ workflow_status: 'PENDING_MANAGER_REVIEW', teacher_proposal: { golden_solution: 'Draft' } }), null);
 });
 
