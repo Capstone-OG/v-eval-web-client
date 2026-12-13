@@ -18,17 +18,12 @@ import { BarChart3, TrendingUp, PieChart as PieIcon, Plus, Trash2, SlidersHorizo
 const ACADEMIC_COLORS = ['#2C4C7E', '#3A7D6C', '#C48A3A', '#B55858', '#6B5B8E', '#4F7CAC'];
 
 export function parseDataChartString(raw) {
-  const fallback = {
+  const emptyChart = {
     type: 'bar',
     title: 'Biểu đồ số liệu',
-    items: [
-      { label: 'Nhóm A', value: 35 },
-      { label: 'Nhóm B', value: 52 },
-      { label: 'Nhóm C', value: 28 },
-      { label: 'Nhóm D', value: 44 }
-    ]
+    items: []
   };
-  if (!raw || typeof raw !== 'string') return fallback;
+  if (!raw || typeof raw !== 'string') return emptyChart;
 
   const clean = raw
     .replace(/^\[DATA_CHART\]/i, '')
@@ -64,7 +59,7 @@ export function parseDataChartString(raw) {
   return {
     type,
     title,
-    items: items.length > 0 ? items : fallback.items
+    items
   };
 }
 

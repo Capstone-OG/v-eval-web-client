@@ -1,4 +1,3 @@
-export { default as AcademicArchitectureModal } from './AcademicArchitectureModal';
 export { default as AdaptiveQuizModal } from './AdaptiveQuizModal';
 export { default as AssignedWorksheetModal } from './AssignedWorksheetModal';
 export { default as DiagnosticTestModal } from './DiagnosticTestModal';
