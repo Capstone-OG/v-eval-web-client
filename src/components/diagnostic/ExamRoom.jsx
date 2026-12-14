@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
-  Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -23,6 +22,7 @@ import {
 } from '@mui/material';
 import MathText from '../common/MathText';
 import ExamRichContent from '../curriculum/ExamRichContent';
+import { AnswerLetterCircle } from '../student/StationeryDoodles';
 import apiClient from '../../services/apiClient';
 import { resolveExamMediaUrl } from '../../utils/examParserUtils';
 import { DOMAINS } from './diagnosticData';
@@ -82,29 +82,29 @@ function SimulatedTableDropdown({ tables, questionKey }) {
   if (!tables || tables.length === 0) return null;
 
   return (
-    <div className="rounded-xl border border-slate-300 bg-white shadow-xs overflow-hidden">
+    <div className="rounded-xl border border-[#D4CBB8] bg-[#FFFFFF] shadow-2xs overflow-hidden">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="w-full px-4 py-2.5 bg-slate-50 hover:bg-blue-50/50 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+        className="w-full px-4 py-2.5 bg-[#FAF6EC] hover:bg-[#EEF6FD]/70 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
       >
-        <span className="text-xs font-semibold text-slate-800">Bảng số liệu</span>
-        <div className="flex items-center gap-1 text-[11px] font-medium text-slate-500 shrink-0">
+        <span className="text-xs font-semibold text-[#332E28]">Bảng số liệu</span>
+        <div className="flex items-center gap-1 text-[11px] font-medium text-[#6B6356] shrink-0">
           <span>{open ? 'Thu gọn' : 'Mở bảng'}</span>
-          <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+          <ChevronDown className={`w-4 h-4 text-[#6B6356] transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
         </div>
       </button>
 
       <Collapse in={open} timeout="auto">
-        <div className="border-t border-slate-200 overflow-x-auto p-3 bg-white space-y-3">
+        <div className="border-t border-[#E3DAC9] overflow-x-auto p-3 bg-[#FFFFFF] space-y-3">
           {tables.map((tableData, tIdx) => (
             <table key={tIdx} className="w-full text-left border-collapse text-xs sm:text-[13px]">
               <thead>
-                <tr className="bg-blue-50/80 border-b border-slate-200">
+                <tr className="bg-[#EEF6FD] border-b border-[#C9DDF0]">
                   {tableData.headers.map((h, idx) => (
                     <th
                       key={idx}
-                      className={`py-2 px-3 font-semibold text-slate-800 border-r last:border-r-0 border-slate-200 ${
+                      className={`py-2 px-3 font-semibold text-[#264B6E] border-r last:border-r-0 border-[#D9E5F0] ${
                         idx === 0 ? 'text-left' : 'text-center'
                       }`}
                     >
@@ -113,14 +113,14 @@ function SimulatedTableDropdown({ tables, questionKey }) {
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-[#E6DEC9]">
                 {tableData.rows.map((row, rIdx) => (
-                  <tr key={rIdx} className={rIdx % 2 === 1 ? 'bg-slate-50/60' : 'bg-white'}>
+                  <tr key={rIdx} className={rIdx % 2 === 1 ? 'bg-[#FAF7EE]/70' : 'bg-[#FFFFFF]'}>
                     {row.map((cell, cIdx) => (
                       <td
                         key={cIdx}
-                        className={`py-2 px-3 border-r last:border-r-0 border-slate-200 ${
-                          cIdx === 0 ? 'font-semibold text-slate-800 text-left' : 'text-slate-700 text-center tabular-nums'
+                        className={`py-2 px-3 border-r last:border-r-0 border-[#E6DEC9] ${
+                          cIdx === 0 ? 'font-semibold text-[#332E28] text-left' : 'text-[#4E473E] text-center tabular-nums'
                         }`}
                       >
                         <MathText text={cell} />
@@ -149,6 +149,9 @@ export function ExamRoomHeader({
   const formatTime = (seconds) =>
     `${Math.floor(seconds / 60).toString().padStart(2, '0')}:${(seconds % 60).toString().padStart(2, '0')}`;
 
+  const isCriticalTime = Number(timeRemaining) > 0 && Number(timeRemaining) <= 300;
+  const isLowTime = Number(timeRemaining) > 300 && Number(timeRemaining) <= 900;
+
   return (
     <AppBar
       position="sticky"
@@ -156,12 +159,11 @@ export function ExamRoomHeader({
       elevation={0}
       sx={{
         flexShrink: 0,
-        background: 'linear-gradient(90deg, #eff6ff 0%, #f8fafc 50%, #eef2ff 100%)',
-        backdropFilter: 'blur(10px)',
-        borderBottom: '1px solid #cbd5e1',
-        boxShadow: '0 2px 10px rgba(15, 23, 42, 0.06)',
+        bgcolor: '#FFFDF7',
+        borderBottom: '1.5px solid #DDD3C0',
+        boxShadow: '0 2px 10px rgba(74, 64, 48, 0.06)',
         zIndex: 40,
-        pt: isFullscreen ? 2.5 : 0,
+        pt: isFullscreen ? 2 : 0,
         transition: 'padding 0.2s ease'
       }}
     >
@@ -176,15 +178,15 @@ export function ExamRoomHeader({
           gap: 2
         }}
       >
-        {/* Left: Clean Typographic Title & Question Count (Zero Icons) */}
+        {/* Left: Clean Paper Exam Header Title & Count */}
         <Box sx={{ minWidth: 0, flex: 1, display: 'flex', alignItems: 'center', gap: 1.25 }}>
           <Typography
             variant="subtitle2"
             noWrap
             sx={{
               fontWeight: 700,
-              color: '#0f172a',
-              fontSize: { xs: '0.825rem', sm: '0.925rem' },
+              color: '#332E28',
+              fontSize: { xs: '0.85rem', sm: '0.94rem' },
               letterSpacing: '-0.01em'
             }}
           >
@@ -196,17 +198,17 @@ export function ExamRoomHeader({
             sx={{
               display: { xs: 'none', sm: 'inline-flex' },
               height: 24,
-              fontSize: '0.7rem',
+              fontSize: '0.72rem',
               fontWeight: 700,
-              bgcolor: '#eff6ff',
-              color: '#1d4ed8',
-              border: '1px solid #dbeafe',
+              bgcolor: '#EEF6FD',
+              color: '#265C8C',
+              border: '1px solid #B9D8F4',
               '& .MuiChip-label': { px: 1 }
             }}
           />
         </Box>
 
-        {/* Right: Clean Text-Only MUI Controls */}
+        {/* Right: Calm Paper-Sheet Controls */}
         <Stack direction="row" alignItems="center" spacing={1} sx={{ flexShrink: 0 }}>
           <Button
             variant="outlined"
@@ -216,16 +218,16 @@ export function ExamRoomHeader({
               display: { xs: 'none', md: 'inline-flex' },
               height: 32,
               px: 1.5,
-              borderRadius: '8px',
+              borderRadius: '10px',
               fontSize: '0.75rem',
               fontWeight: 600,
-              borderColor: isFullscreen ? '#6ee7b7' : '#cbd5e1',
-              bgcolor: isFullscreen ? '#ecfdf5' : '#ffffff',
-              color: isFullscreen ? '#047857' : '#334155',
-              boxShadow: '0 1px 2px rgba(15, 23, 42, 0.06)',
+              textTransform: 'none',
+              borderColor: isFullscreen ? '#8EC2A5' : '#CFC5B2',
+              bgcolor: isFullscreen ? '#ECF6F0' : '#FFFFFF',
+              color: isFullscreen ? '#2B654A' : '#4E473E',
               '&:hover': {
-                bgcolor: isFullscreen ? '#d1fae5' : '#f8fafc',
-                borderColor: isFullscreen ? '#34d399' : '#94a3b8'
+                bgcolor: isFullscreen ? '#D7EFE0' : '#FAF6EC',
+                borderColor: isFullscreen ? '#5EAD83' : '#A49A8A'
               }
             }}
           >
@@ -238,15 +240,14 @@ export function ExamRoomHeader({
             variant="outlined"
             sx={{
               height: 32,
-              borderRadius: '8px',
-              fontSize: '0.8rem',
-              fontWeight: 500,
+              borderRadius: '10px',
+              fontSize: '0.78rem',
+              fontWeight: 600,
               fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
               fontVariantNumeric: 'tabular-nums',
-              bgcolor: tabSwitchCount > 0 ? '#fef2f2' : '#ffffff',
-              borderColor: tabSwitchCount > 0 ? '#fca5a5' : '#cbd5e1',
-              color: tabSwitchCount > 0 ? '#b91c1c' : '#0f172a',
-              boxShadow: '0 1px 3px rgba(15, 23, 42, 0.08)',
+              bgcolor: tabSwitchCount > 0 ? '#FDF1ED' : '#FAF6EC',
+              borderColor: tabSwitchCount > 0 ? '#E49C8B' : '#D6CEBE',
+              color: tabSwitchCount > 0 ? '#A5493D' : '#4E473E',
               '& .MuiChip-label': { px: 1.5 }
             }}
           />
@@ -257,20 +258,19 @@ export function ExamRoomHeader({
             variant="outlined"
             sx={{
               height: 32,
-              borderRadius: '8px',
-              fontSize: '0.8rem',
-              fontWeight: 500,
+              borderRadius: '10px',
+              fontSize: '0.82rem',
+              fontWeight: 700,
               fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
               fontVariantNumeric: 'tabular-nums',
-              bgcolor: '#ffffff',
-              color: '#0f172a',
-              borderColor: '#cbd5e1',
-              boxShadow: '0 1px 3px rgba(15, 23, 42, 0.08)',
+              bgcolor: isCriticalTime ? '#FDF1ED' : isLowTime ? '#FFF8DD' : '#FFFFFF',
+              color: isCriticalTime ? '#A5493D' : isLowTime ? '#825A18' : '#2E2924',
+              borderColor: isCriticalTime ? '#E49C8B' : isLowTime ? '#E7C462' : '#CFC5B2',
               '& .MuiChip-label': { px: 1.5 }
             }}
           />
 
-          <Divider orientation="vertical" flexItem sx={{ my: 1.5, borderColor: '#cbd5e1', display: { xs: 'none', sm: 'block' } }} />
+          <Divider orientation="vertical" flexItem sx={{ my: 1.5, borderColor: '#DDD3C0', display: { xs: 'none', sm: 'block' } }} />
 
           <Button
             variant="contained"
@@ -279,15 +279,16 @@ export function ExamRoomHeader({
             sx={{
               height: 32,
               px: 2,
-              borderRadius: '8px',
+              borderRadius: '10px',
               fontSize: '0.78rem',
               fontWeight: 700,
-              bgcolor: '#059669',
-              color: '#ffffff',
-              boxShadow: '0 2px 6px rgba(5, 150, 105, 0.28)',
+              textTransform: 'none',
+              bgcolor: '#357A5A',
+              color: '#FFFDF8',
+              boxShadow: '0 2px 6px rgba(53, 122, 90, 0.22)',
               '&:hover': {
-                bgcolor: '#047857',
-                boxShadow: '0 3px 8px rgba(5, 150, 105, 0.35)'
+                bgcolor: '#2B654A',
+                boxShadow: '0 3px 8px rgba(43, 101, 74, 0.28)'
               }
             }}
           >
@@ -321,23 +322,19 @@ export function ExamRoomBody({
     : '';
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col w-full bg-linear-to-br from-slate-200/85 via-blue-50/75 to-indigo-100/65">
-      <div className="flex-1 min-h-0 w-full max-w-[1480px] mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row items-stretch gap-4">
-        {/* Main Question Card — Fixed height with clear 3-zone separation */}
-        <div className="flex-1 min-w-0 bg-slate-50/60 border border-slate-300 rounded-2xl shadow-lg shadow-slate-900/10 text-slate-900 flex flex-col overflow-hidden lg:h-full">
-          {/* Zone 1: Top Metadata Bar */}
-          <div className="shrink-0 px-5 py-3 border-b border-slate-200 bg-linear-to-r from-blue-50/90 via-slate-50 to-indigo-50/60 flex flex-wrap items-center justify-between gap-2.5">
+    <div className="flex-1 min-h-0 flex flex-col w-full student-exam-desk">
+      <div className="flex-1 min-h-0 w-full max-w-[1480px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row items-stretch gap-4">
+        {/* Main Printed Paper Exam Sheet — Normal readable typography on serene white paper */}
+        <div className="flex-1 min-w-0 student-exam-sheet text-[#332E28] flex flex-col overflow-hidden lg:h-full">
+          {/* Zone 1: Printed Exam Paper Header Bar */}
+          <div className="shrink-0 px-5 py-3 border-b border-[#E3DAC9] bg-[#FAF6EC] flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <span
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border shrink-0 shadow-2xs ${
-                  DOMAINS[currentQ.domain_id]?.badge || 'bg-blue-50 text-blue-700 border-blue-200'
-                }`}
-              >
+              <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold border shrink-0 bg-[#EEF6FD] text-[#265C8C] border-[#B9D8F4]">
                 {currentQ.domain_name || DOMAINS[currentQ.domain_id]?.name || 'Toán học & Tư duy định lượng'}
               </span>
               {currentQ.skill_name && (
-                <span className="text-[11px] text-slate-500 font-medium truncate max-w-[260px] sm:max-w-lg">
-                  Kỹ năng: <strong className="text-slate-700 font-semibold">{currentQ.skill_name}</strong>
+                <span className="text-[11.5px] text-[#6B6356] font-medium truncate max-w-[260px] sm:max-w-lg">
+                  Chuyên đề: <strong className="text-[#3E3932] font-semibold">{currentQ.skill_name}</strong>
                 </span>
               )}
             </div>
@@ -347,10 +344,10 @@ export function ExamRoomBody({
                 <button
                   type="button"
                   onClick={() => onReportQuestion(currentQ)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors border cursor-pointer shadow-2xs ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors border cursor-pointer ${
                     reportedQuestions[currentQ.id]
-                      ? 'bg-rose-50 text-rose-700 border-rose-200'
-                      : 'bg-white text-slate-600 border-slate-300 hover:text-rose-700 hover:border-rose-200 hover:bg-rose-50/60'
+                      ? 'bg-[#FDF1ED] text-[#A5493D] border-[#E49C8B]'
+                      : 'bg-[#FFFFFF] text-[#61594E] border-[#D6CEBE] hover:text-[#A5493D] hover:border-[#E49C8B] hover:bg-[#FDF1ED]'
                   }`}
                 >
                   {reportedQuestions[currentQ.id] ? 'Đã báo lỗi' : 'Báo lỗi'}
@@ -359,37 +356,37 @@ export function ExamRoomBody({
               <button
                 type="button"
                 onClick={() => handleToggleFlag(currentQ.id)}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors border cursor-pointer shrink-0 shadow-2xs ${
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors border cursor-pointer shrink-0 ${
                   flagged[currentQ.id]
-                    ? 'bg-amber-50 text-amber-800 border-amber-300'
-                    : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                    ? 'bg-[#FFF3BF] text-[#7A5416] border-[#DFBC5B]'
+                    : 'bg-[#FFFFFF] text-[#61594E] border-[#D6CEBE] hover:bg-[#FFF8DD]'
                 }`}
               >
-                <Flag className={`w-3.5 h-3.5 ${flagged[currentQ.id] ? 'fill-amber-500 text-amber-500' : ''}`} />
-                <span>{flagged[currentQ.id] ? 'Đã gắn cờ' : 'Đánh dấu phân vân'}</span>
+                <Flag className={`w-3.5 h-3.5 ${flagged[currentQ.id] ? 'fill-[#D6A943] text-[#9F6F1F]' : ''}`} />
+                <span>{flagged[currentQ.id] ? 'Đã đánh dấu' : 'Đánh dấu phân vân'}</span>
               </button>
             </div>
           </div>
 
-          {/* Zone 2: Middle Scrollable Content Area */}
-          <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 bg-slate-50/50">
+          {/* Zone 2: Scrollable Exam Paper Content (Clean normal font-sans text) */}
+          <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-7 py-5 bg-[#FFFFFF]">
             {currentQ.passage_content ? (
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start h-full">
-                {/* Left Column: Reading Passage Context */}
-                <div className="xl:col-span-6 bg-white border border-slate-300 rounded-xl p-4 sm:p-5 xl:max-h-full xl:overflow-y-auto space-y-3 shadow-sm">
-                  <div className="flex items-center justify-between border-b border-slate-200 pb-2.5 sticky top-0 bg-white z-10">
-                    <div className="flex items-center gap-1.5 text-blue-700 font-bold text-[11px] uppercase tracking-wider">
-                      <BookOpen className="w-3.5 h-3.5 text-blue-600" />
+                {/* Left Column: Reading Passage Paper Box */}
+                <div className="xl:col-span-6 bg-[#FCFBF6] border border-[#DDD4C2] rounded-xl p-4 sm:p-5 xl:max-h-full xl:overflow-y-auto space-y-3">
+                  <div className="flex items-center justify-between border-b border-[#E3DAC9] pb-2.5 sticky top-0 bg-[#FCFBF6] z-10">
+                    <div className="flex items-center gap-1.5 text-[#265C8C] font-bold text-[11px] uppercase tracking-wider">
+                      <BookOpen className="w-3.5 h-3.5 text-[#2F6FA8]" />
                       <span>{cleanVietnameseDiacritics(currentQ.passage_title) || 'Ngữ liệu đọc hiểu'}</span>
                     </div>
-                    <span className="text-[10.5px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                    <span className="text-[10.5px] font-semibold text-[#265C8C] bg-[#EEF6FD] px-2 py-0.5 rounded-md border border-[#B9D8F4]">
                       Bài đọc chuyên đề
                     </span>
                   </div>
-                  <div className="leading-relaxed text-slate-800 font-sans text-[13.5px] sm:text-sm select-text space-y-3">
+                  <div className="leading-relaxed text-[#332E28] font-sans text-[14px] sm:text-[14.5px] select-text space-y-3">
                     <ExamRichContent text={cleanVietnameseDiacritics(currentQ.passage_content)} detectCharts />
                     {resolvedPassageImg && (
-                      <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-2">
+                      <div className="rounded-xl border border-[#E3DAC9] bg-[#FFFFFF] p-2">
                         <img
                           src={resolvedPassageImg}
                           alt={currentQ.passage_title || 'Hình minh họa ngữ liệu'}
@@ -400,19 +397,19 @@ export function ExamRoomBody({
                   </div>
                 </div>
 
-                {/* Right Column: Question Statement Box & Answer Options Zone */}
+                {/* Right Column: Question Statement & OMR Bubble Options */}
                 <div className="xl:col-span-6 space-y-4">
                   {/* Question Stem Block */}
-                  <div className="rounded-xl bg-linear-to-r from-blue-50 to-indigo-50/70 border border-blue-200 border-l-4 border-l-blue-600 p-4 shadow-xs">
-                    <div className="text-[14.5px] sm:text-[15.5px] font-semibold text-slate-900 leading-relaxed font-sans space-y-2">
-                      <span className="text-blue-700 font-extrabold mr-1.5">Câu {currentIndex + 1}:</span>
+                  <div className="rounded-xl bg-[#FFFDF8] border border-[#DDD4C2] border-l-[3.5px] border-l-[#3B7CB8] p-4 sm:p-5">
+                    <div className="text-[14.5px] sm:text-[15.5px] font-semibold text-[#2E2924] leading-relaxed font-sans space-y-2">
+                      <span className="text-[#2F6FA8] font-extrabold mr-1.5">Câu {currentIndex + 1}:</span>
                       <ExamRichContent text={currentQ?.content || ''} detectCharts />
                     </div>
                   </div>
 
-                  {/* Answer Options Block */}
+                  {/* OMR Bubble Answer Options */}
                   <div className="space-y-2.5">
-                    <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 px-0.5">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#776F63] px-0.5">
                       Chọn 1 phương án đúng
                     </div>
                     {currentQ.options.map((optText, optIdx) => {
@@ -425,29 +422,21 @@ export function ExamRoomBody({
                           aria-pressed={isSelected}
                           type="button"
                           onClick={() => handleSelectOption(currentQ.id, optChar)}
-                          className={`w-full px-3.5 py-2.5 sm:py-3 rounded-xl text-left transition-all border flex items-start gap-3 cursor-pointer ${
+                          className={`group w-full px-4 py-3 rounded-xl text-left transition-all border-[1.5px] flex items-start gap-3.5 cursor-pointer ${
                             isSelected
-                              ? 'bg-blue-100/80 border-blue-600 text-blue-950 font-semibold ring-1 ring-blue-500/25 shadow-sm'
-                              : 'bg-white border-slate-300 text-slate-800 shadow-xs hover:bg-blue-50/60 hover:border-blue-400 hover:shadow-sm'
+                              ? 'bg-[#FFF9F7] border-[#E4A495] text-[#2F2420] font-semibold shadow-[2px_2px_0_rgba(209,52,42,0.12)]'
+                              : 'bg-[#FFFFFF] border-[#DDD4C2] text-[#332E28] hover:bg-[#FFFDF8] hover:border-[#CBBFA8]'
                           }`}
                         >
-                          <div
-                            className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 transition-colors mt-0.5 ${
-                              isSelected
-                                ? 'bg-blue-600 text-white shadow-xs'
-                                : 'bg-blue-50 text-blue-700 border border-blue-200'
-                            }`}
-                          >
-                            {optChar}
-                          </div>
-                          <div className="flex-1 text-[13.5px] sm:text-sm leading-relaxed pt-0.5 font-sans">
+                          <AnswerLetterCircle
+                            letter={optChar}
+                            state={isSelected ? 'selected' : 'idle'}
+                            size="sm"
+                            className="mt-0.5"
+                          />
+                          <div className="flex-1 text-[14px] sm:text-[14.5px] leading-relaxed pt-0.5 font-sans">
                             <ExamRichContent text={optText} inline detectCharts={false} />
                           </div>
-                          {isSelected && (
-                            <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 mt-1">
-                              <Check className="w-3 h-3 stroke-3" />
-                            </div>
-                          )}
                         </button>
                       );
                     })}
@@ -455,19 +444,19 @@ export function ExamRoomBody({
                 </div>
               </div>
             ) : (
-              /* Single Question Layout — Full-width separated Question Stem Block + Answer Options Block */
-              <div className="w-full space-y-5">
+              /* Single Question Paper Sheet Layout */
+              <div className="w-full max-w-4xl mx-auto space-y-5">
                 {/* Question Stem Block */}
-                <div className="rounded-xl bg-linear-to-r from-blue-50 to-indigo-50/70 border border-blue-200 border-l-4 border-l-blue-600 p-4 sm:p-5 shadow-xs">
-                  <div className="text-[14.5px] sm:text-[15.5px] font-semibold text-slate-900 leading-relaxed font-sans space-y-2">
-                    <span className="text-blue-700 font-extrabold mr-1.5">Câu {currentIndex + 1}:</span>
+                <div className="rounded-xl bg-[#FFFDF8] border border-[#DDD4C2] border-l-[3.5px] border-l-[#3B7CB8] p-4 sm:p-5">
+                  <div className="text-[15px] sm:text-[15.5px] font-semibold text-[#2E2924] leading-relaxed font-sans space-y-2">
+                    <span className="text-[#2F6FA8] font-extrabold mr-1.5">Câu {currentIndex + 1}:</span>
                     <ExamRichContent text={currentQ?.content || ''} detectCharts />
                   </div>
                 </div>
 
-                {/* Answer Options Block */}
+                {/* OMR Bubble Answer Options */}
                 <div className="space-y-2.5">
-                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 px-0.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#776F63] px-0.5">
                     Chọn 1 phương án đúng
                   </div>
                   {currentQ.options.map((optText, optIdx) => {
@@ -480,29 +469,21 @@ export function ExamRoomBody({
                         aria-pressed={isSelected}
                         type="button"
                         onClick={() => handleSelectOption(currentQ.id, optChar)}
-                        className={`w-full px-4 py-3 rounded-xl text-left transition-all border flex items-start gap-3 cursor-pointer ${
+                        className={`group w-full px-4 py-3 rounded-xl text-left transition-all border-[1.5px] flex items-start gap-3.5 cursor-pointer ${
                           isSelected
-                            ? 'bg-blue-100/80 border-blue-600 text-blue-950 font-semibold ring-1 ring-blue-500/25 shadow-sm'
-                            : 'bg-white border-slate-300 text-slate-800 shadow-xs hover:bg-blue-50/60 hover:border-blue-400 hover:shadow-sm'
+                            ? 'bg-[#FFF9F7] border-[#E4A495] text-[#2F2420] font-semibold shadow-[2px_2px_0_rgba(209,52,42,0.12)]'
+                            : 'bg-[#FFFFFF] border-[#DDD4C2] text-[#332E28] hover:bg-[#FFFDF8] hover:border-[#CBBFA8]'
                         }`}
                       >
-                        <div
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 transition-colors mt-0.5 ${
-                            isSelected
-                              ? 'bg-blue-600 text-white shadow-xs'
-                              : 'bg-blue-50 text-blue-700 border border-blue-200'
-                          }`}
-                        >
-                          {optChar}
-                        </div>
-                        <div className="flex-1 text-[13.5px] sm:text-sm leading-relaxed pt-0.5 font-sans">
+                        <AnswerLetterCircle
+                          letter={optChar}
+                          state={isSelected ? 'selected' : 'idle'}
+                          size="sm"
+                          className="mt-0.5"
+                        />
+                        <div className="flex-1 text-[14px] sm:text-[14.5px] leading-relaxed pt-0.5 font-sans">
                           <MathText text={optText} />
                         </div>
-                        {isSelected && (
-                          <div className="w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 mt-1">
-                            <Check className="w-3 h-3 stroke-3" />
-                          </div>
-                        )}
                       </button>
                     );
                   })}
@@ -511,36 +492,36 @@ export function ExamRoomBody({
             )}
           </div>
 
-          {/* Zone 3: Fixed Bottom Step Navigator */}
-          <div className="shrink-0 px-5 py-3 border-t border-slate-200 bg-slate-100/95 flex items-center justify-between gap-3">
+          {/* Zone 3: Paper Bottom Step Navigator */}
+          <div className="shrink-0 px-5 py-3 border-t border-[#E3DAC9] bg-[#FAF6EC] flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 disabled={currentIndex === 0}
                 onClick={() => setCurrentIndex((prev) => Math.max(prev - 1, 0))}
-                className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 disabled:opacity-40 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-colors border border-slate-300 shadow-2xs cursor-pointer disabled:cursor-not-allowed"
+                className="px-3.5 py-2 rounded-xl bg-[#FFFFFF] hover:bg-[#FFF8DD] disabled:opacity-40 text-[#3E3932] font-bold text-xs flex items-center gap-1.5 transition-colors border border-[#CFC5B2] cursor-pointer disabled:cursor-not-allowed"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
                 <span>Câu trước</span>
               </button>
 
-              <div className="text-[11px] text-slate-500 font-medium hidden sm:flex items-center gap-1">
+              <div className="text-[11.5px] text-[#6B6356] font-medium hidden sm:flex items-center gap-1">
                 <span>Thời gian câu này:</span>
-                <span className="font-mono text-blue-600 font-bold tabular-nums">
+                <span className="font-mono text-[#2F6FA8] font-bold tabular-nums">
                   {timeSpentPerQ[currentQ.id] || 0}s
                 </span>
               </div>
             </div>
 
-            <div className="px-3 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-500 font-mono tabular-nums shadow-2xs">
-              <span className="text-blue-600 font-extrabold">{currentIndex + 1}</span> / {questions.length}
+            <div className="px-3 py-1 rounded-lg bg-[#FFFFFF] border border-[#D6CEBE] text-xs font-bold text-[#6B6356] font-mono tabular-nums">
+              <span className="text-[#2F6FA8] font-extrabold">{currentIndex + 1}</span> / {questions.length}
             </div>
 
             {currentIndex < questions.length - 1 ? (
               <button
                 type="button"
                 onClick={() => setCurrentIndex((prev) => Math.min(prev + 1, questions.length - 1))}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                className="px-4 py-2 rounded-xl bg-[#2F6FA8] hover:bg-[#265C8C] text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
               >
                 <span>Câu kế tiếp</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -549,49 +530,49 @@ export function ExamRoomBody({
               <button
                 type="button"
                 onClick={handlePromptSubmitExam}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                className="px-4 py-2 rounded-xl bg-[#357A5A] hover:bg-[#2B654A] text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
               >
-                <span>Hoàn tất & Nộp bài</span>
+                <span>Hoàn tất &amp; Nộp bài</span>
                 <CheckCircle2 className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
         </div>
 
-        {/* Right Sidebar: Question Palette with distinct header, progress bar, and legend */}
-        <div className="w-full lg:w-72 bg-slate-50/60 border border-slate-300 rounded-2xl shadow-lg shadow-slate-900/10 flex flex-col shrink-0 text-slate-900 lg:h-full overflow-hidden">
-          <div className="shrink-0 px-4 py-3 border-b border-slate-200 bg-linear-to-r from-blue-50/90 to-indigo-50/60 space-y-2">
+        {/* Right Sidebar: Paper OMR Answer Sheet ("Phiếu trả lời") */}
+        <div className="w-full lg:w-72 student-exam-sheet bg-[#FFFDF8] flex flex-col shrink-0 text-[#332E28] lg:h-full overflow-hidden">
+          <div className="shrink-0 px-4 py-3 border-b border-[#D6E8DC] bg-[#F1F8F3] space-y-2">
             <div className="flex items-center justify-between">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-blue-600" />
-                <span>Danh sách {questions.length || 30} câu</span>
+              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#2B654A] flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-[#357A5A]" />
+                <span>Phiếu trả lời ({questions.length || 30})</span>
               </div>
-              <div className="text-[11px] text-slate-600 font-bold tabular-nums">
-                {answeredCount}/{questions.length} đã chọn
+              <div className="text-[11px] text-[#357A5A] font-bold tabular-nums">
+                {answeredCount}/{questions.length} đã tô
               </div>
             </div>
-            <div className="w-full h-1.5 rounded-full bg-slate-200/90 overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-[#DCECE1] overflow-hidden">
               <div
-                className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                className="h-full rounded-full bg-[#357A5A] transition-all duration-300"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto p-4 bg-slate-50/40">
-            <div className="grid grid-cols-6 gap-1.5">
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 bg-[#FFFDF8]">
+            <div className="grid grid-cols-6 gap-2">
               {questions.map((q, idx) => {
                 const isCurrent = idx === currentIndex;
                 const isAnswered = !!answers[q.id];
                 const isFlag = !!flagged[q.id];
 
-                let btnBg = 'bg-white text-slate-700 border-slate-300/90 hover:border-blue-400 hover:bg-blue-50/60 shadow-2xs';
+                let btnBg = 'bg-[#FFFFFF] text-[#5C5449] border-[#D6CEBE] hover:border-[#8ABCE6] hover:bg-[#EEF6FD]';
                 if (isCurrent) {
-                  btnBg = 'bg-blue-600 text-white border-blue-600 font-extrabold ring-2 ring-blue-500/30 shadow-xs z-10';
+                  btnBg = 'bg-[#2F6FA8] text-white border-[#2F6FA8] font-extrabold ring-2 ring-[#B9D8F4] z-10';
                 } else if (isFlag) {
-                  btnBg = 'bg-amber-100 text-amber-900 border-amber-400 font-bold';
+                  btnBg = 'bg-[#FFF3BF] text-[#7A5416] border-[#DFBC5B] font-bold';
                 } else if (isAnswered) {
-                  btnBg = 'bg-emerald-600 text-white border-emerald-600 font-bold shadow-2xs';
+                  btnBg = 'bg-[#DFF2E6] text-[#23573E] border-[#82BE9D] font-bold';
                 }
 
                 return (
@@ -599,11 +580,11 @@ export function ExamRoomBody({
                     key={q.id}
                     type="button"
                     onClick={() => setCurrentIndex(idx)}
-                    className={`h-8 rounded-lg text-xs font-bold transition-colors border relative flex items-center justify-center cursor-pointer tabular-nums ${btnBg}`}
+                    className={`h-8 rounded-full text-xs font-bold transition-colors border-[1.5px] relative flex items-center justify-center cursor-pointer tabular-nums ${btnBg}`}
                   >
                     <span>{idx + 1}</span>
                     {isFlag && isAnswered && !isCurrent && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-300 absolute top-1 right-1" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#D6A943] absolute top-0.5 right-0.5" />
                     )}
                   </button>
                 );
@@ -614,22 +595,22 @@ export function ExamRoomBody({
           {/* Optional Docked Sidebar Footer (e.g. Live Camera Proctoring Strip) */}
           {sidebarFooter && <div className="shrink-0">{sidebarFooter}</div>}
 
-          {/* Distinct Status Legend Footer */}
-          <div className="shrink-0 px-4 py-3 border-t border-slate-200 bg-slate-100/95 grid grid-cols-2 gap-x-2 gap-y-1.5 text-[11px] font-medium text-slate-600">
+          {/* Clean Pastel Legend Footer */}
+          <div className="shrink-0 px-4 py-3 border-t border-[#E3DAC9] bg-[#FAF6EC] grid grid-cols-2 gap-x-2 gap-y-1.5 text-[11px] font-medium text-[#61594E]">
             <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-blue-600 shrink-0" />
-              <span className="text-blue-700 font-semibold">Đang làm</span>
+              <span className="w-2.5 h-2.5 rounded-full bg-[#2F6FA8] shrink-0" />
+              <span className="text-[#265C8C] font-semibold">Đang làm</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600 shrink-0" />
-              <span className="text-emerald-700 font-semibold">Đã chọn</span>
+              <span className="w-2.5 h-2.5 rounded-full bg-[#DFF2E6] border border-[#82BE9D] shrink-0" />
+              <span className="text-[#2B654A] font-semibold">Đã tô</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-amber-100 border border-amber-400 shrink-0" />
-              <span className="text-amber-700 font-semibold">Phân vân</span>
+              <span className="w-2.5 h-2.5 rounded-full bg-[#FFF3BF] border border-[#DFBC5B] shrink-0" />
+              <span className="text-[#825A18] font-semibold">Phân vân</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-sm bg-slate-50 border border-slate-300 shrink-0" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#FFFFFF] border border-[#D6CEBE] shrink-0" />
               <span>Chưa làm</span>
             </div>
           </div>
@@ -661,16 +642,16 @@ export function ExamSubmitConfirmation({
         sx: {
           maxWidth: 460,
           borderRadius: '16px',
-          border: '1px solid #e2e8f0',
-          boxShadow: '0 24px 48px rgba(15, 23, 42, 0.14)',
-          bgcolor: '#ffffff',
+          border: '1.5px solid #C9BFAE',
+          boxShadow: '0 20px 42px rgba(74, 64, 48, 0.14)',
+          bgcolor: '#FFFDF8',
           p: 0
         }
       }}
       slotProps={{
         backdrop: {
           sx: {
-            bgcolor: 'rgba(15, 23, 42, 0.35)',
+            bgcolor: 'rgba(58, 53, 47, 0.35)',
             backdropFilter: 'blur(3px)'
           }
         }
@@ -679,10 +660,10 @@ export function ExamSubmitConfirmation({
       <Box sx={{ px: 4, pt: 4, pb: 3 }}>
         <Typography
           sx={{
-            fontSize: '1.15rem',
-            fontWeight: 600,
-            color: '#0f172a',
-            letterSpacing: '-0.02em',
+            fontSize: '1.12rem',
+            fontWeight: 700,
+            color: '#332E28',
+            letterSpacing: '-0.015em',
             lineHeight: 1.35
           }}
         >
@@ -693,19 +674,19 @@ export function ExamSubmitConfirmation({
           sx={{
             mt: 1.5,
             fontSize: '0.92rem',
-            color: '#475569',
+            color: '#5C5449',
             lineHeight: 1.65
           }}
         >
-          Bạn đã trả lời{' '}
-          <Box component="span" sx={{ fontWeight: 600, color: '#0f172a', fontVariantNumeric: 'tabular-nums' }}>
+          Bạn đã tô{' '}
+          <Box component="span" sx={{ fontWeight: 700, color: '#2F6FA8', fontVariantNumeric: 'tabular-nums' }}>
             {answered}/{total}
           </Box>{' '}
           câu hỏi.
           {unanswered > 0 && (
             <>
               {' '}Hiện còn{' '}
-              <Box component="span" sx={{ fontWeight: 600, color: '#b45309', fontVariantNumeric: 'tabular-nums' }}>
+              <Box component="span" sx={{ fontWeight: 700, color: '#9F6F1F', fontVariantNumeric: 'tabular-nums' }}>
                 {unanswered} câu
               </Box>{' '}
               chưa chọn đáp án.
@@ -717,7 +698,7 @@ export function ExamSubmitConfirmation({
           sx={{
             mt: 1,
             fontSize: '0.84rem',
-            color: '#94a3b8',
+            color: '#776F63',
             lineHeight: 1.5
           }}
         >
@@ -725,9 +706,9 @@ export function ExamSubmitConfirmation({
         </Typography>
       </Box>
 
-      <Divider sx={{ borderColor: '#f1f5f9' }} />
+      <Divider sx={{ borderColor: '#E8DFCF' }} />
 
-      <Stack direction="row" spacing={1.5} sx={{ px: 4, py: 2.5, justifyContent: 'flex-end', bgcolor: '#fafafa' }}>
+      <Stack direction="row" spacing={1.5} sx={{ px: 4, py: 2.5, justifyContent: 'flex-end', bgcolor: '#FAF6EC' }}>
         <Button
           variant="outlined"
           onClick={onCancel}
@@ -737,13 +718,14 @@ export function ExamSubmitConfirmation({
             px: 2.5,
             borderRadius: '10px',
             fontSize: '0.86rem',
-            fontWeight: 500,
-            borderColor: '#cbd5e1',
-            bgcolor: '#ffffff',
-            color: '#334155',
+            fontWeight: 600,
+            textTransform: 'none',
+            borderColor: '#CFC5B2',
+            bgcolor: '#FFFFFF',
+            color: '#4E473E',
             '&:hover': {
-              bgcolor: '#f1f5f9',
-              borderColor: '#94a3b8'
+              bgcolor: '#FFF8DD',
+              borderColor: '#A49A8A'
             }
           }}
         >
@@ -759,11 +741,12 @@ export function ExamSubmitConfirmation({
             px: 3,
             borderRadius: '10px',
             fontSize: '0.86rem',
-            fontWeight: 600,
-            bgcolor: '#059669',
-            color: '#ffffff',
+            fontWeight: 700,
+            textTransform: 'none',
+            bgcolor: '#357A5A',
+            color: '#FFFDF8',
             '&:hover': {
-              bgcolor: '#047857'
+              bgcolor: '#2B654A'
             }
           }}
         >

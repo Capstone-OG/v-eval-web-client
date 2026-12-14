@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Box, Paper, Typography } from '@mui/material';
-import { Camera, CheckCircle2, FileCheck2, LoaderCircle, RefreshCw, ShieldAlert } from 'lucide-react';
+import { Camera, CheckCircle2, LoaderCircle, RefreshCw, ShieldAlert } from 'lucide-react';
 import { mockExamService } from '../../services/mockExamService';
 import { practiceService } from '../../services/practiceService';
 import {
@@ -20,6 +19,7 @@ import FlagQuestionModal from '../common/FlagQuestionModal';
 import { toast } from '../../context/ToastContext';
 import { enqueueBackgroundMockSubmit } from '../../utils/backgroundMockSubmit';
 import { addFlaggedQuestion } from '../../utils/questionFlagStore';
+import { PaperclipDoodle, PencilSquiggle } from '../student/StationeryDoodles';
 
 const ENABLE_MOCK_EXAM_PROCTORING = true;
 
@@ -594,9 +594,9 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
   const button = 'rounded-xl px-4 py-2.5 text-sm font-bold transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
   const showEntryGate = Boolean(needsFullscreenEntry && !showViolation && !resumePrompt);
   const cameraProctoringFooter = (
-    <div className="px-3.5 py-2.5 border-t border-slate-200 bg-white/95 flex items-center gap-2.5">
+    <div className="px-3.5 py-2.5 border-t border-[#E3DAC9] bg-[#FAF6EC] flex items-center gap-2.5">
       {cameraStatus === 'active' && (
-        <div className="w-16 h-11 rounded-lg overflow-hidden border border-emerald-500 bg-slate-900 shrink-0 shadow-xs">
+        <div className="w-16 h-11 rounded-lg overflow-hidden border border-[#82BE9D] bg-[#332E28] shrink-0 shadow-2xs">
           <video ref={videoRef} autoPlay muted playsInline className="w-full h-full object-cover" />
         </div>
       )}
@@ -604,15 +604,15 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
         <span
           className={`w-2 h-2 rounded-full shrink-0 ${
             cameraStatus === 'active'
-              ? 'bg-emerald-500 animate-pulse'
+              ? 'bg-[#357A5A]'
               : cameraStatus === 'denied'
-              ? 'bg-amber-500'
-              : 'bg-slate-400'
+              ? 'bg-[#D6A943]'
+              : 'bg-[#9B9283]'
           }`}
         />
         <div className="min-w-0">
-          <p className="text-[11px] font-bold text-slate-800 truncate flex items-center gap-1">
-            <Camera className="w-3 h-3 shrink-0 text-slate-500" />
+          <p className="text-[11px] font-bold text-[#332E28] truncate flex items-center gap-1">
+            <Camera className="w-3 h-3 shrink-0 text-[#6B6356]" />
             <span>
               {cameraStatus === 'active'
                 ? `Camera bật (${snapshotCount} ảnh)`
@@ -621,7 +621,7 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
                 : 'Đang kết nối camera...'}
             </span>
           </p>
-          <p className="text-[10px] text-slate-500 truncate">
+          <p className="text-[10px] text-[#776F63] truncate">
             Giám sát phòng thi tự động
           </p>
         </div>
@@ -629,65 +629,72 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
     </div>
   );
   const pageContent = (
-    <div className={`flex min-h-screen flex-col bg-[#F4F7FC] font-sans text-slate-900 selection:bg-blue-600 selection:text-white ${takingExam ? 'fixed inset-0 z-[200] h-screen w-screen overflow-y-auto lg:overflow-hidden' : 'rounded-3xl'}`}>
+    <div data-portal="student" className={`flex flex-col font-sans text-[#332E28] selection:bg-[#FFF2B5] selection:text-[#332E28] ${takingExam ? 'fixed inset-0 z-[200] h-screen w-screen overflow-y-auto lg:overflow-hidden student-exam-desk' : 'max-w-[1380px] mx-auto'}`}>
       {takingExam && <ExamRoomHeader examData={{ title: session.examTitle }} questionCount={roomQuestions.length} timeRemaining={remaining} isFullscreen={isFullscreen} tabSwitchCount={tabSwitchCount} requestFullScreenMode={requestFullscreen} handlePromptSubmitExam={() => setConfirmSubmit(true)} />}
       {error && <div role="alert" className="mx-5 mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{error}{(takingExam || result?.pendingServerSync) && <button type="button" disabled={busy} onClick={() => void submit()} className="ml-3 font-bold underline">Thử gửi lại</button>}</div>}
       {!studentId ? <p>Vui lòng đăng nhập tài khoản học sinh để thi thử.</p> : result ? <div className="mx-auto w-full max-w-5xl space-y-6 p-5 sm:p-8">
-        <Paper variant="outlined" sx={{ p: { xs: 3, sm: 4 }, borderRadius: 4, textAlign: 'center' }}>
+        <div className="student-exam-sheet p-6 sm:p-8 text-center">
           {result.lockedByViolation ? (
-            <ShieldAlert className="mx-auto h-12 w-12 text-rose-500" />
+            <ShieldAlert className="mx-auto h-12 w-12 text-[#C45A4C]" />
           ) : (
-            <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
+            <CheckCircle2 className="mx-auto h-12 w-12 text-[#357A5A]" />
           )}
-          <Typography variant="h5" sx={{ mt: 1.5, fontWeight: 900 }}>
+          <h2 className="mt-3 text-xl sm:text-2xl font-extrabold text-[#332E28]">
             {result.pendingServerSync
               ? 'Đã khóa bài thi (Vi phạm 3/3) · Đã thu bài'
               : result.isUnderReview || result.status === 'UNDER_REVIEW'
               ? 'Đã nộp bài · Chờ thẩm định'
               : 'Kết quả thi thử V-ACT'}
-          </Typography>
+          </h2>
           {result.pendingServerSync ? (
             <>
-              <Typography variant="body1" sx={{ mt: 1.5, fontWeight: 700, color: 'text.primary' }}>
+              <p className="mt-3 text-sm font-bold text-[#332E28]">
                 Đã ghi nhận <strong>{result.answeredCount}/{result.totalQuestions}</strong> câu đã chọn · {Math.ceil((result.totalTimeSpentSeconds || 60) / 60)} phút làm bài
-              </Typography>
+              </p>
               {busy && !error && (
-                <Typography variant="caption" sx={{ mt: 1, display: 'inline-flex', alignItems: 'center', gap: 1, color: 'primary.main', fontWeight: 700 }}>
+                <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-[#2F6FA8]">
                   <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
                   Đang đồng bộ điểm số ngầm lên máy chủ...
-                </Typography>
+                </p>
               )}
             </>
           ) : (
             <>
-              <Typography variant="h3" sx={{ mt: 1, fontWeight: 900, color: 'primary.main' }}>
+              <div className="mt-2 text-4xl font-bold text-[#2F6FA8] tabular-nums">
                 {result.totalScore}
-                <Typography component="span" variant="body2" sx={{ ml: 1, color: 'text.secondary', fontWeight: 600 }}>điểm</Typography>
-              </Typography>
-              <Typography variant="body2" sx={{ mt: 1, color: 'text.secondary' }}>
-                Đúng <strong>{result.totalCorrect}/{result.totalQuestions}</strong> câu · {Math.ceil((result.totalTimeSpentSeconds || 60) / 60)} phút làm bài
-              </Typography>
+                <span className="ml-1.5 text-sm font-semibold text-[#6B6356] font-sans">điểm</span>
+              </div>
+              <p className="mt-2 text-sm text-[#5C5449]">
+                Đúng <strong className="text-[#332E28]">{result.totalCorrect}/{result.totalQuestions}</strong> câu · {Math.ceil((result.totalTimeSpentSeconds || 60) / 60)} phút làm bài
+              </p>
             </>
           )}
-          <Typography variant="caption" sx={{ mt: 0.75, display: 'block', color: 'text.secondary' }}>
+          <p className="mt-1.5 text-xs text-[#776F63]">
             {result.message || (result.status === 'UNDER_REVIEW' ? 'Giáo viên sẽ thẩm định kết quả bài thi của bạn.' : 'Kết quả đã được lưu vào Lịch sử làm bài.')}
-          </Typography>
-          <Box sx={{ mt: 2.5 }}>
-            <button type="button" onClick={close} className={`${button} bg-blue-600 text-white hover:bg-blue-700`}>Hoàn tất &amp; Quay lại</button>
-          </Box>
-        </Paper>
+          </p>
+          <div className="mt-5">
+            <button type="button" onClick={close} className="student-btn-primary px-5 py-2.5 text-sm font-bold cursor-pointer">Hoàn tất &amp; Quay lại</button>
+          </div>
+        </div>
 
         {reviewQuestions.length > 0 && (
-          <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 3.5 }, borderRadius: 4 }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 800, mb: 2 }}>
+          <div className="student-exam-sheet p-5 sm:p-7">
+            <h3 className="text-base font-extrabold text-[#332E28] mb-4">
               Xem lại đáp án chi tiết ({reviewQuestions.length} câu — phân theo cụm 7 câu)
-            </Typography>
+            </h3>
             <AttemptAnswerReviewList questions={reviewQuestions} chunkSize={7} allowAiTutor={false} />
-          </Paper>
+          </div>
         )}
-      </div> : !session ? <div className="space-y-5 p-5 sm:p-7">
-        <div className="flex items-center justify-between gap-4"><p className="text-sm text-slate-500">Chọn đề thi và vào phòng thi toàn màn hình.</p><button type="button" disabled={busy} onClick={() => setReload((value) => value + 1)} className={`${button} flex shrink-0 items-center gap-2 border border-slate-200 bg-white`}><RefreshCw className="h-4 w-4" />Làm mới</button></div>
-        {busy ? <p role="status" className="flex items-center justify-center gap-2 py-12 text-slate-500"><LoaderCircle className="h-5 w-5 animate-spin" />Đang tải…</p> : !exams.length ? <p className="rounded-2xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500">Chưa có đề thi thử được xuất bản. Vui lòng quay lại sau.</p> : <div className="grid gap-4 sm:grid-cols-2">{exams.map((exam) => <article key={exam.examId} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5"><FileCheck2 className="h-7 w-7 text-blue-600" /><h3 className="font-extrabold">{exam.title}</h3><p className="text-sm text-slate-500">{exam.totalQuestions} câu · {exam.durationMinutes} phút</p><button type="button" disabled={busy} onClick={() => start(exam)} className={`${button} bg-blue-600 text-white hover:bg-blue-700`}>Bắt đầu làm bài</button></article>)}</div>}
+      </div> : !session ? <div className="space-y-6 pt-1">
+        <div className="student-notebook-page p-5 sm:pl-16 sm:pr-7 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-handwriting-bold text-xl sm:text-2xl font-bold text-[#3A352F]">Phòng thi thử ĐGNL toàn màn hình</h2>
+            <PencilSquiggle color="#2F6FA8" className="w-32 h-2.5 mt-0.5" />
+            <p className="text-sm text-[#5C5449] mt-1">Chọn đề thi chuẩn hóa để làm bài trên giao diện giấy thi có bấm giờ và chấm điểm trực tiếp.</p>
+          </div>
+          <button type="button" disabled={busy} onClick={() => setReload((value) => value + 1)} className="student-btn-paper inline-flex shrink-0 items-center gap-2 px-4 py-2 text-xs font-extrabold cursor-pointer"><RefreshCw className={`h-4 w-4 text-[#2F6FA8] ${busy ? 'animate-spin' : ''}`} />Làm mới</button>
+        </div>
+        {busy ? <p role="status" className="student-paper flex items-center justify-center gap-2 py-12 text-sm font-bold text-[#6E665B]"><LoaderCircle className="h-5 w-5 animate-spin text-[#2F6FA8]" />Đang tải đề thi thử…</p> : !exams.length ? <p className="student-paper border-dashed p-10 text-center text-sm font-bold text-[#6E665B]">Chưa có đề thi thử được xuất bản. Vui lòng quay lại sau.</p> : <div className="grid gap-5 sm:grid-cols-2 pt-2">{exams.map((exam, idx) => <article key={exam.examId} className={`${idx % 2 === 0 ? 'student-paper-sky' : 'student-paper-mint'} space-y-4 p-5 pt-7 transition-transform hover:rotate-0 ${idx % 2 === 0 ? '-rotate-[0.4deg]' : 'rotate-[0.4deg]'}`}><PaperclipDoodle className="w-6 h-11 absolute -top-3.5 left-5 pointer-events-none" /><div className="flex items-center justify-between gap-2 pl-7"><span className={`student-stamp text-[11px] bg-white/80 ${idx % 2 === 0 ? 'text-[#2F6FA8]' : 'text-[#357A5A]'}`}>THI THỬ CHUẨN</span><span className="text-xs font-semibold text-[#5C5449] tabular-nums">{exam.totalQuestions} câu · {exam.durationMinutes} phút</span></div><h3 className="text-base font-bold text-[#3A352F] leading-snug">{exam.title}</h3><button type="button" disabled={busy} onClick={() => start(exam)} className="student-btn-primary px-5 py-2.5 text-xs font-bold cursor-pointer">Bắt đầu làm bài</button></article>)}</div>}
       </div> : <>
         <fieldset disabled={busy || tabSwitchCount >= 3 || remaining === 0} className="contents">
           <ExamRoomBody currentQ={question} currentIndex={index} questions={roomQuestions} answers={answers} flagged={flagged} timeSpentPerQ={timeSpent} handleSelectOption={selectOption} handleToggleFlag={toggleFlag} setCurrentIndex={visit} handlePromptSubmitExam={() => setConfirmSubmit(true)} sidebarFooter={cameraProctoringFooter} onReportQuestion={(q) => setReportModalQ(q)} reportedQuestions={reportedQuestions} />
@@ -718,10 +725,10 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
         }}
       />
       {confirmSubmit && takingExam && <ExamSubmitConfirmation title="Xác Nhận Nộp Bài Thi Thử?" answers={answers} questions={roomQuestions} busy={busy} onCancel={() => setConfirmSubmit(false)} onSubmit={() => void submit()} />}
-      {takingExam && ENABLE_MOCK_EXAM_PROCTORING && (showViolation || resumePrompt || needsFullscreenEntry) && <div className="fixed inset-0 z-[210] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-md">
-        <div role="alertdialog" aria-modal="true" aria-labelledby="mock-violation-title" className={`w-full max-w-md space-y-5 rounded-3xl border-2 ${showEntryGate ? 'border-blue-400' : 'border-rose-400'} bg-white p-7 text-center shadow-2xl`}>
-          <ShieldAlert className={`mx-auto h-12 w-12 ${showEntryGate ? 'text-blue-600' : 'text-rose-600'}`} />
-          <h2 id="mock-violation-title" className="text-xl font-black">
+      {takingExam && ENABLE_MOCK_EXAM_PROCTORING && (showViolation || resumePrompt || needsFullscreenEntry) && <div className="fixed inset-0 z-[210] flex items-center justify-center bg-[#332E28]/50 p-4 backdrop-blur-xs">
+        <div role="alertdialog" aria-modal="true" aria-labelledby="mock-violation-title" className={`w-full max-w-md space-y-5 rounded-2xl border-[1.5px] ${showEntryGate ? 'border-[#8DBCE4]' : 'border-[#E49C8B]'} bg-[#FFFDF8] p-7 text-center shadow-2xl`}>
+          <ShieldAlert className={`mx-auto h-12 w-12 ${showEntryGate ? 'text-[#2F6FA8]' : 'text-[#C45A4C]'}`} />
+          <h2 id="mock-violation-title" className="text-xl font-extrabold text-[#332E28]">
             {showEntryGate
               ? 'Vào phòng thi toàn màn hình'
               : resumePrompt
@@ -730,7 +737,7 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
               ? 'Bài thi đã khóa và đang được nộp'
               : 'Phát hiện vi phạm quy chế bài thi'}
           </h2>
-          <p className="text-sm leading-relaxed text-slate-600">
+          <p className="text-sm leading-relaxed text-[#5C5449]">
             {showEntryGate
               ? 'Trình duyệt cần bật lại chế độ toàn màn hình trước khi bạn bắt đầu làm bài thi thử V-ACT.'
               : resumePrompt
@@ -741,8 +748,8 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
           </p>
           {!showEntryGate && (
             <>
-              <p className="rounded-xl bg-rose-50 p-3 font-mono text-sm font-bold text-rose-700">Số lần rời màn hình: {Math.min(tabSwitchCount, 3)} / 3</p>
-              <p className="text-xs text-amber-700">Đủ 3 lần rời màn hình sẽ tự động khóa và nộp bài.</p>
+              <p className="rounded-xl bg-[#FDF1ED] border border-[#F2C0B3] p-3 font-mono text-sm font-bold text-[#A5493D]">Số lần rời màn hình: {Math.min(tabSwitchCount, 3)} / 3</p>
+              <p className="text-xs font-semibold text-[#825A18]">Đủ 3 lần rời màn hình sẽ tự động khóa và nộp bài.</p>
             </>
           )}
           <button
@@ -763,7 +770,7 @@ export default function MockAssessmentPage({ currentUser, onClose }) {
               setResumePrompt(false);
               setNeedsFullscreenEntry(!entered);
             }}
-            className={`${button} w-full ${showEntryGate ? 'bg-blue-600 hover:bg-blue-700' : 'bg-rose-600 hover:bg-rose-700'} text-white`}
+            className={`${button} w-full ${showEntryGate ? 'bg-[#2F6FA8] hover:bg-[#265C8C]' : 'bg-[#C45A4C] hover:bg-[#A5493D]'} text-white`}
           >
             {!showEntryGate && tabSwitchCount >= 3
               ? 'Nộp bài & Chấm điểm'

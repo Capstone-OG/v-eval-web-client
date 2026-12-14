@@ -24,6 +24,7 @@ import {
 import MathText from '../common/MathText';
 import AttemptAnswerReviewList from '../common/AttemptAnswerReviewList';
 import FlagQuestionModal from '../common/FlagQuestionModal';
+import { AnswerLetterCircle } from '../student/StationeryDoodles';
 import { addFlaggedQuestion, getFlaggedQuestionIdSet } from '../../utils/questionFlagStore';
 import { contentService } from '../../services/contentService';
 import { practiceService } from '../../services/practiceService';
@@ -554,30 +555,30 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
     return (
       <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
         {/* Hero Header */}
-        <div className="rounded-3xl border border-blue-200/80 bg-gradient-to-r from-blue-50 via-white to-indigo-50 p-6 flex items-center justify-between flex-wrap gap-4 shadow-xs">
+        <div className="student-notebook-page p-6 sm:pl-16 flex items-center justify-between flex-wrap gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-13 h-13 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-sm shrink-0">
-              <FileCheck2 className="w-7 h-7" />
+            <div className="w-12 h-12 rounded-xl bg-[#EEF6FD] border-[1.5px] border-[#8DBCE4] text-[#2F6FA8] flex items-center justify-center shrink-0">
+              <FileCheck2 className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900">Phòng Thi Thử ĐGNL V-ACT</h1>
-              <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
-                Luyện làm bài có bấm giờ, quy đổi thang điểm 1200 và chữa chi tiết từng câu sau khi nộp bài.
+              <h1 className="font-handwriting-bold text-xl sm:text-2xl font-bold text-[#332E28]">Phòng thi thử ĐGNL V-ACT</h1>
+              <p className="text-xs sm:text-sm text-[#5C5449] mt-0.5">
+                Luyện làm bài trên nền giấy thi có bấm giờ, quy đổi thang điểm 1.200 và chữa chi tiết từng câu sau khi nộp.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 text-xs font-bold">
-            <span className="px-3 py-1.5 rounded-xl bg-white border border-blue-200 text-blue-800">
-              {officialExams.length} Bộ đề chuẩn 120 câu / 150 phút
+            <span className="px-3 py-1.5 rounded-xl bg-[#EEF6FD] border border-[#B9D8F4] text-[#265C8C]">
+              {officialExams.length} bộ đề chuẩn 120 câu / 150 phút
             </span>
-            <span className="px-3 py-1.5 rounded-xl bg-white border border-rose-200 text-rose-700 inline-flex items-center gap-1">
+            <span className="px-3 py-1.5 rounded-xl bg-[#FDF1ED] border border-[#F2C0B3] text-[#A5493D] inline-flex items-center gap-1">
               <Lock className="w-3.5 h-3.5" /> Giám sát toàn màn hình
             </span>
           </div>
         </div>
 
         {errorMsg && (
-          <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800 flex items-center gap-2">
+          <div className="p-4 rounded-xl bg-[#FDF1ED] border border-[#F2C0B3] text-xs font-bold text-[#A5493D] flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -586,50 +587,50 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
         {/* Section 1: Official Full-Length V-ACT Exams */}
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-black uppercase tracking-wider text-slate-700 flex items-center gap-2">
-              <Award className="w-4 h-4 text-blue-600" />
-              Bộ Đề Thi Thử Chính Thức ĐHQG-HCM (Chuẩn V-ACT 120 Câu — 150 Phút)
+            <h2 className="text-sm font-extrabold uppercase tracking-wider text-[#5C5449] flex items-center gap-2">
+              <Award className="w-4 h-4 text-[#2F6FA8]" />
+              Bộ đề thi thử chính thức ĐHQG-HCM (Chuẩn 120 câu — 150 phút)
             </h2>
           </div>
 
           {loadingLobby ? (
-            <div className="p-8 rounded-3xl bg-white border border-slate-200 text-center text-xs text-slate-500">
+            <div className="student-paper p-8 text-center text-xs text-[#6B6356]">
               Đang tải danh sách bộ đề thi thử chính thức...
             </div>
           ) : officialExams.length === 0 ? (
-            <div className="p-8 rounded-3xl bg-white border border-dashed border-slate-300 text-center text-xs text-slate-500">
+            <div className="student-paper border-dashed p-8 text-center text-xs text-[#6B6356]">
               Chưa có bộ đề thi thử V-ACT 120 câu nào được xuất bản trong hệ thống.
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {officialExams.map((exam) => (
+              {officialExams.map((exam, idx) => (
                 <div
                   key={exam.examId || exam.id}
-                  className="p-5 rounded-3xl bg-white border border-slate-200 hover:border-blue-300 shadow-2xs transition-all flex flex-col justify-between gap-4"
+                  className={`${idx % 2 === 0 ? 'student-paper-sky' : 'student-paper-mint'} p-5 transition-all flex flex-col justify-between gap-4`}
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[10.5px] font-black">
-                        FULL V-ACT • THANG 1200
+                      <span className={`px-2.5 py-0.5 rounded-full bg-white/90 border text-[10.5px] font-extrabold ${idx % 2 === 0 ? 'border-[#8DBCE4] text-[#265C8C]' : 'border-[#8EC2A5] text-[#2B654A]'}`}>
+                        FULL V-ACT · THANG 1200
                       </span>
-                      <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <span className="text-xs font-bold text-[#5C5449] flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5 text-[#776F63]" />
                         {exam.durationMinutes || 150} phút
                       </span>
                     </div>
-                    <h3 className="text-base font-black text-slate-900 leading-snug">{exam.title}</h3>
-                    <p className="text-xs text-slate-500">
-                      Gồm <strong>{exam.totalQuestions || 120} câu hỏi</strong> chuẩn cấu trúc ĐHQG-HCM (Ngôn ngữ, Toán học – Tư duy logic, Giải quyết vấn đề KHTN/KHXH). Bật tự động khóa toàn màn hình và giám sát chuyển tab khi vào phòng thi.
+                    <h3 className="text-base font-extrabold text-[#332E28] leading-snug">{exam.title}</h3>
+                    <p className="text-xs text-[#5C5449]">
+                      Gồm <strong>{exam.totalQuestions || 120} câu hỏi</strong> chuẩn cấu trúc ĐHQG-HCM (Ngôn ngữ, Toán học – Tư duy logic, Giải quyết vấn đề KHTN/KHXH).
                     </p>
                   </div>
                   <button
                     type="button"
                     disabled={startingExam}
                     onClick={() => handleStartOfficialExam(exam)}
-                    className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
+                    className="student-btn-primary w-full py-2.5 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {startingExam ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-                    <span>Vào Phòng Thi Ngay</span>
+                    <span>Vào phòng thi ngay</span>
                   </button>
                 </div>
               ))}
@@ -641,40 +642,40 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
   }
 
   // =========================================================================
-  // STAGE 2: TIMED EXAM ROOM (PHÒNG THI THỜI GIAN THỰC)
+  // STAGE 2: TIMED EXAM ROOM (PHÒNG THI NỀN GIẤY THỜI GIAN THỰC)
   // =========================================================================
   if (stage === 'testing') {
     const q = questions[currentIdx];
     const isLowTime = timeRemaining <= 300;
 
     return (
-      <div className="fixed inset-0 z-50 bg-slate-50 overflow-y-auto">
+      <div data-portal="student" className="fixed inset-0 z-50 student-exam-desk overflow-y-auto font-sans text-[#332E28]">
       <div className="max-w-7xl mx-auto p-4 sm:p-5 space-y-4">
-        {/* Sticky Exam Header */}
-        <div className="sticky top-2 z-20 rounded-2xl bg-white border border-slate-200 px-5 py-3 shadow-sm flex items-center justify-between flex-wrap gap-3">
+        {/* Sticky Paper Exam Header */}
+        <div className="sticky top-2 z-20 rounded-xl bg-[#FFFDF7] border-[1.5px] border-[#CFC5B2] px-5 py-3 shadow-xs flex items-center justify-between flex-wrap gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2 py-0.5 rounded-lg bg-slate-900 text-white text-[10.5px] font-black inline-flex items-center gap-1">
-                <Lock className="w-3 h-3" /> ĐANG KHÓA PHÒNG THI
+              <span className="px-2.5 py-0.5 rounded-lg bg-[#EEF6FD] text-[#265C8C] border border-[#B9D8F4] text-[10.5px] font-extrabold inline-flex items-center gap-1">
+                <Lock className="w-3 h-3" /> Đang thi toàn màn hình
               </span>
               {violationCount > 0 && (
-                <span className="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-800 border border-rose-200 text-[10.5px] font-black">
-                  Vi phạm: {violationCount}
+                <span className="px-2 py-0.5 rounded-lg bg-[#FDF1ED] text-[#A5493D] border border-[#E49C8B] text-[10.5px] font-extrabold">
+                  Rời phòng: {violationCount}
                 </span>
               )}
-              <h2 className="text-sm sm:text-base font-black text-slate-900 truncate">{activeExamTitle}</h2>
+              <h2 className="text-sm sm:text-base font-extrabold text-[#332E28] truncate">{activeExamTitle}</h2>
             </div>
-            <p className="text-xs text-slate-500 font-medium mt-0.5">
-              Đã trả lời <strong className="text-emerald-700">{answeredCount}/{questions.length}</strong> câu • Chế độ giám thị toàn màn hình
+            <p className="text-xs text-[#6B6356] font-medium mt-0.5">
+              Đã tô <strong className="text-[#2B654A]">{answeredCount}/{questions.length}</strong> câu · Giao diện giấy thi
             </p>
           </div>
 
           <div className="flex items-center gap-3">
             <div
-              className={`px-3.5 py-1.5 rounded-xl border text-sm font-mono font-black flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-xl border text-sm font-mono font-extrabold flex items-center gap-1.5 tabular-nums ${
                 isLowTime
-                  ? 'bg-rose-50 border-rose-300 text-rose-700 animate-pulse'
-                  : 'bg-slate-50 border-slate-200 text-slate-900'
+                  ? 'bg-[#FDF1ED] border-[#E49C8B] text-[#A5493D]'
+                  : 'bg-[#FFFFFF] border-[#CFC5B2] text-[#332E28]'
               }`}
             >
               <Clock className="w-4 h-4" />
@@ -684,7 +685,7 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
             <button
               type="button"
               onClick={() => setShowSubmitConfirm(true)}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs"
+              className="px-4 py-2 rounded-xl bg-[#357A5A] hover:bg-[#2B654A] text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shadow-2xs"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Nộp bài</span>
@@ -692,21 +693,21 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
           </div>
         </div>
 
-        {/* 2-Column Workspace */}
+        {/* 2-Column Paper Exam Workspace */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left: Active Question */}
-          <div className="lg:col-span-8 min-w-0 overflow-hidden bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-5">
+          {/* Left: Printed Exam Paper Sheet (Clean normal font-sans text) */}
+          <div className="lg:col-span-8 min-w-0 overflow-hidden student-exam-sheet p-5 sm:p-6 space-y-5">
             {q && (
               <>
-                <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-slate-100">
+                <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-[#E3DAC9]">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="px-3 py-1 rounded-xl bg-slate-900 text-white text-xs font-black">
+                    <span className="px-3 py-1 rounded-lg bg-[#2F6FA8] text-white text-xs font-extrabold">
                       Câu {q.number}
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 text-xs font-bold">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#EEF6FD] border border-[#B9D8F4] text-[#265C8C] text-xs font-bold">
                       {q.subjectLabel}
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#FAF6EC] border border-[#DDD4C2] text-[#5C5449] text-xs font-bold">
                       {BLOOM_LABELS[q.bloom] || 'Thông hiểu'}
                     </span>
                   </div>
@@ -715,7 +716,7 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
                     <button
                       type="button"
                       onClick={() => setFlagModalOpen(true)}
-                      className="px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="px-3 py-1.5 rounded-lg border border-[#E49C8B] bg-[#FDF1ED] hover:bg-[#FBE0D7] text-[#A5493D] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <AlertTriangle className="w-3.5 h-3.5" />
                       <span>Báo lỗi &amp; Đổi câu</span>
@@ -723,10 +724,10 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
                     <button
                       type="button"
                       onClick={() => setFlagged((prev) => ({ ...prev, [q.id]: !prev[q.id] }))}
-                      className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
                         flagged[q.id]
-                          ? 'bg-amber-50 border-amber-300 text-amber-800'
-                          : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                          ? 'bg-[#FFF3BF] border-[#DFBC5B] text-[#7A5416]'
+                          : 'bg-[#FFFFFF] border-[#D6CEBE] text-[#5C5449] hover:bg-[#FFF8DD]'
                       }`}
                     >
                       <Flag className="w-3.5 h-3.5" />
@@ -736,21 +737,21 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
                 </div>
 
                 {flagNotice && (
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800">
+                  <div className="p-3 rounded-xl bg-[#ECF6F0] border border-[#B2DEC3] text-xs font-bold text-[#2B654A]">
                     {flagNotice}
                   </div>
                 )}
 
                 {q.passage && (
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm text-slate-700 leading-relaxed max-h-64 overflow-y-auto">
-                    <div className="text-[10.5px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
+                  <div className="p-4 rounded-xl bg-[#FCFBF6] border border-[#DDD4C2] text-xs sm:text-sm text-[#332E28] leading-relaxed max-h-64 overflow-y-auto font-sans">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#265C8C] mb-1.5">
                       Ngữ liệu đọc hiểu
                     </div>
                     <MathText text={q.passage} />
                   </div>
                 )}
 
-                <div className="text-sm sm:text-base font-medium text-slate-900 leading-relaxed">
+                <div className="rounded-xl bg-[#FFFDF8] border border-[#DDD4C2] border-l-[3.5px] border-l-[#3B7CB8] p-4 sm:p-5 text-[15px] font-semibold text-[#2E2924] leading-relaxed font-sans">
                   <MathText text={q.content} />
                 </div>
 
@@ -762,21 +763,21 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
                       <button
                         key={idx}
                         type="button"
+                        aria-pressed={selected}
                         onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: letter }))}
-                        className={`w-full p-3.5 rounded-2xl border text-left flex items-start gap-3 transition-all cursor-pointer ${
+                        className={`group w-full px-4 py-3 rounded-xl border-[1.5px] text-left flex items-start gap-3.5 transition-all cursor-pointer font-sans ${
                           selected
-                            ? 'bg-blue-50 border-blue-500 text-blue-950 ring-2 ring-blue-100 font-semibold'
-                            : 'bg-white border-slate-200 hover:border-blue-300 hover:bg-slate-50 text-slate-800'
+                            ? 'bg-[#FFF9F7] border-[#E4A495] text-[#2F2420] font-semibold shadow-[2px_2px_0_rgba(209,52,42,0.12)]'
+                            : 'bg-[#FFFFFF] border-[#DDD4C2] hover:border-[#CBBFA8] hover:bg-[#FFFDF8] text-[#332E28]'
                         }`}
                       >
-                        <span
-                          className={`w-7 h-7 rounded-xl flex items-center justify-center text-xs font-black shrink-0 ${
-                            selected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'
-                          }`}
-                        >
-                          {letter}
-                        </span>
-                        <div className="flex-1 min-w-0 overflow-x-auto text-sm pt-0.5 leading-snug break-words">
+                        <AnswerLetterCircle
+                          letter={letter}
+                          state={selected ? 'selected' : 'idle'}
+                          size="sm"
+                          className="mt-0.5"
+                        />
+                        <div className="flex-1 min-w-0 overflow-x-auto text-[14px] pt-0.5 leading-relaxed break-words">
                           <MathText text={opt} />
                         </div>
                       </button>
@@ -784,12 +785,12 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
                   })}
                 </div>
 
-                <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+                <div className="flex items-center justify-between pt-3 border-t border-[#E3DAC9]">
                   <button
                     type="button"
                     disabled={currentIdx === 0}
                     onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                    className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                    className="px-4 py-2 rounded-xl border border-[#CFC5B2] bg-[#FFFFFF] hover:bg-[#FFF8DD] text-xs font-bold text-[#3E3932] flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     <span>Câu trước</span>
@@ -798,7 +799,7 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
                     type="button"
                     disabled={currentIdx >= questions.length - 1}
                     onClick={() => setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))}
-                    className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                    className="px-4 py-2 rounded-xl bg-[#2F6FA8] hover:bg-[#265C8C] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
                   >
                     <span>Câu tiếp theo</span>
                     <ChevronRight className="w-4 h-4" />
@@ -808,12 +809,12 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
             )}
           </div>
 
-          {/* Right: Question Navigator */}
-          <div className="lg:col-span-4 bg-white rounded-3xl border border-slate-200 p-5 shadow-2xs space-y-4 lg:sticky lg:top-24">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">Phiếu Trả Lời</h3>
-              <span className="text-xs font-bold text-slate-500">
-                {answeredCount}/{questions.length} đã làm
+          {/* Right: Paper OMR Answer Sheet */}
+          <div className="lg:col-span-4 student-exam-sheet bg-[#FFFDF8] p-5 space-y-4 lg:sticky lg:top-24">
+            <div className="flex items-center justify-between pb-2.5 border-b border-[#D6E8DC]">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#2B654A]">Phiếu trả lời</h3>
+              <span className="text-xs font-bold text-[#357A5A] tabular-nums">
+                {answeredCount}/{questions.length} đã tô
               </span>
             </div>
 
@@ -827,56 +828,58 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
                     key={item.id}
                     type="button"
                     onClick={() => setCurrentIdx(idx)}
-                    className={`relative h-9 rounded-xl text-xs font-black border transition-all cursor-pointer ${
+                    className={`relative h-9 rounded-full text-xs font-bold border-[1.5px] transition-all cursor-pointer tabular-nums ${
                       isCurrent
-                        ? 'bg-slate-900 text-white border-slate-900 ring-2 ring-blue-300'
-                        : isDone
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                        ? 'bg-[#2F6FA8] text-white border-[#2F6FA8] ring-2 ring-[#B9D8F4]'
+                        : isFlag
+                          ? 'bg-[#FFF3BF] text-[#7A5416] border-[#DFBC5B]'
+                          : isDone
+                            ? 'bg-[#DFF2E6] text-[#23573E] border-[#82BE9D]'
+                            : 'bg-[#FFFFFF] text-[#5C5449] border-[#D6CEBE] hover:bg-[#EEF6FD] hover:border-[#8ABCE6]'
                     }`}
                   >
                     {item.number}
-                    {isFlag && (
-                      <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-500 border border-white" />
+                    {isFlag && isDone && !isCurrent && (
+                      <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#D6A943] border border-white" />
                     )}
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex items-center gap-3 text-[11px] text-slate-500 pt-2 border-t border-slate-100 flex-wrap">
-              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-emerald-500" /> Đã làm</span>
-              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded bg-slate-200" /> Chưa làm</span>
-              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Đánh dấu</span>
+            <div className="flex items-center gap-3 text-[11px] text-[#61594E] pt-2 border-t border-[#E3DAC9] flex-wrap">
+              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[#2F6FA8]" /> Đang làm</span>
+              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[#DFF2E6] border border-[#82BE9D]" /> Đã tô</span>
+              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[#FFF3BF] border border-[#DFBC5B]" /> Đánh dấu</span>
             </div>
           </div>
         </div>
 
         {/* Submit Confirmation Modal */}
         {showSubmitConfirm && (
-          <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl border border-slate-200 p-6 max-w-md w-full shadow-2xl space-y-4">
-              <h3 className="text-base font-black text-slate-900">Xác nhận nộp bài thi thử?</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Bạn đã hoàn thành <strong>{answeredCount}/{questions.length}</strong> câu hỏi.
+          <div className="fixed inset-0 z-50 bg-[#332E28]/45 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-[#FFFDF8] rounded-2xl border-[1.5px] border-[#C9BFAE] p-6 max-w-md w-full shadow-2xl space-y-4">
+              <h3 className="text-base font-extrabold text-[#332E28]">Xác nhận nộp bài thi thử?</h3>
+              <p className="text-xs text-[#5C5449] leading-relaxed">
+                Bạn đã tô <strong className="text-[#2F6FA8]">{answeredCount}/{questions.length}</strong> câu hỏi.
                 {answeredCount < questions.length && (
-                  <span className="text-amber-700 font-semibold"> Còn {questions.length - answeredCount} câu chưa chọn đáp án.</span>
+                  <span className="text-[#9F6F1F] font-semibold"> Còn {questions.length - answeredCount} câu chưa chọn đáp án.</span>
                 )}
               </p>
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setShowSubmitConfirm(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-[#CFC5B2] bg-white text-xs font-bold text-[#4E473E] hover:bg-[#FFF8DD] cursor-pointer"
                 >
                   Làm tiếp
                 </button>
                 <button
                   type="button"
                   onClick={handleFinishExam}
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-[#357A5A] hover:bg-[#2B654A] text-white text-xs font-extrabold cursor-pointer"
                 >
-                  Nộp bài & Chấm điểm
+                  Nộp bài &amp; Chấm điểm
                 </button>
               </div>
             </div>
@@ -892,17 +895,17 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
 
         {/* Proctored Violation Warning Modal */}
         {showViolationModal && (
-          <div className="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl border-2 border-rose-300 p-6 max-w-md w-full shadow-2xl space-y-4 text-center">
-              <div className="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
-                <ShieldAlert className="w-8 h-8" />
+          <div className="fixed inset-0 z-50 bg-[#332E28]/55 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-[#FFFDF8] rounded-2xl border-[1.5px] border-[#E49C8B] p-6 max-w-md w-full shadow-2xl space-y-4 text-center">
+              <div className="w-13 h-13 rounded-2xl bg-[#FDF1ED] border border-[#F2C0B3] text-[#C45A4C] flex items-center justify-center mx-auto">
+                <ShieldAlert className="w-7 h-7" />
               </div>
-              <h3 className="text-base font-black text-slate-900">
-                Cảnh Báo Giám Thị Phòng Thi (Lần {violationCount})
+              <h3 className="text-base font-extrabold text-[#332E28]">
+                Cảnh báo giám thị phòng thi (Lần {violationCount})
               </h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-[#5C5449] leading-relaxed">
                 {violationReason === 'exit_fullscreen'
-                  ? 'Hệ thống phát hiện bạn vừa thoát chế độ Toàn Màn Hình trong lúc đang làm bài thi thử.'
+                  ? 'Hệ thống phát hiện bạn vừa thoát chế độ toàn màn hình trong lúc đang làm bài thi thử.'
                   : 'Hệ thống phát hiện bạn vừa chuyển tab hoặc rời khỏi cửa sổ phòng thi.'}
                 {' '}Vui lòng quay lại chế độ toàn màn hình để tiếp tục làm bài nghiêm túc.
               </p>
@@ -912,9 +915,9 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
                   setShowViolationModal(false);
                   enterFullscreen();
                 }}
-                className="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black cursor-pointer shadow-xs"
+                className="w-full py-2.5 rounded-xl bg-[#C45A4C] hover:bg-[#A5493D] text-white text-xs font-extrabold cursor-pointer shadow-2xs"
               >
-                Quay Lại Toàn Màn Hình &amp; Tiếp Tục Thi
+                Quay lại toàn màn hình &amp; Tiếp tục thi
               </button>
             </div>
           </div>
@@ -929,19 +932,19 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
   // =========================================================================
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
-      <div className="rounded-3xl bg-gradient-to-r from-emerald-50 via-white to-blue-50 border border-emerald-200 p-6 shadow-xs space-y-5">
+      <div className="student-exam-sheet p-6 space-y-5">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
-            <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black">
+            <span className="px-2.5 py-0.5 rounded-full bg-[#ECF6F0] border border-[#B2DEC3] text-[#2B654A] text-[11px] font-extrabold">
               KẾT QUẢ THI THỬ V-ACT
             </span>
-            <h1 className="text-lg sm:text-xl font-black text-slate-900 mt-1">{activeExamTitle}</h1>
+            <h1 className="font-handwriting-bold text-lg sm:text-xl font-bold text-[#332E28] mt-1">{activeExamTitle}</h1>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setStage('lobby')}
-              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="student-btn-primary px-4 py-2 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Thi đề khác</span>
@@ -950,7 +953,7 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
               <button
                 type="button"
                 onClick={onNavigateHistory}
-                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
+                className="student-btn-paper px-4 py-2 text-xs font-bold cursor-pointer"
               >
                 Lịch sử làm bài
               </button>
@@ -959,42 +962,42 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div className="p-4 rounded-2xl bg-white border border-blue-200">
-            <div className="text-[11px] font-bold text-blue-700">Điểm quy đổi V-ACT</div>
-            <div className="text-2xl font-black text-blue-900 mt-0.5">{score1200} <span className="text-xs font-bold text-slate-400">/ 1200</span></div>
+          <div className="p-4 rounded-xl bg-[#EEF6FD] border border-[#B9D8F4]">
+            <div className="text-[11px] font-semibold text-[#265C8C]">Điểm quy đổi V-ACT</div>
+            <div className="text-2xl font-bold text-[#1B4062] mt-0.5 tabular-nums">{score1200} <span className="text-xs font-semibold text-[#6B6356]">/ 1200</span></div>
           </div>
-          <div className="p-4 rounded-2xl bg-white border border-emerald-200">
-            <div className="text-[11px] font-bold text-emerald-700">Số câu đúng</div>
-            <div className="text-2xl font-black text-emerald-900 mt-0.5">{correctCount} <span className="text-xs font-bold text-slate-400">/ {questions.length}</span></div>
+          <div className="p-4 rounded-xl bg-[#ECF6F0] border border-[#B2DEC3]">
+            <div className="text-[11px] font-semibold text-[#2B654A]">Số câu đúng</div>
+            <div className="text-2xl font-bold text-[#1C4332] mt-0.5 tabular-nums">{correctCount} <span className="text-xs font-semibold text-[#6B6356]">/ {questions.length}</span></div>
           </div>
-          <div className="p-4 rounded-2xl bg-white border border-slate-200">
-            <div className="text-[11px] font-bold text-slate-500">Thang điểm 10</div>
-            <div className="text-2xl font-black text-slate-900 mt-0.5">{score10}</div>
+          <div className="p-4 rounded-xl bg-[#FFF4EE] border border-[#F2C0B3]">
+            <div className="text-[11px] font-semibold text-[#A5493D]">Thang điểm 10</div>
+            <div className="text-2xl font-bold text-[#863B31] mt-0.5 tabular-nums">{score10}</div>
           </div>
-          <div className="p-4 rounded-2xl bg-white border border-amber-200">
-            <div className="text-[11px] font-bold text-amber-700">Thời gian làm bài</div>
-            <div className="text-2xl font-black text-amber-900 mt-0.5">{formatClock(totalDurationSec - timeRemaining)}</div>
+          <div className="p-4 rounded-xl bg-[#FFF8DD] border border-[#F4DC8B]">
+            <div className="text-[11px] font-semibold text-[#825A18]">Thời gian làm bài</div>
+            <div className="text-2xl font-bold text-[#6A4813] mt-0.5 tabular-nums">{formatClock(totalDurationSec - timeRemaining)}</div>
           </div>
         </div>
 
         {/* Breakdown by subject */}
         {subjectBreakdown.length > 0 && (
-          <div className="pt-3 border-t border-slate-200/70 space-y-2">
-            <div className="text-xs font-black text-slate-700 flex items-center gap-1.5">
-              <BarChart3 className="w-4 h-4 text-emerald-600" />
+          <div className="pt-3 border-t border-[#E3DAC9] space-y-2">
+            <div className="text-xs font-extrabold text-[#3E3932] flex items-center gap-1.5">
+              <BarChart3 className="w-4 h-4 text-[#357A5A]" />
               Phân tích theo môn / lĩnh vực
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
               {subjectBreakdown.map((sb) => {
                 const pct = Math.round((sb.correct / Math.max(1, sb.total)) * 100);
                 return (
-                  <div key={sb.label} className="p-3 rounded-xl bg-white border border-slate-200 space-y-1.5">
+                  <div key={sb.label} className="p-3 rounded-xl bg-[#FAF7EE] border border-[#E3DAC9] space-y-1.5">
                     <div className="flex items-center justify-between text-xs font-bold">
-                      <span className="text-slate-700 truncate">{sb.label}</span>
-                      <span className="text-emerald-700">{sb.correct}/{sb.total} ({pct}%)</span>
+                      <span className="text-[#4E473E] truncate">{sb.label}</span>
+                      <span className="text-[#2B654A] font-semibold tabular-nums">{sb.correct}/{sb.total} ({pct}%)</span>
                     </div>
-                    <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                      <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${pct}%` }} />
+                    <div className="h-1.5 rounded-full bg-[#E3DAC9] overflow-hidden">
+                      <div className="h-full bg-[#357A5A] rounded-full" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
                 );
@@ -1004,11 +1007,11 @@ export default function StudentMockExamPage({ onOpenAiTutorWithContext, onNaviga
         )}
       </div>
 
-      {/* Review Filter Bar & 7-Question Chunked Answer Review (MUI) */}
+      {/* Review Filter Bar & 7-Question Chunked Answer Review */}
       <div className="space-y-4">
-        <h2 className="text-sm font-black text-slate-800 flex items-center gap-2">
-          <BookOpen className="w-4 h-4 text-blue-600" />
-          Chữa Đề &amp; Lời Giải Chi Tiết ({questions.length} câu — chia cụm 7 câu dễ tra cứu)
+        <h2 className="text-sm font-extrabold text-[#332E28] flex items-center gap-2">
+          <BookOpen className="w-4 h-4 text-[#2F6FA8]" />
+          Chữa đề &amp; Lời giải chi tiết ({questions.length} câu — chia cụm 7 câu dễ tra cứu)
         </h2>
         <AttemptAnswerReviewList
           questions={questions.map((q) => ({
