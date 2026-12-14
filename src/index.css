@@ -248,13 +248,13 @@ textarea,
 }
 
 .notebook-paper-ruled {
-  background-color: #fefae8;
+  background-color: #FDFCF8;
   background-image: repeating-linear-gradient(
     180deg,
     transparent 0px,
     transparent 29px,
-    rgba(180, 150, 95, 0.34) 29px,
-    rgba(180, 150, 95, 0.34) 30px
+    rgba(162, 154, 140, 0.22) 29px,
+    rgba(162, 154, 140, 0.22) 30px
   );
 }
 
@@ -357,4 +357,441 @@ textarea,
     color: #64748b;
     padding: 6px 10px 2px;
   }
+}
+
+/* =========================================================================
+   Student Study Desk — Pastel Stationery Color Zoning & Paper Exam System
+   Zone 0 (Base):   Sunlit Cream Desk #FEFCF5 · Soft 2B Graphite #8E8477 / #3A352F
+   Zone 1 (Mint):   Action & Roadmap Progress (#EAF6EE / #85BE9E / #357A5A)
+   Zone 2 (Sky):    Scores, Ruler & Answer Sheet (#ECF5FD / #8ABCE6 / #2F6FA8)
+   Zone 3 (Peach):  Countdown, Calendar, Goals & Mistakes (#FFF1EB / #D47264 / #C45A4C)
+   Zone 4 (Butter): Streak, Sticky Notes & Flags (#FFF6CC / #DFBC5B / #9F6F1F)
+   Zone 5 (Lilac):  Reading & Secondary Subject Accent (#F3EFFB / #BFB3DC / #6D5B9A)
+   ========================================================================= */
+[data-portal='student'] {
+  /* Warm graphite neutrals — bright crisp ivory paper base */
+  --color-slate-50: #F9F8F5;
+  --color-slate-100: #F2F0EB;
+  --color-slate-200: #E4E0D8;
+  --color-slate-300: #D2CCC2;
+  --color-slate-400: #9B9283;
+  --color-slate-500: #776F63;
+  --color-slate-600: #61594E;
+  --color-slate-700: #4E473E;
+  --color-slate-800: #3E3932;
+  --color-slate-900: #332E28;
+  --color-slate-950: #2A2621;
+
+  /* Zone 2 — Pastel Sky / Ballpoint Blue (distinct from Mint!) */
+  --color-blue-50: #EEF6FD;
+  --color-blue-100: #DCECFB;
+  --color-blue-200: #B9D8F4;
+  --color-blue-300: #8FBEEC;
+  --color-blue-400: #64A0DC;
+  --color-blue-500: #4584C2;
+  --color-blue-600: #2F6FA8;
+  --color-blue-700: #265C8C;
+  --color-blue-800: #204D75;
+  --color-blue-900: #1B4062;
+  --color-blue-950: #15314B;
+
+  /* Soft Periwinkle-Sky */
+  --color-indigo-50: #F0F3FC;
+  --color-indigo-100: #E0E7F8;
+  --color-indigo-200: #C2D0F0;
+  --color-indigo-300: #9DB4E4;
+  --color-indigo-400: #7895D4;
+  --color-indigo-500: #5B7AC0;
+  --color-indigo-600: #4665A8;
+  --color-indigo-700: #3A548E;
+  --color-indigo-800: #304575;
+  --color-indigo-900: #273860;
+  --color-indigo-950: #1E2B4A;
+
+  /* Zone 1 — Pastel Mint / Botanical Sage */
+  --color-emerald-50: #ECF6F0;
+  --color-emerald-100: #D7EFE0;
+  --color-emerald-200: #B2DEC3;
+  --color-emerald-300: #87C7A2;
+  --color-emerald-400: #5EAD83;
+  --color-emerald-500: #43936B;
+  --color-emerald-600: #357A5A;
+  --color-emerald-700: #2B654A;
+  --color-emerald-800: #23533D;
+  --color-emerald-900: #1C4332;
+  --color-emerald-950: #153426;
+
+  /* Zone 5 — Soft Pastel Lilac (gentle stationery lavender, never neon) */
+  --color-violet-50: #F5F1FC;
+  --color-violet-100: #EAE2F8;
+  --color-violet-200: #D5C7EE;
+  --color-violet-300: #BBA7E0;
+  --color-violet-500: #8671B5;
+  --color-violet-600: #6F5B9E;
+  --color-violet-700: #5B4A83;
+  --color-violet-800: #4A3C6C;
+  --color-violet-900: #3B3056;
+
+  /* Zone 4 — Pastel Butter / Honey Apricot */
+  --color-amber-50: #FFF8DD;
+  --color-amber-100: #FDEFB8;
+  --color-amber-200: #F4DC8B;
+  --color-amber-300: #E7C462;
+  --color-amber-400: #D6A943;
+  --color-amber-500: #BD8B2B;
+  --color-amber-600: #9F6F1F;
+  --color-amber-700: #825A18;
+  --color-amber-800: #6A4813;
+  --color-amber-900: #54390F;
+
+  /* Zone 3 — Pastel Coral-Peach / Terracotta */
+  --color-rose-50: #FDF1ED;
+  --color-rose-100: #FBE0D7;
+  --color-rose-200: #F2C0B3;
+  --color-rose-300: #E49C8B;
+  --color-rose-500: #D27060;
+  --color-rose-600: #C45A4C;
+  --color-rose-700: #A5493D;
+  --color-rose-800: #863B31;
+}
+
+.bg-student-desk {
+  background-color: #FCFBF8;
+  background-image:
+    repeating-linear-gradient(
+      180deg,
+      transparent 0px,
+      transparent 31px,
+      rgba(160, 152, 140, 0.1) 31px,
+      rgba(160, 152, 140, 0.1) 32px
+    ),
+    radial-gradient(rgba(150, 142, 130, 0.07) 1px, transparent 1px);
+  background-size: 100% 32px, 24px 24px;
+}
+
+/* Serene low-glare exam desk backdrop ("nền bàn thi giấy") */
+.student-exam-desk {
+  background-color: #F7F6F2;
+  background-image:
+    radial-gradient(rgba(150, 144, 134, 0.11) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Clean printed paper exam sheet (zero tilt, normal crisp typography) */
+.student-exam-sheet {
+  position: relative;
+  background-color: #FFFFFF;
+  border: 1.5px solid #C9BFAE;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(74, 64, 48, 0.06), 0 1px 2px rgba(74, 64, 48, 0.04);
+}
+
+.student-paper {
+  position: relative;
+  background-color: #FFFFFF;
+  border: 1.5px solid #968C7E;
+  border-radius: 16px 20px 18px 15px / 15px 18px 20px 16px;
+  box-shadow: 3px 3px 0px rgba(138, 129, 116, 0.22);
+}
+
+.student-paper-soft {
+  position: relative;
+  background-color: #FFFFFF;
+  border: 1.5px solid #A49A8A;
+  border-radius: 14px 18px 16px 14px / 14px 16px 18px 14px;
+  box-shadow: 2.5px 2.5px 0px rgba(138, 129, 116, 0.14);
+}
+
+/* Pastel-zoned stationery cards */
+.student-paper-sky {
+  position: relative;
+  background-color: #F2F8FE;
+  background-image: linear-gradient(160deg, #FFFFFF 0%, #EEF6FD 100%);
+  border: 1.5px solid #8DBCE4;
+  border-radius: 16px 20px 18px 15px / 15px 18px 20px 16px;
+  box-shadow: 3px 3px 0px rgba(105, 155, 202, 0.22);
+}
+
+.student-paper-peach {
+  position: relative;
+  background-color: #FFF6F1;
+  background-image: linear-gradient(160deg, #FFFFFF 0%, #FFF2EB 100%);
+  border: 1.5px solid #E3A796;
+  border-radius: 16px 20px 18px 15px / 15px 18px 20px 16px;
+  box-shadow: 3px 3px 0px rgba(206, 134, 115, 0.22);
+}
+
+.student-paper-mint {
+  position: relative;
+  background-color: #EFF8F2;
+  background-image:
+    linear-gradient(to right, rgba(112, 174, 138, 0.13) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(112, 174, 138, 0.13) 1px, transparent 1px);
+  background-size: 20px 20px;
+  border: 1.5px solid #8EC2A5;
+  border-radius: 16px 20px 18px 15px / 15px 18px 20px 16px;
+  box-shadow: 3px 3px 0px rgba(110, 165, 134, 0.22);
+}
+
+.student-paper-grid {
+  position: relative;
+  background-color: #FFFFFF;
+  background-image:
+    linear-gradient(to right, rgba(176, 162, 138, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(176, 162, 138, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+  border: 1.5px solid #968C7E;
+  border-radius: 16px 20px 18px 15px / 15px 18px 20px 16px;
+  box-shadow: 3px 3px 0px rgba(138, 129, 116, 0.22);
+}
+
+.student-notebook-page {
+  position: relative;
+  background-color: #FFFFFF;
+  background-image: repeating-linear-gradient(
+    180deg,
+    transparent 0px,
+    transparent 31px,
+    rgba(138, 176, 214, 0.2) 31px,
+    rgba(138, 176, 214, 0.2) 32px
+  );
+  border: 1.5px solid #968C7E;
+  border-radius: 18px 22px 20px 16px / 16px 20px 18px 22px;
+  box-shadow: 4px 4px 0px rgba(138, 129, 116, 0.2);
+}
+
+@media (min-width: 640px) {
+  .student-notebook-page::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 3.15rem;
+    width: 4px;
+    border-left: 1.5px solid rgba(212, 108, 96, 0.48);
+    border-right: 1px solid rgba(212, 108, 96, 0.22);
+    pointer-events: none;
+  }
+}
+
+.student-chalkboard {
+  position: relative;
+  background-color: #3B6452;
+  background-image:
+    radial-gradient(circle at 22% 28%, rgba(255, 255, 255, 0.08) 0%, transparent 55%),
+    radial-gradient(circle at 80% 75%, rgba(255, 244, 175, 0.08) 0%, transparent 48%);
+  border: 1.5px solid #6E665A;
+  border-bottom: 5px solid #B59775;
+  border-radius: 16px 20px 18px 16px / 16px 18px 16px 20px;
+  color: #FAF8F0;
+  box-shadow: 3px 3px 0px rgba(110, 102, 90, 0.24);
+}
+
+.student-sticky-note {
+  position: relative;
+  background-color: #FFF6CC;
+  background-image: linear-gradient(155deg, #FFFBEF 0%, #FFF4BE 100%);
+  border: 1.5px solid #D9BC6B;
+  border-radius: 6px 18px 14px 12px / 14px 8px 16px 10px;
+  color: #3A352F;
+  box-shadow: 3px 3px 0px rgba(196, 166, 86, 0.26);
+}
+
+.student-sticky-mint {
+  position: relative;
+  background-color: #EAF6EE;
+  border: 1.5px solid #8CC2A3;
+  border-radius: 14px 6px 16px 12px / 10px 16px 8px 14px;
+  color: #274C39;
+  box-shadow: 3px 3px 0px rgba(114, 166, 136, 0.22);
+}
+
+.student-highlighter {
+  background: linear-gradient(104deg, rgba(253, 236, 152, 0) 0.9%, #FDEC98 2.8%, #FBE688 95%, rgba(253, 236, 152, 0.15) 99%);
+  padding: 0.05em 0.35em;
+  border-radius: 4px;
+  box-decoration-break: clone;
+}
+
+.student-highlighter-mint {
+  background: linear-gradient(104deg, rgba(196, 236, 211, 0) 0.9%, #CBEED8 3%, #BEE8CE 95%, rgba(196, 236, 211, 0.15) 99%);
+  padding: 0.05em 0.35em;
+  border-radius: 4px;
+}
+
+.student-pencil-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #3B8562 0px,
+    #3B8562 4px,
+    #58A57F 4px,
+    #58A57F 8px
+  );
+}
+
+.student-pencil-hatch-blue {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #3B7CB8 0px,
+    #3B7CB8 4px,
+    #639ED4 4px,
+    #639ED4 8px
+  );
+}
+
+.student-ruler-body {
+  background-color: #FFF7DF;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(130, 114, 88, 0.34) 0px,
+    rgba(130, 114, 88, 0.34) 1.5px,
+    transparent 1.5px,
+    transparent 10px
+  );
+  background-size: 100% 8px;
+  background-repeat: no-repeat;
+  background-position: top left;
+  border: 1.5px solid #A69882;
+  box-shadow: 2px 2px 0px rgba(154, 140, 114, 0.22);
+}
+
+.student-btn-primary {
+  background-color: #357A5A;
+  color: #FAF8F2;
+  border: 1.5px solid #2A6348;
+  border-radius: 12px 15px 13px 11px / 11px 13px 15px 12px;
+  box-shadow: 2.5px 2.5px 0px rgba(42, 99, 72, 0.3);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.student-btn-primary:hover:not(:disabled) {
+  background-color: #2B674B;
+  transform: translate(-1px, -1px);
+  box-shadow: 3.5px 3.5px 0px rgba(42, 99, 72, 0.34);
+}
+
+.student-btn-primary:active:not(:disabled) {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1px 1px 0px rgba(42, 99, 72, 0.3);
+}
+
+.student-btn-paper {
+  background-color: #FFFFFF;
+  color: #3A352F;
+  border: 1.5px solid #968C7E;
+  border-radius: 13px 11px 15px 12px / 12px 15px 11px 13px;
+  box-shadow: 2.5px 2.5px 0px rgba(138, 129, 116, 0.22);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.student-btn-paper:hover:not(:disabled) {
+  background-color: #FFF8DD;
+  transform: translate(-1px, -1px);
+  box-shadow: 3.5px 3.5px 0px rgba(138, 129, 116, 0.26);
+}
+
+.student-btn-paper:active:not(:disabled) {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1px 1px 0px rgba(138, 129, 116, 0.22);
+}
+
+.student-btn-yellow {
+  background-color: #FDEFB8;
+  color: #3A352F;
+  border: 1.5px solid #C8AA58;
+  border-radius: 12px 14px 11px 15px / 14px 11px 15px 12px;
+  box-shadow: 2.5px 2.5px 0px rgba(188, 158, 76, 0.28);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.student-btn-yellow:hover:not(:disabled) {
+  background-color: #FCE698;
+  transform: translate(-1px, -1px);
+  box-shadow: 3.5px 3.5px 0px rgba(188, 158, 76, 0.32);
+}
+
+.student-btn-yellow:active:not(:disabled) {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1px 1px 0px rgba(188, 158, 76, 0.28);
+}
+
+.student-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1.5px dashed currentColor;
+  border-radius: 8px;
+  padding: 0.15rem 0.55rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  transform: rotate(-2deg);
+}
+
+.student-sidebar-notebook {
+  background-color: #FFFFFF;
+  background-image: none;
+  border-right: 1.5px solid #E4DDD0;
+}
+
+.student-staple {
+  position: relative;
+}
+
+/* Hand-drawn red ballpoint pen circling animation around A/B/C/D options */
+@keyframes studentDrawPenCircle {
+  0% {
+    stroke-dashoffset: 108;
+    opacity: 0.4;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes studentDrawPenCross {
+  0% {
+    stroke-dashoffset: 56;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.student-pen-circle-path {
+  stroke-dasharray: 108;
+  stroke-dashoffset: 0;
+  animation: studentDrawPenCircle 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.student-pen-cross-path {
+  stroke-dasharray: 56;
+  stroke-dashoffset: 0;
+  animation: studentDrawPenCross 0.2s cubic-bezier(0.22, 1, 0.36, 1) 0.24s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-pen-circle-path,
+  .student-pen-cross-path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+.font-handwriting {
+  font-family: 'Patrick Hand', 'Mali', cursive;
+  letter-spacing: 0.015em;
+}
+
+.font-handwriting-bold {
+  font-family: 'Mali', 'Patrick Hand', cursive;
+  letter-spacing: -0.01em;
 }
