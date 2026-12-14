@@ -783,7 +783,7 @@ export default function App() {
         );
       }
       if (activeTab === 'roadmap_approval') {
-        return <RoadmapApprovalStudioView mode="teacher" />;
+        return <RoadmapApprovalStudioView mode="teacher" currentUser={currentUser} />;
       }
       if (activeTab === 'ai_moderation') {
         return (
