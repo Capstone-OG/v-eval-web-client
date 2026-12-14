@@ -33,7 +33,7 @@ function getInitials(name, fallback = 'HS') {
     .filter(Boolean);
   if (parts.length === 0) return fallback;
   return parts
-    .slice(-2)
+    .slice(0, 1)
     .map((p) => p[0])
     .join('')
     .toUpperCase();
@@ -400,7 +400,7 @@ export default function ManagerClassDetailDrawer({
                         className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <span className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-200 font-mono text-[11px] font-black text-blue-800 flex items-center justify-center shrink-0">
+                          <span className="w-8 h-8 rounded-xl bg-blue-600 border border-blue-600 font-mono text-[11px] font-black text-white flex items-center justify-center shrink-0">
                             {getInitials(st.studentName)}
                           </span>
                           <div className="min-w-0">

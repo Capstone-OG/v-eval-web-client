@@ -1307,7 +1307,7 @@ export default function TeacherRoadmapApprovalStudioView({ mode = 'teacher', cam
                       >
                         <td className="py-3.5 pl-4 pr-2 align-middle max-w-[260px]">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-xl bg-blue-700 border-2 border-blue-700 text-white font-mono text-[11px] font-black flex items-center justify-center shrink-0">
+                            <div className="w-8 h-8 rounded-xl bg-blue-600 border-2 border-blue-600 text-white font-mono text-[11px] font-black flex items-center justify-center shrink-0">
                               {getInitials(item.studentName)}
                             </div>
                             <div className="min-w-0 flex-1 space-y-0.5">

@@ -1483,7 +1483,7 @@ export default function ManagerPostExamOutcomeReportPanel({
                             {/* Student Identity */}
                             <td className="px-5 py-3 align-middle">
                               <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-xl bg-slate-100 border-2 border-slate-300 font-mono text-xs font-black text-slate-700 flex items-center justify-center shrink-0">
+                                <div className="w-9 h-9 rounded-xl bg-blue-600 border-2 border-blue-600 font-mono text-xs font-black text-white flex items-center justify-center shrink-0">
                                   {getInitials(item.studentName)}
                                 </div>
                                 <div className="min-w-0">
@@ -1686,7 +1686,7 @@ export default function ManagerPostExamOutcomeReportPanel({
             {/* Clean Light Header */}
             <div className="px-6 py-4 bg-slate-50/90 border-b-2 border-slate-200 flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-blue-700 border-2 border-blue-700 flex items-center justify-center font-mono text-xs font-black text-white shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-blue-600 border-2 border-blue-600 flex items-center justify-center font-mono text-xs font-black text-white shrink-0">
                   {getInitials(selectedStudentItem.studentName)}
                 </div>
                 <div className="min-w-0">

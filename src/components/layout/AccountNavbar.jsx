@@ -38,7 +38,7 @@ import {
   Brain,
   TrendingUp
 } from 'lucide-react';
-import { accountRoleLabel } from '../../utils/accountPresentation';
+import { accountInitials, accountRoleLabel } from '../../utils/accountPresentation';
 import practiceService from '../../services/practiceService';
 
 const TAB_ICON_MAP = {
@@ -120,13 +120,7 @@ export default function AccountNavbar({
   const alertsRef = useRef(null);
   const roleLabel = accountRoleLabel(role, currentUser);
   const displayName = currentUser?.fullName?.trim() || roleLabel;
-  const initials =
-    displayName
-      .split(/\s+/)
-      .slice(-2)
-      .map((word) => word[0])
-      .join('')
-      .toUpperCase() || 'VE';
+  const initials = accountInitials(displayName, role, currentUser);
 
   const rawStreak = Number(portalMetrics.studentDashboard?.streakAnalytics?.currentStreak ?? 0);
   const streak = Number.isFinite(rawStreak) ? Math.max(0, Math.floor(rawStreak)) : 0;
@@ -577,7 +571,7 @@ export default function AccountNavbar({
               >
                 <span
                   className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${
-                    isStudent ? 'bg-[#4F7562] border-[1.5px] border-[#8A8174]' : 'bg-indigo-600'
+                    isStudent ? 'bg-blue-600 border-[1.5px] border-blue-600' : 'bg-blue-600'
                   }`}
                 >
                   {initials}
@@ -610,7 +604,7 @@ export default function AccountNavbar({
                       <div className="relative">
                         <span
                           aria-hidden="true"
-                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-sm font-bold text-white shadow-sm shadow-blue-200"
+                          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-sm font-bold text-white shadow-sm shadow-blue-200"
                         >
                           {initials}
                         </span>

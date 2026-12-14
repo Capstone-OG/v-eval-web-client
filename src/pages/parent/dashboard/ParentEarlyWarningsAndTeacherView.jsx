@@ -488,7 +488,7 @@ export default function ParentEarlyWarningsAndTeacherView({
                 <div className="w-9 h-9 rounded-xl bg-blue-600 text-white font-extrabold flex items-center justify-center text-xs shrink-0 shadow-2xs">
                   {teacherName
                     .split(/\s+/)
-                    .slice(-2)
+                    .slice(0, 1)
                     .map((w) => w[0])
                     .join('')
                     .toUpperCase() || 'GV'}

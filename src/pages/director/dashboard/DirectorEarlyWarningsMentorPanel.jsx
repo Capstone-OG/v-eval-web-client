@@ -1093,7 +1093,7 @@ export default function DirectorEarlyWarningsMentorPanel({
                               .trim()
                               .split(/\s+/)
                               .filter(Boolean)
-                              .slice(-2)
+                              .slice(0, 1)
                               .map((p) => p[0])
                               .join('')
                               .toUpperCase() || 'HS';
@@ -1133,8 +1133,8 @@ export default function DirectorEarlyWarningsMentorPanel({
                                     <span
                                       className={`w-9 h-9 rounded-xl border-2 font-mono text-xs font-black flex items-center justify-center shrink-0 ${
                                         !isResolved && !alert.counselingDate
-                                          ? 'bg-slate-900 border-slate-900 text-white'
-                                          : 'bg-slate-100 border-slate-300 text-slate-700'
+                                          ? 'bg-blue-600 border-blue-600 text-white'
+                                          : 'bg-blue-600 border-blue-600 text-white'
                                       }`}
                                     >
                                       {initials}

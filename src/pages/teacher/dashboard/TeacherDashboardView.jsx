@@ -1318,7 +1318,7 @@ export default function TeacherDashboardView({
                             {/* Editorial Top Band */}
                             <div className="bg-blue-50/70 border-b-2 border-slate-200/80 px-4 py-3 flex items-center justify-between gap-2.5">
                               <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="w-9 h-9 rounded-xl bg-blue-700 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
+                                <div className="w-9 h-9 rounded-xl bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
                                   {String(st.studentName || 'H').charAt(0)}
                                 </div>
                                 <div className="min-w-0">
@@ -1526,7 +1526,7 @@ export default function TeacherDashboardView({
                                     onClick={() => openStudentDetail(row, 'all')}
                                   >
                                     <div className="flex items-center gap-2.5">
-                                      <div className="w-8 h-8 rounded-xl bg-blue-700 text-white font-extrabold flex items-center justify-center text-xs shrink-0 shadow-2xs">
+                                      <div className="w-8 h-8 rounded-xl bg-blue-600 text-white font-extrabold flex items-center justify-center text-xs shrink-0 shadow-2xs">
                                         {String(row.studentName || 'H').charAt(0)}
                                       </div>
                                       <div>
@@ -1893,8 +1893,8 @@ export default function TeacherDashboardView({
                                 <div className="flex items-center gap-2.5">
                                   <div
                                     className={`w-8 h-8 rounded-xl flex items-center justify-center font-black text-xs shrink-0 border shadow-2xs ${rowFlagged
-                                      ? 'bg-[#FCE3E1] border-[#EEACA8] text-[#8C1922]'
-                                      : 'bg-blue-50 border-blue-200 text-blue-800'
+                                      ? 'bg-blue-600 border-blue-600 text-white'
+                                      : 'bg-blue-600 border-blue-600 text-white'
                                       }`}
                                   >
                                     {String(resolvedStudentName || 'H').charAt(0).toUpperCase()}
@@ -2272,7 +2272,7 @@ export default function TeacherDashboardView({
                                     className="flex items-center justify-between p-2 rounded-xl bg-white border border-slate-200 shadow-2xs text-xs"
                                   >
                                     <div className="flex items-center gap-2 min-w-0">
-                                      <div className="w-6 h-6 rounded-full bg-blue-700 text-white text-[11px] font-black flex items-center justify-center shrink-0">
+                                      <div className="w-6 h-6 rounded-full bg-blue-600 text-white text-[11px] font-black flex items-center justify-center shrink-0">
                                         {(st.studentName || 'H').charAt(0)}
                                       </div>
                                       <span className="font-bold text-slate-800 truncate" title={st.studentName}>

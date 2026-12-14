@@ -20,3 +20,10 @@ export function accountGreeting(role, user) {
   const label = accountRoleLabel(role, user).toLocaleLowerCase('vi');
   return name ? `Chào ${label} ${name}!` : `Chào ${label}!`;
 }
+
+export function accountInitials(name, role, user) {
+  const displayName = (typeof name === 'string' && name.trim())
+    || user?.fullName?.trim()
+    || accountRoleLabel(role, user);
+  return Array.from(displayName.trim())[0]?.toLocaleUpperCase('vi') || 'VE';
+}
