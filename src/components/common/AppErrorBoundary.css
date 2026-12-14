@@ -1,0 +1,68 @@
+.app-error-page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f4f7fb;
+  color: #172b45;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.app-error-card {
+  width: 100%;
+  max-width: 520px;
+  padding: 40px 32px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 12px 40px -16px rgb(23 43 69 / 20%);
+  text-align: center;
+}
+
+.app-error-brand {
+  display: inline-block;
+  color: #123b56;
+  font-size: 22px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.app-error-brand span { color: #119ba4; }
+.app-error-symbol {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 32px auto 24px;
+  border-radius: 18px;
+  background: #eff6ff;
+  color: #2563eb;
+}
+.app-error-symbol svg { width: 36px; height: 36px; }
+.app-error-card h1 { margin: 0; font-size: clamp(22px, 4vw, 27px); line-height: 1.4; font-weight: 800; }
+.app-error-card p { margin: 12px 0 0; color: #52627a; font-size: 14px; line-height: 1.8; }
+.app-error-reload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 28px;
+  padding: 12px 24px;
+  border: 0;
+  border-radius: 12px;
+  background: #2563eb;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.app-error-reload svg { width: 20px; height: 20px; }
+.app-error-reload:hover { background: #1d4ed8; }
+.app-error-reload:focus-visible, .app-error-brand:focus-visible { outline: 3px solid #2563eb; outline-offset: 4px; }
+.app-error-card .app-error-note { margin-top: 24px; font-size: 12px; }
+@media (max-width: 480px) {
+  .app-error-page { padding: 16px; }
+  .app-error-card { padding: 32px 20px; }
+  .app-error-reload { width: 100%; }
+}
