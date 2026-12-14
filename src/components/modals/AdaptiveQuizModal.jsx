@@ -24,6 +24,7 @@ import ExamRichContent from '../curriculum/ExamRichContent';
 import MathScratchpadButton from '../common/MathScratchpadButton';
 import FlagQuestionModal from '../common/FlagQuestionModal';
 import AttemptAnswerReviewList from '../common/AttemptAnswerReviewList';
+import { AnswerLetterCircle } from '../student/StationeryDoodles';
 import { ExamRoomBody, ExamSubmitConfirmation } from '../diagnostic/ExamRoom';
 import { addFlaggedQuestion, getFlaggedQuestionIdSet } from '../../utils/questionFlagStore';
 import { practiceService } from '../../services/practiceService';
@@ -512,6 +513,18 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
     });
   };
 
+  const subjectBreakdown = useMemo(() => {
+    if (stage !== 'summary') return [];
+    const bySub = {};
+    quizItems.forEach((it) => {
+      const code = it.subjectCode || 'OTHER';
+      if (!bySub[code]) bySub[code] = { code, label: SUBJECT_LABEL_MAP[code] || 'Tổng hợp', total: 0, correct: 0 };
+      bySub[code].total += 1;
+      if (answerHistory[it.id] === it.correct) bySub[code].correct += 1;
+    });
+    return Object.values(bySub);
+  }, [stage, quizItems, answerHistory]);
+
   if (!isOpen && !isEmbedded) return null;
 
   const handleStartPractice = async () => {
@@ -772,18 +785,6 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
   const estimatedMinutes = Math.max(5, Math.round(questionCount * 1.1));
   const selectedDiffObj = DIFFICULTY_OPTIONS.find((d) => d.value === selectedDifficulty) || DIFFICULTY_OPTIONS[0];
 
-  const subjectBreakdown = useMemo(() => {
-    if (stage !== 'summary') return [];
-    const bySub = {};
-    quizItems.forEach((it) => {
-      const code = it.subjectCode || 'OTHER';
-      if (!bySub[code]) bySub[code] = { code, label: SUBJECT_LABEL_MAP[code] || 'Tổng hợp', total: 0, correct: 0 };
-      bySub[code].total += 1;
-      if (answerHistory[it.id] === it.correct) bySub[code].correct += 1;
-    });
-    return Object.values(bySub);
-  }, [stage, quizItems, answerHistory]);
-
   const content = (
     <div className="w-full space-y-5">
       {/* ========================================================= */}
@@ -792,15 +793,15 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
       {stage === 'setup' && (
         <div className="w-full space-y-5">
           {/* Top Unified Control Bar */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
-            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-white border border-slate-200/90 shadow-2xs self-start">
+          <div className="student-paper px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#FAF6E8] border-[1.5px] border-[#8A8174] self-start">
               <button
                 type="button"
                 onClick={() => { setSetupMode('random'); setLoadError(''); }}
-                className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                className={`px-4 py-2 rounded-lg text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap ${
                   setupMode === 'random'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    ? 'bg-[#357A5A] text-[#FFFDF8] border-[1.5px] border-[#2A6348] shadow-[2px_2px_0_rgba(42,99,72,0.22)]'
+                    : 'border-2 border-transparent text-[#4F483F] hover:bg-[#FFFFFF]'
                 }`}
               >
                 Tạo đề ngẫu nhiên
@@ -808,16 +809,16 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
               <button
                 type="button"
                 onClick={() => { setSetupMode('preset'); setLoadError(''); }}
-                className={`px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-2 ${
+                className={`px-4 py-2 rounded-lg text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap inline-flex items-center gap-2 ${
                   setupMode === 'preset'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    ? 'bg-[#357A5A] text-[#FFFDF8] border-[1.5px] border-[#2A6348] shadow-[2px_2px_0_rgba(42,99,72,0.22)]'
+                    : 'border-2 border-transparent text-[#4F483F] hover:bg-[#FFFFFF]'
                 }`}
               >
                 <span>Kho đề có sẵn</span>
                 {presetExams.length > 0 && (
                   <span className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-bold tabular-nums ${
-                    setupMode === 'preset' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                    setupMode === 'preset' ? 'bg-white/20 text-[#FFFDF8]' : 'bg-[#FFFFFF] border border-[#C9C0AE] text-[#3A352F]'
                   }`}>
                     {presetExams.length}
                   </span>
@@ -833,13 +834,13 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                     value={presetSearch}
                     onChange={(e) => setPresetSearch(e.target.value)}
                     placeholder="Tìm tên đề hoặc môn học..."
-                    className="w-full md:w-72 px-3.5 py-2 rounded-xl bg-white border border-slate-200/90 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition-all"
+                    className="w-full md:w-72 px-3.5 py-2 rounded-xl bg-[#FFFFFF] border-[1.5px] border-[#8A8174] text-xs font-medium text-[#3A352F] placeholder:text-[#7A7060] outline-none focus:bg-[#FFFEFA] transition-all"
                   />
                   <select
                     value={presetSort}
                     onChange={(e) => setPresetSort(e.target.value)}
                     aria-label="Sắp xếp đề luyện"
-                    className="px-3 py-2 rounded-xl bg-white border border-slate-200/90 text-xs font-medium text-slate-700 outline-none focus:border-blue-500 cursor-pointer shrink-0"
+                    className="px-3 py-2 rounded-xl bg-[#FFFFFF] border-[1.5px] border-[#8A8174] text-xs font-bold text-[#3A352F] outline-none cursor-pointer shrink-0"
                   >
                     <option value="default">Mặc định</option>
                     <option value="asc">Ít câu trước</option>
@@ -847,7 +848,7 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                   </select>
                 </>
               ) : (
-                <p className="text-xs text-slate-500 hidden sm:block">
+                <p className="text-xs font-medium text-[#6E665B] hidden sm:block">
                   Tùy chỉnh nhanh bộ câu hỏi theo môn học và mức độ mục tiêu.
                 </p>
               )}
@@ -855,7 +856,7 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                 <button
                   type="button"
                   onClick={onClose}
-                  className="p-2 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer shrink-0"
+                  className="student-btn-paper p-2 cursor-pointer shrink-0"
                   aria-label="Đóng"
                 >
                   <X className="w-4 h-4" />
@@ -867,7 +868,7 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
           {setupMode === 'preset' ? (
             /* 2-Column Catalog: Left Sticky Filter Rail + Right Clean Exam Grid */
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              <aside className="lg:col-span-3 xl:col-span-2 lg:sticky lg:top-20 rounded-2xl bg-white border border-slate-200/80 p-4 space-y-5">
+              <aside className="lg:col-span-3 xl:col-span-2 lg:sticky lg:top-20 student-paper-soft p-4 space-y-5">
                 <div className="space-y-1.5">
                   <div className="px-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                     Phân loại đề
@@ -1076,17 +1077,17 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <div className="lg:col-span-8 rounded-2xl border border-slate-200/80 bg-white divide-y divide-slate-100">
+              <div className="lg:col-span-8 student-paper divide-y divide-[#E8DFCF]">
                 <section className="p-5 sm:p-6 space-y-3.5">
                   <div className="flex items-center justify-between gap-3">
-                    <h2 className="text-[13px] font-semibold text-slate-900">Môn học</h2>
+                    <h2 className="text-[13px] font-extrabold text-[#332E28]">Môn học</h2>
                     <button
                       type="button"
                       onClick={() => toggleSubject('ALL')}
-                      className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                         isAllSubjects
-                          ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                          : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
+                          ? 'bg-[#EEF6FD] text-[#265C8C] border border-[#8DBCE4]'
+                          : 'text-[#61594E] hover:text-[#332E28] hover:bg-[#FAF6EC]'
                       }`}
                     >
                       Tất cả 8 môn
@@ -1102,19 +1103,19 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                           key={sub.code}
                           type="button"
                           onClick={() => toggleSubject(sub.code)}
-                          className={`rounded-xl border px-3.5 py-3 text-left transition-all cursor-pointer active:scale-[0.98] ${
+                          className={`rounded-xl border-[1.5px] px-3.5 py-3 text-left transition-all cursor-pointer active:scale-[0.98] ${
                             isPicked
-                              ? 'border-blue-500 bg-blue-50/70 text-blue-900 shadow-2xs'
-                              : 'border-slate-200/80 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50/60'
+                              ? 'border-[#4584C2] bg-[#EEF6FD] text-[#1B4062]'
+                              : 'border-[#DDD4C2] bg-[#FFFFFF] text-[#4E473E] hover:border-[#8DBCE4] hover:bg-[#F5FAFE]'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1.5">
-                            <span className={`text-[13px] font-semibold truncate ${isPicked ? 'text-blue-700' : 'text-slate-800'}`}>
+                            <span className={`text-[13px] font-bold truncate ${isPicked ? 'text-[#265C8C]' : 'text-[#332E28]'}`}>
                               {sub.label}
                             </span>
-                            {isPicked && <Check className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
+                            {isPicked && <Check className="w-3.5 h-3.5 text-[#2F6FA8] shrink-0" />}
                           </div>
-                          <div className={`mt-1 text-[11px] tabular-nums ${isPicked ? 'text-blue-600/80' : 'text-slate-400'}`}>
+                          <div className={`mt-1 text-[11px] tabular-nums ${isPicked ? 'text-[#2F6FA8]' : 'text-[#776F63]'}`}>
                             {loadingCurriculum ? '...' : `${count.toLocaleString('vi-VN')} câu`}
                           </div>
                         </button>
@@ -1125,11 +1126,11 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
 
                 <section className="p-5 sm:p-6 space-y-3">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h2 className="text-[13px] font-semibold text-slate-900">Mức độ câu hỏi</h2>
-                    <span className="text-xs text-slate-500">{selectedDiffObj.desc}</span>
+                    <h2 className="text-[13px] font-extrabold text-[#332E28]">Mức độ câu hỏi</h2>
+                    <span className="text-xs text-[#6B6356]">{selectedDiffObj.desc}</span>
                   </div>
 
-                  <div className="inline-flex flex-wrap gap-1.5 p-1 rounded-xl bg-slate-100/80 border border-slate-200/60">
+                  <div className="inline-flex flex-wrap gap-1.5 p-1 rounded-xl bg-[#FAF6EC] border border-[#DDD4C2]">
                     {DIFFICULTY_OPTIONS.map((opt) => {
                       const active = selectedDifficulty === opt.value;
                       return (
@@ -1137,10 +1138,10 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                           key={opt.value}
                           type="button"
                           onClick={() => setSelectedDifficulty(opt.value)}
-                          className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                          className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                             active
-                              ? 'bg-white text-blue-700 shadow-xs ring-1 ring-slate-200/80'
-                              : 'text-slate-600 hover:text-slate-900'
+                              ? 'bg-[#FFFFFF] text-[#265C8C] shadow-2xs ring-1 ring-[#B9D8F4]'
+                              : 'text-[#61594E] hover:text-[#332E28]'
                           }`}
                         >
                           {opt.label}
@@ -1152,18 +1153,18 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
 
                 <section className="p-5 sm:p-6 space-y-3">
                   <div className="flex items-center justify-between gap-3">
-                    <h2 className="text-[13px] font-semibold text-slate-900">Số lượng câu hỏi</h2>
+                    <h2 className="text-[13px] font-extrabold text-[#332E28]">Số lượng câu hỏi</h2>
                     <div className="inline-flex items-center gap-1.5">
                       <button
                         type="button"
                         disabled={questionCount <= MIN_QUESTIONS}
                         onClick={() => setQuestionCount((c) => Math.max(MIN_QUESTIONS, c - 5))}
                         aria-label="Giảm 5 câu"
-                        className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 text-xs font-bold cursor-pointer disabled:opacity-40"
+                        className="w-7 h-7 rounded-lg border border-[#CFC5B2] bg-white text-[#4E473E] hover:bg-[#FFF8DD] text-xs font-bold cursor-pointer disabled:opacity-40"
                       >
                         −
                       </button>
-                      <span className="min-w-[54px] text-center text-xs font-bold text-slate-900 tabular-nums">
+                      <span className="min-w-[54px] text-center text-xs font-extrabold text-[#332E28] tabular-nums">
                         {questionCount} câu
                       </span>
                       <button
@@ -1171,7 +1172,7 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                         disabled={questionCount >= MAX_QUESTIONS}
                         onClick={() => setQuestionCount((c) => Math.min(MAX_QUESTIONS, c + 5))}
                         aria-label="Tăng 5 câu"
-                        className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 text-xs font-bold cursor-pointer disabled:opacity-40"
+                        className="w-7 h-7 rounded-lg border border-[#CFC5B2] bg-white text-[#4E473E] hover:bg-[#FFF8DD] text-xs font-bold cursor-pointer disabled:opacity-40"
                       >
                         +
                       </button>
@@ -1186,10 +1187,10 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                           key={cnt}
                           type="button"
                           onClick={() => setQuestionCount(cnt)}
-                          className={`px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer tabular-nums active:scale-[0.98] ${
+                          className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer tabular-nums active:scale-[0.98] ${
                             active
-                              ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
-                              : 'bg-white text-slate-600 border-slate-200/90 hover:border-blue-300 hover:text-blue-700'
+                              ? 'bg-[#2F6FA8] text-white border-[#2F6FA8] shadow-2xs'
+                              : 'bg-white text-[#5C5449] border-[#DDD4C2] hover:border-[#8DBCE4] hover:text-[#265C8C]'
                           }`}
                         >
                           {cnt} câu
@@ -1201,29 +1202,29 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
               </div>
 
               <aside className="lg:col-span-4 lg:sticky lg:top-20">
-                <div className="rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50/50 via-white to-white p-5 sm:p-6 space-y-5">
-                  <div className="pb-4 border-b border-slate-200/70">
-                    <div className="text-xs font-medium text-slate-500">Phiên luyện tập</div>
+                <div className="student-paper-sky p-5 sm:p-6 space-y-5">
+                  <div className="pb-4 border-b border-[#C9DDF0]">
+                    <div className="text-xs font-bold text-[#2F6FA8]">Phiếu luyện tập</div>
                     <div className="mt-1 flex items-baseline gap-2">
-                      <span className="text-3xl font-bold text-slate-900 tracking-tight tabular-nums">
+                      <span className="text-[28px] leading-tight font-bold text-[#1B4062] tracking-tight tabular-nums">
                         {questionCount} câu
                       </span>
-                      <span className="text-xs text-slate-500 tabular-nums">~{estimatedMinutes} phút</span>
+                      <span className="text-xs font-semibold text-[#5A7A99] tabular-nums">~{estimatedMinutes} phút</span>
                     </div>
                   </div>
 
                   <dl className="space-y-3 text-xs">
                     <div className="flex items-start justify-between gap-3">
-                      <dt className="text-slate-500 shrink-0">Phạm vi</dt>
-                      <dd className="font-semibold text-slate-800 text-right">{selectedSubjectsLabel}</dd>
+                      <dt className="text-[#5A7A99] shrink-0">Phạm vi</dt>
+                      <dd className="font-bold text-[#332E28] text-right">{selectedSubjectsLabel}</dd>
                     </div>
                     <div className="flex items-center justify-between gap-3">
-                      <dt className="text-slate-500">Mức độ</dt>
-                      <dd className="font-semibold text-slate-800">{selectedDiffObj.label}</dd>
+                      <dt className="text-[#5A7A99]">Mức độ</dt>
+                      <dd className="font-bold text-[#332E28]">{selectedDiffObj.label}</dd>
                     </div>
-                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-200/70">
-                      <dt className="text-slate-500">Ngân hàng khả dụng</dt>
-                      <dd className="font-semibold text-blue-700 tabular-nums">
+                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-[#C9DDF0]">
+                      <dt className="text-[#5A7A99]">Ngân hàng khả dụng</dt>
+                      <dd className="font-bold text-[#2F6FA8] tabular-nums">
                         {loadingCurriculum
                           ? 'Đang tải...'
                           : `${availableQuestionEstimate.toLocaleString('vi-VN')} câu`}
@@ -1232,7 +1233,7 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                   </dl>
 
                   {loadError && (
-                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                    <div className="p-3 rounded-xl bg-[#FDF1ED] border border-[#F2C0B3] text-xs font-semibold text-[#A5493D]">
                       {loadError}
                     </div>
                   )}
@@ -1241,7 +1242,7 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                     type="button"
                     disabled={loadingItems || loadingCurriculum}
                     onClick={handleStartPractice}
-                    className="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm shadow-blue-600/20 transition-all cursor-pointer disabled:opacity-50"
+                    className="student-btn-primary w-full py-3 px-4 text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {loadingItems ? (
                       <>
@@ -1266,8 +1267,8 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
       {/* STAGE 1B: PRESET EXAM ROOM (NO FULLSCREEN / NO PROCTORING) */}
       {/* ========================================================= */}
       {stage === 'preset-room' && presetSession && (
-        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col h-[calc(100vh-145px)] min-h-[620px]">
-          <div className="shrink-0 px-4 sm:px-5 py-3 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+        <div className="student-exam-sheet overflow-hidden flex flex-col h-[calc(100vh-145px)] min-h-[620px]">
+          <div className="shrink-0 px-4 sm:px-5 py-3 border-b border-[#E3DAC9] bg-[#FFFDF7] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
@@ -1275,27 +1276,27 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                   setStage('setup');
                   setSetupMode('preset');
                 }}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#CFC5B2] bg-white text-xs font-bold text-[#4E473E] hover:bg-[#FFF8DD] cursor-pointer shrink-0"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Chọn đề khác</span>
               </button>
               <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">{presetSession.title}</div>
-                <div className="text-[11px] text-slate-500 tabular-nums">
-                  Đã chọn {Object.keys(presetAnswers).length}/{presetSession.questions.length} câu
+                <div className="text-xs sm:text-sm font-extrabold text-[#332E28] truncate">{presetSession.title}</div>
+                <div className="text-[11px] text-[#6B6356] tabular-nums">
+                  Đã tô {Object.keys(presetAnswers).length}/{presetSession.questions.length} câu
                 </div>
               </div>
             </div>
 
             <div className="flex items-center gap-3 shrink-0">
-              <span className="text-xs font-semibold text-slate-600 tabular-nums">
+              <span className="px-2.5 py-1 rounded-lg bg-[#FAF6EC] border border-[#DDD4C2] text-xs font-mono font-bold text-[#332E28] tabular-nums">
                 {String(Math.floor(presetElapsedSec / 60)).padStart(2, '0')}:{String(presetElapsedSec % 60).padStart(2, '0')}
               </span>
               <button
                 type="button"
                 onClick={() => setPresetConfirmSubmit(true)}
-                className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition-colors"
+                className="px-4 py-1.5 rounded-xl bg-[#357A5A] hover:bg-[#2B654A] text-white text-xs font-extrabold cursor-pointer transition-colors"
               >
                 Nộp bài
               </button>
@@ -1410,52 +1411,52 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
       {/* STAGE 2: CLEAN INTERACTIVE PRACTICE STUDIO                */}
       {/* ========================================================= */}
       {stage === 'practice' && currentItem && (
-        <div className="max-w-4xl mx-auto rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden">
+        <div className="max-w-4xl mx-auto student-exam-sheet overflow-hidden font-sans">
           {/* Progress Bar */}
-          <div className="h-1.5 w-full bg-slate-100">
+          <div className="h-1.5 w-full bg-[#E8DFCF]">
             <div
-              className="h-full bg-indigo-600 transition-all duration-300"
+              className="h-full bg-[#2F6FA8] transition-all duration-300"
               style={{ width: `${progressPct}%` }}
             />
           </div>
 
-          <div className="p-5 sm:p-7 space-y-5">
+          <div className="p-5 sm:p-7 space-y-5 bg-[#FFFFFF]">
             {/* Top Session Bar */}
-            <div className="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-slate-100">
+            <div className="flex items-center justify-between flex-wrap gap-3 pb-4 border-b border-[#E8DFCF]">
               <div className="flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setStage('setup')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#CFC5B2] bg-[#FAF6EC] text-xs font-bold text-[#4E473E] hover:bg-[#FFF8DD] cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Đổi cấu hình</span>
                 </button>
-                <span className="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold">
+                <span className="px-2.5 py-1 rounded-lg bg-[#2F6FA8] text-white text-xs font-extrabold tabular-nums">
                   Câu {itemIndex + 1} / {quizItems.length}
                 </span>
-                <span className={`px-2.5 py-1 rounded-lg border text-xs font-semibold ${(BLOOM_BADGE[currentItem.bloom] || BLOOM_BADGE[2]).cls}`}>
+                <span className="px-2.5 py-1 rounded-lg border border-[#DDD4C2] bg-[#FAF6EC] text-[#4E473E] text-xs font-bold">
                   {(BLOOM_BADGE[currentItem.bloom] || BLOOM_BADGE[2]).label}
                 </span>
-                <span className="text-xs font-medium text-slate-500 truncate max-w-xs">
+                <span className="text-xs font-medium text-[#6B6356] truncate max-w-xs">
                   {SUBJECT_LABEL_MAP[currentItem.subjectCode] || ''} · {currentItem.skill}
                 </span>
               </div>
 
               <div className="flex items-center gap-3 text-xs font-semibold">
                 {consecutiveCorrect >= 2 && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-orange-50 text-orange-600">
-                    <Flame className="w-3.5 h-3.5 fill-orange-400 text-orange-500" />
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFF4C2] border border-[#DFBC5B] text-[#825A18]">
+                    <Flame className="w-3.5 h-3.5 text-[#BD8B2B]" />
                     {consecutiveCorrect} liên tiếp
                   </span>
                 )}
-                <span className="text-slate-500">
-                  Đúng: <strong className="text-emerald-600">{correctTotal}</strong>/{Object.keys(answerHistory).length}
+                <span className="text-[#6B6356]">
+                  Đúng: <strong className="text-[#357A5A] font-bold tabular-nums">{correctTotal}</strong>/{Object.keys(answerHistory).length}
                 </span>
               </div>
             </div>
 
-            {/* Question Stem (hỗ trợ kéo thả vào Sổ tay Gia sư AI) */}
+            {/* Question Stem — Crisp printed paper block (normal font-sans) */}
             <div
               draggable
               onDragStart={(e) => {
@@ -1471,12 +1472,12 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                 e.dataTransfer.setData('text/plain', payload.question);
               }}
               title="Kéo thả câu hỏi này sang Sổ tay Gia sư AI để được phân tích từng bước"
-              className="p-5 rounded-2xl bg-slate-50/70 border border-slate-200/80 text-sm sm:text-[15px] font-medium text-slate-900 leading-relaxed cursor-grab active:cursor-grabbing space-y-3"
+              className="p-5 rounded-xl bg-[#FFFDF8] border border-[#DDD4C2] border-l-[3.5px] border-l-[#3B7CB8] text-[15px] font-medium text-[#2E2924] leading-relaxed cursor-grab active:cursor-grabbing space-y-3 font-sans"
             >
               {currentItem.passageContent && (
-                <div className="p-3.5 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm text-slate-700 space-y-2">
+                <div className="p-3.5 rounded-xl bg-[#FCFBF6] border border-[#DDD4C2] text-xs sm:text-sm text-[#3E3932] space-y-2">
                   {currentItem.passageTitle && (
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#265C8C]">
                       {currentItem.passageTitle}
                     </div>
                   )}
@@ -1485,7 +1486,7 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                     <img
                       src={resolveExamMediaUrl(currentItem.passageImageUrl, apiClient.getBaseUrl())}
                       alt={currentItem.passageTitle || 'Hình minh họa ngữ liệu'}
-                      className="max-h-72 w-auto mx-auto rounded-lg object-contain border border-slate-100"
+                      className="max-h-72 w-auto mx-auto rounded-lg object-contain border border-[#E3DAC9]"
                     />
                   )}
                 </div>
@@ -1493,7 +1494,7 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
               <ExamRichContent text={currentItem.question} detectCharts />
             </div>
 
-            {/* Options */}
+            {/* OMR Bubble Answer Options */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {currentItem.options.map((opt, oIdx) => {
                 const letter = ['A', 'B', 'C', 'D'][oIdx];
@@ -1501,16 +1502,26 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                 const isSelected = selectedOpt === oIdx;
                 const isCorrectOpt = oIdx === currentItem.correct;
 
-                let cardStyle = 'bg-white border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/30 text-slate-800';
+                let cardStyle = 'bg-[#FFFFFF] border-[#DDD4C2] hover:border-[#8FBEEC] hover:bg-[#F5FAFE] text-[#332E28]';
                 if (isAnswered) {
                   if (isCorrectOpt) {
-                    cardStyle = 'bg-emerald-50 border-emerald-500 text-emerald-950 ring-1 ring-emerald-300 font-semibold';
+                    cardStyle = 'bg-[#ECF6F0] border-[#5EAD83] text-[#1C4332] ring-1 ring-[#B2DEC3] font-semibold';
                   } else if (isSelected && !isCorrectOpt) {
-                    cardStyle = 'bg-rose-50 border-rose-400 text-rose-950 ring-1 ring-rose-200';
+                    cardStyle = 'bg-[#FDF1ED] border-[#E49C8B] text-[#863B31] ring-1 ring-[#F2C0B3]';
                   } else {
-                    cardStyle = 'bg-slate-50/60 border-slate-200 text-slate-400';
+                    cardStyle = 'bg-[#FAF7EE]/60 border-[#E6DEC9] text-[#9B9283]';
                   }
                 }
+
+                const circleState = isAnswered
+                  ? isCorrectOpt
+                    ? isSelected
+                      ? 'correct'
+                      : 'missed'
+                    : isSelected
+                      ? 'wrong'
+                      : 'idle'
+                  : 'idle';
 
                 return (
                   <button
@@ -1518,23 +1529,19 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                     type="button"
                     disabled={isAnswered}
                     onClick={() => handleAnswerSubmit(oIdx)}
-                    className={`p-3.5 rounded-xl border text-left transition-all flex items-start gap-3 cursor-pointer disabled:cursor-default ${cardStyle}`}
+                    className={`group p-3.5 rounded-xl border-[1.5px] text-left transition-all flex items-start gap-3.5 cursor-pointer disabled:cursor-default font-sans ${cardStyle}`}
                   >
-                    <span
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${isAnswered && isCorrectOpt
-                        ? 'bg-emerald-600 text-white'
-                        : isAnswered && isSelected && !isCorrectOpt
-                          ? 'bg-rose-600 text-white'
-                          : 'bg-slate-100 text-slate-700'
-                        }`}
-                    >
-                      {letter}
-                    </span>
-                    <div className="flex-1 min-w-0 overflow-x-auto text-sm leading-snug pt-0.5 break-words">
+                    <AnswerLetterCircle
+                      letter={letter}
+                      state={circleState}
+                      size="sm"
+                      className="mt-0.5"
+                    />
+                    <div className="flex-1 min-w-0 overflow-x-auto text-sm leading-relaxed pt-0.5 break-words">
                       <MathText text={opt} />
                     </div>
-                    {isAnswered && isCorrectOpt && <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />}
-                    {isAnswered && isSelected && !isCorrectOpt && <XCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />}
+                    {isAnswered && isCorrectOpt && <CheckCircle2 className="w-5 h-5 text-[#357A5A] shrink-0 mt-0.5" />}
+                    {isAnswered && isSelected && !isCorrectOpt && <XCircle className="w-5 h-5 text-[#C45A4C] shrink-0 mt-0.5" />}
                   </button>
                 );
               })}
@@ -1544,22 +1551,22 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
             {feedback && (
               <div
                 className={`p-4 rounded-xl border space-y-2 ${feedback.type === 'correct'
-                  ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
+                  ? 'bg-[#ECF6F0] border-[#B2DEC3] text-[#1C4332]'
                   : feedback.type === 'remedial'
-                    ? 'bg-amber-50 border-amber-200 text-amber-950'
-                    : 'bg-rose-50/70 border-rose-200 text-rose-950'
+                    ? 'bg-[#FFF8DD] border-[#F4DC8B] text-[#6A4813]'
+                    : 'bg-[#FDF1ED] border-[#F2C0B3] text-[#863B31]'
                   }`}
               >
                 <div className="text-xs font-bold flex items-center gap-2">
                   {feedback.type === 'correct' ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <CheckCircle2 className="w-4 h-4 text-[#357A5A]" />
                   ) : (
-                    <AlertCircle className="w-4 h-4 text-rose-600" />
+                    <AlertCircle className="w-4 h-4 text-[#C45A4C]" />
                   )}
                   <span>{feedback.msg}</span>
                 </div>
-                <div className="pt-2 border-t border-black/10 text-xs sm:text-sm text-slate-800 leading-relaxed">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                <div className="pt-2 border-t border-black/10 text-xs sm:text-sm text-[#3E3932] leading-relaxed">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#6B6356] mb-1">
                     Lời giải chi tiết
                   </div>
                   <MathText text={currentItem.explanation} />
@@ -1568,18 +1575,18 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
             )}
 
             {flagNotice && (
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800">
+              <div className="p-3 rounded-xl bg-[#ECF6F0] border border-[#B2DEC3] text-xs font-semibold text-[#2B654A]">
                 {flagNotice}
               </div>
             )}
 
             {/* Bottom Controls */}
-            <div className="flex items-center justify-between flex-wrap gap-2 pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-between flex-wrap gap-2 pt-3 border-t border-[#E8DFCF]">
               <div className="flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setFlagModalOpen(true)}
-                  className="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 text-slate-600 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="px-3 py-2 rounded-xl border border-[#CFC5B2] bg-white hover:bg-[#FDF1ED] hover:border-[#E49C8B] hover:text-[#A5493D] text-[#5C5449] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Flag className="w-3.5 h-3.5" />
                   <span>Báo lỗi &amp; Đổi câu</span>
@@ -1601,7 +1608,7 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                         explanation: currentItem.explanation
                       });
                     }}
-                    className="px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                    className="px-3.5 py-2 rounded-xl border border-[#8DBCE4] bg-[#EEF6FD] hover:bg-[#DCECFB] text-[#265C8C] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Bot className="w-4 h-4" />
                     <span>Hỏi Gia sư AI</span>
@@ -1613,7 +1620,7 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
                 type="button"
                 disabled={selectedOpt === null}
                 onClick={handleNextItem}
-                className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
+                className="px-5 py-2.5 rounded-xl bg-[#357A5A] hover:bg-[#2B654A] text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-40 transition-colors"
               >
                 <span>{itemIndex < quizItems.length - 1 ? 'Câu tiếp theo' : 'Xem tổng kết'}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -1635,46 +1642,46 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
       {/* STAGE 3: SUMMARY REPORT                                   */}
       {/* ========================================================= */}
       {stage === 'summary' && (
-        <div className="max-w-3xl mx-auto rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-xs space-y-6 text-center">
-          <div className="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+        <div className="max-w-3xl mx-auto student-exam-sheet p-6 sm:p-8 space-y-6 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-[#ECF6F0] border border-[#B2DEC3] text-[#357A5A] flex items-center justify-center mx-auto">
             <Award className="w-7 h-7" />
           </div>
           <div>
-            <h3 className="text-xl font-bold text-slate-900">Hoàn Thành Phiên Luyện Tập</h3>
-            <p className="text-xs text-slate-500 mt-1">
+            <h3 className="font-handwriting-bold text-xl font-bold text-[#332E28]">Hoàn thành phiên luyện tập</h3>
+            <p className="text-xs text-[#6B6356] mt-1">
               Kết quả đã được lưu vào Lịch sử làm bài.
             </p>
           </div>
 
           <div className="grid grid-cols-3 gap-3 max-w-lg mx-auto">
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-              <div className="text-[11px] font-medium text-slate-500">Số câu đúng</div>
-              <div className="text-2xl font-extrabold text-emerald-600 mt-0.5">
+            <div className="p-3.5 rounded-xl bg-[#ECF6F0] border border-[#B2DEC3]">
+              <div className="text-[11px] font-semibold text-[#2B654A]">Số câu đúng</div>
+              <div className="text-2xl font-bold text-[#1C4332] mt-0.5 tabular-nums">
                 {correctTotal}/{quizItems.length}
               </div>
             </div>
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-              <div className="text-[11px] font-medium text-slate-500">Độ chính xác</div>
-              <div className="text-2xl font-extrabold text-indigo-600 mt-0.5">
+            <div className="p-3.5 rounded-xl bg-[#EEF6FD] border border-[#B9D8F4]">
+              <div className="text-[11px] font-semibold text-[#265C8C]">Độ chính xác</div>
+              <div className="text-2xl font-bold text-[#1B4062] mt-0.5 tabular-nums">
                 {accuracyPct}%
               </div>
             </div>
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-              <div className="text-[11px] font-medium text-slate-500">Độ nắm vững</div>
-              <div className="text-2xl font-extrabold text-slate-900 mt-0.5">
+            <div className="p-3.5 rounded-xl bg-[#FFF8DD] border border-[#F4DC8B]">
+              <div className="text-[11px] font-semibold text-[#825A18]">Độ nắm vững</div>
+              <div className="text-2xl font-bold text-[#6A4813] mt-0.5 tabular-nums">
                 {Math.round(bktMastery * 100)}%
               </div>
             </div>
           </div>
 
           {subjectBreakdown.length > 1 && (
-            <div className="max-w-lg mx-auto text-left rounded-xl border border-slate-200/80 p-4 space-y-2.5">
-              <div className="text-xs font-bold text-slate-700">Kết quả theo từng môn</div>
+            <div className="max-w-lg mx-auto text-left rounded-xl border border-[#DDD4C2] bg-[#FAF7EE] p-4 space-y-2.5">
+              <div className="text-xs font-extrabold text-[#3E3932]">Kết quả theo từng môn</div>
               <div className="grid grid-cols-2 gap-2">
                 {subjectBreakdown.map((sb) => (
-                  <div key={sb.code} className="flex items-center justify-between text-xs px-3 py-2 rounded-lg bg-slate-50">
-                    <span className="font-medium text-slate-700">{sb.label}</span>
-                    <span className="font-bold text-slate-900">{sb.correct}/{sb.total}</span>
+                  <div key={sb.code} className="flex items-center justify-between text-xs px-3 py-2 rounded-lg bg-white border border-[#E6DEC9]">
+                    <span className="font-semibold text-[#4E473E]">{sb.label}</span>
+                    <span className="font-bold text-[#2F6FA8] tabular-nums">{sb.correct}/{sb.total}</span>
                   </div>
                 ))}
               </div>
@@ -1682,8 +1689,8 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
           )}
 
           {remedialNodeActive && (
-            <div className="max-w-lg mx-auto p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-              Gợi ý: Bạn có thể xem lại phần <strong>Kiến thức nền</strong> hoặc <strong>Luyện tập (P-L-A-R)</strong> để củng cố các dạng bài vừa sai.
+            <div className="max-w-lg mx-auto p-3.5 rounded-xl bg-[#FFF8DD] border border-[#F4DC8B] text-xs text-[#6A4813]">
+              Gợi ý: Bạn có thể xem lại phần <strong>Kiến thức nền (SGK)</strong> hoặc <strong>Luyện tập theo chặng</strong> để củng cố các dạng bài vừa sai.
             </div>
           )}
 
@@ -1691,16 +1698,16 @@ export default function AdaptiveQuizModal({ isOpen, isEmbedded = false, onClose,
             <button
               type="button"
               onClick={() => setStage('setup')}
-              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              className="student-btn-primary px-5 py-2.5 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
-              <span>Tạo bộ Quiz mới</span>
+              <span>Tạo bộ câu hỏi mới</span>
             </button>
             {!isEmbedded && onClose && (
               <button
                 type="button"
                 onClick={onClose}
-                className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+                className="student-btn-paper px-5 py-2.5 text-xs font-bold cursor-pointer"
               >
                 Đóng
               </button>
