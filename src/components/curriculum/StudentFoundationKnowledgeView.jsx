@@ -16,6 +16,13 @@ import MathText from '../common/MathText';
 import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import MathScratchpadButton from '../common/MathScratchpadButton';
 import {
+  AnswerLetterCircle,
+  NotebookBinderHoles,
+  Pencil2BDoodle,
+  PencilSquiggle,
+  WashiTape
+} from '../student/StationeryDoodles';
+import {
   isNonPedagogical,
   cleanPrefix,
   normalizeViText,
@@ -113,10 +120,10 @@ const SUBJECTS = [
 ];
 
 const BLOOM_META = {
-  1: { label: 'Nhận biết', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
-  2: { label: 'Thông hiểu', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  3: { label: 'Vận dụng cơ bản', cls: 'bg-teal-50 text-teal-700 border-teal-200' },
-  4: { label: 'Vận dụng cao', cls: 'bg-[#C2A68C]/18 text-[#7A5E45] border-[#C2A68C]/45' },
+  1: { label: 'Nhận biết', cls: 'bg-[#F6F2E8] text-[#5E564B] border-[#DDD4C2]' },
+  2: { label: 'Thông hiểu', cls: 'bg-[#ECF6F0] text-[#225C41] border-[#A7D4BC]' },
+  3: { label: 'Vận dụng cơ bản', cls: 'bg-[#EEF6FD] text-[#225684] border-[#BFD9F2]' },
+  4: { label: 'Vận dụng cao', cls: 'bg-[#FFF2EB] text-[#963F34] border-[#F0C8BA]' },
 };
 
 function normSub(code = '') {
@@ -126,8 +133,22 @@ function normSub(code = '') {
   return c;
 }
 
-function CleanKnowledgeMarkdown({ content, skipTitle = '' }) {
+const MARKDOWN_TONES = {
+  theory: {
+    h2Highlight: 'bg-[#DFF2E7]',
+    h3Box: 'border-l-[3.5px] border-[#357A5A] bg-[#ECF6F0] text-[#1D523A]',
+    bullet: 'bg-[#357A5A]'
+  },
+  examples: {
+    h2Highlight: 'bg-[#DFEEFB]',
+    h3Box: 'border-l-[3.5px] border-[#2F6FA8] bg-[#EEF6FD] text-[#1D4C77]',
+    bullet: 'bg-[#2F6FA8]'
+  }
+};
+
+function CleanKnowledgeMarkdown({ content, skipTitle = '', tone = 'theory' }) {
   if (!content) return null;
+  const palette = MARKDOWN_TONES[tone] || MARKDOWN_TONES.theory;
   const normalized = String(content)
     .replace(/\r\n/g, '\n')
     .replace(/\s*>\s*⚠️\s*\*\*Lưu ý\*\*:\s*/gi, '\n> ')
@@ -160,23 +181,25 @@ function CleanKnowledgeMarkdown({ content, skipTitle = '' }) {
       blocks.push(
         <h3
           key={idx}
-          className="text-[15.5px] sm:text-base font-bold text-slate-900 pt-2.5 pb-1.5 border-b border-[#E8ECE8]"
+          className="text-[15.5px] sm:text-[17px] font-extrabold text-[#2E2923] pt-2.5 pb-1"
         >
-          <MathText text={line.slice(3).trim()} />
+          <span className={`inline px-2 py-0.5 rounded-md ${palette.h2Highlight}`}>
+            <MathText text={line.slice(3).trim()} />
+          </span>
         </h3>
       );
     } else if (line.startsWith('### ')) {
       blocks.push(
         <h4
           key={idx}
-          className="mt-5 first:mt-0 mb-2 pl-3 border-l-2 border-emerald-700 text-[15px] font-semibold text-slate-900 tracking-tight"
+          className={`mt-5 first:mt-0 mb-2 px-3.5 py-2 rounded-r-xl text-[14.5px] font-bold tracking-tight ${palette.h3Box}`}
         >
           <MathText text={line.slice(4).trim()} />
         </h4>
       );
     } else if (line.startsWith('#### ')) {
       blocks.push(
-        <h5 key={idx} className="mt-3.5 mb-1 text-[14px] font-semibold text-slate-800">
+        <h5 key={idx} className="mt-3.5 mb-1 text-[14px] font-bold text-[#3A352F]">
           <MathText text={line.slice(5).trim()} />
         </h5>
       );
@@ -185,7 +208,7 @@ function CleanKnowledgeMarkdown({ content, skipTitle = '' }) {
       blocks.push(
         <div
           key={idx}
-          className="my-3 rounded-lg border-l-2 border-[#C2A68C] bg-[#C2A68C]/[0.09] px-3.5 py-2.5 text-[14px] text-slate-700 leading-relaxed"
+          className="my-3 rounded-xl border border-[#ECDC9A] border-l-[3.5px] border-l-[#D49B2A] bg-[#FFF8DD]/80 px-4 py-2.5 text-[14px] text-[#594216] leading-relaxed"
         >
           <MathText text={qText} />
         </div>
@@ -195,9 +218,9 @@ function CleanKnowledgeMarkdown({ content, skipTitle = '' }) {
       blocks.push(
         <div
           key={idx}
-          className="flex items-start gap-2.5 pl-1 text-[14.5px] text-slate-700 leading-7"
+          className="flex items-start gap-2.5 pl-1.5 text-[14.5px] text-[#35302A] leading-[1.78]"
         >
-          <span className="w-1.5 h-1.5 rounded-full mt-[11px] shrink-0 bg-emerald-600" />
+          <span className={`w-1.5 h-1.5 rounded-full mt-[11px] shrink-0 ${palette.bullet}`} />
           <div className="min-w-0 flex-1 break-words">
             <MathText text={itemText} />
           </div>
@@ -205,14 +228,14 @@ function CleanKnowledgeMarkdown({ content, skipTitle = '' }) {
       );
     } else {
       blocks.push(
-        <div key={idx} className="text-[14.5px] text-slate-700 leading-7 break-words">
+        <div key={idx} className="text-[14.5px] text-[#3E3831] leading-[1.78] break-words">
           <MathText text={line} />
         </div>
       );
     }
   });
 
-  return <div className="space-y-2.5 overflow-x-hidden break-words">{blocks}</div>;
+  return <div className="space-y-2.5 overflow-x-hidden break-words font-sans">{blocks}</div>;
 }
 
 function splitPatternContent(raw = '') {
@@ -611,11 +634,11 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
   const isSearching = Boolean(searchQuery.trim());
 
   return (
-    <div ref={rootRef} className="space-y-3 animate-fade w-full">
-      {/* 1. ULTRA-SLIM SINGLE NAVIGATION BAR (Subjects + Grade + Search) */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div ref={rootRef} className="space-y-4 w-full max-w-[1380px] mx-auto">
+      {/* 1. CLEAN PASTEL STATIONERY NAVIGATION BAR (Subjects + Grade + Search) */}
+      <div className="rounded-2xl bg-white border-[1.5px] border-[#D8CEBC] shadow-[3px_3px_0_rgba(148,136,114,0.16)] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         {/* Subjects */}
-        <div className="flex items-center gap-1 overflow-x-auto min-w-0">
+        <div className="flex items-center gap-1.5 overflow-x-auto min-w-0 py-0.5">
           {SUBJECTS.map((sub) => {
             const active = selectedSubject === sub.code;
             return (
@@ -623,10 +646,10 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
                 key={sub.code}
                 type="button"
                 onClick={() => handleSelectSubjectOrGrade(sub.code, selectedGrade)}
-                className={`px-3 py-1.5 rounded-lg text-xs whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl text-xs whitespace-nowrap transition-all cursor-pointer ${
                   active
-                    ? 'bg-emerald-700 text-white font-semibold'
-                    : 'text-slate-600 hover:bg-emerald-50 hover:text-emerald-800 font-medium'
+                    ? 'bg-[#357A5A] text-[#FFFDF8] border-[1.5px] border-[#2A6348] shadow-[2px_2px_0_rgba(42,99,72,0.24)] font-bold'
+                    : 'border-[1.5px] border-transparent text-[#4F483F] hover:border-[#D8CEBC] hover:bg-[#FAF6EC] font-semibold'
                 }`}
               >
                 {sub.label}
@@ -637,16 +660,16 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
 
         {/* Grade + Source + Search */}
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200/70">
+          <div className="inline-flex items-center p-0.5 rounded-xl bg-[#FAF6EC] border-[1.5px] border-[#D8CEBC]">
             {[10, 11, 12].map((g) => (
               <button
                 key={g}
                 type="button"
                 onClick={() => handleSelectSubjectOrGrade(selectedSubject, g)}
-                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                   selectedGrade === g
-                    ? 'bg-white text-emerald-800 shadow-2xs'
-                    : 'text-slate-500 hover:text-emerald-800'
+                    ? 'bg-[#FFF6CC] text-[#7A5316] border border-[#DEC16B]'
+                    : 'text-[#6E665B] hover:text-[#3A352F]'
                 }`}
               >
                 Lớp {g}
@@ -658,7 +681,7 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
             <select
               value={selectedSourceId}
               onChange={(e) => setSelectedSourceId(e.target.value)}
-              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 outline-none cursor-pointer max-w-[160px]"
+              className="h-9 px-2.5 rounded-xl border-[1.5px] border-[#D8CEBC] bg-[#FFFFFF] text-xs font-semibold text-[#3A352F] outline-none cursor-pointer max-w-[160px]"
             >
               {matchingSources.map((s) => (
                 <option key={s.sourceId} value={s.sourceId}>
@@ -669,20 +692,20 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
           )}
 
           <div className="relative w-48 sm:w-56">
-            <Search className="w-3.5 h-3.5 text-emerald-700 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#357A5A] absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Lọc chương, bài học..."
-              className="w-full h-8 pl-8 pr-7 rounded-lg border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-emerald-600 text-xs text-slate-800 placeholder:text-slate-400 outline-none transition-colors"
+              className="w-full h-9 pl-8 pr-7 rounded-xl border-[1.5px] border-[#D8CEBC] bg-[#FFFFFF] focus:border-[#357A5A] text-xs font-medium text-[#3A352F] placeholder:text-[#8A8174] outline-none transition-colors"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 title="Xóa từ khóa"
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-[#6E665B] hover:text-[#3A352F] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -691,56 +714,59 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
         </div>
       </div>
 
-      {/* 2. UNIFIED 2-PANE LIVE DOCS WORKSPACE */}
+      {/* 2. UNIFIED 2-PANE OPEN NOTEBOOK WORKSPACE */}
       {loadingBook ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-          <div className="lg:col-span-4 xl:col-span-3 rounded-2xl border border-slate-200 bg-white p-3 space-y-2 animate-pulse">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-4 xl:col-span-3 rounded-2xl border border-[#DDD4C2] bg-white p-3 space-y-2 animate-pulse">
             {[0, 1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="h-8 rounded-lg bg-slate-100" />
+              <div key={i} className="h-8 rounded-lg bg-[#F5F0E4]" />
             ))}
           </div>
-          <div className="lg:col-span-8 xl:col-span-9 rounded-2xl border border-slate-200 bg-white p-6 space-y-4 animate-pulse">
-            <div className="h-4 w-48 rounded bg-slate-100" />
-            <div className="h-7 w-2/3 rounded bg-slate-100" />
+          <div className="lg:col-span-8 xl:col-span-9 rounded-2xl border border-[#DDD4C2] bg-white p-6 space-y-4 animate-pulse">
+            <div className="h-4 w-48 rounded bg-[#F5F0E4]" />
+            <div className="h-7 w-2/3 rounded bg-[#F5F0E4]" />
             <div className="space-y-2.5 pt-4">
-              <div className="h-4 w-full rounded bg-slate-50" />
-              <div className="h-4 w-5/6 rounded bg-slate-50" />
-              <div className="h-4 w-4/6 rounded bg-slate-50" />
+              <div className="h-4 w-full rounded bg-[#FAF6EC]" />
+              <div className="h-4 w-5/6 rounded bg-[#FAF6EC]" />
+              <div className="h-4 w-4/6 rounded bg-[#FAF6EC]" />
             </div>
           </div>
         </div>
       ) : chapters.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center space-y-1.5">
-          <div className="text-sm font-semibold text-slate-700">
+        <div className="rounded-2xl border-2 border-dashed border-[#D8CEBC] bg-white py-16 text-center space-y-1.5">
+          <div className="text-sm font-semibold text-[#3A352F]">
             Chưa có dữ liệu sách {subjectLabel} Lớp {selectedGrade}
           </div>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[#7A7164]">
             Hãy chọn môn học hoặc khối lớp khác ở thanh phía trên.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-          {/* LEFT PANE: Persistent Interactive Curriculum Tree */}
-          <aside className="lg:col-span-4 xl:col-span-3 rounded-2xl border border-slate-200/90 bg-white overflow-hidden lg:sticky lg:top-3">
-            <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-800">
-                {subjectLabel} {selectedGrade}
-              </span>
-              <span className="text-[11px] font-medium text-[#A38160] tabular-nums">
-                {bookStats.chapterCount} chương · {bookStats.lessonCount} bài
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* LEFT PANE: Textbook Index Spine */}
+          <aside className="lg:col-span-4 xl:col-span-3 rounded-[20px] bg-white border-[1.5px] border-[#D8CEBC] shadow-[3px_3px_0_rgba(148,136,114,0.16)] overflow-hidden lg:sticky lg:top-3">
+            <div className="px-4 py-3 border-b border-dashed border-[#D8CEBC] bg-[#ECF6F0]/75 flex items-center justify-between">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#357A5A] shrink-0" />
+                <span className="text-xs font-bold text-[#1D523A] truncate">
+                  {subjectLabel} {selectedGrade}
+                </span>
+              </div>
+              <span className="text-[11px] font-semibold text-[#2B654A] tabular-nums shrink-0">
+                {bookStats.chapterCount} ch · {bookStats.lessonCount} bài
               </span>
             </div>
 
             <nav className="p-2 max-h-[74vh] overflow-y-auto space-y-0.5">
               {filteredChapters.length === 0 ? (
                 <div className="py-8 px-3 text-center space-y-2">
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-[#6B6356]">
                     Không tìm thấy &ldquo;{searchQuery}&rdquo;
                   </div>
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
+                    className="text-xs font-semibold text-[#357A5A] hover:underline cursor-pointer"
                   >
                     Xóa bộ lọc
                   </button>
@@ -760,18 +786,18 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
                         onClick={() =>
                           setExpandedCh((prev) => ({ ...prev, [cIdx]: !isExpanded }))
                         }
-                        className={`w-full px-2.5 py-2 rounded-lg flex items-start gap-2 text-left transition-colors cursor-pointer ${
+                        className={`w-full px-2.5 py-2 rounded-xl flex items-start gap-2 text-left transition-colors cursor-pointer ${
                           hasActiveLesson
-                            ? 'bg-emerald-50/80 text-emerald-950'
-                            : 'text-slate-700 hover:bg-slate-50'
+                            ? 'bg-[#ECF6F0] text-[#1D523A]'
+                            : 'text-[#3A352F] hover:bg-[#FAF6EC]'
                         }`}
                       >
                         {isExpanded ? (
-                          <ChevronDown className="w-3.5 h-3.5 text-emerald-700 mt-0.5 shrink-0" />
+                          <ChevronDown className="w-3.5 h-3.5 text-[#357A5A] mt-0.5 shrink-0" />
                         ) : (
-                          <ChevronRight className="w-3.5 h-3.5 text-slate-400 mt-0.5 shrink-0" />
+                          <ChevronRight className="w-3.5 h-3.5 text-[#8A8174] mt-0.5 shrink-0" />
                         )}
-                        <span className="text-[11px] font-bold text-[#B08C68] tabular-nums mt-0.5 shrink-0">
+                        <span className="text-[11px] font-bold text-[#9F6F1F] tabular-nums mt-0.5 shrink-0">
                           {chNum}
                         </span>
                         <span className="text-[12.5px] font-semibold leading-snug line-clamp-2 flex-1 min-w-0">
@@ -781,7 +807,7 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
 
                       {/* Lessons under Chapter */}
                       {isExpanded && (
-                        <div className="ml-4 pl-2.5 border-l border-slate-200/80 space-y-0.5 py-0.5">
+                        <div className="ml-4 pl-2.5 border-l border-dashed border-[#D8CEBC] space-y-0.5 py-0.5">
                           {ch.lessons.map((les) => {
                             const lIdx = les._origLIdx;
                             const isActiveLes = cIdx === selectedChIdx && lIdx === selectedLesIdx;
@@ -792,19 +818,19 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
                                 key={`${cIdx}_${lIdx}`}
                                 type="button"
                                 onClick={() => handleSelectPattern(cIdx, lIdx, 0)}
-                                className={`w-full px-2.5 py-1.5 rounded-lg text-left transition-all cursor-pointer flex items-start justify-between gap-2 ${
+                                className={`w-full px-2.5 py-1.5 rounded-xl text-left transition-all cursor-pointer flex items-start justify-between gap-2 ${
                                   isActiveLes
-                                    ? 'bg-emerald-700 text-white font-semibold'
-                                    : 'text-slate-600 hover:bg-emerald-50/70 hover:text-emerald-900 font-medium'
+                                    ? 'bg-[#357A5A] text-[#FFFDF8] border border-[#2A6348] shadow-[2px_2px_0_rgba(42,99,72,0.22)] font-bold'
+                                    : 'text-[#4F483F] hover:bg-[#FAF6EC] hover:text-[#2F2B25] font-medium'
                                 }`}
                               >
                                 <span className="text-xs leading-snug line-clamp-2 min-w-0">
-                                  <span className={`mr-1.5 tabular-nums ${isActiveLes ? 'text-emerald-200' : 'text-slate-400'}`}>
+                                  <span className={`mr-1.5 tabular-nums ${isActiveLes ? 'text-[#C8EBDA]' : 'text-[#8A8174]'}`}>
                                     {lIdx + 1}.
                                   </span>
                                   {cleanLesTitle}
                                 </span>
-                                <span className={`text-[10.5px] tabular-nums shrink-0 mt-0.5 ${isActiveLes ? 'text-emerald-200' : 'text-slate-400'}`}>
+                                <span className={`text-[10.5px] tabular-nums shrink-0 mt-0.5 ${isActiveLes ? 'text-[#C8EBDA]' : 'text-[#8A8174]'}`}>
                                   {les.patterns.length}
                                 </span>
                               </button>
@@ -819,342 +845,400 @@ export default function StudentFoundationKnowledgeView({ onOpenAiTutorWithContex
             </nav>
           </aside>
 
-          {/* RIGHT PANE: Instant Live Editorial Reading Canvas */}
-          <main className="lg:col-span-8 xl:col-span-9 rounded-2xl border border-slate-200/90 bg-white overflow-hidden min-h-[74vh] flex flex-col">
-            {activeLesson && activePattern ? (
-              <>
-                {/* Clean Editorial Header */}
-                <div className="px-6 sm:px-8 pt-5 pb-4 space-y-3 border-b border-slate-100">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400 min-w-0">
-                      <span className="font-semibold text-emerald-700">
-                        Chương {String(selectedChIdx + 1).padStart(2, '0')}
-                      </span>
-                      <span>/</span>
-                      <span className="truncate text-slate-600 font-medium">
-                        {cleanPrefix(activeLesson.title, 'lesson') || activeLesson.title}
-                      </span>
+          {/* RIGHT PANE: Ring-Bound Open Study Notebook */}
+          <div className="lg:col-span-8 xl:col-span-9 relative pt-2">
+            <WashiTape
+              tone="blue"
+              className="w-20 h-5 pointer-events-none select-none hidden sm:block absolute -top-0.5 left-14 -rotate-2 z-20 opacity-90"
+            />
+            <Pencil2BDoodle className="w-28 sm:w-32 h-8 pointer-events-none select-none hidden sm:block absolute -top-2 right-10 -rotate-2 z-20" />
+
+            <main className="relative rounded-[24px] bg-white border-[1.5px] border-[#C9C0AE] shadow-[4px_4px_0_rgba(148,136,114,0.22)] overflow-hidden min-h-[74vh] flex flex-col sm:pl-10">
+              <NotebookBinderHoles
+                count={4}
+                className="absolute left-3 top-14 bottom-14 z-10"
+              />
+              <span
+                aria-hidden="true"
+                className="hidden sm:block absolute left-10 top-0 bottom-0 w-px bg-[#E8B3A7]/80 pointer-events-none z-10"
+              />
+
+              {activeLesson && activePattern ? (
+                <>
+                  {/* Ruled Notebook Lesson Header */}
+                  <div
+                    className="px-5 sm:px-7 pt-5 pb-4 space-y-3 border-b border-dashed border-[#D6CCBA] bg-[#FFFEFA]"
+                    style={{
+                      backgroundImage:
+                        'repeating-linear-gradient(180deg, transparent 0px, transparent 27px, rgba(203, 215, 228, 0.32) 27px, rgba(203, 215, 228, 0.32) 28px)'
+                    }}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#6E665B] min-w-0">
+                        <span className="font-bold text-[#225C41] bg-[#ECF6F0] border border-[#9ECDB2] px-2.5 py-0.5 rounded-lg tabular-nums">
+                          Chương {String(selectedChIdx + 1).padStart(2, '0')}
+                        </span>
+                        <span className="text-[#A89E8E]">/</span>
+                        <span className="truncate text-[#3A352F] font-semibold">
+                          {cleanPrefix(activeLesson.title, 'lesson') || activeLesson.title}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <MathScratchpadButton
+                          text={`${activePattern.name || ''} ${activeLesson.title || ''} ${activeChapter?.title || ''}`}
+                          subjectHint={subjectLabel}
+                          className="py-1 text-xs"
+                        />
+                        {onOpenAiTutorWithContext && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenAiTutorWithContext({
+                                topic: activePattern.name,
+                                subject: `${subjectLabel} Lớp ${selectedGrade}`,
+                                questionContent: `Giải thích chi tiết kiến thức nền & ví dụ cho dạng bài: ${activePattern.name}`,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#EEF6FD] hover:bg-[#DCECFB] border-[1.5px] border-[#9EC5E8] px-3 py-1.5 text-xs font-bold text-[#225684] shadow-[2px_2px_0_rgba(47,111,168,0.16)] transition-all cursor-pointer"
+                          >
+                            <Bot className="w-3.5 h-3.5 text-[#2F6FA8]" />
+                            <span>Hỏi Gia sư AI</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <MathScratchpadButton
-                        text={`${activePattern.name || ''} ${activeLesson.title || ''} ${activeChapter?.title || ''}`}
-                        subjectHint={subjectLabel}
-                        className="py-1 text-xs"
-                      />
-                      {onOpenAiTutorWithContext && (
+                    <div className="space-y-1">
+                      <h1 className="font-handwriting-bold text-xl sm:text-[26px] font-bold text-[#2F2B25] tracking-tight leading-snug">
+                        {cleanPatternTitle}
+                      </h1>
+                      <PencilSquiggle color="#5EAD83" className="w-36 h-2.5" />
+                    </div>
+
+                    {/* Instant Pattern Switcher within Active Lesson */}
+                    {activeLesson.patterns.length > 1 && (
+                      <div className="pt-1 flex flex-wrap items-center gap-1.5">
+                        {activeLesson.patterns.map((pat, pIdx) => {
+                          const isCurrent = pIdx === selectedPatIdx;
+                          return (
+                            <button
+                              key={pIdx}
+                              type="button"
+                              onClick={() => {
+                                setSelectedPatIdx(pIdx);
+                                setActiveTab('theory');
+                                setBloomFilter(0);
+                              }}
+                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-[1.5px] text-xs transition-all cursor-pointer ${
+                                isCurrent
+                                  ? 'bg-[#357A5A] text-[#FFFDF8] border-[#2A6348] shadow-[2px_2px_0_rgba(42,99,72,0.22)] font-bold'
+                                  : 'bg-white text-[#4F483F] border-[#D8CEBC] hover:border-[#9ECDB2] hover:bg-[#ECF6F0]/60 font-semibold'
+                              }`}
+                            >
+                              <span className="text-[11px] font-semibold tabular-nums opacity-80">{pIdx + 1}.</span>
+                              <span className="line-clamp-1">
+                                {cleanPrefix(pat.name, 'pattern') || pat.name}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 3 Physical Pastel Folder Index Tabs */}
+                  <div className="px-5 sm:px-7 pt-3 border-b-[1.5px] border-[#D8CEBC] bg-[#F6F1E7] flex items-end gap-2 overflow-x-auto">
+                    {[
+                      {
+                        id: 'theory',
+                        label: 'Lý thuyết & Công thức',
+                        activeCls: 'bg-white border-[#8BC4A6] border-t-[#357A5A] text-[#1D523A]',
+                        idleCls: 'bg-[#ECF6F0]/85 border-[#C4E4D1] text-[#286348] hover:bg-[#ECF6F0]'
+                      },
+                      {
+                        id: 'examples',
+                        label: 'Ví dụ mẫu & Lời giải',
+                        activeCls: 'bg-white border-[#86B8E5] border-t-[#2F6FA8] text-[#1D4E7B]',
+                        idleCls: 'bg-[#EEF6FD]/85 border-[#CBE0F4] text-[#2B5A84] hover:bg-[#EEF6FD]'
+                      },
+                      {
+                        id: 'questions',
+                        label: 'Tự luyện nhanh',
+                        count: patternQuestions.length,
+                        activeCls: 'bg-white border-[#E4A495] border-t-[#D47264] text-[#923C31]',
+                        idleCls: 'bg-[#FFF2EB]/85 border-[#F2CFC3] text-[#9A493D] hover:bg-[#FFF2EB]'
+                      },
+                    ].map(({ id, label, count, activeCls, idleCls }) => {
+                      const active = activeTab === id;
+                      return (
                         <button
+                          key={id}
                           type="button"
-                          onClick={() =>
-                            onOpenAiTutorWithContext({
-                              topic: activePattern.name,
-                              subject: `${subjectLabel} Lớp ${selectedGrade}`,
-                              questionContent: `Giải thích chi tiết kiến thức nền & ví dụ cho dạng bài: ${activePattern.name}`,
-                            })
-                          }
-                          className="px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-700 hover:text-white text-emerald-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                          onClick={() => setActiveTab(id)}
+                          className={`relative px-4 py-2 text-[13px] rounded-t-2xl border-x-[1.5px] transition-all flex items-center gap-2 shrink-0 cursor-pointer font-bold ${
+                            active
+                              ? `border-t-[3.5px] -mb-[1.5px] pb-2.5 z-10 shadow-[0_-2px_8px_rgba(148,136,114,0.09)] ${activeCls}`
+                              : `border-t-[1.5px] mb-0.5 rounded-b-lg ${idleCls}`
+                          }`}
                         >
-                          <Bot className="w-3.5 h-3.5" />
-                          <span>Hỏi Gia sư AI</span>
+                          <span>{label}</span>
+                          {typeof count === 'number' && count > 0 && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
+                                active ? 'bg-[#FFF2EB] text-[#963F34] border border-[#F0C8BA]' : 'bg-white/80 text-current'
+                              }`}
+                            >
+                              {count}
+                            </span>
+                          )}
                         </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Optimal-Measure Reading Body */}
+                  <div className="px-5 sm:px-7 py-6 flex-1 bg-white">
+                    <div className="max-w-3xl">
+                      {activeTab === 'theory' &&
+                        (theory ? (
+                          <CleanKnowledgeMarkdown content={theory} skipTitle={cleanPatternTitle} tone="theory" />
+                        ) : (
+                          <div className="py-12 text-center text-sm text-[#8A8174]">
+                            Chưa có nội dung lý thuyết cho dạng bài này.
+                          </div>
+                        ))}
+
+                      {activeTab === 'examples' &&
+                        (examples ? (
+                          <CleanKnowledgeMarkdown content={examples} skipTitle={cleanPatternTitle} tone="examples" />
+                        ) : (
+                          <div className="py-12 text-center space-y-1.5 text-[#6B6356]">
+                            <div className="text-sm font-semibold text-[#3A352F]">
+                              Ví dụ minh họa nằm ngay trong mục Lý thuyết
+                            </div>
+                            <p className="text-xs max-w-md mx-auto text-[#8A8174]">
+                              Chuyển sang tab <strong>Tự luyện nhanh</strong> để làm câu hỏi trắc nghiệm có lời giải.
+                            </p>
+                          </div>
+                        ))}
+
+                      {activeTab === 'questions' && (
+                        <div className="space-y-4">
+                          {patternQuestions.length > 0 && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-dashed border-[#DDD4C2]">
+                              <div className="flex items-center gap-1.5 flex-wrap text-xs">
+                                <button
+                                  type="button"
+                                  onClick={() => setBloomFilter(0)}
+                                  className={`px-2.5 py-1 rounded-xl border-[1.5px] transition-colors cursor-pointer ${
+                                    bloomFilter === 0
+                                      ? 'bg-[#357A5A] text-white border-[#2A6348] font-bold'
+                                      : 'bg-white text-[#4F483F] border-[#D8CEBC] hover:border-[#9ECDB2]'
+                                  }`}
+                                >
+                                  Tất cả ({patternQuestions.length})
+                                </button>
+                                {[1, 2, 3, 4].map((lvl) => {
+                                  const cnt = patternQuestions.filter((q) => q.bloom === lvl).length;
+                                  if (!cnt) return null;
+                                  return (
+                                    <button
+                                      key={lvl}
+                                      type="button"
+                                      onClick={() => setBloomFilter(lvl)}
+                                      className={`px-2.5 py-1 rounded-xl border-[1.5px] transition-colors cursor-pointer ${
+                                        bloomFilter === lvl
+                                          ? 'bg-[#357A5A] text-white border-[#2A6348] font-bold'
+                                          : 'bg-white text-[#4F483F] border-[#D8CEBC] hover:border-[#9ECDB2]'
+                                      }`}
+                                    >
+                                      {BLOOM_META[lvl].label} ({cnt})
+                                    </button>
+                                  );
+                                })}
+                              </div>
+
+                              {answeredCount > 0 && (
+                                <div className="px-2.5 py-1 rounded-xl bg-[#ECF6F0] border border-[#A7D4BC] text-xs font-bold text-[#225C41] tabular-nums">
+                                  Đã làm {answeredCount}/{patternQuestions.length} · Đúng {correctCount}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {displayedQuestions.length === 0 ? (
+                            <div className="py-12 text-center text-sm text-[#8A8174]">
+                              Chưa có câu hỏi tự luyện riêng cho dạng bài này.
+                            </div>
+                          ) : (
+                            <div className="space-y-4">
+                              {displayedQuestions.map((q, qIdx) => {
+                                const picked = selfCheckAnswers[q.id];
+                                const showSol = Boolean(expandedSolutions[q.id] || picked);
+                                return (
+                                  <div
+                                    key={q.id}
+                                    {...makeQuestionDragProps({
+                                      questionId: q.id,
+                                      skill: activePattern?.name || subjectLabel,
+                                      question: q.stem || '',
+                                      options: (q.options || []).map((o) => `${o.key}. ${o.content}`),
+                                      selectedWrong: picked && picked !== q.correct ? picked : undefined,
+                                      correctOption: picked ? q.correct : undefined,
+                                    })}
+                                    className="p-4 sm:p-5 rounded-2xl border-[1.5px] border-[#DDD4C2] bg-[#FFFDF9] shadow-[2px_2px_0_rgba(148,136,114,0.14)] space-y-3.5 cursor-grab active:cursor-grabbing"
+                                  >
+                                    <div className="flex items-center gap-2">
+                                      <span className="px-2 py-0.5 rounded-lg bg-[#FFF2EB] border border-[#F0C8BA] text-xs font-bold text-[#963F34] tabular-nums">
+                                        Câu {qIdx + 1}
+                                      </span>
+                                      <span
+                                        className={`px-2 py-0.5 rounded-lg border text-[11px] font-semibold ${
+                                          (BLOOM_META[q.bloom] || BLOOM_META[2]).cls
+                                        }`}
+                                      >
+                                        {(BLOOM_META[q.bloom] || BLOOM_META[2]).label}
+                                      </span>
+                                    </div>
+
+                                    <div className="text-[14.5px] font-semibold text-[#2E2924] leading-relaxed font-sans">
+                                      <MathText text={q.stem} />
+                                    </div>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                      {q.options.map((opt) => {
+                                        const isPicked = picked === opt.key;
+                                        const isRight = opt.key === q.correct;
+                                        let cls =
+                                          'bg-white border-[#DDD4C2] hover:border-[#CBBFA8] hover:bg-[#FFFDF8] text-[#35302A]';
+                                        if (picked) {
+                                          if (isRight) {
+                                            cls = 'bg-[#ECF6F0] border-[#69B18B] text-[#1C4532] font-semibold';
+                                          } else if (isPicked) {
+                                            cls = 'bg-[#FFF2EE] border-[#E49C8B] text-[#8E372D] font-semibold';
+                                          } else {
+                                            cls = 'bg-[#FAF7EE]/55 border-[#E6DEC9] text-[#9A9081]';
+                                          }
+                                        }
+                                        const circleState = picked
+                                          ? isRight
+                                            ? isPicked
+                                              ? 'correct'
+                                              : 'missed'
+                                            : isPicked
+                                              ? 'wrong'
+                                              : 'idle'
+                                          : 'idle';
+
+                                        return (
+                                          <button
+                                            key={opt.key}
+                                            type="button"
+                                            aria-pressed={isPicked}
+                                            onClick={() =>
+                                              setSelfCheckAnswers((prev) => ({ ...prev, [q.id]: opt.key }))
+                                            }
+                                            className={`group px-3.5 py-2.5 rounded-xl border-[1.5px] text-left text-[13.5px] flex items-start gap-3 cursor-pointer transition-all font-sans ${cls}`}
+                                          >
+                                            <AnswerLetterCircle
+                                              letter={opt.key}
+                                              state={circleState}
+                                              size="sm"
+                                              className="mt-0.5"
+                                            />
+                                            <div className="flex-1 min-w-0 break-words pt-0.5 leading-relaxed">
+                                              <MathText text={opt.content} />
+                                            </div>
+                                            {picked && isRight && (
+                                              <CheckCircle2 className="w-4 h-4 text-[#357A5A] shrink-0 mt-1" />
+                                            )}
+                                            {picked && isPicked && !isRight && (
+                                              <XCircle className="w-4 h-4 text-[#C45A4C] shrink-0 mt-1" />
+                                            )}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+
+                                    {q.explanation && (
+                                      <div className="pt-2 border-t border-dashed border-[#E2D9C8]">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setExpandedSolutions((prev) => ({ ...prev, [q.id]: !showSol }))
+                                          }
+                                          className="text-xs font-bold text-[#225684] hover:underline cursor-pointer"
+                                        >
+                                          {showSol ? 'Thu gọn lời giải' : 'Xem lời giải chi tiết'}
+                                        </button>
+                                        {showSol && (
+                                          <div className="mt-2 p-3.5 rounded-xl bg-[#F7FBFF] border border-[#C2DBF0] border-l-[3.5px] border-l-[#2F6FA8] text-[13.5px] text-[#35302A] leading-relaxed font-sans">
+                                            <MathText text={q.explanation} />
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
 
-                  <h1 className="text-xl sm:text-[23px] font-extrabold text-slate-900 tracking-tight leading-snug">
-                    {cleanPatternTitle}
-                  </h1>
-
-                  {/* Instant Pattern Switcher within Active Lesson */}
-                  {activeLesson.patterns.length > 1 && (
-                    <div className="pt-0.5 flex flex-wrap items-center gap-1.5">
-                      {activeLesson.patterns.map((pat, pIdx) => {
-                        const isCurrent = pIdx === selectedPatIdx;
-                        return (
-                          <button
-                            key={pIdx}
-                            type="button"
-                            onClick={() => {
-                              setSelectedPatIdx(pIdx);
-                              setActiveTab('theory');
-                              setBloomFilter(0);
-                            }}
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs transition-colors cursor-pointer ${
-                              isCurrent
-                                ? 'bg-emerald-700 text-white border-emerald-700 font-semibold'
-                                : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-500 hover:text-emerald-800'
-                            }`}
-                          >
-                            <span className="text-[11px] tabular-nums opacity-75">{pIdx + 1}.</span>
-                            <span className="line-clamp-1">
-                              {cleanPrefix(pat.name, 'pattern') || pat.name}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Clean 3-Tab Underline Bar */}
-                <div className="px-6 sm:px-8 border-b border-slate-200/80 flex items-center gap-6 overflow-x-auto bg-slate-50/40">
-                  {[
-                    { id: 'theory', label: 'Lý thuyết & Công thức' },
-                    { id: 'examples', label: 'Ví dụ mẫu & Lời giải' },
-                    { id: 'questions', label: 'Tự luyện nhanh', count: patternQuestions.length },
-                  ].map(({ id, label, count }) => {
-                    const active = activeTab === id;
-                    return (
+                  {/* Seamless Prev / Next Lesson Footer */}
+                  <div className="px-5 sm:px-7 py-3.5 border-t border-dashed border-[#D8CEBC] bg-[#FAF7F0]/75 flex items-center justify-between gap-3">
+                    {prevLessonNav ? (
                       <button
-                        key={id}
                         type="button"
-                        onClick={() => setActiveTab(id)}
-                        className={`relative py-2.5 text-[13px] transition-colors flex items-center gap-1.5 shrink-0 border-b-2 -mb-px cursor-pointer ${
-                          active
-                            ? 'border-emerald-700 text-emerald-800 font-semibold'
-                            : 'border-transparent text-slate-500 hover:text-slate-800 font-medium'
-                        }`}
+                        onClick={() => handleSelectPattern(prevLessonNav.cIdx, prevLessonNav.lIdx, 0)}
+                        className="flex items-center gap-2 text-left group cursor-pointer max-w-[46%]"
                       >
-                        <span>{label}</span>
-                        {typeof count === 'number' && count > 0 && (
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10.5px] font-semibold tabular-nums ${
-                              active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200/70 text-slate-600'
-                            }`}
-                          >
-                            {count}
-                          </span>
-                        )}
+                        <ArrowLeft className="w-4 h-4 text-[#8A8174] group-hover:text-[#357A5A] shrink-0 transition-colors" />
+                        <div className="min-w-0">
+                          <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#8A8174]">
+                            Bài trước
+                          </div>
+                          <div className="text-xs font-bold text-[#3A352F] group-hover:text-[#225C41] truncate transition-colors">
+                            {cleanPrefix(prevLessonNav.lessonTitle, 'lesson') || prevLessonNav.lessonTitle}
+                          </div>
+                        </div>
                       </button>
-                    );
-                  })}
-                </div>
+                    ) : (
+                      <div />
+                    )}
 
-                {/* Optimal-Measure Reading Body */}
-                <div className="px-6 sm:px-8 py-6 flex-1">
-                  <div className="max-w-3xl">
-                    {activeTab === 'theory' &&
-                      (theory ? (
-                        <CleanKnowledgeMarkdown content={theory} skipTitle={cleanPatternTitle} />
-                      ) : (
-                        <div className="py-12 text-center text-sm text-slate-400">
-                          Chưa có nội dung lý thuyết cho dạng bài này.
+                    {nextLessonNav ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectPattern(nextLessonNav.cIdx, nextLessonNav.lIdx, 0)}
+                        className="flex items-center gap-2 text-right group cursor-pointer max-w-[46%]"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[10.5px] font-bold uppercase tracking-wider text-[#8A8174]">
+                            Bài tiếp theo
+                          </div>
+                          <div className="text-xs font-bold text-[#3A352F] group-hover:text-[#225C41] truncate transition-colors">
+                            {cleanPrefix(nextLessonNav.lessonTitle, 'lesson') || nextLessonNav.lessonTitle}
+                          </div>
                         </div>
-                      ))}
-
-                    {activeTab === 'examples' &&
-                      (examples ? (
-                        <CleanKnowledgeMarkdown content={examples} skipTitle={cleanPatternTitle} />
-                      ) : (
-                        <div className="py-12 text-center space-y-1.5 text-slate-500">
-                          <div className="text-sm font-semibold text-slate-700">
-                            Ví dụ minh họa nằm ngay trong mục Lý thuyết
-                          </div>
-                          <p className="text-xs max-w-md mx-auto text-slate-400">
-                            Chuyển sang tab <strong>Tự luyện nhanh</strong> để làm câu hỏi trắc nghiệm có lời giải.
-                          </p>
-                        </div>
-                      ))}
-
-                    {activeTab === 'questions' && (
-                      <div className="space-y-4">
-                        {patternQuestions.length > 0 && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                            <div className="flex items-center gap-1.5 flex-wrap text-xs">
-                              <button
-                                type="button"
-                                onClick={() => setBloomFilter(0)}
-                                className={`px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
-                                  bloomFilter === 0
-                                    ? 'bg-emerald-700 text-white border-emerald-700 font-semibold'
-                                    : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-500'
-                                }`}
-                              >
-                                Tất cả ({patternQuestions.length})
-                              </button>
-                              {[1, 2, 3, 4].map((lvl) => {
-                                const cnt = patternQuestions.filter((q) => q.bloom === lvl).length;
-                                if (!cnt) return null;
-                                return (
-                                  <button
-                                    key={lvl}
-                                    type="button"
-                                    onClick={() => setBloomFilter(lvl)}
-                                    className={`px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
-                                      bloomFilter === lvl
-                                        ? 'bg-emerald-700 text-white border-emerald-700 font-semibold'
-                                        : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-500'
-                                    }`}
-                                  >
-                                    {BLOOM_META[lvl].label} ({cnt})
-                                  </button>
-                                );
-                              })}
-                            </div>
-
-                            {answeredCount > 0 && (
-                              <div className="px-2.5 py-1 rounded-lg bg-emerald-50 text-xs font-semibold text-emerald-800 tabular-nums">
-                                Đã làm {answeredCount}/{patternQuestions.length} · Đúng {correctCount}
-                              </div>
-                            )}
-                          </div>
-                        )}
-
-                        {displayedQuestions.length === 0 ? (
-                          <div className="py-12 text-center text-sm text-slate-400">
-                            Chưa có câu hỏi tự luyện riêng cho dạng bài này.
-                          </div>
-                        ) : (
-                          <div className="space-y-3">
-                            {displayedQuestions.map((q, qIdx) => {
-                              const picked = selfCheckAnswers[q.id];
-                              const showSol = Boolean(expandedSolutions[q.id] || picked);
-                              return (
-                                <div
-                                  key={q.id}
-                                  {...makeQuestionDragProps({
-                                    questionId: q.id,
-                                    skill: activePattern?.name || subjectLabel,
-                                    question: q.stem || '',
-                                    options: (q.options || []).map((o) => `${o.key}. ${o.content}`),
-                                    selectedWrong: picked && picked !== q.correct ? picked : undefined,
-                                    correctOption: picked ? q.correct : undefined,
-                                  })}
-                                  className="p-4 sm:p-5 rounded-xl border border-slate-200 bg-white space-y-3 cursor-grab active:cursor-grabbing"
-                                >
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-xs font-bold text-[#A88462] tabular-nums">
-                                      Câu {qIdx + 1}
-                                    </span>
-                                    <span
-                                      className={`px-2 py-0.5 rounded border text-[11px] font-medium ${
-                                        (BLOOM_META[q.bloom] || BLOOM_META[2]).cls
-                                      }`}
-                                    >
-                                      {(BLOOM_META[q.bloom] || BLOOM_META[2]).label}
-                                    </span>
-                                  </div>
-
-                                  <div className="text-[14.5px] font-medium text-slate-900 leading-relaxed">
-                                    <MathText text={q.stem} />
-                                  </div>
-
-                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                    {q.options.map((opt) => {
-                                      const isPicked = picked === opt.key;
-                                      const isRight = opt.key === q.correct;
-                                      let cls =
-                                        'bg-white border-slate-200 hover:border-emerald-500 text-slate-700';
-                                      if (picked) {
-                                        if (isRight) {
-                                          cls = 'bg-emerald-50 border-emerald-500 text-emerald-950 font-semibold';
-                                        } else if (isPicked) {
-                                          cls = 'bg-rose-50/70 border-rose-300 text-rose-900';
-                                        } else {
-                                          cls = 'bg-white border-slate-100 text-slate-400';
-                                        }
-                                      }
-                                      return (
-                                        <button
-                                          key={opt.key}
-                                          type="button"
-                                          onClick={() =>
-                                            setSelfCheckAnswers((prev) => ({ ...prev, [q.id]: opt.key }))
-                                          }
-                                          className={`px-3 py-2.5 rounded-lg border text-left text-[13.5px] flex items-start gap-2 cursor-pointer transition-colors ${cls}`}
-                                        >
-                                          <span className="font-semibold shrink-0">{opt.key}.</span>
-                                          <div className="flex-1 min-w-0 break-words">
-                                            <MathText text={opt.content} />
-                                          </div>
-                                          {picked && isRight && (
-                                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                                          )}
-                                          {picked && isPicked && !isRight && (
-                                            <XCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                                          )}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-
-                                  {q.explanation && (
-                                    <div className="pt-2 border-t border-slate-100">
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setExpandedSolutions((prev) => ({ ...prev, [q.id]: !showSol }))
-                                        }
-                                        className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer"
-                                      >
-                                        {showSol ? 'Thu gọn lời giải' : 'Xem lời giải chi tiết'}
-                                      </button>
-                                      {showSol && (
-                                        <div className="mt-2 p-3.5 rounded-lg bg-[#C2A68C]/[0.09] border-l-2 border-[#C2A68C] text-[13.5px] text-slate-700 leading-relaxed">
-                                          <MathText text={q.explanation} />
-                                        </div>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
+                        <ArrowRight className="w-4 h-4 text-[#8A8174] group-hover:text-[#357A5A] shrink-0 transition-colors" />
+                      </button>
+                    ) : (
+                      <div />
                     )}
                   </div>
+                </>
+              ) : (
+                <div className="flex-1 flex items-center justify-center p-12 text-sm text-[#8A8174]">
+                  Chọn một bài học ở mục lục bên trái để bắt đầu đọc.
                 </div>
-
-                {/* Seamless Prev / Next Lesson Footer */}
-                <div className="px-6 sm:px-8 py-3.5 border-t border-slate-100 bg-slate-50/40 flex items-center justify-between gap-3">
-                  {prevLessonNav ? (
-                    <button
-                      type="button"
-                      onClick={() => handleSelectPattern(prevLessonNav.cIdx, prevLessonNav.lIdx, 0)}
-                      className="flex items-center gap-2 text-left group cursor-pointer max-w-[46%]"
-                    >
-                      <ArrowLeft className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
-                      <div className="min-w-0">
-                        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                          Bài trước
-                        </div>
-                        <div className="text-xs font-semibold text-slate-700 group-hover:text-emerald-800 truncate transition-colors">
-                          {cleanPrefix(prevLessonNav.lessonTitle, 'lesson') || prevLessonNav.lessonTitle}
-                        </div>
-                      </div>
-                    </button>
-                  ) : (
-                    <div />
-                  )}
-
-                  {nextLessonNav ? (
-                    <button
-                      type="button"
-                      onClick={() => handleSelectPattern(nextLessonNav.cIdx, nextLessonNav.lIdx, 0)}
-                      className="flex items-center gap-2 text-right group cursor-pointer max-w-[46%]"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                          Bài tiếp theo
-                        </div>
-                        <div className="text-xs font-semibold text-slate-700 group-hover:text-emerald-800 truncate transition-colors">
-                          {cleanPrefix(nextLessonNav.lessonTitle, 'lesson') || nextLessonNav.lessonTitle}
-                        </div>
-                      </div>
-                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-700 shrink-0 transition-colors" />
-                    </button>
-                  ) : (
-                    <div />
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className="flex-1 flex items-center justify-center p-12 text-sm text-slate-400">
-                Chọn một bài học ở mục lục bên trái để bắt đầu đọc.
-              </div>
-            )}
-          </main>
+              )}
+            </main>
+          </div>
         </div>
       )}
     </div>
