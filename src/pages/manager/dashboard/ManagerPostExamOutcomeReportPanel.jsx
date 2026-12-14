@@ -1582,7 +1582,7 @@ export default function ManagerPostExamOutcomeReportPanel({
                                 ) : item.hasProofAttachment ? (
                                   <span className="text-xs font-extrabold text-blue-800">Có báo điểm</span>
                                 ) : (
-                                  <span className="text-xs font-semibold text-slate-500">Tự khai</span>
+                                  <span className="text-xs font-semibold text-slate-500">Chưa kiểm chứng</span>
                                 )}
                                 {item.courseRating != null && (
                                   <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-bold text-[#73420A] tabular-nums">
