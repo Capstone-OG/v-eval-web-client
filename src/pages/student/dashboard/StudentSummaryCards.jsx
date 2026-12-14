@@ -1,189 +1,234 @@
-import { Target, TrendingUp, Trophy, BookOpenCheck, Flame, ShieldCheck, ChevronRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import {
+  ChalkStarDoodle,
+  RedPenCircle,
+  WashiTape
+} from '../../../components/student/StationeryDoodles';
 
-const formatFriendlyMilestoneTitle = title => String(title || 'Chưa bắt đầu lộ trình')
-  .replace(/thích ứng/gi, 'trọng tâm').replace(/\bDAG\b/gi, '').replace(/\s{2,}/g, ' ').trim();
+const formatFriendlyMilestoneTitle = (title) => {
+  const cleaned = String(title || '')
+    .replace(/thích ứng/gi, 'trọng tâm')
+    .replace(/\bDAG\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return cleaned || 'Chưa khởi tạo lộ trình';
+};
 
-export default function StudentSummaryCards({ data = {}, onOpenRadar, onOpenDAG, onOpenZPD, onOpenAnalytics }) {
+export default function StudentSummaryCards({
+  data = {},
+  currentUser = null,
+  onOpenRadar,
+  onOpenDAG,
+  onOpenZPD,
+  onOpenAnalytics
+}) {
   const roadmap = data.roadmapProgress || { completedMilestones: 0, totalMilestones: 0, progressPercentage: 0 };
   const streak = data.streakAnalytics || {};
-  const scoreGap = Math.max(0, (data.targetScore || 900) - (data.currentEstimatedScore || 0));
+
+  const estimatedScore = Number(data.currentEstimatedScore ?? 0);
+  // Zero hardcode: only use real targetScore from DB or profile
+  const rawTarget = Number(data.targetScore ?? currentUser?.targetScore ?? 0);
+  const targetScore = Number.isFinite(rawTarget) && rawTarget > 0 ? rawTarget : null;
+  const scoreGap = targetScore != null ? Math.max(0, targetScore - estimatedScore) : null;
+  const goalPct =
+    targetScore != null && estimatedScore > 0
+      ? Math.min(100, Math.round((estimatedScore / targetScore) * 100))
+      : null;
+
+  const validInterval =
+    estimatedScore > 0 && data.confidenceInterval && data.confidenceInterval !== '0 - 25'
+      ? data.confidenceInterval
+      : null;
+
+  const completed = Number(roadmap.completedMilestones ?? 0);
+  const total = Number(roadmap.totalMilestones ?? 0);
+  const progressPct = Math.min(100, Math.max(0, Number(roadmap.progressPercentage ?? 0)));
+  const currentStreak = Number(streak.currentStreak ?? 0);
+  const longestStreak = Number(streak.longestStreak ?? 0);
+
   return (
+    <section
+      aria-label="Chỉ số học tập"
+      className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 pt-1"
+    >
+      {/* 1. Zone 2 (Pastel Sky): Điểm Dự Kiến — Giấy kiểm tra xanh nhạt + Khoanh bút đỏ */}
+      <article className="student-paper-sky p-5 flex flex-col justify-between gap-3 sm:-rotate-[0.6deg] hover:rotate-0 transition-transform duration-150">
+        <WashiTape
+          tone="blue"
+          className="w-20 h-5 absolute -top-2.5 left-6 -rotate-2 pointer-events-none"
+        />
+        <div>
+          <div className="text-xs font-semibold text-[#2F6FA8]">
+            Điểm dự kiến
+          </div>
+          <div className="mt-2 flex items-center gap-2">
+            <span className="relative inline-flex items-baseline px-2.5 py-0.5">
+              {estimatedScore > 0 && (
+                <RedPenCircle className="absolute -inset-x-2 -inset-y-1.5 w-[calc(100%+16px)] h-[calc(100%+12px)] pointer-events-none" />
+              )}
+              <span className="relative text-[28px] leading-tight font-bold tracking-tight text-[#255C8C] tabular-nums">
+                {estimatedScore > 0 ? estimatedScore : '—'}
+              </span>
+            </span>
+            <span className="text-xs font-semibold text-[#5A7A99] tabular-nums">/ 1.200</span>
+          </div>
+          <p className="mt-2 text-xs font-medium text-[#4A627A] tabular-nums">
+            {validInterval ? `Khoảng tin cậy: ${validInterval}` : 'Chưa có bài đánh giá'}
+          </p>
+        </div>
+        {onOpenRadar && (
+          <button
+            type="button"
+            onClick={onOpenRadar}
+            className="inline-flex items-center justify-between pt-3 border-t-2 border-dashed border-[#BCD9F0] text-xs font-semibold text-[#2F6FA8] hover:text-[#1D4E7B] transition-colors cursor-pointer"
+          >
+            <span>Biểu đồ 4 miền</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </article>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                {/* 1. Estimated Score */}
-                <div className="group relative overflow-hidden bg-white rounded-2xl p-5 sm:p-6 min-h-[230px] border border-slate-200/80 shadow-[0_4px_16px_-5px_rgba(15,23,42,0.18)] hover:shadow-md hover:border-blue-200 transition-all duration-300 flex flex-col justify-between">
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-600" />
-                  <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-xs shadow-blue-500/20">
-                          <Target className="w-4 h-4" />
-                        </div>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                          Điểm ĐGNL Ước Tính
-                        </span>
-                      </div>
-                      <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-[10px] font-extrabold border border-blue-200/80 flex items-center gap-1 shadow-2xs">
-                        <TrendingUp className="w-3 h-3 text-blue-600" />
-                        Theo bài làm
-                      </span>
-                    </div>
+      {/* 2. Zone 3 (Pastel Peach): Mục Tiêu Cá Nhân — Giấy cam đào nhẹ & Con dấu san hô */}
+      <article className="student-paper-peach p-5 flex flex-col justify-between gap-3 sm:rotate-[0.5deg] hover:rotate-0 transition-transform duration-150">
+        <WashiTape
+          tone="peach"
+          className="w-20 h-5 absolute -top-2.5 left-1/2 -translate-x-1/2 -rotate-2 pointer-events-none"
+        />
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#B35043]">
+              Mục tiêu cá nhân
+            </span>
+            {scoreGap !== null && estimatedScore > 0 && (
+              <span
+                className={`student-stamp text-[11px] tabular-nums ${
+                  scoreGap <= 0
+                    ? 'text-[#357A5A] bg-[#EAF6EE]'
+                    : scoreGap <= 80
+                      ? 'text-[#A8721A] bg-[#FFF6D6]'
+                      : 'text-[#C45A4C] bg-[#FFFFFF]/80'
+                }`}
+              >
+                {scoreGap <= 0 ? 'ĐẠT MỐC' : `THIẾU ${scoreGap}Đ`}
+              </span>
+            )}
+          </div>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-[28px] leading-tight font-bold tracking-tight text-[#3A352F] tabular-nums">
+              {targetScore != null ? targetScore : '—'}
+            </span>
+            <span className="text-xs font-semibold text-[#8A6259]">
+              {targetScore != null ? 'điểm' : 'chưa đặt'}
+            </span>
+          </div>
+          <p className="mt-2 text-xs font-medium text-[#70534C] tabular-nums">
+            {goalPct != null
+              ? `Đạt ${goalPct}% mục tiêu đã đặt`
+              : targetScore != null
+                ? 'Chưa có điểm so sánh'
+                : 'Cập nhật trong Cài đặt hồ sơ'}
+          </p>
+        </div>
+        {onOpenZPD && (
+          <button
+            type="button"
+            onClick={onOpenZPD}
+            className="inline-flex items-center justify-between pt-3 border-t-2 border-dashed border-[#ECC4B7] text-xs font-semibold text-[#C45A4C] hover:text-[#9F4135] transition-colors cursor-pointer"
+          >
+            <span>Luyện trọng tâm</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </article>
 
-                    <div className="flex items-baseline gap-2 my-2">
-                      <span className="text-3xl sm:text-4xl font-black tracking-tight text-slate-900">
-                        {data.currentEstimatedScore ?? 0}
-                      </span>
-                      <span className="text-xs font-bold text-slate-400">/ 1.200 điểm</span>
-                    </div>
-                  </div>
+      {/* 3. Zone 1 (Pastel Mint): Tiến Độ Lộ Trình — Giấy ô vuông bạc hà */}
+      <article className="student-paper-mint p-5 flex flex-col justify-between gap-3 sm:-rotate-[0.4deg] hover:rotate-0 transition-transform duration-150">
+        <WashiTape
+          tone="mint"
+          className="w-20 h-5 absolute -top-2.5 right-10 rotate-1 pointer-events-none"
+        />
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#2D6E4F]">
+              Tiến độ lộ trình
+            </span>
+            <span className="text-xs font-semibold bg-[#FFFFFF]/90 border border-[#8AC0A2] px-2 py-0.5 rounded-md text-[#2D6E4F] tabular-nums">
+              {completed}/{total} chặng
+            </span>
+          </div>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-[28px] leading-tight font-bold tracking-tight text-[#2B684B] tabular-nums">
+              {total > 0 ? `${progressPct}%` : '—'}
+            </span>
+          </div>
+          <div className="mt-2 space-y-1.5">
+            <div className="h-3 w-full rounded-md bg-[#FFFFFF] border-[1.5px] border-[#82B99B] overflow-hidden">
+              <div
+                className="student-pencil-hatch h-full transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+            <p
+              className="text-xs font-medium text-[#3C5C4C] truncate"
+              title={formatFriendlyMilestoneTitle(roadmap.currentMilestoneTitle)}
+            >
+              {formatFriendlyMilestoneTitle(roadmap.currentMilestoneTitle)}
+            </p>
+          </div>
+        </div>
+        {onOpenDAG && (
+          <button
+            type="button"
+            onClick={onOpenDAG}
+            className="inline-flex items-center justify-between pt-3 border-t-2 border-dashed border-[#B7DBC6] text-xs font-semibold text-[#2D6E4F] hover:text-[#1F5139] transition-colors cursor-pointer"
+          >
+            <span>Mở lộ trình</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </article>
 
-                  <div className="mt-3 p-2.5 rounded-xl bg-slate-50/90 border border-slate-100 text-xs flex items-center justify-between">
-                    <span className="text-slate-500 font-medium">Khoảng điểm dự kiến:</span>
-                    <strong className="text-blue-700 font-black">
-                      {(data.currentEstimatedScore ?? 0) > 0
-                        ? (data.confidenceInterval || 'Chưa có dữ liệu')
-                        : (data.confidenceInterval && data.confidenceInterval !== '0 - 25'
-                          ? data.confidenceInterval
-                          : 'Chưa có dữ liệu')}
-                    </strong>
-                  </div>
-                  {onOpenRadar && <button type="button" onClick={onOpenRadar} className="mt-4 flex w-full items-center justify-between gap-2 border-t border-slate-100 pt-3 text-left text-xs font-bold text-slate-500 transition-colors hover:text-blue-600"><span>Xem biểu đồ năng lực</span><ChevronRight className="h-4 w-4" /></button>}
-                </div>
-
-                {/* 2. Target Score & Deficit */}
-                <div className="group relative overflow-hidden bg-white rounded-2xl p-5 sm:p-6 min-h-[230px] border border-slate-200/80 shadow-[0_4px_16px_-5px_rgba(15,23,42,0.18)] hover:shadow-md hover:border-indigo-200 transition-all duration-300 flex flex-col justify-between">
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 to-violet-600" />
-                  <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-xs shadow-indigo-500/20">
-                          <Trophy className="w-4 h-4" />
-                        </div>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                          Khoảng Cách Mục Tiêu
-                        </span>
-                      </div>
-                      <span
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold border shadow-2xs ${
-                          scoreGap <= 0
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : scoreGap <= 80
-                              ? 'bg-amber-50 text-amber-700 border-amber-200'
-                              : 'bg-rose-50 text-rose-700 border-rose-200'
-                        }`}
-                      >
-                        {scoreGap <= 0 ? '✓ Đạt mục tiêu' : `Cần thêm +${scoreGap} điểm`}
-                      </span>
-                    </div>
-
-                    <div className="flex items-baseline gap-2 my-2">
-                      <span className="text-3xl sm:text-4xl font-black tracking-tight text-indigo-600">
-                        {data.targetScore ?? 900}
-                      </span>
-                      <span className="text-xs font-bold text-slate-400">điểm mục tiêu</span>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-100/80 text-xs flex items-center justify-between">
-                    <span className="text-indigo-950 font-medium">Mức độ hoàn thành đích:</span>
-                    <strong className="text-indigo-700 font-black">
-                      {Math.min(100, Math.round(((data.currentEstimatedScore || 0) / (data.targetScore || 900)) * 100))}%
-                    </strong>
-                  </div>
-                  {onOpenZPD && <button type="button" onClick={onOpenZPD} className="mt-4 flex w-full items-center justify-between gap-2 border-t border-slate-100 pt-3 text-left text-xs font-bold text-slate-500 transition-colors hover:text-blue-600"><span>Luyện tập nội dung trọng tâm</span><ChevronRight className="h-4 w-4" /></button>}
-                </div>
-
-                {/* 3. Learning Roadmap Progress */}
-                <div className="group relative overflow-hidden bg-white rounded-2xl p-5 sm:p-6 min-h-[230px] border border-slate-200/80 shadow-[0_4px_16px_-5px_rgba(15,23,42,0.18)] hover:shadow-md hover:border-emerald-200 transition-all duration-300 flex flex-col justify-between">
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500" />
-                  <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-xs shadow-emerald-500/20">
-                          <BookOpenCheck className="w-4 h-4" />
-                        </div>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                          Tiến Độ Lộ Trình Học
-                        </span>
-                      </div>
-                      <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-extrabold border border-emerald-200/80 shadow-2xs">
-                        {roadmap.completedMilestones}/{roadmap.totalMilestones} bài học
-                      </span>
-                    </div>
-
-                    <div className="flex items-baseline gap-2 my-2">
-                      <span className="text-3xl sm:text-4xl font-black tracking-tight text-emerald-600">
-                        {roadmap.progressPercentage ?? 0}%
-                      </span>
-                      <span className="text-xs font-bold text-slate-400">hoàn thành</span>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 space-y-1.5">
-                    <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                      <div
-                        className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-500"
-                        style={{ width: `${Math.min(100, roadmap.progressPercentage || 0)}%` }}
-                      />
-                    </div>
-                    <div
-                      className="text-[11px] text-slate-600 font-semibold truncate flex items-center gap-1.5"
-                      title={formatFriendlyMilestoneTitle(roadmap.currentMilestoneTitle)}
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0 animate-pulse" />
-                      <span className="truncate">
-                        Đang học:{' '}
-                        <strong className="text-slate-900">
-                          {formatFriendlyMilestoneTitle(roadmap.currentMilestoneTitle)}
-                        </strong>
-                      </span>
-                    </div>
-                  </div>
-                  {onOpenDAG && <button type="button" onClick={onOpenDAG} className="mt-4 flex w-full items-center justify-between gap-2 border-t border-slate-100 pt-3 text-left text-xs font-bold text-slate-500 transition-colors hover:text-blue-600"><span>Xem chi tiết lộ trình</span><ChevronRight className="h-4 w-4" /></button>}
-                </div>
-
-                {/* 4. Active Streak Summary */}
-                <div className="group relative overflow-hidden bg-white rounded-2xl p-5 sm:p-6 min-h-[230px] border border-slate-200/80 shadow-[0_4px_16px_-5px_rgba(15,23,42,0.18)] hover:shadow-md hover:border-orange-200 transition-all duration-300 flex flex-col justify-between">
-                  <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-amber-400 to-orange-500" />
-                  <div>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white flex items-center justify-center shadow-xs shadow-orange-500/25">
-                          <Flame className="w-4 h-4 fill-white" />
-                        </div>
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                          Chuỗi Ngày Chuyên Cần
-                        </span>
-                      </div>
-                      {streak.hasStreakFreeze ? (
-                        <span className="px-2.5 py-1 rounded-full bg-cyan-50 text-cyan-700 text-[10px] font-extrabold border border-cyan-200/80 flex items-center gap-1 shadow-2xs">
-                          <ShieldCheck className="w-3 h-3 text-cyan-600" />
-                          Bảo vệ chuỗi
-                        </span>
-                      ) : (
-                        <span className="px-2.5 py-1 rounded-full bg-orange-50 text-orange-700 text-[10px] font-extrabold border border-orange-200/80 flex items-center gap-1 shadow-2xs">
-                          <Flame className="w-3 h-3 text-orange-500 fill-orange-500" />
-                          Duy trì nhịp học
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-baseline gap-2 my-2">
-                      <span className="text-3xl sm:text-4xl font-black tracking-tight text-orange-600">
-                        {streak.currentStreak ?? 0}
-                      </span>
-                      <span className="text-xs font-bold text-slate-500">ngày liên tiếp</span>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 p-2.5 rounded-xl bg-orange-50/70 border border-orange-100/80 text-xs flex items-center justify-between">
-                    <span className="text-orange-950 font-medium">Kỷ lục tốt nhất:</span>
-                    <strong className="text-orange-700 font-black">{streak.longestStreak ?? 0} ngày</strong>
-                  </div>
-                  {onOpenAnalytics && <button type="button" onClick={onOpenAnalytics} className="mt-4 flex w-full items-center justify-between gap-2 border-t border-slate-100 pt-3 text-left text-xs font-bold text-slate-500 transition-colors hover:text-blue-600"><span>Xem chi tiết học tập</span><ChevronRight className="h-4 w-4" /></button>}
-                </div>
-              </div>
-
-
+      {/* 4. Zone 4 (Pastel Butter): Chuỗi Tự Học — Giấy nhớ vàng bơ dán băng dính vàng */}
+      <article className="student-sticky-note p-5 flex flex-col justify-between gap-3 sm:rotate-[1deg] hover:rotate-0 transition-transform duration-150">
+        <WashiTape
+          tone="cream"
+          className="w-20 h-5 absolute -top-2.5 right-6 rotate-3 pointer-events-none"
+        />
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#8A6117]">
+              Chuỗi tự học
+            </span>
+            {currentStreak > 0 && <ChalkStarDoodle color="#F6D574" className="w-5 h-5" />}
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span
+              className={`text-[28px] leading-tight font-bold tracking-tight text-[#3A352F] tabular-nums ${
+                currentStreak > 0 ? 'student-highlighter-mint' : ''
+              }`}
+            >
+              {currentStreak}
+            </span>
+            <span className="text-xs font-semibold text-[#7A5416]">
+              ngày liên tiếp
+            </span>
+          </div>
+          <p className="mt-2 text-xs font-medium text-[#7A5416] tabular-nums">
+            Kỷ lục: <strong className="font-semibold text-[#3A352F]">{longestStreak} ngày</strong>
+            {streak.hasStreakFreeze ? ' · Có lượt giữ chuỗi' : ''}
+          </p>
+        </div>
+        {onOpenAnalytics && (
+          <button
+            type="button"
+            onClick={onOpenAnalytics}
+            className="inline-flex items-center justify-between pt-3 border-t-2 border-dashed border-[#E2C87E] text-xs font-semibold text-[#7A5416] hover:text-[#573A0C] transition-colors cursor-pointer"
+          >
+            <span>Học bạ &amp; dự báo</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </article>
+    </section>
   );
 }

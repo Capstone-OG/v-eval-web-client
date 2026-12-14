@@ -26,8 +26,8 @@ import {
   ZoomIn,
   ZoomOut
 } from 'lucide-react';
-import { practiceService } from '../../../services/practiceService.js';
-import { renderKatexHtml } from '../../../components/common/MathText.jsx';
+import { practiceService } from '../../../services/practiceService';
+import { renderKatexHtml } from '../../../components/common/MathText';
 
 // Featherweight inline KaTeX renderer (zero overhead when text has no LaTeX delimiters!)
 function InlineMathLabel({ text = '' }) {
@@ -54,48 +54,48 @@ const DOMAIN_GROUPS = [
     label: 'Toán & Tư duy Logic',
     shortLabel: 'Toán học',
     icon: Calculator,
-    accent: '#2563EB',
-    softBg: 'bg-blue-50/70',
-    softText: 'text-blue-700',
-    softBorder: 'border-blue-200/80',
-    activePill: 'bg-slate-900 text-white shadow-xs',
-    dot: 'bg-blue-600'
+    accent: '#2F6FA8',
+    softBg: 'bg-[#EEF6FD]',
+    softText: 'text-[#265C8C]',
+    softBorder: 'border-[#B9D8F4]',
+    activePill: 'bg-[#2F6FA8] text-[#FFFDF8] shadow-xs',
+    dot: 'bg-[#2F6FA8]'
   },
   {
     key: 'LANG',
     label: 'Sử dụng Ngôn ngữ',
     shortLabel: 'Ngôn ngữ',
     icon: Languages,
-    accent: '#D97706',
-    softBg: 'bg-amber-50/70',
-    softText: 'text-amber-700',
-    softBorder: 'border-amber-200/80',
-    activePill: 'bg-slate-900 text-white shadow-xs',
-    dot: 'bg-amber-500'
+    accent: '#BD8626',
+    softBg: 'bg-[#FFF8DD]',
+    softText: 'text-[#8C5F13]',
+    softBorder: 'border-[#F2DA89]',
+    activePill: 'bg-[#B37E20] text-[#FFFDF8] shadow-xs',
+    dot: 'bg-[#BD8626]'
   },
   {
     key: 'NAT_SCI',
     label: 'Khoa học Tự nhiên',
     shortLabel: 'KHTN',
     icon: FlaskConical,
-    accent: '#0D9488',
-    softBg: 'bg-teal-50/70',
-    softText: 'text-teal-700',
-    softBorder: 'border-teal-200/80',
-    activePill: 'bg-slate-900 text-white shadow-xs',
-    dot: 'bg-teal-600'
+    accent: '#357A5A',
+    softBg: 'bg-[#ECF6F0]',
+    softText: 'text-[#296348]',
+    softBorder: 'border-[#B2DEC3]',
+    activePill: 'bg-[#357A5A] text-[#FFFDF8] shadow-xs',
+    dot: 'bg-[#357A5A]'
   },
   {
     key: 'SOC_SCI',
     label: 'Khoa học Xã hội',
     shortLabel: 'KHXH',
     icon: Globe2,
-    accent: '#7C3AED',
-    softBg: 'bg-violet-50/70',
-    softText: 'text-violet-700',
-    softBorder: 'border-violet-200/80',
-    activePill: 'bg-slate-900 text-white shadow-xs',
-    dot: 'bg-violet-600'
+    accent: '#C45A4C',
+    softBg: 'bg-[#FDF1ED]',
+    softText: 'text-[#A5493D]',
+    softBorder: 'border-[#F2C0B3]',
+    activePill: 'bg-[#C45A4C] text-[#FFFDF8] shadow-xs',
+    dot: 'bg-[#C45A4C]'
   }
 ];
 
@@ -307,7 +307,7 @@ const buildFallbackPayload = (nodes, activeDomain, mode) => {
 };
 
 // Compact SVG Circular Progress Ring for Inspector
-function MasteryRing({ value = 0, color = '#2563EB', size = 44, stroke = 4 }) {
+function MasteryRing({ value = 0, color = '#357A5A', size = 44, stroke = 4 }) {
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
   const clamped = Math.max(0, Math.min(100, value));
@@ -1004,7 +1004,8 @@ export default function RoadmapDagSkillTree({
             isRightDragging ? 'cursor-grabbing' : 'cursor-default'
           }`}
           style={{
-            backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)',
+            backgroundColor: '#FEFCF6',
+            backgroundImage: 'radial-gradient(#d4cbb9 1px, transparent 1px)',
             backgroundSize: `${Math.max(12, Math.round(22 * zoom))}px ${Math.max(12, Math.round(22 * zoom))}px`,
             backgroundPosition: `${pan.x}px ${pan.y}px`
           }}
@@ -1103,16 +1104,16 @@ export default function RoadmapDagSkillTree({
               <svg width={graph.width} height={graph.height} className="absolute inset-0 pointer-events-none" style={{ overflow: 'visible' }}>
                 <defs>
                   <marker id="dag3-done" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                    <path d="M 1 1.5 L 9.5 5 L 1 8.5 z" fill="#10B981" />
+                    <path d="M 1 1.5 L 9.5 5 L 1 8.5 z" fill="#357A5A" />
                   </marker>
                   <marker id="dag3-open" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                     <path d="M 1 1.5 L 9.5 5 L 1 8.5 z" fill={currentDomainMeta.accent} />
                   </marker>
                   <marker id="dag3-lock" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-                    <path d="M 1 1.5 L 9.5 5 L 1 8.5 z" fill="#CBD5E1" />
+                    <path d="M 1 1.5 L 9.5 5 L 1 8.5 z" fill="#CFC7B6" />
                   </marker>
                   <marker id="dag3-hi" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-                    <path d="M 1 1.5 L 9.5 5 L 1 8.5 z" fill="#0F172A" />
+                    <path d="M 1 1.5 L 9.5 5 L 1 8.5 z" fill="#5A534A" />
                   </marker>
                 </defs>
 
@@ -1122,20 +1123,20 @@ export default function RoadmapDagSkillTree({
                   const srcSt = edge.isRootEdge ? 'COMPLETED' : (edge.src.data?.status || 'LOCKED');
                   const tgtSt = edge.tgt.data?.status || 'LOCKED';
 
-                  let stroke = '#CBD5E1';
+                  let stroke = '#CFC7B6';
                   let width = 1.5;
                   let dash = '5 4';
                   let marker = 'url(#dag3-lock)';
-                  let opacity = 0.75;
+                  let opacity = 0.78;
 
                   if (isUp) {
-                    stroke = '#10B981'; width = 2.4; dash = undefined; marker = 'url(#dag3-done)'; opacity = 1;
+                    stroke = '#357A5A'; width = 2.3; dash = undefined; marker = 'url(#dag3-done)'; opacity = 1;
                   } else if (isDn) {
-                    stroke = '#0F172A'; width = 2.1; dash = tgtSt === 'LOCKED' ? '6 4' : undefined; marker = 'url(#dag3-hi)'; opacity = 0.85;
+                    stroke = '#5A534A'; width = 2; dash = tgtSt === 'LOCKED' ? '6 4' : undefined; marker = 'url(#dag3-hi)'; opacity = 0.85;
                   } else if (srcSt === 'COMPLETED' && tgtSt === 'COMPLETED') {
-                    stroke = '#10B981'; width = 2; dash = undefined; marker = 'url(#dag3-done)'; opacity = 0.9;
+                    stroke = '#357A5A'; width = 1.9; dash = undefined; marker = 'url(#dag3-done)'; opacity = 0.9;
                   } else if (tgtSt === 'IN_PROGRESS') {
-                    stroke = currentDomainMeta.accent; width = 2; dash = undefined; marker = 'url(#dag3-open)'; opacity = 0.9;
+                    stroke = currentDomainMeta.accent; width = 1.9; dash = undefined; marker = 'url(#dag3-open)'; opacity = 0.9;
                   }
 
                   return (
@@ -1156,14 +1157,21 @@ export default function RoadmapDagSkillTree({
               {/* Editorial Root Hub Node */}
               {graph.rootNode && (
                 <div
-                  style={{ position: 'absolute', left: graph.rootNode.x, top: graph.rootNode.y, width: graph.rootNode.w, height: graph.rootNode.h }}
-                  className="rounded-xl bg-slate-900 px-3 py-2 text-white shadow-md flex flex-col justify-center border border-slate-800"
+                  style={{
+                    position: 'absolute',
+                    left: graph.rootNode.x,
+                    top: graph.rootNode.y,
+                    width: graph.rootNode.w,
+                    height: graph.rootNode.h,
+                    backgroundColor: currentDomainMeta.accent
+                  }}
+                  className="rounded-xl px-3 py-2 text-[#FFFDF8] shadow-[2.5px_2.5px_0_rgba(138,129,116,0.26)] flex flex-col justify-center border-[1.5px] border-black/15"
                 >
-                  <div className="flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-slate-400">
-                    <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: currentDomainMeta.accent }} />
+                  <div className="flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider text-white/85">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#FFF2B5]" />
                     <span>{graph.rootNode.sub}</span>
                   </div>
-                  <div className="text-[11.5px] font-bold leading-snug line-clamp-2 mt-0.5 text-white">
+                  <div className="text-[11.5px] font-bold leading-snug line-clamp-2 mt-0.5 text-[#FFFDF8]">
                     {graph.rootNode.label}
                   </div>
                 </div>
@@ -1303,7 +1311,7 @@ export default function RoadmapDagSkillTree({
                         className="h-full rounded-full transition-all"
                         style={{
                           width: `${progressWidth}%`,
-                          backgroundColor: isDone ? '#10B981' : isOpen ? '#2563EB' : '#94A3B8'
+                          backgroundColor: isDone ? '#357A5A' : isOpen ? currentDomainMeta.accent : '#BDB4A3'
                         }}
                       />
                     </div>
@@ -1654,7 +1662,7 @@ export default function RoadmapDagSkillTree({
             const isLocked = !isDone && !isOpen;
             const mastery = Math.round(Number(sk.masteryPlt || 0) * 100);
             const plarIdx = resolvePlarStepIndex(st, sk.currentPlarStep);
-            const barColor = isDone || mastery >= 85 ? '#10B981' : isOpen ? '#2563EB' : '#94A3B8';
+            const barColor = isDone || mastery >= 85 ? '#357A5A' : isOpen ? currentDomainMeta.accent : '#BDB4A3';
             const activePlarMeta = PLAR_STEPS_META[Math.max(0, Math.min(3, plarIdx))] || PLAR_STEPS_META[0];
 
             return (
