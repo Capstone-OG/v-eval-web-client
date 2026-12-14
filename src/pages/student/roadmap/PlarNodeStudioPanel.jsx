@@ -27,6 +27,7 @@ import {
 import { practiceService } from '../../../services/practiceService';
 import contentService from '../../../services/contentService';
 import MathText from '../../../components/common/MathText';
+import ExamRichContent from '../curriculum/StudentExamRichContent.jsx';
 import MathScratchpadButton from '../../../components/common/MathScratchpadButton';
 import FlagQuestionModal from '../../../components/common/FlagQuestionModal';
 import {
@@ -155,7 +156,7 @@ function PassageContextBox({ title, content, imageUrl }) {
           {isExpanded ? <><Minimize2 className="w-3 h-3" /> Thu gọn</> : <><Maximize2 className="w-3 h-3" /> Xem toàn văn</>}
         </button>
       </div>
-      <div className={`p-4 space-y-3 ${isExpanded ? 'max-h-none' : 'max-h-[460px]'} overflow-y-auto text-[14px] text-[#332E28] leading-relaxed whitespace-pre-wrap transition-all font-sans`}>
+      <div className={`p-4 space-y-3 ${isExpanded ? 'max-h-none' : 'max-h-[460px]'} overflow-y-auto text-[14px] text-[#332E28] leading-relaxed transition-all font-sans`}>
         {imageUrl && (
           <img
             src={imageUrl}
@@ -163,7 +164,7 @@ function PassageContextBox({ title, content, imageUrl }) {
             className="max-h-80 rounded-xl border border-[#DDD4C2] object-contain bg-white p-1.5"
           />
         )}
-        {content && <MathText text={content} />}
+        {content && <ExamRichContent text={content} />}
       </div>
     </div>
   );
@@ -1499,7 +1500,7 @@ export default function PlarNodeStudioPanel({
                         <span className="inline-block mr-2 rounded-lg bg-[#EEF6FD] border border-[#BFD9F2] px-2 py-0.5 text-xs font-bold text-[#225684]">
                           Câu {q.questionOrder}
                         </span>
-                        <MathText text={q.content} />
+                        <ExamRichContent text={q.content} />
                       </legend>
                       <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
                         {showReview && (
@@ -1948,7 +1949,7 @@ export default function PlarNodeStudioPanel({
                     <span className="inline-block mr-2 rounded-lg bg-[#FFF6CC] border border-[#E4CB7E] px-2 py-0.5 text-xs font-bold text-[#7A5316]">
                       Câu bổ trợ {q.questionOrder}
                     </span>
-                    <MathText text={q.content} />
+                    <ExamRichContent text={q.content} />
                   </legend>
                   {showRemReview && (
                     <span
@@ -2159,7 +2160,7 @@ export default function PlarNodeStudioPanel({
                   imageUrl={currentQuestion.passageImageUrl}
                 />
                     <div className="rounded-xl bg-white border border-[#DDD4C2] border-l-[3.5px] border-l-[#D47264] p-4 text-[14.5px] sm:text-[15.5px] font-semibold text-[#2E2924] leading-relaxed font-sans">
-                      <MathText text={currentQuestion.content} />
+                      <ExamRichContent text={currentQuestion.content} />
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
