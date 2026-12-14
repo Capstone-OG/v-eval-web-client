@@ -86,22 +86,20 @@ export default function ExamIngestView({ onNavigateTab }) {
         processingJob={processingJob}
       />
 
-      <div className="max-w-7xl mx-auto space-y-5 pb-8">
-        {/* Scholarly Page 2 Header + 2-Part Switcher */}
-        <div className="rounded-2xl border border-[#E7E5DF] bg-white shadow-[0_2px_12px_rgba(15,23,42,0.03)] p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EEF2F7] border border-[#D4DFED] text-[#1E3A5F] text-[11px] font-extrabold">
-                <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                <span>Trang 2 / 3 · Nạp Đề PDF (AI Vision OCR) & Sinh Câu Hỏi Bloom 6 Cấp</span>
-              </div>
-              <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
-                Parse Đề Thi PDF & AI Sinh Câu Hỏi Bloom (L1 – L6)
+      <div className="w-full max-w-[1720px] mx-auto space-y-4 pb-8 transition-all">
+        {/* Compact Page 2 Header + 2-Part Switcher */}
+        <div className="rounded-2xl border border-[#E7E5DF] bg-white shadow-[0_1px_6px_rgba(15,23,42,0.03)] px-5 py-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">
+                {ingestPart === 'pdf'
+                  ? 'Nạp & Bóc tách đề thi PDF'
+                  : 'Tạo câu hỏi theo 6 mức độ nhận thức'}
               </h1>
-              <p className="text-xs sm:text-[13px] text-slate-600 max-w-3xl leading-relaxed">
-                Chọn <strong>Phần 1</strong> để tải đề thi PDF thực tế cho Gemini Vision bóc tách trọn bộ câu hỏi,
-                KaTeX & nhận diện Chương/Bài; hoặc chọn <strong>Phần 2</strong> để AI sinh câu hỏi theo đúng Skill
-                và 6 mức độ Bloom kèm hàng đợi kiểm duyệt trước khi đưa vào đề.
+              <p className="text-xs text-slate-500 truncate mt-0.5">
+                {ingestPart === 'pdf'
+                  ? 'Tải tệp PDF để hệ thống bóc tách câu hỏi, công thức và phân loại theo chương trình.'
+                  : 'Chọn kỹ năng, xem kho câu hỏi hiện có và tạo thêm câu hỏi mới vào hàng duyệt.'}
               </p>
             </div>
 
@@ -110,14 +108,13 @@ export default function ExamIngestView({ onNavigateTab }) {
               <button
                 type="button"
                 onClick={() => setIngestPart('pdf')}
-                className={`px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
                   ingestPart === 'pdf'
-                    ? 'bg-[#1E3A5F] text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                    ? 'bg-white text-blue-700 border border-blue-200 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/70 border border-transparent'
                 }`}
               >
-                <UploadCloud className="w-3.5 h-3.5" />
-                <span>Phần 1 · Parse PDF (AI OCR)</span>
+                Phần 1 · Nạp đề PDF
               </button>
 
               <button
@@ -125,12 +122,11 @@ export default function ExamIngestView({ onNavigateTab }) {
                 onClick={() => setIngestPart('bloom')}
                 className={`px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
                   ingestPart === 'bloom'
-                    ? 'bg-[#1E3A5F] text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/70'
+                    ? 'bg-white text-blue-700 border border-blue-200 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/70 border border-transparent'
                 }`}
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Phần 2 · AI Bloom 6 Mức</span>
+                <span>Phần 2 · Tạo câu hỏi theo mức độ</span>
                 {pendingBloomCount > 0 && (
                   <span className="px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">
                     {pendingBloomCount}
@@ -421,7 +417,7 @@ export default function ExamIngestView({ onNavigateTab }) {
                     <button
                       type="button"
                       onClick={() => onNavigateTab?.('exam-studio')}
-                      className="px-3 py-1.5 rounded-xl bg-[#1E3A5F] hover:bg-[#162C49] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                       <span>Mở Studio</span>
