@@ -26,6 +26,8 @@ import {
 } from '../../../utils/examParserUtils.js';
 import aiService from '../../../services/aiService.js';
 import { toast } from '../../../context/ToastContext.jsx';
+import ExamAiQuestionGeneratorModal from '../../../components/modals/ExamAiQuestionGeneratorModal.jsx';
+import TeacherExamRichContent from './TeacherExamRichContent.jsx';
 
 const EXAM_FLOW_PAGES = [
   { id: 'exam-bank', step: '1', label: 'Kho Đề', icon: BookOpen },
@@ -70,6 +72,7 @@ export default function TeacherExamWorkspaceHeader({
   const isTeacher = role === 'teacher';
   const [generatingSolutions, setGeneratingSolutions] = useState(false);
   const [solutionProgress, setSolutionProgress] = useState({ done: 0, total: 0 });
+  const [aiGenModalOpen, setAiGenModalOpen] = useState(false);
   const {
     currentExam,
     orderedView,
@@ -92,8 +95,18 @@ export default function TeacherExamWorkspaceHeader({
   if (!currentExam) return null;
   const { stats, allQuestions } = orderedView;
 
+  const handleOpenAiQuestionGenerator = () => {
+    if (isLocked) return;
+    setAiGenModalOpen(true);
+  };
+
   const handleAutoGenerateExplanations = async () => {
     if (generatingSolutions || isLocked) return;
+    if ((allQuestions || []).length === 0) {
+      toast.info('Đề chưa có câu hỏi — hãy dùng AI sinh câu hỏi (kèm lời giải) ngay tại đây.');
+      setAiGenModalOpen(true);
+      return;
+    }
     const missing = (allQuestions || []).filter((q) => !String(q.explanation || '').trim());
     const targets =
       missing.length > 0
@@ -127,6 +140,9 @@ export default function TeacherExamWorkspaceHeader({
             successCount += 1;
             mutateExam((prev) => ({
               ...prev,
+              singleQuestions: (prev.singleQuestions || []).map((item) =>
+                item.localId === q.localId ? { ...item, explanation: answerText } : item
+              ),
               questions: (prev.questions || []).map((item) =>
                 item.localId === q.localId ? { ...item, explanation: answerText } : item
               ),
@@ -214,7 +230,6 @@ export default function TeacherExamWorkspaceHeader({
             onClick={() => setBlueprintOpen(true)}
             className="min-h-[36px] px-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
-            <Compass className="w-3.5 h-3.5 text-blue-600" />
             <span>Ma Trận</span>
           </button>
 
@@ -226,7 +241,6 @@ export default function TeacherExamWorkspaceHeader({
             }}
             className="min-h-[36px] px-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
           >
-            <Database className="w-3.5 h-3.5 text-blue-600" />
             <span>Đổi Đề ({dbExams.length})</span>
           </button>
 
@@ -317,29 +331,27 @@ export default function TeacherExamWorkspaceHeader({
             <>
               <button
                 type="button"
-                onClick={() => {
-                  controller.setIngestPart('bloom');
-                  onNavigateTab?.('exam-ingest');
-                }}
-                className="min-h-[34px] px-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                disabled={isLocked}
+                onClick={handleOpenAiQuestionGenerator}
+                title="Dùng AI sinh câu hỏi và chèn trực tiếp vào đề thi đang soạn"
+                className="min-h-[34px] px-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                <span>Tạo Câu Hỏi</span>
+                <span>AI Sinh Câu Hỏi</span>
               </button>
 
               {!isLocked && (
                 <button
                   type="button"
-                  disabled={generatingSolutions || (allQuestions || []).length === 0}
+                  disabled={generatingSolutions}
                   onClick={handleAutoGenerateExplanations}
-                  title="Tự động tạo lời giải chi tiết cho các câu chưa có lời giải trong đề"
+                  title={
+                    (allQuestions || []).length === 0
+                      ? 'Đề chưa có câu hỏi — bấm để mở AI sinh câu hỏi kèm lời giải'
+                      : 'Tự động tạo lời giải chi tiết cho các câu chưa có lời giải trong đề'
+                  }
                   className="min-h-[34px] px-3 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
-                  {generatingSolutions ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
-                  ) : (
-                    <Wand2 className="w-3.5 h-3.5 text-blue-600" />
-                  )}
+                  {generatingSolutions && <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />}
                   <span>
                     {generatingSolutions
                       ? `Đang tạo (${solutionProgress.done}/${solutionProgress.total})...`
@@ -454,12 +466,19 @@ export default function TeacherExamWorkspaceHeader({
             </label>
 
             <span className="hidden xl:inline-flex items-center gap-1 px-2.5 h-8 rounded-xl bg-white border-2 border-slate-200 text-slate-700 text-xs font-semibold tabular-nums">
-              <Layers className="w-3.5 h-3.5 text-blue-600" />
               <span>{stats.totalQuestions} câu · {stats.totalPassages} chùm</span>
             </span>
           </div>
         )}
       </div>
+      <ExamAiQuestionGeneratorModal
+        open={aiGenModalOpen}
+        onClose={() => setAiGenModalOpen(false)}
+        controller={controller}
+        onNavigateTab={onNavigateTab}
+        activePage={activePage}
+        RichContentComponent={TeacherExamRichContent}
+      />
     </header>
   );
 }

@@ -1780,7 +1780,6 @@ export default function DirectorTextbookStandardView({ onBack, onNavigateTab, is
                     title="AI sinh & mở rộng lý thuyết, phương pháp giải chuyên sâu chuẩn GDPT 2018"
                     className="min-h-[38px] px-3.5 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-slate-300 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all disabled:opacity-50"
                   >
-                    <Sparkles className={`w-3.5 h-3.5 text-emerald-600 ${enrichingKnowledge ? 'animate-spin' : ''}`} />
                     <span>{enrichingKnowledge ? 'Đang phân tích...' : 'AI Mở rộng'}</span>
                   </button>
                 )}
@@ -1801,7 +1800,6 @@ export default function DirectorTextbookStandardView({ onBack, onNavigateTab, is
                       className="min-h-[38px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 border-2 border-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-[0_4px_12px_-3px_rgba(5,150,105,0.45)] transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
                       title="Mở Studio trực quan để đề xuất chỉnh sửa Lý thuyết, Ví dụ & Câu hỏi bài tập"
                     >
-                      <Edit3 className="w-3.5 h-3.5" />
                       <span>{myDraftForTarget ? 'Sửa bản nháp trong Studio' : 'Chỉnh sửa trong Studio'}</span>
                     </button>
                   )
@@ -1811,7 +1809,6 @@ export default function DirectorTextbookStandardView({ onBack, onNavigateTab, is
                     onClick={() => handleOpenStudio()}
                     className="min-h-[38px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 border-2 border-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-[0_4px_12px_-3px_rgba(5,150,105,0.45)] transition-all"
                   >
-                    <Edit3 className="w-3.5 h-3.5" />
                     <span>Mở Studio</span>
                   </button>
                 )}

@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import {
+  ArrowRight,
   Check,
+  Database,
+  PenTool,
   RefreshCw,
   Loader2,
   Plus,
   Minus,
   Trash2,
   RotateCcw,
-  Lock,
   Search,
   ChevronDown,
   ChevronUp,
@@ -16,10 +18,16 @@ import {
 } from 'lucide-react';
 import aiService from '../../../services/aiService.js';
 import contentService from '../../../services/contentService.js';
+import CurriculumStudioEditor from './DirectorCurriculumStudioEditor.jsx';
 import ExamRichContent from './DirectorExamRichContent.jsx';
 import DiscriminationControl from './DirectorDiscriminationControl.jsx';
 import { useToast } from '../../../context/ToastContext.jsx';
-import { formatSubjectLabel, getDiscriminationTierMeta } from '../../../utils/examParserUtils.js';
+import {
+  applyExamStudioQuestionUpdate,
+  buildExamStudioPattern,
+  formatSubjectLabel,
+  getDiscriminationTierMeta
+} from '../../../utils/examParserUtils.js';
 import { extractGradeFromName, foldVietnamese } from '../../../utils/examCurriculumMatcher.js';
 import {
   BLOOM_LEVEL_DETAILS,
@@ -120,16 +128,12 @@ function normalizeExistingQuestion(raw, source = 'bank') {
  * ExamBloomAiGeneratorTab — Compact AI 6-Level Bloom Generator + Existing Skill Bank + Guide Bookmark Drawer
  */
 export default function ExamBloomAiGeneratorTab({
-  exam,
-  isLocked,
   flatCurriculumNodes = [],
   drafts = [],
   setDrafts,
   selectedSkillNode,
   onSelectSkillNode,
   onOpenSkillPicker,
-  onApproveDraft,
-  onApproveAllPending,
   onZoomImage
 }) {
   const { toast } = useToast();
@@ -152,13 +156,14 @@ export default function ExamBloomAiGeneratorTab({
   const [generating, setGenerating] = useState(false);
   const [genProgress, setGenProgress] = useState(null);
   const [regeneratingDraftId, setRegeneratingDraftId] = useState(null);
+  const [savingDraftId, setSavingDraftId] = useState(null);
+  const [savingAllToDb, setSavingAllToDb] = useState(false);
 
-  // Existing questions bank for selected skill
+  // Existing questions bank (DB) for selected skill
   const [bankQuestions, setBankQuestions] = useState([]);
   const [loadingBank, setLoadingBank] = useState(false);
   const [bankError, setBankError] = useState('');
   const [bankBloomFilter, setBankBloomFilter] = useState(0);
-  const [bankSourceFilter, setBankSourceFilter] = useState('all');
   const [bankSearch, setBankSearch] = useState('');
   const [expandedExplanationIds, setExpandedExplanationIds] = useState({});
 
@@ -167,6 +172,9 @@ export default function ExamBloomAiGeneratorTab({
 
   // Right-edge Guide Bookmark Drawer
   const [guideOpen, setGuideOpen] = useState(false);
+
+  // Full-screen Studio editor target: { mode: 'draft' | 'bank', item, label } | null
+  const [studioTarget, setStudioTarget] = useState(null);
 
   // Queue filter & inline editing state
   const [statusFilter, setStatusFilter] = useState('pending');
@@ -193,18 +201,6 @@ export default function ExamBloomAiGeneratorTab({
     });
     return Array.from(counts.entries()).map(([name, count]) => ({ name, count }));
   }, [flatCurriculumNodes, domainFilter, gradeFilter]);
-
-  const examSkillCounts = useMemo(() => {
-    const map = new Map();
-    const bump = (q) => {
-      const sid = q?.curriculumNode?.skillId || q?.skillId;
-      if (!sid) return;
-      map.set(String(sid), (map.get(String(sid)) || 0) + 1);
-    };
-    (exam?.passages || []).forEach((p) => (p.questions || []).forEach(bump));
-    (exam?.singleQuestions || []).forEach(bump);
-    return map;
-  }, [exam]);
 
   const filteredSkillNodes = useMemo(() => {
     const qFold = foldVietnamese(skillSearch);
@@ -266,49 +262,20 @@ export default function ExamBloomAiGeneratorTab({
     }
   }, [effectiveSkillNode?.skillId, fetchExistingQuestionsForSkill]);
 
-  const combinedExistingQuestions = useMemo(() => {
-    const sid = effectiveSkillNode?.skillId ? String(effectiveSkillNode.skillId) : '';
-    const merged = [];
-    const seenKeys = new Set();
-
-    const pushUnique = (q) => {
-      if (!q.content) return;
-      const contentSig = foldVietnamese(q.content).slice(0, 120);
-      const key = `${q.id}::${contentSig}`;
-      if (seenKeys.has(contentSig) || seenKeys.has(key)) return;
-      seenKeys.add(contentSig);
-      seenKeys.add(key);
-      merged.push(q);
-    };
-
-    if (sid && exam) {
-      const scanExamQ = (q) => {
-        const qSid = String(q?.curriculumNode?.skillId || q?.skillId || '');
-        if (qSid === sid) {
-          pushUnique(normalizeExistingQuestion(q, 'exam'));
-        }
-      };
-      (exam.passages || []).forEach((p) => (p.questions || []).forEach(scanExamQ));
-      (exam.singleQuestions || []).forEach(scanExamQ);
-    }
-
-    bankQuestions.forEach(pushUnique);
-    return merged;
-  }, [effectiveSkillNode?.skillId, exam, bankQuestions]);
+  const combinedExistingQuestions = bankQuestions;
 
   const existingBloomCoverage = useMemo(() => {
     const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
-    combinedExistingQuestions.forEach((q) => {
+    bankQuestions.forEach((q) => {
       const lvl = Math.min(6, Math.max(1, Number(q.difficultyLevel) || 2));
       counts[lvl] += 1;
     });
     return counts;
-  }, [combinedExistingQuestions]);
+  }, [bankQuestions]);
 
   const visibleExistingQuestions = useMemo(() => {
     const qFold = foldVietnamese(bankSearch);
-    return combinedExistingQuestions.filter((q) => {
-      if (bankSourceFilter !== 'all' && q.source !== bankSourceFilter) return false;
+    return bankQuestions.filter((q) => {
       if (bankBloomFilter > 0 && Number(q.difficultyLevel) !== bankBloomFilter) return false;
       if (qFold) {
         const hay = foldVietnamese(`${q.content} ${q.options.A} ${q.options.B} ${q.options.C} ${q.options.D}`);
@@ -316,7 +283,7 @@ export default function ExamBloomAiGeneratorTab({
       }
       return true;
     });
-  }, [combinedExistingQuestions, bankSourceFilter, bankBloomFilter, bankSearch]);
+  }, [bankQuestions, bankBloomFilter, bankSearch]);
 
   const totalToGenerate = Object.values(bloomCounts).reduce((s, v) => s + (Number(v) || 0), 0);
   const pendingCount = drafts.filter((d) => d.status === 'pending').length;
@@ -383,7 +350,7 @@ export default function ExamBloomAiGeneratorTab({
   };
 
   const handleGenerateBloomQuestions = async () => {
-    if (isLocked || generating) return;
+    if (generating) return;
     if (!effectiveSkillNode) {
       toast.warning('Vui lòng chọn một Kỹ năng / Dạng bài trước khi sinh câu hỏi.');
       return;
@@ -427,7 +394,7 @@ export default function ExamBloomAiGeneratorTab({
 
         try {
           const res = await aiService.generatePatternExercises({
-            subject: effectiveSkillNode.domainName || formatSubjectLabel(exam?.subjectCode),
+            subject: effectiveSkillNode.domainName || formatSubjectLabel('GENERAL'),
             grade: effectiveGrade,
             chapter: effectiveSkillNode.chapterName || '',
             lesson: effectiveSkillNode.lessonName || '',
@@ -474,7 +441,7 @@ export default function ExamBloomAiGeneratorTab({
   };
 
   const handleRegenerateSingleDraft = async (draft) => {
-    if (isLocked || regeneratingDraftId) return;
+    if (regeneratingDraftId) return;
     const node = draft.curriculumNode || effectiveSkillNode;
     if (!node) return;
     const bloom =
@@ -483,7 +450,7 @@ export default function ExamBloomAiGeneratorTab({
     setRegeneratingDraftId(draft.draftId);
     try {
       const res = await aiService.generatePatternExercises({
-        subject: node.domainName || formatSubjectLabel(exam?.subjectCode),
+        subject: node.domainName || formatSubjectLabel('GENERAL'),
         grade: extractGradeFromName(node.chapterName) || effectiveGrade,
         chapter: node.chapterName || '',
         lesson: node.lessonName || '',
@@ -516,29 +483,182 @@ export default function ExamBloomAiGeneratorTab({
     }
   };
 
-  const handleImportExistingIntoQueue = (q) => {
-    if (isLocked) return;
-    const draft = normalizeGeneratedExerciseToDraft(
-      {
-        content: q.content,
-        options: q.options,
-        correctOption: q.correctOption,
-        explanation: q.explanation,
-        itemDiscriminationA: q.itemDiscriminationA || undefined
-      },
-      {
-        bloomLevel: q.difficultyLevel,
-        curriculumNode: effectiveSkillNode
+  const buildCreateQuestionPayload = (draft) => {
+    const skillId = draft.curriculumNode?.skillId || effectiveSkillNode?.skillId;
+    const contentLatex = String(draft.content || '').trim();
+    const optionA = String(draft.options?.A || '').trim();
+    const optionB = String(draft.options?.B || '').trim();
+    const optionC = String(draft.options?.C || '').trim();
+    const optionD = String(draft.options?.D || '').trim();
+    if (!skillId) throw new Error('Chưa xác định được Kỹ năng (SkillId) để lưu vào DB.');
+    if (!contentLatex || !optionA || !optionB || !optionC || !optionD) {
+      throw new Error('Câu hỏi thiếu nội dung hoặc phương án A/B/C/D.');
+    }
+    return {
+      skillId,
+      passageId: null,
+      difficultyLevel: Math.min(6, Math.max(1, Number(draft.difficultyLevel) || 2)),
+      contentLatex,
+      optionA,
+      optionB,
+      optionC,
+      optionD,
+      correctOption: draft.correctOption || 'A',
+      explanation: String(draft.explanation || '').trim() || null,
+      itemDiscriminationA: Number(draft.itemDiscriminationA) || null,
+      discriminationTier: draft.discriminationTier || null,
+      discriminationReason: draft.discriminationReason || null
+    };
+  };
+
+  const handleSaveDraftToDb = async (draft) => {
+    if (savingDraftId || savingAllToDb || draft.status === 'approved') return;
+    setEditingDraftId(null);
+    setSavingDraftId(draft.draftId);
+    try {
+      const payload = buildCreateQuestionPayload(draft);
+      const res = await contentService.createQuestion(payload);
+      const savedId = res?.questionId || res?.id || res?.data?.questionId || res?.data?.id || null;
+      setDrafts((prev) =>
+        prev.map((d) =>
+          d.draftId === draft.draftId
+            ? { ...d, status: 'approved', savedToDb: true, savedQuestionId: savedId }
+            : d
+        )
+      );
+      if (effectiveSkillNode?.skillId) {
+        await fetchExistingQuestionsForSkill(effectiveSkillNode.skillId);
       }
-    );
-    setDrafts((prev) => [draft, ...prev]);
-    setStatusFilter('pending');
-    setRightTab('queue');
-    toast.success('Đã đưa câu hỏi từ kho vào Hàng đợi kiểm duyệt.');
+      toast.success('Đã lưu câu hỏi trực tiếp vào Ngân hàng DB! Xem ngay tại tab Ngân hàng DB.');
+    } catch (err) {
+      toast.error(err?.data?.message || err?.message || 'Không thể lưu câu hỏi vào Ngân hàng DB.');
+    } finally {
+      setSavingDraftId(null);
+    }
+  };
+
+  const handleSaveAllPendingToDb = async () => {
+    if (savingAllToDb || savingDraftId) return;
+    const pendings = drafts.filter((d) => d.status === 'pending');
+    if (pendings.length === 0) return;
+    setEditingDraftId(null);
+    setSavingAllToDb(true);
+    let savedCount = 0;
+    let failedCount = 0;
+    try {
+      for (const draft of pendings) {
+        try {
+          const payload = buildCreateQuestionPayload(draft);
+          const res = await contentService.createQuestion(payload);
+          const savedId = res?.questionId || res?.id || res?.data?.questionId || res?.data?.id || null;
+          savedCount += 1;
+          setDrafts((prev) =>
+            prev.map((d) =>
+              d.draftId === draft.draftId
+                ? { ...d, status: 'approved', savedToDb: true, savedQuestionId: savedId }
+                : d
+            )
+          );
+        } catch {
+          failedCount += 1;
+        }
+      }
+      if (effectiveSkillNode?.skillId) {
+        await fetchExistingQuestionsForSkill(effectiveSkillNode.skillId);
+      }
+      if (savedCount > 0) {
+        toast.success(
+          `Đã lưu ${savedCount}/${pendings.length} câu hỏi vào Ngân hàng DB${failedCount > 0 ? ` (${failedCount} câu lỗi)` : ''}!`
+        );
+      } else {
+        toast.error('Chưa lưu được câu hỏi nào vào Ngân hàng DB. Vui lòng kiểm tra kết nối Content Service.');
+      }
+    } finally {
+      setSavingAllToDb(false);
+    }
   };
 
   const updateDraft = (draftId, updater) => {
     setDrafts((prev) => prev.map((d) => (d.draftId === draftId ? updater({ ...d }) : d)));
+  };
+
+  const handleOpenStudioForDraft = (draft, idx) => {
+    setEditingDraftId(null);
+    setStudioTarget({
+      mode: 'draft',
+      item: {
+        ...draft,
+        questionNumber: idx + 1,
+        suggestedSkillName:
+          draft.curriculumNode?.patternName ||
+          draft.curriculumNode?.lessonName ||
+          effectiveSkillNode?.patternName ||
+          'Câu hỏi AI'
+      },
+      label: `Câu chờ lưu #${idx + 1}`
+    });
+  };
+
+  const handleOpenStudioForBankQuestion = (q, idx) => {
+    setStudioTarget({
+      mode: 'bank',
+      item: {
+        ...q,
+        questionId: q.id,
+        questionNumber: idx + 1,
+        suggestedSkillName:
+          effectiveSkillNode?.patternName ||
+          effectiveSkillNode?.lessonName ||
+          'Ngân hàng câu hỏi'
+      },
+      label: `Ngân hàng DB #${idx + 1}`
+    });
+  };
+
+  const handleStudioSaveSuccess = async (updated) => {
+    const target = studioTarget;
+    if (!target || !updated) {
+      setStudioTarget(null);
+      return;
+    }
+
+    if (target.mode === 'draft') {
+      updateDraft(target.item.draftId, (d) => applyExamStudioQuestionUpdate(d, updated));
+      toast.success('Đã cập nhật câu hỏi bằng Studio! Bấm "Lưu vào DB" khi hoàn tất.');
+      setStudioTarget(null);
+      return;
+    }
+
+    // mode === 'bank': persist directly to Content Service DB
+    try {
+      const merged = applyExamStudioQuestionUpdate(target.item, updated);
+      const skillId = effectiveSkillNode?.skillId;
+      if (!skillId) {
+        throw new Error('Không xác định được kỹ năng (SkillId) của câu hỏi.');
+      }
+      await contentService.updateQuestion(target.item.id, {
+        questionId: target.item.id,
+        skillId,
+        passageId: null,
+        difficultyLevel: Math.min(6, Math.max(1, Number(merged.difficultyLevel) || 2)),
+        contentLatex: String(merged.content || '').trim(),
+        optionA: String(merged.options?.A || '').trim(),
+        optionB: String(merged.options?.B || '').trim(),
+        optionC: String(merged.options?.C || '').trim(),
+        optionD: String(merged.options?.D || '').trim(),
+        correctOption: merged.correctOption || 'A',
+        explanation: String(merged.explanation || '').trim() || null,
+        itemDiscriminationA: Number(merged.itemDiscriminationA) || null,
+        discriminationTier: merged.discriminationTier || null,
+        discriminationReason: merged.discriminationReason || null
+      });
+      await fetchExistingQuestionsForSkill(skillId);
+      toast.success('Đã lưu chỉnh sửa câu hỏi từ Studio vào Ngân hàng DB!');
+    } catch (err) {
+      toast.error(err?.data?.message || err?.message || 'Không thể cập nhật câu hỏi vào Ngân hàng DB.');
+    } finally {
+      setStudioTarget(null);
+    }
   };
 
   return (
@@ -577,13 +697,6 @@ export default function ExamBloomAiGeneratorTab({
           </div>
 
           <div className="p-4 space-y-5">
-            {isLocked && (
-              <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold flex items-center gap-2">
-                <Lock className="w-3.5 h-3.5 shrink-0" />
-                <span>Mở khóa đề thi để sinh và duyệt thêm câu hỏi.</span>
-              </div>
-            )}
-
             {/* 01. Skill Explorer (Command-Palette Style) */}
             <section className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -668,7 +781,6 @@ export default function ExamBloomAiGeneratorTab({
                   ) : (
                     filteredSkillNodes.slice(0, 80).map((node) => {
                       const active = effectiveSkillNode?.skillId === node.skillId;
-                      const inExamCount = examSkillCounts.get(String(node.skillId)) || 0;
                       return (
                         <button
                           key={node.skillId}
@@ -686,11 +798,6 @@ export default function ExamBloomAiGeneratorTab({
                             </div>
                             <div className="text-[10.5px] text-slate-500 truncate mt-0.5">{node.chapterName}</div>
                           </div>
-                          {inExamCount > 0 && (
-                            <span className="shrink-0 px-1.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold tabular-nums">
-                              Đề: {inExamCount}
-                            </span>
-                          )}
                         </button>
                       );
                     })
@@ -948,7 +1055,7 @@ export default function ExamBloomAiGeneratorTab({
 
             <button
               type="button"
-              disabled={isLocked || generating || totalToGenerate <= 0 || !effectiveSkillNode}
+              disabled={generating || totalToGenerate <= 0 || !effectiveSkillNode}
               onClick={handleGenerateBloomQuestions}
               className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer disabled:opacity-45"
             >
@@ -979,7 +1086,7 @@ export default function ExamBloomAiGeneratorTab({
                       : 'text-slate-600 hover:text-slate-900 border border-transparent'
                   }`}
                 >
-                  Kho câu hỏi cũ ({combinedExistingQuestions.length})
+                  Ngân hàng DB ({bankQuestions.length})
                 </button>
 
                 <button
@@ -1031,25 +1138,11 @@ export default function ExamBloomAiGeneratorTab({
 
             {rightTab === 'existing' && (
               <div className="pt-2.5 border-t border-[#ECEAE4] flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {[
-                    { id: 'all', label: `Tất cả (${combinedExistingQuestions.length})` },
-                    { id: 'bank', label: `Ngân hàng (${combinedExistingQuestions.filter((q) => q.source === 'bank').length})` },
-                    { id: 'exam', label: `Đề hiện tại (${combinedExistingQuestions.filter((q) => q.source === 'exam').length})` }
-                  ].map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setBankSourceFilter(s.id)}
-                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
-                        bankSourceFilter === s.id
-                          ? 'bg-[#EFF6FF] border-blue-500 text-blue-800'
-                          : 'bg-[#FAF9F6] border-[#E5E3DC] text-slate-600'
-                      }`}
-                    >
-                      {s.label}
-                    </button>
-                  ))}
+                <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-500">
+                  <Database className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span>
+                    Hiển thị <strong className="text-slate-800">{visibleExistingQuestions.length}</strong> / {bankQuestions.length} câu hỏi đang lưu trong Ngân hàng DB của kỹ năng này
+                  </span>
                 </div>
 
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -1059,8 +1152,8 @@ export default function ExamBloomAiGeneratorTab({
                       type="text"
                       value={bankSearch}
                       onChange={(e) => setBankSearch(e.target.value)}
-                      placeholder="Tìm trong câu cũ..."
-                      className="pl-7 pr-2.5 py-1 rounded-lg border border-[#E5E3DC] bg-[#FAF9F6] focus:bg-white text-[11px] text-slate-800 w-44 focus:outline-none"
+                      placeholder="Tìm trong Ngân hàng DB..."
+                      className="pl-7 pr-2.5 py-1 rounded-lg border border-[#E5E3DC] bg-[#FAF9F6] focus:bg-white text-[11px] text-slate-800 w-48 focus:outline-none"
                     />
                   </div>
 
@@ -1091,8 +1184,8 @@ export default function ExamBloomAiGeneratorTab({
               <div className="pt-2.5 border-t border-[#ECEAE4] flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 flex-wrap">
                   {[
-                    { id: 'pending', label: `Chờ duyệt (${pendingCount})` },
-                    { id: 'approved', label: `Đã duyệt (${approvedCount})` },
+                    { id: 'pending', label: `Chờ lưu (${pendingCount})` },
+                    { id: 'approved', label: `Đã lưu DB (${approvedCount})` },
                     { id: 'rejected', label: `Đã loại (${rejectedCount})` },
                     { id: 'all', label: `Tất cả (${drafts.length})` }
                   ].map((t) => (
@@ -1138,13 +1231,19 @@ export default function ExamBloomAiGeneratorTab({
                     ))}
                   </div>
 
-                  {pendingCount > 0 && !isLocked && (
+                  {pendingCount > 0 && (
                     <button
                       type="button"
-                      onClick={onApproveAllPending}
-                      className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs cursor-pointer"
+                      disabled={savingAllToDb || Boolean(savingDraftId)}
+                      onClick={handleSaveAllPendingToDb}
+                      className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                     >
-                      Duyệt tất cả ({pendingCount})
+                      {savingAllToDb ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Database className="w-3.5 h-3.5" />
+                      )}
+                      <span>{savingAllToDb ? 'Đang lưu vào DB...' : `Lưu tất cả vào DB (${pendingCount})`}</span>
                     </button>
                   )}
 
@@ -1212,16 +1311,8 @@ export default function ExamBloomAiGeneratorTab({
                           <span className={`px-2 py-0.5 rounded-lg border text-[11px] font-extrabold ${bloom.chipClass}`}>
                             {bloom.name}
                           </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${
-                              q.source === 'exam'
-                                ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                : 'bg-slate-100 text-slate-700 border-slate-200'
-                            }`}
-                          >
-                            {q.source === 'exam'
-                              ? `Đề hiện tại${q.questionNumber ? ` (Câu ${q.questionNumber})` : ''}`
-                              : 'Kho ngân hàng'}
+                          <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold border bg-slate-100 text-slate-700 border-slate-200">
+                            Ngân hàng DB
                           </span>
                           {q.itemDiscriminationA && (
                             <span className="px-2 py-0.5 rounded-md bg-white border border-[#E5E3DC] text-[10.5px] font-bold text-slate-600 tabular-nums">
@@ -1233,6 +1324,16 @@ export default function ExamBloomAiGeneratorTab({
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <button
                             type="button"
+                            onClick={() => handleOpenStudioForBankQuestion(q, idx)}
+                            title="Mở Studio biên soạn công thức, đồ thị & đáp án"
+                            className="px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <PenTool className="w-3 h-3" />
+                            <span>Sửa Studio</span>
+                          </button>
+
+                          <button
+                            type="button"
                             onClick={() => setReferenceQuestion(isPinnedRef ? null : q)}
                             className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
                               isPinnedRef
@@ -1242,16 +1343,6 @@ export default function ExamBloomAiGeneratorTab({
                           >
                             {isPinnedRef ? 'Đang làm mẫu' : 'Làm mẫu'}
                           </button>
-
-                          {!isLocked && q.source === 'bank' && (
-                            <button
-                              type="button"
-                              onClick={() => handleImportExistingIntoQueue(q)}
-                              className="px-2.5 py-1 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-extrabold cursor-pointer"
-                            >
-                              Vào hàng duyệt
-                            </button>
-                          )}
                         </div>
                       </div>
 
@@ -1366,7 +1457,7 @@ export default function ExamBloomAiGeneratorTab({
 
                           {draft.status === 'approved' ? (
                             <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10.5px] font-bold">
-                              Đã duyệt · Câu #{draft.insertedQuestionNumber}
+                              Đã lưu vào Ngân hàng DB
                             </span>
                           ) : draft.status === 'rejected' ? (
                             <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 border border-rose-200 text-[10.5px] font-bold">
@@ -1374,7 +1465,7 @@ export default function ExamBloomAiGeneratorTab({
                             </span>
                           ) : (
                             <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[10.5px] font-bold">
-                              Chờ duyệt #{idx + 1}
+                              Chờ lưu #{idx + 1}
                             </span>
                           )}
 
@@ -1385,71 +1476,82 @@ export default function ExamBloomAiGeneratorTab({
                           )}
                         </div>
 
-                        {!isLocked && (
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {draft.status === 'pending' && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingDraftId(isEditing ? null : draft.draftId)}
-                                  className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
-                                    isEditing
-                                      ? 'bg-blue-600 border-blue-600 text-white'
-                                      : 'bg-white border-[#E5E3DC] text-slate-700 hover:bg-[#EFF6FF]'
-                                  }`}
-                                >
-                                  {isEditing ? 'Xong' : 'Sửa'}
-                                </button>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {draft.status === 'approved' && (
+                            <button
+                              type="button"
+                              onClick={() => setRightTab('existing')}
+                              className="px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <span>Xem trong Ngân hàng DB</span>
+                              <ArrowRight className="w-3 h-3" />
+                            </button>
+                          )}
 
-                                <button
-                                  type="button"
-                                  disabled={Boolean(regeneratingDraftId)}
-                                  onClick={() => handleRegenerateSingleDraft(draft)}
-                                  title="Tạo lại 1 câu khác thay thế"
-                                  className="px-2.5 py-1 rounded-lg border border-[#E5E3DC] bg-white hover:bg-blue-50 text-blue-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                                >
-                                  {isRegen && <RefreshCw className="w-3 h-3 animate-spin" />}
-                                  <span>Tạo lại</span>
-                                </button>
+                          {draft.status === 'pending' && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={Boolean(savingDraftId) || savingAllToDb}
+                                onClick={() => handleOpenStudioForDraft(draft, idx)}
+                                title="Mở Studio biên soạn công thức KaTeX, đồ thị & đáp án"
+                                className="px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              >
+                                <PenTool className="w-3 h-3" />
+                                <span>Sửa Studio</span>
+                              </button>
 
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingDraftId(null);
-                                    onApproveDraft?.(draft);
-                                  }}
-                                  className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shadow-2xs cursor-pointer"
-                                >
-                                  Duyệt vào đề
-                                </button>
+                              <button
+                                type="button"
+                                disabled={Boolean(regeneratingDraftId) || Boolean(savingDraftId) || savingAllToDb}
+                                onClick={() => handleRegenerateSingleDraft(draft)}
+                                title="Tạo lại 1 câu khác thay thế"
+                                className="px-2.5 py-1 rounded-lg border border-[#E5E3DC] bg-white hover:bg-blue-50 text-blue-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              >
+                                {isRegen && <RefreshCw className="w-3 h-3 animate-spin" />}
+                                <span>Tạo lại</span>
+                              </button>
 
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    updateDraft(draft.draftId, (d) => ({ ...d, status: 'rejected' }))
-                                  }
-                                  title="Loại câu hỏi này"
-                                  className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer"
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
-                              </>
-                            )}
+                              <button
+                                type="button"
+                                disabled={Boolean(savingDraftId) || savingAllToDb}
+                                onClick={() => handleSaveDraftToDb(draft)}
+                                className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shadow-2xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                              >
+                                {savingDraftId === draft.draftId ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <Database className="w-3 h-3" />
+                                )}
+                                <span>{savingDraftId === draft.draftId ? 'Đang lưu...' : 'Lưu vào DB'}</span>
+                              </button>
 
-                            {draft.status === 'rejected' && (
                               <button
                                 type="button"
                                 onClick={() =>
-                                  updateDraft(draft.draftId, (d) => ({ ...d, status: 'pending' }))
+                                  updateDraft(draft.draftId, (d) => ({ ...d, status: 'rejected' }))
                                 }
-                                className="px-2.5 py-1 rounded-lg border border-[#E5E3DC] bg-white hover:bg-[#EFF6FF] text-blue-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                                title="Loại câu hỏi này"
+                                className="p-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 cursor-pointer"
                               >
-                                <RotateCcw className="w-3 h-3" />
-                                <span>Khôi phục</span>
+                                <X className="w-3.5 h-3.5" />
                               </button>
-                            )}
-                          </div>
-                        )}
+                            </>
+                          )}
+
+                          {draft.status === 'rejected' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateDraft(draft.draftId, (d) => ({ ...d, status: 'pending' }))
+                              }
+                              className="px-2.5 py-1 rounded-lg border border-[#E5E3DC] bg-white hover:bg-[#EFF6FF] text-blue-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              <span>Khôi phục</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       <div className="p-4 sm:p-5 space-y-3.5">
@@ -1638,7 +1740,7 @@ export default function ExamBloomAiGeneratorTab({
                     <strong className="text-slate-900">2. Chọn hình thức &amp; phân bổ mức độ:</strong> Kết hợp nhiều dạng hoặc tự nhập dạng mong muốn. Bấm <em>Bù trống</em> để điền nhanh vào các mức chưa có câu, hoặc ghim <em>Làm mẫu</em> từ câu cũ.
                   </li>
                   <li className="p-2.5 rounded-xl bg-[#FAF9F6] border border-[#ECEAE4]">
-                    <strong className="text-slate-900">3. Kiểm duyệt &amp; đưa vào đề:</strong> Rà soát công thức, sửa tại chỗ hoặc bấm <em>Tạo lại</em> nếu chưa ưng, sau đó bấm <em>Duyệt vào đề</em>.
+                    <strong className="text-slate-900">3. Kiểm duyệt &amp; lưu vào Ngân hàng DB:</strong> Rà soát công thức, sửa tại chỗ hoặc bấm <em>Tạo lại</em> nếu chưa ưng, sau đó bấm <em>Lưu vào DB</em> để insert trực tiếp vào ngân hàng câu hỏi của kỹ năng.
                   </li>
                 </ol>
               </div>
@@ -1675,6 +1777,31 @@ export default function ExamBloomAiGeneratorTab({
               </div>
             </div>
           </aside>
+        </div>
+      )}
+
+      {/* Full-Screen Studio Editor Bridge for Queue Drafts & DB Bank Questions */}
+      {studioTarget?.item && (
+        <div className="fixed inset-0 z-50 bg-white overflow-y-auto">
+          <CurriculumStudioEditor
+            mode="exam"
+            pattern={buildExamStudioPattern(studioTarget.item, {
+              title: effectiveSkillNode?.chapterName || 'Ngân hàng câu hỏi',
+              subjectCode: 'GENERAL'
+            })}
+            domain={{
+              name: effectiveSkillNode?.domainName || formatSubjectLabel('GENERAL'),
+              code: 'GENERAL'
+            }}
+            chapter={{
+              name: effectiveSkillNode?.chapterName || 'Ngân hàng câu hỏi theo kỹ năng'
+            }}
+            lesson={{
+              name: studioTarget.label || effectiveSkillNode?.patternName || 'Biên soạn câu hỏi'
+            }}
+            onClose={() => setStudioTarget(null)}
+            onSaveSuccess={handleStudioSaveSuccess}
+          />
         </div>
       )}
     </div>

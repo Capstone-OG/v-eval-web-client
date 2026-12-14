@@ -1444,9 +1444,8 @@ export default function TextbookIngestView({ onBack, onNavigateTab, role = 'dire
             </button>
           )}
           <div>
-            <h1 className="text-base font-black text-teal-950 flex items-center gap-2">
-              <UploadCloud className="w-4 h-4 text-teal-600" />
-              <span>Trang 2: Nạp Tài Liệu Sách Giáo Khoa (Vision AI Pipeline)</span>
+            <h1 className="text-base font-black text-teal-950">
+              Trang 2: Nạp Tài Liệu Sách Giáo Khoa (Vision AI Pipeline)
             </h1>
             <p className="text-[11px] text-teal-700">
               Quy trình 3 phần: Quét cấu trúc (DPI 60-90) • Nạp 70%-80% Lý thuyết & Sơ đồ • Trích câu hỏi tái sử dụng
@@ -1462,7 +1461,6 @@ export default function TextbookIngestView({ onBack, onNavigateTab, role = 'dire
                 onClick={() => onNavigateTab('textbook-standard')}
                 className="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
-                <BookOpen className="w-3.5 h-3.5" />
                 <span>Sang SGK Chuẩn</span>
               </button>
               <button
@@ -1470,7 +1468,6 @@ export default function TextbookIngestView({ onBack, onNavigateTab, role = 'dire
                 onClick={handleOpenStudio}
                 className="px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
               >
-                <Edit3 className="w-3.5 h-3.5" />
                 <span>Mở Studio Biên Soạn</span>
               </button>
             </>

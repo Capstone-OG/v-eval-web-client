@@ -131,7 +131,6 @@ export default function ExamStudioView({ onNavigateTab }) {
                   onClick={() => handleCreateBlankExam({ navigateTo: null })}
                   className="px-4 py-2.5 rounded-xl bg-[#1E3A5F] hover:bg-[#162C49] text-white text-xs font-extrabold flex items-center gap-2 shadow-xs cursor-pointer"
                 >
-                  <PenTool className="w-4 h-4" />
                   <span>Tạo Đề Trống &amp; Soạn Ngay</span>
                 </button>
 
@@ -143,7 +142,6 @@ export default function ExamStudioView({ onNavigateTab }) {
                   }}
                   className="px-3.5 py-2.5 rounded-xl border border-[#DCD9D0] bg-[#FAF9F6] hover:bg-[#EEF2F7] text-[#1E3A5F] text-xs font-bold flex items-center gap-2 cursor-pointer"
                 >
-                  <UploadCloud className="w-4 h-4" />
                   <span>Phân Tích Đề</span>
                 </button>
 
@@ -155,8 +153,7 @@ export default function ExamStudioView({ onNavigateTab }) {
                   }}
                   className="px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100 text-indigo-800 text-xs font-bold flex items-center gap-2 cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Tạo Câu Hỏi</span>
+                  <span>Sinh Câu Hỏi vào DB</span>
                 </button>
               </div>
             </div>
