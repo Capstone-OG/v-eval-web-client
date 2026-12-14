@@ -10,31 +10,21 @@ import {
   Tooltip
 } from 'recharts';
 import {
-  Flame,
-  ShieldCheck,
-  Target,
-  TrendingUp,
-  GitFork,
-  Award,
-  CheckCircle2,
-  Clock,
   RefreshCw,
-  Sparkles,
   ArrowRight,
-  BookOpenCheck,
-  Zap,
-  Bot,
-  AlertCircle,
-  Calendar,
-  BarChart3,
-  Activity,
-  Bell,
-  Compass
+  Check
 } from 'lucide-react';
-import { practiceService } from '../../../services/practiceService.js';
-import ScorePredictionPanel from './ScorePredictionPanel.jsx';
-import StudentSummaryCards from './StudentSummaryCards.jsx';
-import StudentEarlyWarningsCard from './StudentEarlyWarningsCard.jsx';
+import { practiceService } from '../../../services/practiceService';
+import ScorePredictionPanel from './ScorePredictionPanel';
+import StudentSummaryCards from './StudentSummaryCards';
+import StudentEarlyWarningsCard from './StudentEarlyWarningsCard';
+import {
+  NotebookBinderHoles,
+  PaperclipDoodle,
+  Pencil2BDoodle,
+  PencilSquiggle,
+  WashiTape
+} from '../../../components/student/StationeryDoodles';
 
 const SHORT_DOMAIN_LABELS = {
   DOM_LANG: 'Ngôn ngữ (Việt - Anh)',
@@ -60,7 +50,6 @@ function formatFriendlyExamTitle(rawTitle) {
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
-
 
 export default function LearningAnalyticsView({
   currentUser,
@@ -122,7 +111,7 @@ export default function LearningAnalyticsView({
       const d = new Date(today);
       d.setDate(today.getDate() - offset);
       slots.push({
-        shortLabel: offset === 0 ? 'Hôm nay' : WEEKDAY_VN[d.getDay()],
+        shortLabel: offset === 0 ? 'Nay' : WEEKDAY_VN[d.getDay()],
         dateLabel: d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }),
         isToday: offset === 0
       });
@@ -132,15 +121,10 @@ export default function LearningAnalyticsView({
 
   if (loading && !dashboard) {
     return (
-      <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center shadow-xs animate-pulse space-y-4">
-        <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 mx-auto flex items-center justify-center">
-          <RefreshCw className="w-6 h-6 animate-spin" />
-        </div>
-        <div className="text-sm font-extrabold text-slate-800">
-          Đang tải kết quả học tập của bạn...
-        </div>
-        <div className="text-xs text-slate-500">
-          Đang tổng hợp điểm dự kiến, tiến độ ôn luyện các môn và lịch sử làm bài gần đây
+      <div role="status" className="student-paper p-10 text-center">
+        <div className="inline-flex items-center gap-2 text-sm font-extrabold text-[#3A352F]">
+          <RefreshCw className="w-4 h-4 animate-spin text-[#4F7562]" />
+          <span>Đang mở học bạ &amp; kết quả ôn luyện…</span>
         </div>
       </div>
     );
@@ -154,16 +138,28 @@ export default function LearningAnalyticsView({
   const isOnboarding = hasHistory ? false : Boolean(data.needsOnboarding);
   const studentDisplayName =
     currentUser?.fullName ||
-    (data.fullName && data.fullName !== 'Học sinh V-Eval' ? data.fullName : 'Học sinh');
+    (data.fullName && data.fullName !== 'Học sinh V-Eval' ? data.fullName : '');
 
-  const radarItems = (data.radarCompetency || []).map((item) => ({
-    domainCode: item.domainCode,
-    subject: SHORT_DOMAIN_LABELS[item.domainCode] || item.domainName,
-    fullName: item.domainName,
-    studentScore: Number(item.studentScore || 0),
-    targetScore: Number(item.targetScore || 80),
-    gap: Number(((item.targetScore || 80) - (item.studentScore || 0)).toFixed(1))
-  }));
+  const radarItems = (data.radarCompetency || []).map((item) => {
+    const studentScore = Number(item.studentScore ?? 0);
+    const rawTarget = item.targetScore ?? item.targetPercentage ?? null;
+    const parsedTarget =
+      rawTarget != null && Number.isFinite(Number(rawTarget)) && Number(rawTarget) > 0
+        ? Number(rawTarget)
+        : null;
+    const gap = parsedTarget != null ? Number((parsedTarget - studentScore).toFixed(1)) : null;
+
+    return {
+      domainCode: item.domainCode,
+      subject: SHORT_DOMAIN_LABELS[item.domainCode] || item.domainName,
+      fullName: item.domainName,
+      studentScore,
+      targetScore: parsedTarget,
+      gap
+    };
+  });
+
+  const hasRadarTargets = radarItems.some((item) => item.targetScore != null);
 
   const streak = data.streakAnalytics || {
     currentStreak: 0,
@@ -173,382 +169,416 @@ export default function LearningAnalyticsView({
     weeklyActivityDays: [false, false, false, false, false, false, false]
   };
 
-
   const mockExams = data.recentMockExams || [];
 
-  return (
-    <div className="space-y-6 animate-fade">
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-blue-950 to-indigo-950 text-white rounded-3xl p-6 lg:p-7 border border-slate-800 shadow-xl flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5">
-              <BarChart3 className="w-3.5 h-3.5" />
-              Kết quả học tập & Dự báo điểm thi
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold border bg-emerald-500/20 border-emerald-400/30 text-emerald-300">
-              ● Cập nhật theo bài làm mới nhất
-            </span>
-          </div>
+  const subTabs = [
+    { id: 'flow5', label: 'Năng lực & Tiến độ' },
+    { id: 'flow6', label: 'Dự báo & Bù điểm' },
+    { id: 'alerts', label: 'Nhắc nhở' }
+  ];
 
-          <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight">
-            Báo cáo học tập của bạn
+  return (
+    <div className="space-y-6 max-w-[1380px] mx-auto pt-1">
+      {/* Ruled Notebook Cover Header */}
+      <header className="student-notebook-page p-5 sm:py-6 sm:pl-16 sm:pr-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <NotebookBinderHoles count={2} className="absolute left-3 top-5 bottom-5" />
+        <Pencil2BDoodle className="hidden lg:block w-32 h-8 absolute -top-4 right-36 -rotate-2 pointer-events-none" />
+
+        <div className="min-w-0">
+          <h1 className="font-handwriting-bold text-2xl sm:text-[1.75rem] font-bold tracking-tight text-[#3A352F]">
+            Học bạ &amp; Báo cáo học tập
           </h1>
-          <p className="text-xs lg:text-sm text-slate-300 max-w-3xl leading-relaxed">
-            Theo dõi điểm thi dự kiến, mức độ nắm vững 4 lĩnh vực kiến thức ĐGNL, tiến độ lộ trình ôn tập và thói quen học tập hằng ngày của{' '}
-            <strong className="text-white">{studentDisplayName}</strong>.
+          <PencilSquiggle color="#4F7562" className="w-36 h-2.5 mt-0.5" />
+          <p className="mt-1.5 text-sm text-[#5C5449]">
+            {studentDisplayName
+              ? `Tổng hợp năng lực 4 lĩnh vực ĐGNL, dự báo điểm thi và bài làm gần đây của ${studentDisplayName}.`
+              : 'Tổng hợp năng lực 4 lĩnh vực ĐGNL, dự báo điểm thi và bài làm gần đây.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           {activeRole !== 'student' && onNavigateRoleDashboard && (
             <button
+              type="button"
               onClick={onNavigateRoleDashboard}
-              className="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-extrabold transition-all shadow-md"
+              className="student-btn-yellow px-3.5 py-2 text-xs font-extrabold cursor-pointer"
             >
-              Về bảng theo dõi lớp học
+              Về bảng theo dõi lớp
             </button>
           )}
 
           <button
-            onClick={() => {
-              loadAnalytics(true);
-            }}
+            type="button"
+            onClick={() => loadAnalytics(true)}
             disabled={refreshing}
-            className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs font-extrabold flex items-center gap-2 transition-all shadow-lg shadow-blue-600/25 cursor-pointer"
+            className="student-btn-paper inline-flex items-center gap-1.5 px-3.5 py-2 disabled:opacity-60 text-xs font-extrabold cursor-pointer"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-[#4F7562] ${refreshing ? 'animate-spin' : ''}`} />
             <span>Làm mới</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* NEW STUDENT EMPTY STATE */}
+      {/* Onboarding Empty State */}
       {isOnboarding ? (
-        <div className="bg-white rounded-3xl border-2 border-dashed border-blue-300 p-8 lg:p-10 text-center space-y-5 shadow-xs">
-          <div className="w-16 h-16 rounded-3xl bg-blue-50 border border-blue-200 text-blue-600 mx-auto flex items-center justify-center">
-            <Sparkles className="w-8 h-8" />
-          </div>
-          <div className="max-w-xl mx-auto space-y-2">
-            <span className="px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-[11px] font-extrabold uppercase tracking-wider">
-              Bắt đầu lộ trình ôn luyện
-            </span>
-            <h2 className="text-xl lg:text-2xl font-extrabold text-slate-900">
-              Bạn chưa làm bài kiểm tra đánh giá đầu vào!
+        <section className="student-sticky-note p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-5 -rotate-[0.4deg]">
+          <WashiTape tone="peach" className="w-24 h-5 absolute -top-2.5 left-10 -rotate-2 pointer-events-none" />
+          <div className="space-y-1.5 max-w-xl">
+            <h2 className="font-handwriting-bold text-xl font-bold text-[#3A352F]">
+              Chưa có bài kiểm tra đánh giá đầu vào
             </h2>
-            <p className="text-xs lg:text-sm text-slate-600 leading-relaxed">
-              Hãy hoàn thành bài khảo sát đầu vào 30 câu theo cấu trúc ĐGNL để biết ngay điểm mạnh, điểm yếu ở từng môn và nhận lộ trình ôn tập phù hợp nhất với mục tiêu của bạn.
+            <p className="text-sm text-[#4F483F] leading-relaxed">
+              Hoàn thành bài kiểm tra đầu vào để đo năng lực 4 lĩnh vực ĐGNL và mở lộ trình ôn luyện riêng.
             </p>
           </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          {onStartDiagnostic && (
             <button
+              type="button"
               onClick={onStartDiagnostic}
-              className="px-6 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold flex items-center gap-2 shadow-lg shadow-blue-600/25 transition-all"
+              className="student-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm font-extrabold shrink-0 cursor-pointer"
             >
-              <Target className="w-4 h-4" />
-              <span>Làm Bài Kiểm Tra Đầu Vào (30 Câu)</span>
+              <span>Làm bài đầu vào</span>
               <ArrowRight className="w-4 h-4" />
             </button>
-          </div>
-        </div>
+          )}
+        </section>
       ) : (
         <>
-          <nav aria-label="Các mục báo cáo" className="rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-blue-50/40 p-3 shadow-[0_8px_28px_-12px_rgba(15,23,42,0.22)] sm:p-4">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">KHÁM PHÁ BÁO CÁO</p>
-              {onOpenMistakesSM2 && <button type="button" onClick={onOpenMistakesSM2} className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 transition-colors hover:bg-violet-50 hover:text-violet-700"><BookOpenCheck className="h-3.5 w-3.5" />Sổ tay lỗi sai<ArrowRight className="h-3 w-3" /></button>}
-            </div>
-            <div className="grid grid-cols-1 gap-3 rounded-2xl bg-slate-100/70 p-2 sm:grid-cols-3 sm:gap-3 sm:p-2.5">
-              {[
-                { id: 'flow5', label: 'Năng lực & Tiến độ', description: 'Bạn đã tiến bộ đến đâu?', icon: Activity,
-                  selected: 'border-blue-200/60 bg-white shadow-[0_6px_18px_-5px_rgba(37,99,235,0.32),0_2px_5px_rgba(15,23,42,0.06)]', iconTone: 'bg-gradient-to-br from-blue-500 to-blue-700 text-white shadow-blue-500/30', text: 'text-blue-800', line: 'bg-blue-500' },
-                { id: 'flow6', label: 'Dự báo & Đơn học tập', description: 'Khoảng cách đến mục tiêu', icon: TrendingUp,
-                  selected: 'border-teal-200/60 bg-white shadow-[0_6px_18px_-5px_rgba(13,148,136,0.32),0_2px_5px_rgba(15,23,42,0.06)]', iconTone: 'bg-gradient-to-br from-teal-400 to-teal-700 text-white shadow-teal-500/30', text: 'text-teal-800', line: 'bg-teal-500' },
-                { id: 'alerts', label: 'Nhắc nhở học tập', description: 'Những điều bạn cần chú ý', icon: Bell,
-                  selected: 'border-violet-200/60 bg-white shadow-[0_6px_18px_-5px_rgba(124,58,237,0.32),0_2px_5px_rgba(15,23,42,0.06)]', iconTone: 'bg-gradient-to-br from-violet-500 to-violet-700 text-white shadow-violet-500/30', text: 'text-violet-800', line: 'bg-violet-500' }
-              ].map(tab => {
-                const Icon = tab.icon;
+          {/* Tactile Folder Tab Strip */}
+          <nav
+            aria-label="Các mục báo cáo"
+            className="student-paper-soft px-3 py-2.5 sm:px-4 flex flex-wrap items-center justify-between gap-3 bg-[#FAF6E8]"
+          >
+            <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Phân mục học bạ">
+              {subTabs.map((tab) => {
                 const isActive = analyticsSubTab === tab.id;
-                return <button key={tab.id} type="button" aria-pressed={isActive} onClick={() => setAnalyticsSubTab(tab.id)}
-                  className={`relative flex min-w-0 items-center gap-3 rounded-xl border px-4 py-3.5 text-left transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${isActive ? tab.selected : 'border-white/80 bg-white shadow-[0_4px_12px_-2px_rgba(15,23,42,0.14),0_1px_3px_rgba(15,23,42,0.05)] hover:shadow-[0_6px_16px_-2px_rgba(15,23,42,0.18)]'}`}>
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${isActive ? `${tab.iconTone} shadow-lg` : 'bg-white text-slate-400 ring-1 ring-slate-200/70'}`}><Icon className="h-[18px] w-[18px]" /></span>
-                  <span className="min-w-0 flex-1"><span className={`block text-xs font-bold leading-relaxed sm:text-[13px] ${isActive ? tab.text : 'text-slate-600'}`}>{tab.label}</span><span className="mt-0.5 block text-[11px] leading-relaxed text-slate-400">{tab.description}</span></span>
-                  {isActive && <><span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${tab.line}`} /><span aria-hidden="true" className={`absolute inset-x-5 bottom-0 h-0.5 rounded-t-full ${tab.line}`} /></>}
-                </button>;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-pressed={isActive}
+                    onClick={() => setAnalyticsSubTab(tab.id)}
+                    className={`px-4 py-2 rounded-xl text-xs sm:text-[13px] font-extrabold transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F7562] ${
+                      isActive
+                        ? 'bg-[#4F7562] text-[#FAF6EA] border-[1.5px] border-[#8A8174] shadow-[2.5px_2.5px_0_rgba(138,129,116,0.24)] -translate-y-0.5'
+                        : 'bg-[#FFFDF5] text-[#4F483F] border-[1.5px] border-[#8A8174]/35 hover:border-[#9A9081] hover:bg-[#FFF3B0]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
               })}
             </div>
-          </nav>
-          {analyticsSubTab === 'flow6' && (
-            <div className="space-y-6">
-              <ScorePredictionPanel
-                studentId={currentUser?.id || currentUser?.userId}
-                mode="full"
-                onOpenPrescriptionInDag={onOpenPrescriptionInDag}
-                onOpenPlarNode={onOpenPlarNode}
-                onOpenAiTutorWithContext={onOpenAiTutor}
-              />
 
-            </div>
+            {onOpenMistakesSM2 && (
+              <button
+                type="button"
+                onClick={onOpenMistakesSM2}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-extrabold text-[#456E96] hover:bg-[#FFFDF5] transition-colors cursor-pointer"
+              >
+                <span>Mở sổ tay lỗi sai</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </nav>
+
+          {analyticsSubTab === 'flow6' && (
+            <ScorePredictionPanel
+              studentId={currentUser?.id || currentUser?.userId}
+              mode="full"
+              onOpenPrescriptionInDag={onOpenPrescriptionInDag}
+              onOpenPlarNode={onOpenPlarNode}
+              onOpenAiTutorWithContext={onOpenAiTutor}
+            />
           )}
 
-          {analyticsSubTab === 'alerts' && <StudentEarlyWarningsCard studentId={currentUser?.id || currentUser?.userId} />}
+          {analyticsSubTab === 'alerts' && (
+            <StudentEarlyWarningsCard studentId={currentUser?.id || currentUser?.userId} />
+          )}
 
           {analyticsSubTab === 'flow5' && (
-            <>
-              <StudentSummaryCards data={data} />
+            <div className="space-y-6">
+              <StudentSummaryCards data={data} currentUser={currentUser} />
 
-              {/* MAIN 2-COLUMN ANALYTICS GRID */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                {/* Left 7 cols: 4-Domain Radar Chart */}
-                <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs flex flex-col justify-between">
+              {/* 2-Column Stationery Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* Left 7 cols: Graph-Paper Radar Sheet */}
+                <section className="lg:col-span-7 student-paper-grid p-5 sm:p-6 flex flex-col justify-between">
                   <div>
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 border-b border-slate-100">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b-2 border-dashed border-[#E0D8C8]">
                       <div>
-                        <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                          <Award className="w-5 h-5 text-blue-600" />
-                          <span>Mức Độ Nắm Vững 4 Lĩnh Vực ĐGNL</span>
+                        <h2 className="font-handwriting-bold text-lg sm:text-xl font-bold text-[#3A352F]">
+                          Đồ thị năng lực 4 lĩnh vực ĐGNL
                         </h2>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          So sánh kết quả hiện tại của bạn với mức cần đạt ở từng nhóm môn
+                        <p className="text-xs text-[#6E665B] mt-0.5">
+                          Vẽ trên giấy kẻ ô từ kết quả làm bài thực tế.
                         </p>
                       </div>
-                      <button
-                        onClick={onOpenRoadmap}
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 self-start sm:self-auto transition-all"
-                      >
-                        <GitFork className="w-3.5 h-3.5 text-indigo-600" />
-                        <span>Xem lộ trình học</span>
-                      </button>
-                    </div>
-
-                    <div className="h-80 w-full mt-4">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <RadarChart cx="50%" cy="50%" outerRadius="76%" data={radarItems}>
-                          <PolarGrid stroke="#CBD5E1" />
-                          <PolarAngleAxis
-                            dataKey="subject"
-                            tick={{ fill: '#1E293B', fontSize: 11, fontWeight: 700 }}
-                          />
-                          <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: '#64748B', fontSize: 10 }} />
-                          <Radar
-                            name="Kết quả hiện tại (%)"
-                            dataKey="studentScore"
-                            stroke="#2563EB"
-                            strokeWidth={2.5}
-                            fill="#3B82F6"
-                            fillOpacity={0.35}
-                          />
-                          <Radar
-                            name="Mức mục tiêu (%)"
-                            dataKey="targetScore"
-                            stroke="#F59E0B"
-                            strokeWidth={2}
-                            strokeDasharray="5 4"
-                            fill="#FBBF24"
-                            fillOpacity={0.12}
-                          />
-                          <Tooltip
-                            formatter={(val, name) => [`${val}%`, name]}
-                            contentStyle={{
-                              borderRadius: '14px',
-                              border: '1px solid #E2E8F0',
-                              fontSize: '12px',
-                              fontWeight: 700
-                            }}
-                          />
-                          <Legend wrapperStyle={{ fontSize: '12px', fontWeight: 700 }} />
-                        </RadarChart>
-                      </ResponsiveContainer>
-                    </div>
-                  </div>
-
-                  {/* Domain Gap Pills */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4 border-t border-slate-100">
-                    {radarItems.map((dom) => {
-                      const needsBoost = dom.gap > 5;
-                      return (
-                        <div
-                          key={dom.domainCode}
-                          className={`p-3 rounded-2xl border flex items-center justify-between gap-2 ${
-                            needsBoost
-                              ? 'bg-amber-50/60 border-amber-200'
-                              : 'bg-emerald-50/50 border-emerald-200'
-                          }`}
+                      {onOpenRoadmap && (
+                        <button
+                          type="button"
+                          onClick={onOpenRoadmap}
+                          className="student-btn-paper inline-flex items-center gap-1 px-3 py-1.5 text-xs font-extrabold cursor-pointer"
                         >
-                          <div className="min-w-0">
-                            <div className="text-xs font-extrabold text-slate-900 truncate">{dom.subject}</div>
-                            <div className="text-[11px] text-slate-600 font-medium">
-                              Hiện tại: <strong className="text-slate-900">{dom.studentScore}%</strong> • Mục tiêu:{' '}
-                              <strong>{dom.targetScore}%</strong>
-                            </div>
-                          </div>
-                          {needsBoost ? (
-                            <button
-                              onClick={onOpenZPD}
-                              className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-extrabold shrink-0 flex items-center gap-1 shadow-xs"
-                            >
-                              <Zap className="w-3 h-3" />
-                              <span>Ôn thêm +{dom.gap}%</span>
-                            </button>
-                          ) : (
-                            <span className="px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-[10px] font-extrabold shrink-0">
-                              Đạt mục tiêu
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                          <span>Xem lộ trình</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
 
-                {/* Right 5 cols: 7-Day Streak Tracker + Recent Exams */}
+                    {radarItems.length === 0 ? (
+                      <div className="py-12 text-center text-sm font-semibold text-[#6E665B]">
+                        Chưa có dữ liệu điểm thành phần 4 lĩnh vực.
+                      </div>
+                    ) : (
+                      <div className="h-72 sm:h-80 w-full mt-3">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <RadarChart cx="50%" cy="50%" outerRadius="74%" data={radarItems}>
+                            <PolarGrid stroke="#8A8174" strokeOpacity={0.32} />
+                            <PolarAngleAxis
+                              dataKey="subject"
+                              tick={{ fill: '#3A352F', fontSize: 11, fontWeight: 700 }}
+                            />
+                            <PolarRadiusAxis
+                              angle={30}
+                              domain={[0, 100]}
+                              tick={{ fill: '#6E665B', fontSize: 10 }}
+                            />
+                            <Radar
+                              name="Hiện tại (%)"
+                              dataKey="studentScore"
+                              stroke="#456E96"
+                              strokeWidth={2.2}
+                              fill="#456E96"
+                              fillOpacity={0.2}
+                            />
+                            {hasRadarTargets && (
+                              <Radar
+                                name="Mục tiêu (%)"
+                                dataKey="targetScore"
+                                stroke="#B85B54"
+                                strokeWidth={2}
+                                strokeDasharray="5 4"
+                                fill="#D8C276"
+                                fillOpacity={0.1}
+                              />
+                            )}
+                            <Tooltip
+                              formatter={(val, name) => [`${val}%`, name]}
+                              contentStyle={{
+                                backgroundColor: '#FFFFFF',
+                                borderRadius: '12px',
+                                border: '1.5px solid #8A8174',
+                                boxShadow: '2.5px 2.5px 0px rgba(138,129,116,0.22)',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                color: '#3A352F'
+                              }}
+                            />
+                            <Legend wrapperStyle={{ fontSize: '12px', fontWeight: 800 }} />
+                          </RadarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Dashed Ledger Breakdown */}
+                  {radarItems.length > 0 && (
+                    <div className="mt-4 pt-4 border-t-2 border-dashed border-[#E0D8C8] divide-y-2 divide-dashed divide-[#E6DFD0]">
+                      {radarItems.map((dom) => {
+                        const needsBoost = dom.gap != null && dom.gap > 5;
+                        const isMet = dom.gap != null && dom.gap <= 5;
+                        return (
+                          <div
+                            key={dom.domainCode}
+                            className="py-2.5 flex items-center justify-between gap-3 first:pt-0 last:pb-0"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-xs sm:text-sm font-extrabold text-[#3A352F] truncate">
+                                {dom.subject}
+                              </div>
+                              <div className="text-xs text-[#6E665B] tabular-nums">
+                                Hiện tại <strong className="text-[#456E96] font-semibold tabular-nums">{dom.studentScore}%</strong>
+                                {dom.targetScore != null && (
+                                  <> · Mục tiêu <strong className="text-[#3A352F] font-semibold tabular-nums">{dom.targetScore}%</strong></>
+                                )}
+                              </div>
+                            </div>
+
+                            {needsBoost && onOpenZPD ? (
+                              <button
+                                type="button"
+                                onClick={onOpenZPD}
+                                className="student-btn-yellow px-3 py-1 text-xs font-extrabold tabular-nums shrink-0 cursor-pointer"
+                              >
+                                Ôn thêm +{dom.gap}%
+                              </button>
+                            ) : isMet ? (
+                              <span className="student-stamp text-[11px] text-[#4F7562] shrink-0">
+                                ĐẠT MỤC TIÊU
+                              </span>
+                            ) : null}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+
+                {/* Right 5 cols: 7-Day Pen-Checked Sheet + Paperclipped Recent Exams */}
                 <div className="lg:col-span-5 space-y-6">
-                  {/* 7-Day Active Study Streak Card */}
-                  <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-10 h-10 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center">
-                          <Flame className="w-5 h-5 fill-orange-500" />
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-extrabold text-slate-900">
-                            Thói Quen Tự Học 7 Ngày Qua
-                          </h3>
-                          <p className="text-[11px] text-slate-500">
-                            Tính khi hoàn thành đề khảo sát, xem bài giảng từ 15 phút hoặc làm 1 bài luyện tập
-                          </p>
-                        </div>
+                  {/* 7-Day Study Habit Sheet */}
+                  <section className="student-paper p-5 space-y-4 rotate-[0.4deg] hover:rotate-0 transition-transform">
+                    <WashiTape tone="cream" className="w-20 h-5 absolute -top-2.5 right-6 rotate-2 pointer-events-none" />
+
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-semibold text-[#3A352F]">
+                          Chuyên cần 7 ngày qua
+                        </h3>
+                        <p className="text-xs text-[#6E665B] mt-0.5">
+                          Ghi nhận mỗi ngày hoàn thành bài tập hoặc kiểm tra.
+                        </p>
                       </div>
                       <span
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold ${
-                          streak.isTodayCompleted
-                            ? 'bg-emerald-100 text-emerald-700'
-                            : 'bg-amber-100 text-amber-700'
+                        className={`student-stamp text-[11px] shrink-0 ${
+                          streak.isTodayCompleted ? 'text-[#4F7562]' : 'text-[#B45309]'
                         }`}
                       >
-                        {streak.isTodayCompleted ? 'Hôm nay: Đã học' : 'Hôm nay: Chưa học'}
+                        {streak.isTodayCompleted ? 'ĐÃ HỌC HÔM NAY' : 'CHƯA HỌC'}
                       </span>
                     </div>
 
-                    {/* 7-Day Checkmarks */}
-                    <div className="grid grid-cols-7 gap-2 pt-1">
+                    <div className="grid grid-cols-7 gap-1.5">
                       {rollingDaySlots.map((slot, idx) => {
                         const active = Boolean(streak.weeklyActivityDays?.[idx]);
                         return (
                           <div
-                            key={idx}
-                            title={slot.dateLabel}
-                            className={`p-2 rounded-2xl border text-center flex flex-col items-center gap-1 transition-all ${
+                            key={slot.dateLabel}
+                            title={`${slot.shortLabel} (${slot.dateLabel})`}
+                            className={`py-2 px-1 rounded-xl border-2 text-center flex flex-col items-center gap-1.5 ${
                               active
-                                ? 'bg-orange-50 border-orange-200 text-orange-700'
+                                ? 'border-[#9A9081] bg-[#F8EDA8] shadow-[2px_2px_0_rgba(138,129,116,0.2)]'
                                 : slot.isToday
-                                  ? 'bg-blue-50/50 border-blue-200 text-slate-600'
-                                  : 'bg-slate-50 border-slate-200 text-slate-400'
+                                  ? 'border-[#456E96] bg-[#EFF4F9]'
+                                  : 'border-[#D2C9B8] bg-[#FCF9EE]'
                             }`}
                           >
-                            <span className="text-[9px] font-extrabold uppercase truncate max-w-full">
+                            <span className="text-[11px] font-extrabold text-[#3A352F]">
                               {slot.shortLabel}
                             </span>
-                            <div
-                              className={`w-7 h-7 rounded-full flex items-center justify-center ${
-                                active ? 'bg-orange-500 text-white shadow-xs' : 'bg-slate-200 text-slate-400'
+                            <span
+                              className={`w-6 h-6 rounded-md flex items-center justify-center ${
+                                active
+                                  ? 'bg-[#4F7562] text-[#FAF6EA]'
+                                  : 'border border-dashed border-[#C0B6A4] bg-[#FFFDF5] text-transparent'
                               }`}
+                              aria-label={active ? 'Đã học' : 'Chưa học'}
                             >
-                              {active ? <CheckCircle2 className="w-4 h-4" /> : <Clock className="w-3.5 h-3.5" />}
-                            </div>
-                            <span className="text-[9px] font-semibold opacity-75">{slot.dateLabel}</span>
+                              <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                            </span>
+                            <span className="text-[11px] font-semibold text-[#5C5449] tabular-nums">
+                              {slot.dateLabel}
+                            </span>
                           </div>
                         );
                       })}
                     </div>
 
-                    <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-3 text-xs">
-                      <div className="flex items-center gap-2 text-slate-700 font-semibold">
-                        <ShieldCheck className="w-4 h-4 text-cyan-600 shrink-0" />
-                        <span>
-                          {streak.hasStreakFreeze
-                            ? 'Bạn đang có 01 lượt giữ chuỗi ngày học khi bận đột xuất.'
-                            : 'Học đều 7 ngày liên tiếp để nhận thêm lượt bảo vệ chuỗi ngày học.'}
-                        </span>
-                      </div>
-                      <button
-                        onClick={onOpenZPD}
-                        className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-[11px] shrink-0"
-                      >
-                        Luyện tập ngay
-                      </button>
+                    <div className="pt-3 border-t-2 border-dashed border-[#E0D8C8] flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <span className="text-[#5C5449] font-medium">
+                        {streak.hasStreakFreeze
+                          ? 'Có 1 lượt bảo vệ chuỗi ngày học.'
+                          : 'Học đều 7 ngày liên tiếp để nhận lượt giữ chuỗi.'}
+                      </span>
+                      {onOpenZPD && (
+                        <button
+                          type="button"
+                          onClick={onOpenZPD}
+                          className="student-btn-primary px-3.5 py-1.5 font-extrabold text-xs shrink-0 cursor-pointer"
+                        >
+                          Luyện tập ngay
+                        </button>
+                      )}
                     </div>
-                  </div>
+                  </section>
 
-                  {/* Recent Exams Card */}
-                  <div className="bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                          <BookOpenCheck className="w-4 h-4 text-indigo-600" />
-                          <span>Lịch Sử Làm Bài Gần Đây</span>
-                        </h3>
-                        <p className="text-[11px] text-slate-500">
-                          Chọn bài làm để xem lại đáp án chi tiết và hỏi Gia sư AI câu chưa hiểu
-                        </p>
-                      </div>
-                      <button
-                        onClick={onOpenHistory}
-                        className="text-xs font-extrabold text-indigo-600 hover:text-indigo-700 flex items-center gap-1"
-                      >
-                        <span>Xem tất cả</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
+                  {/* Recent Exams Sheet with Paperclip */}
+                  <section className="student-paper p-5 pt-6 space-y-4">
+                    <PaperclipDoodle className="w-6 h-11 absolute -top-3.5 left-5 pointer-events-none" />
+
+                    <div className="flex items-center justify-between gap-2 pb-3 pl-7 border-b-2 border-dashed border-[#E0D8C8]">
+                      <h3 className="text-sm font-semibold text-[#3A352F]">
+                        Bài làm gần đây
+                      </h3>
+                      {onOpenHistory && (
+                        <button
+                          type="button"
+                          onClick={onOpenHistory}
+                          className="inline-flex items-center gap-1 text-xs font-extrabold text-[#456E96] hover:underline cursor-pointer"
+                        >
+                          <span>Xem tất cả</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
 
                     {mockExams.length === 0 ? (
-                      <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2">
-                        <AlertCircle className="w-5 h-5 text-slate-400 mx-auto" />
-                        <div className="text-xs font-bold text-slate-700">Bạn chưa có bài kiểm tra hay luyện tập nào</div>
-                        <button
-                          onClick={onStartDiagnostic}
-                          className="px-3.5 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold"
-                        >
-                          Làm bài kiểm tra ngay
-                        </button>
+                      <div className="py-6 text-center space-y-3">
+                        <p className="text-xs font-semibold text-[#6E665B]">
+                          Chưa có bài kiểm tra hay luyện tập nào.
+                        </p>
+                        {onStartDiagnostic && (
+                          <button
+                            type="button"
+                            onClick={onStartDiagnostic}
+                            className="student-btn-primary px-4 py-2 text-xs font-extrabold cursor-pointer"
+                          >
+                            Làm bài kiểm tra ngay
+                          </button>
+                        )}
                       </div>
                     ) : (
-                      <div className="space-y-2.5">
+                      <div className="divide-y-2 divide-dashed divide-[#E6DFD0]">
                         {mockExams.map((exam) => {
                           const accPct =
                             exam.totalQuestions > 0
                               ? Math.round((exam.totalCorrect / exam.totalQuestions) * 100)
                               : 0;
+                          const completedDate = exam.completedAt
+                            ? new Date(exam.completedAt).toLocaleDateString('vi-VN')
+                            : '';
+
                           return (
                             <div
                               key={exam.submissionId}
-                              className="p-3.5 rounded-2xl bg-slate-50 hover:bg-indigo-50/50 border border-slate-200/80 transition-all flex items-center justify-between gap-3"
+                              className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
                             >
                               <div className="min-w-0">
-                                <div className="text-xs font-extrabold text-slate-900 truncate">
+                                <div className="text-xs sm:text-sm font-extrabold text-[#3A352F] truncate">
                                   {formatFriendlyExamTitle(exam.examTitle)}
                                 </div>
-                                <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-3 mt-1">
-                                  <span className="flex items-center gap-1">
-                                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                    Đúng {exam.totalCorrect}/{exam.totalQuestions} câu ({accPct}%)
-                                  </span>
-                                  <span className="flex items-center gap-1">
-                                    <Calendar className="w-3 h-3 text-slate-400" />
-                                    {new Date(exam.completedAt).toLocaleDateString('vi-VN')}
-                                  </span>
+                                <div className="text-xs text-[#6E665B] mt-0.5 tabular-nums">
+                                  Đúng {exam.totalCorrect}/{exam.totalQuestions} câu ({accPct}%)
+                                  {completedDate ? ` · ${completedDate}` : ''}
                                 </div>
                               </div>
 
                               <div className="text-right shrink-0">
-                                <div className="text-base font-black text-indigo-700">{exam.score} điểm</div>
-                                <button
-                                  onClick={onOpenHistory}
-                                  className="text-[10px] font-extrabold text-blue-600 hover:underline"
-                                >
-                                  Xem đáp án
-                                </button>
+                                <div className="text-sm font-bold text-[#456E96] tabular-nums">
+                                  {exam.score} điểm
+                                </div>
+                                {onOpenHistory && (
+                                  <button
+                                    type="button"
+                                    onClick={onOpenHistory}
+                                    className="text-xs font-extrabold text-[#4F7562] hover:underline cursor-pointer"
+                                  >
+                                    Xem đáp án
+                                  </button>
+                                )}
                               </div>
                             </div>
                           );
@@ -556,17 +586,21 @@ export default function LearningAnalyticsView({
                       </div>
                     )}
 
-                    <button
-                      onClick={() => onOpenAiTutor && onOpenAiTutor(null)}
-                      className="w-full py-2.5 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold flex items-center justify-center gap-2 transition-all"
-                    >
-                      <Bot className="w-4 h-4 text-amber-400" />
-                      <span>Nhờ Gia Sư AI Giải Đáp Các Câu Hay Sai</span>
-                    </button>
-                  </div>
+                    {onOpenAiTutor && (
+                      <div className="pt-3 border-t-2 border-dashed border-[#E0D8C8]">
+                        <button
+                          type="button"
+                          onClick={() => onOpenAiTutor(null)}
+                          className="student-btn-yellow w-full py-2.5 px-4 text-xs font-extrabold cursor-pointer"
+                        >
+                          Hỏi Gia sư AI các câu hay sai
+                        </button>
+                      </div>
+                    )}
+                  </section>
                 </div>
               </div>
-            </>
+            </div>
           )}
         </>
       )}
