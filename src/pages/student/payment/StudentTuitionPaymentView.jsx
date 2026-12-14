@@ -27,6 +27,7 @@ import {
   clampTargetScore,
   computeCoursePriceBreakdown,
   formatVnd,
+  isPendingTransactionAmountCurrent,
   mergeCourseWithQuote,
   resolveCoursePaymentLink
 } from '../../../utils/tuitionFlow2.js';
@@ -575,6 +576,17 @@ export default function StudentTuitionPaymentView({
                 const formattedDate = tx.paidAt
                   ? new Date(tx.paidAt).toLocaleString('vi-VN')
                   : (tx.createdAt ? new Date(tx.createdAt).toLocaleString('vi-VN') : 'Vừa xong');
+                const matchedPkg = resolvedPackages.find((p) => {
+                  const pId = String(p.courseId || p.id || '').trim().toLowerCase();
+                  const txId = String(tx.courseId || '').trim().toLowerCase();
+                  if (pId && txId) return pId === txId;
+                  return String(p.name || '').trim().toLowerCase() === String(tx.courseName || '').trim().toLowerCase();
+                });
+                const canResumePending =
+                  !isPaid &&
+                  statusView.kind === 'pending' &&
+                  Boolean(tx.orderCode) &&
+                  isPendingTransactionAmountCurrent(tx, matchedPkg);
 
                 return (
                   <tr key={tx.paymentId || tx.id || idx} className="hover:bg-slate-50/70 transition-colors">
@@ -600,7 +612,7 @@ export default function StudentTuitionPaymentView({
                       </span>
                     </td>
                     <td className="py-3 px-3.5 text-center">
-                      {!isPaid && statusView.kind === 'pending' && tx.orderCode && (
+                      {canResumePending && (
                         <button
                           type="button"
                           onClick={() => handleResumePayment(tx)}

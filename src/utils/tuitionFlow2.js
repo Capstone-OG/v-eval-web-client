@@ -22,6 +22,26 @@ export function computeCourseTuitionTotal(totalSessions = 40, pricePerSession = 
   return sessions * unit;
 }
 
+export function computeCoursePricePerSession(tuitionFee = 0, totalSessions = 40) {
+  const sessions = Math.max(1, Math.round(Number(totalSessions) || 40));
+  const fee = Math.max(0, Number(tuitionFee) || 0);
+  return Math.round(fee / sessions);
+}
+
+export function resolveConsistentPricePerSession(tuitionFee, pricePerSession, totalSessions = 40) {
+  const sessions = Math.max(1, Math.round(Number(totalSessions) || 40));
+  const fee = Number(tuitionFee);
+  const unit = Number(pricePerSession);
+  if (Number.isFinite(fee) && fee > 0) {
+    const derived = Math.round(fee / sessions);
+    if (!Number.isFinite(unit) || unit <= 0 || Math.abs(unit * sessions - fee) > sessions) {
+      return derived;
+    }
+    return Math.round(unit);
+  }
+  return Number.isFinite(unit) && unit > 0 ? Math.round(unit) : 10000;
+}
+
 export function formatVnd(amount) {
   const num = Number(amount || 0);
   return new Intl.NumberFormat('vi-VN', {
@@ -44,9 +64,8 @@ export function formatTargetScoreGoalNote(score) {
 export function mergeCourseWithQuote(pkg, quote) {
   if (!pkg) return pkg;
   const fallbackSessions = Number(pkg.totalSessions) > 0 ? Number(pkg.totalSessions) : 40;
-  const fallbackUnit = Number(pkg.pricePerSession) > 0
-    ? Number(pkg.pricePerSession)
-    : (fallbackSessions > 0 ? Math.round(Number(pkg.price || 0) / fallbackSessions) : 10000);
+  const fallbackFee = Number(pkg.tuitionFee ?? pkg.price ?? 0);
+  const fallbackUnit = resolveConsistentPricePerSession(fallbackFee, pkg.pricePerSession, fallbackSessions);
 
   if (!quote) {
     return {
@@ -137,9 +156,14 @@ export function computeCoursePriceBreakdown(pkg) {
   );
   const payableSessions = remainingSessions;
 
-  const originalAmount = totalSessions * unitPrice;
-  const passedDiscountAmount = passedSessions * unitPrice;
-  const payableAmount = payableSessions * unitPrice;
+  const rawOriginalAmount = Number(pkg?.originalAmount ?? 0);
+  const originalAmount = rawOriginalAmount > 0 ? rawOriginalAmount : totalSessions * unitPrice;
+  const rawPayableAmount = Number(pkg?.finalAmount);
+  const payableAmount =
+    pkg?.finalAmount != null && Number.isFinite(rawPayableAmount) && (rawPayableAmount > 0 || payableSessions === 0)
+      ? rawPayableAmount
+      : payableSessions * unitPrice;
+  const passedDiscountAmount = Math.max(0, originalAmount - payableAmount);
 
   const summaryLabel = `/ ${payableSessions} buổi`;
 
@@ -176,6 +200,16 @@ function getTransactionTimestamp(tx) {
   const raw = tx?.paidAt || tx?.createdAt || 0;
   const ts = new Date(raw).getTime();
   return Number.isFinite(ts) ? ts : 0;
+}
+
+export function isPendingTransactionAmountCurrent(tx, pkg) {
+  if (!tx || !pkg) return true;
+  const currentPayable = Number(pkg.finalAmount ?? pkg.price);
+  const txAmount = Number(tx.amount);
+  if (!Number.isFinite(currentPayable) || currentPayable <= 0 || !Number.isFinite(txAmount) || txAmount <= 0) {
+    return true;
+  }
+  return Math.round(txAmount) === Math.round(currentPayable);
 }
 
 /**
@@ -229,7 +263,12 @@ export function resolveCoursePaymentLink({
   }
 
   const pendingTx =
-    matchingTxs.find((tx) => getPaymentStatusView(tx.status).kind === 'pending' && tx.orderCode) || null;
+    matchingTxs.find(
+      (tx) =>
+        getPaymentStatusView(tx.status).kind === 'pending' &&
+        tx.orderCode &&
+        isPendingTransactionAmountCurrent(tx, pkg)
+    ) || null;
   if (pendingTx) {
     return { state: 'pending', transaction: pendingTx };
   }
