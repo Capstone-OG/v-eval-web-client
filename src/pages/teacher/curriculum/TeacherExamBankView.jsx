@@ -452,7 +452,6 @@ export default function TeacherExamBankView({ onNavigateTab, role = 'director' }
                         }}
                         className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 border-2 border-blue-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs cursor-pointer"
                       >
-                        <UploadCloud className="w-3.5 h-3.5" />
                         <span>Phân Tích Đề</span>
                       </button>
 
@@ -464,8 +463,7 @@ export default function TeacherExamBankView({ onNavigateTab, role = 'director' }
                         }}
                         className="px-3 py-1.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Tạo Câu Hỏi</span>
+                        <span>Sinh Câu Hỏi vào DB</span>
                       </button>
 
                       <button
@@ -473,7 +471,6 @@ export default function TeacherExamBankView({ onNavigateTab, role = 'director' }
                         onClick={() => handleCreateBlankExam({ navigateTo: 'exam-studio' })}
                         className="px-3 py-1.5 rounded-xl border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                       >
-                        <PenTool className="w-3.5 h-3.5 text-blue-600" />
                         <span>Soạn Studio</span>
                       </button>
                     </div>

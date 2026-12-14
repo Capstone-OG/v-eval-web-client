@@ -26,6 +26,7 @@ export const SUBJECT_OPTIONS = [
 
 export const EXAM_CATEGORY_OPTIONS = [
   { value: 'FULL_MOCK', label: 'Đề thi thử đầy đủ (Full Mock)' },
+  { value: 'DIAGNOSTIC', label: 'Đề khảo sát đầu vào (Diagnostic)' },
   { value: 'SUBJECT_PRACTICE', label: 'Đề luyện theo môn' },
   { value: 'TOPICAL_PRACTICE', label: 'Đề luyện chuyên đề' }
 ];
@@ -379,10 +380,29 @@ export function sanitizeExamMathAndLatex(text) {
   return s;
 }
 
+function stripMathForTableCheck(str) {
+  return String(str || '')
+    .replace(/\$\$[\s\S]*?\$\$/g, ' ')
+    .replace(/\$[^$\n]+\$/g, ' ')
+    .replace(/\\(?:left|right|big|Big|bigg|Bigg)?\|/g, ' ');
+}
+
 export function isMarkdownTableLine(line) {
   if (!line) return false;
   const trimmed = line.trim();
-  return trimmed.includes('|') && (trimmed.split('|').length >= 3 || /^[|\s\-:]+$/.test(trimmed));
+  if (/^[|\s\-:]+$/.test(trimmed) && trimmed.includes('-') && trimmed.includes('|')) {
+    return true;
+  }
+  const outsideMath = stripMathForTableCheck(trimmed);
+  if (!outsideMath.includes('|')) return false;
+  // Require at least 2 pipe characters outside math mode
+  if (outsideMath.split('|').length < 3) return false;
+  // Reject prose lines that merely use bare absolute-value bars like |x - A| + |x - B|
+  const startsAndEndsWithPipe = trimmed.startsWith('|') && trimmed.endsWith('|');
+  if (!startsAndEndsWithPipe && /\|[^|\n]{1,24}\|\s*[+\-=<>,.;)]/.test(outsideMath)) {
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -406,6 +426,19 @@ export function parseTwoTierMarkdownTable(rows) {
     if (cells.length > 0 && cells[cells.length - 1] === '') cells.pop();
     return cells;
   };
+
+  // Without an explicit Markdown separator row (|---|---|), only accept strict pipe-framed tables
+  // with consistent column counts so math expressions like |x - A| + |x - B| never become tables.
+  if (sepIdx === -1) {
+    const allStrictlyFramed = rows.every((r) => {
+      const t = String(r || '').trim();
+      return t.startsWith('|') && t.endsWith('|');
+    });
+    if (!allStrictlyFramed) return null;
+    const colCounts = rows.map((r) => parseRowCells(r).length);
+    const firstCols = colCounts[0];
+    if (firstCols < 2 || colCounts.some((c) => c !== firstCols)) return null;
+  }
 
   const headerRows = [];
   const bodyRows = [];

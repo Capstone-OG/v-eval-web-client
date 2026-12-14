@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Clock,
   Compass,
-  Database,
   Edit3,
   FileText,
   GitBranch,
@@ -51,9 +50,6 @@ export default function ExamIngestView({ onNavigateTab }) {
     setAiBloomDrafts,
     bloomTargetSkillNode,
     setBloomTargetSkillNode,
-    dbExams,
-    setDbModalOpen,
-    fetchDatabaseExams,
     setBlueprintOpen,
     setNodePickerState,
     setLightboxImage,
@@ -62,8 +58,6 @@ export default function ExamIngestView({ onNavigateTab }) {
     handleRunAiNodeClassification,
     handleSaveExamToDb,
     requestDeleteExam,
-    handleApproveBloomDraft,
-    handleApproveAllPendingBloomDrafts,
     setBankSubView
   } = controller;
 
@@ -99,7 +93,7 @@ export default function ExamIngestView({ onNavigateTab }) {
               <p className="text-xs text-slate-500 truncate mt-0.5">
                 {ingestPart === 'pdf'
                   ? 'Tải tệp PDF để hệ thống bóc tách câu hỏi, công thức và phân loại theo chương trình.'
-                  : 'Chọn kỹ năng, xem kho câu hỏi hiện có và tạo thêm câu hỏi mới vào hàng duyệt.'}
+                  : 'Chọn kỹ năng, xem kho câu hỏi trong DB và tạo thêm câu hỏi mới lưu trực tiếp vào Ngân hàng câu hỏi.'}
               </p>
             </div>
 
@@ -358,95 +352,17 @@ export default function ExamIngestView({ onNavigateTab }) {
         )}
 
         {/* =================================================================
-            PHẦN 2: AI SINH CÂU HỎI THEO 6 MỨC ĐỘ BLOOM (L1 – L6) + HÀNG ĐỢI DUYỆT
+            PHẦN 2: AI SINH CÂU HỎI THEO 6 MỨC ĐỘ BLOOM (L1 – L6) -> LƯU TRỰC TIẾP VÀO DB
             ================================================================= */}
         {ingestPart === 'bloom' && (
           <div className="space-y-4">
-            {/* Target Exam Context Bar */}
-            <div className="rounded-2xl border border-[#E7E5DF] bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-xl bg-[#EEF2F7] text-[#1E3A5F] flex items-center justify-center shrink-0">
-                  <FileText className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
-                    Đề thi đích khi phê duyệt câu hỏi AI
-                  </div>
-                  {currentExam ? (
-                    <div className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
-                      {currentExam.title}{' '}
-                      <span className="font-semibold text-slate-500">
-                        ({orderedView.stats.totalQuestions} câu hiện có)
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="text-xs text-slate-600">
-                      Chưa chọn đề — khi nhấn <strong>Duyệt & Thêm vào Đề</strong>, hệ thống sẽ tự tạo đề mới cho bạn!
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDbModalOpen(true);
-                    fetchDatabaseExams(false);
-                  }}
-                  className="px-3 py-1.5 rounded-xl border border-[#DCD9D0] bg-[#FAF9F6] hover:bg-[#EEF2F7] text-xs font-bold text-[#1E3A5F] flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Database className="w-3.5 h-3.5" />
-                  <span>{currentExam ? `Đổi Đề Đích (${dbExams.length})` : `Chọn Đề Có Sẵn (${dbExams.length})`}</span>
-                </button>
-
-                {currentExam && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setBankSubView('paper');
-                        onNavigateTab?.('exam-bank');
-                      }}
-                      className="px-3 py-1.5 rounded-xl border border-[#E5E3DC] bg-white hover:bg-[#FAF9F6] text-xs font-bold text-slate-700 flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <BookOpen className="w-3.5 h-3.5 text-[#1E3A5F]" />
-                      <span>Xem Đề</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onNavigateTab?.('exam-studio')}
-                      className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs cursor-pointer"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" />
-                      <span>Mở Studio</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => requestDeleteExam(currentExam)}
-                      className="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Xóa Đề</span>
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-
             <ExamBloomAiGeneratorTab
-              exam={currentExam}
-              isLocked={isLocked}
               flatCurriculumNodes={flatCurriculumNodes}
               drafts={aiBloomDrafts}
               setDrafts={setAiBloomDrafts}
               selectedSkillNode={bloomTargetSkillNode}
               onSelectSkillNode={setBloomTargetSkillNode}
               onOpenSkillPicker={() => setNodePickerState({ mode: 'bloom-skill' })}
-              onApproveDraft={handleApproveBloomDraft}
-              onApproveAllPending={handleApproveAllPendingBloomDrafts}
               onZoomImage={(src, caption) => setLightboxImage({ src, caption })}
             />
           </div>
