@@ -339,6 +339,7 @@ export default function PlarNodeStudioPanel({
   // BR-03 Remedial state
   const remedialPanelRef = useRef(null);
   const remedialQuestionsRef = useRef(null);
+  const remedialResultRef = useRef(null);
   const [remedialError, setRemedialError] = useState('');
   const [remedialPkg, setRemedialPkg] = useState(null);
   const [remedialAnswers, setRemedialAnswers] = useState({});
@@ -716,77 +717,9 @@ export default function PlarNodeStudioPanel({
       return mapped;
     }
 
-    // Fallback phía Frontend: tìm kỹ năng tiên quyết / liền trước cùng Bài hoặc Chương rồi gọi startPrescriptionStage để map ngay vào Roadmap & DAG
-    try {
-      const curRes = await contentService.getCurriculum();
-      const domains = Array.isArray(curRes) ? curRes : (curRes?.domains || curRes?.data || []);
-      const selfId = String(node?.skillId || '').toLowerCase();
-      const targetChapter = String(detail?.chapterName || node?.chapterName || '').trim().toLowerCase();
-      let candidateSkill = null;
-
-      for (const dom of domains) {
-        for (const ch of dom.chapters || []) {
-          const flatPatterns = [];
-          (ch.lessons || []).forEach((les) => {
-            (les.patterns || []).forEach((pat) => {
-              const sid = String(pat.patternId || pat.skillId || pat.id || '').trim();
-              if (sid) {
-                flatPatterns.push({
-                  skillId: sid,
-                  name: pat.name || 'Kỹ năng nền tảng',
-                  chapterName: ch.name || '',
-                  lessonName: les.name || '',
-                  subjectName: detail?.subjectName || node?.subjectName || dom.title || dom.name || '',
-                  prerequisiteIds: Array.isArray(pat.prerequisiteIds) ? pat.prerequisiteIds : []
-                });
-              }
-            });
-          });
-
-          const idx = flatPatterns.findIndex((p) => p.skillId.toLowerCase() === selfId);
-          if (idx >= 0) {
-            const curPat = flatPatterns[idx];
-            const explicitPreId = (curPat.prerequisiteIds || [])[0];
-            if (explicitPreId) {
-              candidateSkill = flatPatterns.find((p) => p.skillId.toLowerCase() === String(explicitPreId).toLowerCase()) || null;
-            }
-            if (!candidateSkill && idx > 0) {
-              candidateSkill = flatPatterns[idx - 1];
-            }
-            if (!candidateSkill && flatPatterns.length > 1) {
-              candidateSkill = flatPatterns.find((p) => p.skillId.toLowerCase() !== selfId) || null;
-            }
-            break;
-          } else if (!candidateSkill && targetChapter && String(ch.name || '').trim().toLowerCase() === targetChapter && flatPatterns.length > 0) {
-            candidateSkill = flatPatterns.find((p) => p.skillId.toLowerCase() !== selfId) || null;
-          }
-        }
-        if (candidateSkill) break;
-      }
-
-      if (candidateSkill?.skillId) {
-        const mappedRes = await practiceService.startPrescriptionStage({
-          skillId: candidateSkill.skillId,
-          studentId,
-          unlockPrerequisites: true
-        });
-        const mapped = {
-          nodeId: mappedRes?.recommendedStartNodeId || mappedRes?.roadmapNodeId || null,
-          skillId: candidateSkill.skillId,
-          skillName: candidateSkill.name,
-          chapterName: candidateSkill.chapterName,
-          lessonName: candidateSkill.lessonName,
-          subjectName: candidateSkill.subjectName
-        };
-        setMappedRemedialStage(mapped);
-        notifyRoadmapRefresh(mapped);
-        return mapped;
-      }
-    } catch {
-      // non-fatal if curriculum or prescription endpoint unreachable
-    }
+    // Không gọi ké startPrescriptionStage (tránh tự tạo 3 node gắn nhầm nhãn TOA BÙ ĐIỂM khi học sinh chưa vào tab Toa bù điểm)
     return null;
-  }, [studentId, node?.skillId, node?.chapterName, node?.subjectName, detail?.chapterName, detail?.subjectName]);
+  }, [studentId]);
 
   const loadNextAdaptiveQuestion = useCallback(async (stageProgressId, options = {}) => {
     const {
@@ -1417,8 +1350,11 @@ export default function PlarNodeStudioPanel({
           consecutiveIncorrect: passed ? 0 : 3,
           message: passed
             ? `Xuất sắc! Bạn đã hoàn thành ${rightCount}/${results.length} câu bổ trợ nền tảng. Hãy quay lại phần Luyện tập để tiếp tục!`
-            : `Bạn trả lời đúng ${rightCount}/${results.length} câu bổ trợ. Hãy xem kỹ lời giải hoặc chuyển sang học Chặng bổ sung nền tảng trên lộ trình nhé!`,
+            : `Bạn trả lời đúng ${rightCount}/${results.length} câu bổ trợ. Hãy xem kỹ lời giải và thử lại đợt câu hỏi mới nhé!`,
           results
+        });
+        requestAnimationFrame(() => {
+          remedialResultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         });
         return;
       }
@@ -1446,6 +1382,9 @@ export default function PlarNodeStudioPanel({
       }
       // Keep the rescue result visible until the student chooses to resume APPLY.
       setRemedialResult(res);
+      requestAnimationFrame(() => {
+        remedialResultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
     } catch (err) {
       setSafeError(err?.data?.detail || err?.message || 'Không thể nộp gói cứu trợ phụ đạo.');
     } finally {
@@ -2112,7 +2051,7 @@ export default function PlarNodeStudioPanel({
         {/* =============================================================== */}
         {/* REMEDIAL INTERVENTION PANEL & MAPPED SUPPLEMENTARY STAGE (TOP)  */}
         {/* =============================================================== */}
-        {!loading && !tuitionBlocked && stage && stage.status === 'REMEDIAL_REQUIRED' && visibleTab !== 'PREVIEW' && (
+        {!loading && !tuitionBlocked && stage && (stage.status === 'REMEDIAL_REQUIRED' || Boolean(remedialResult)) && visibleTab !== 'PREVIEW' && (
           <div ref={remedialPanelRef} className="space-y-4 scroll-mt-24 pb-4 border-b-2 border-dashed border-[#E4D6B8]">
             <div className="rounded-2xl border-[1.5px] border-[#DEC16B] bg-[#FFF8DD] p-5 space-y-3 shadow-[2.5px_2.5px_0_rgba(197,149,40,0.18)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2138,53 +2077,10 @@ export default function PlarNodeStudioPanel({
                 </div>
               )}
 
-              {mappedRemedialStage && (
-                <div className="rounded-xl border-[1.5px] border-[#8EC2A5] bg-[#ECF6F0] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="space-y-0.5 min-w-0">
-                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#225C41]">
-                      Đã tự động map Chặng bổ sung nền tảng vào Lộ trình &amp; Sơ đồ DAG
-                    </div>
-                    <div className="text-sm font-bold text-[#1C4332] leading-snug">
-                      <MathText text={cleanPatternTitle(mappedRemedialStage.skillName || 'Chuyên đề nền tảng bổ trợ')} />
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {(mappedRemedialStage.nodeId && onSelectNextNode) || (mappedRemedialStage.skillId && onOpenSupplementarySkill) ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (mappedRemedialStage.nodeId && onSelectNextNode) {
-                            onSelectNextNode(mappedRemedialStage.nodeId);
-                          } else if (onOpenSupplementarySkill) {
-                            onOpenSupplementarySkill({
-                              skillId: mappedRemedialStage.skillId,
-                              roadmapNodeId: mappedRemedialStage.nodeId || null,
-                              name: mappedRemedialStage.skillName,
-                              subjectName: mappedRemedialStage.subjectName || activeSubjectName,
-                              chapterName: mappedRemedialStage.chapterName || activeChapterName,
-                              lessonName: mappedRemedialStage.lessonName || activeLessonName,
-                              status: 'IN_PROGRESS',
-                              sourceType: 'REMEDIAL',
-                              isPrescriptionBoost: true
-                            });
-                          }
-                        }}
-                        className="student-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold cursor-pointer"
-                      >
-                        <span>Học Chặng bổ sung này ngay</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    ) : null}
-                    {onBackToMap && (
-                      <button
-                        type="button"
-                        onClick={onBackToMap}
-                        className="student-btn-paper inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold cursor-pointer"
-                      >
-                        <span>Xem trên Sơ đồ</span>
-                      </button>
-                    )}
-                  </div>
+              {mappedRemedialStage?.skillName && (
+                <div className="rounded-xl border border-[#8EC2A5] bg-[#ECF6F0] px-3.5 py-2 text-xs text-[#1C4332]">
+                  <span className="font-bold">Gợi ý nền tảng: </span>
+                  <MathText text={cleanPatternTitle(mappedRemedialStage.skillName)} />
                 </div>
               )}
 
@@ -2349,7 +2245,7 @@ export default function PlarNodeStudioPanel({
             })}
 
             {remedialResult && (
-              <div className={`rounded-2xl border-[1.5px] p-4 text-sm flex flex-wrap items-center justify-between gap-3 ${
+              <div ref={remedialResultRef} className={`rounded-2xl border-[1.5px] p-4 text-sm flex flex-wrap items-center justify-between gap-3 scroll-mt-24 ${
                 remedialPassed
                   ? 'border-[#8EC2A5] bg-[#ECF6F0] text-[#1D523A]'
                   : 'border-[#E6A79A] bg-[#FFF1EB] text-[#8E372D]'
@@ -2360,6 +2256,9 @@ export default function PlarNodeStudioPanel({
                     type="button"
                     onClick={async () => {
                       if (!remedialPassed || applyBusy) return;
+                      setRemedialResult(null);
+                      setRemedialPkg(null);
+                      setRemedialAnswers({});
                       await loadNextAdaptiveQuestion(stage.stageProgressId);
                       setSelectedTab('APPLY');
                     }}
@@ -2626,7 +2525,7 @@ export default function PlarNodeStudioPanel({
         {/* =============================================================== */}
         {/* PHASE A: APPLY (ADAPTIVE PRACTICE SHEET)                        */}
         {/* =============================================================== */}
-        {!loading && !tuitionBlocked && stage && visibleTab === 'APPLY' && stage.status !== 'REMEDIAL_REQUIRED' && (
+        {!loading && !tuitionBlocked && stage && visibleTab === 'APPLY' && stage.status !== 'REMEDIAL_REQUIRED' && !remedialResult && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-dashed border-[#DDD4C2]">
               <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
