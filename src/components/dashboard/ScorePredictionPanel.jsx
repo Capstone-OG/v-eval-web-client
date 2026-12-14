@@ -1,47 +1,49 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
-  TrendingUp,
-  Target,
-  Zap,
-  Clock,
-  CheckCircle2,
   RefreshCw,
-  ShieldAlert,
-  Sparkles,
   ArrowRight,
-  Scale,
-  Gauge
+  Check
 } from 'lucide-react';
 import { practiceService } from '../../services/practiceService';
 import PrescriptionPracticeModal from '../modals/PrescriptionPracticeModal';
 import { toast } from '../../context/ToastContext';
 import { canShowPrescription } from '../../utils/prescriptionEligibility';
 import { readForecastRange } from '../../utils/forecastRange';
+import {
+  ChalkStarDoodle,
+  PaperclipDoodle,
+  PencilSquiggle,
+  WashiTape
+} from '../student/StationeryDoodles';
 
 const STATUS_META = {
   ON_TRACK: {
-    label: 'Đang bám sát mục tiêu',
-    badgeCls: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    dotCls: 'bg-emerald-500'
+    label: 'BÁM SÁT MỤC TIÊU',
+    stampCls: 'text-[#4F7562]'
   },
   AT_RISK: {
-    label: 'Cần tăng tốc ôn luyện',
-    badgeCls: 'bg-amber-50 text-amber-800 border-amber-200',
-    dotCls: 'bg-amber-500'
+    label: 'CẦN TĂNG TỐC',
+    stampCls: 'text-[#B45309]'
   },
   CRITICAL: {
-    label: 'Cần tập trung bù điểm',
-    badgeCls: 'bg-rose-50 text-rose-700 border-rose-200',
-    dotCls: 'bg-rose-600'
+    label: 'TẬP TRUNG BÙ ĐIỂM',
+    stampCls: 'text-[#B85B54]'
+  },
+  NO_TARGET: {
+    label: 'CHƯA ĐẶT MỤC TIÊU',
+    stampCls: 'text-[#6E665B]'
   }
 };
+
+const RULER_TICKS = [0, 300, 600, 900, 1200];
 
 function formatCalculationSource(source) {
   const code = String(source || '').toUpperCase();
   if (code === 'AUTO_INIT') return 'Tổng hợp từ lịch sử làm bài';
   if (code === 'MANUAL') return 'Vừa cập nhật mới nhất';
   if (code.includes('DIAGNOSTIC')) return 'Từ bài kiểm tra đầu vào';
-  return 'Từ bài thi thử gần nhất';
+  if (code) return 'Từ bài thi thử gần nhất';
+  return '';
 }
 
 function formatPrescriptionTitle(item) {
@@ -118,8 +120,15 @@ export default function ScorePredictionPanel({
         timeBudgetHours: budget
       });
       await loadForecast(true);
+      const nextScore = res?.predictedScore ?? forecastData?.forecast?.predictedScore;
+      const rangeText =
+        res?.scoreRange?.min != null && res?.scoreRange?.max != null
+          ? ` (${res.scoreRange.min}–${res.scoreRange.max})`
+          : '';
       toast.success(
-        `Đã tối ưu Toa Knapsack (${budget}h): Dự báo ${res?.predictedScore ?? forecastData?.forecast?.predictedScore} điểm [${res?.scoreRange?.min ?? '—'}–${res?.scoreRange?.max ?? '—'}]!`
+        nextScore != null
+          ? `Đã cập nhật dự báo (${budget} giờ ôn): ${nextScore} điểm${rangeText}.`
+          : `Đã cập nhật dự báo với quỹ ${budget} giờ ôn.`
       );
     } catch (err) {
       toast.error(err?.message || 'Không thể cập nhật điểm dự kiến lúc này.');
@@ -130,7 +139,6 @@ export default function ScorePredictionPanel({
 
   const handleStartPrescriptionPlar = async (item) => {
     if (!item) return;
-    // Nếu không có handler điều hướng vào Sơ đồ DAG / P-L-A-R hoặc thiếu skillId -> dùng modal dự phòng
     if ((!onOpenPrescriptionInDag && !onOpenPlarNode) || !item.skillId) {
       setActivePrescription({ ...item, patternName: item.displayTitle });
       return;
@@ -146,16 +154,12 @@ export default function ScorePredictionPanel({
       });
       if (res?.targetNodeLocked && res?.unmasteredPrerequisites?.length > 0) {
         const prereqNames = res.unmasteredPrerequisites.slice(0, 2).map((p) => p.skillName).join(', ');
-        toast.info(
-          `${res.message} Kiến thức nền đã mở trước: ${prereqNames}.`
-        );
+        toast.info(`${res.message} Kiến thức nền đã mở trước: ${prereqNames}.`);
       } else if (res?.unmasteredPrerequisites?.length > 0) {
         const prereqNames = res.unmasteredPrerequisites.slice(0, 2).map((p) => p.skillName).join(', ');
-        toast.info(
-          `${res.message} Lưu ý kiến thức nền cần ôn kèm: ${prereqNames}.`
-        );
+        toast.info(`${res.message} Kiến thức nền nên ôn kèm: ${prereqNames}.`);
       } else {
-        toast.success(res?.message || 'Đã đưa chuyên đề vào nhóm ưu tiên Toa bù điểm trên Lộ trình!');
+        toast.success(res?.message || 'Đã đưa chuyên đề vào lộ trình ôn luyện.');
       }
       if (onOpenPrescriptionInDag) {
         onOpenPrescriptionInDag({
@@ -171,7 +175,7 @@ export default function ScorePredictionPanel({
         setActivePrescription({ ...item, patternName: item.displayTitle });
       }
     } catch (err) {
-      toast.error(err?.message || 'Không thể đưa chuyên đề vào lộ trình P-L-A-R lúc này.');
+      toast.error(err?.message || 'Không thể đưa chuyên đề vào lộ trình lúc này.');
       setActivePrescription({ ...item, patternName: item.displayTitle });
     } finally {
       setStartingSkillId(null);
@@ -180,10 +184,9 @@ export default function ScorePredictionPanel({
 
   if (loading && !forecastData) {
     return (
-      <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs animate-pulse space-y-3">
-        <div className="h-4 w-48 bg-slate-200 rounded" />
-        <div className="h-10 w-36 bg-slate-200 rounded-xl" />
-        <div className="h-16 w-full bg-slate-100 rounded-2xl" />
+      <div role="status" className="student-paper p-6 text-sm font-bold text-[#6E665B] flex items-center gap-2">
+        <RefreshCw className="w-4 h-4 animate-spin text-[#4F7562]" />
+        <span>Đang tính dự báo điểm thi…</span>
       </div>
     );
   }
@@ -196,112 +199,140 @@ export default function ScorePredictionPanel({
     displayTitle: formatPrescriptionTitle(item, idx)
   }));
 
-  const predictedScore = Number(forecast.predictedScore ?? 0);
+  const rawPredicted = Number(forecast.predictedScore ?? 0);
+  const predictedScore = Number.isFinite(rawPredicted) && rawPredicted > 0 ? rawPredicted : 0;
   const scoreRange = forecastData?._source === 'backend' ? readForecastRange(forecastData) : null;
   const minScore = scoreRange?.min;
   const maxScore = scoreRange?.max;
-  const targetScore = Number(balance.targetScore ?? 900);
-  const deficitScore = Number(balance.deficitScore ?? Math.max(0, targetScore - predictedScore));
-  const statusKey = STATUS_META[balance.status] ? balance.status : deficitScore <= 0 ? 'ON_TRACK' : deficitScore <= 80 ? 'AT_RISK' : 'CRITICAL';
+
+  const rawTarget = Number(balance.targetScore ?? 0);
+  const targetScore = Number.isFinite(rawTarget) && rawTarget > 0 ? rawTarget : null;
+  const deficitScore =
+    targetScore != null
+      ? Number(balance.deficitScore ?? Math.max(0, targetScore - predictedScore))
+      : null;
+
+  const statusKey = STATUS_META[balance.status]
+    ? balance.status
+    : deficitScore == null
+      ? 'NO_TARGET'
+      : deficitScore <= 0
+        ? 'ON_TRACK'
+        : deficitScore <= 80
+          ? 'AT_RISK'
+          : 'CRITICAL';
   const statusInfo = STATUS_META[statusKey];
 
   const minPct = scoreRange ? (minScore / 1200) * 100 : 0;
   const maxPct = scoreRange ? (maxScore / 1200) * 100 : 0;
   const predPct = Math.min(100, Math.max(0, (predictedScore / 1200) * 100));
-  const targetPct = Math.min(100, Math.max(0, (targetScore / 1200) * 100));
+  const targetPct = targetScore != null ? Math.min(100, Math.max(0, (targetScore / 1200) * 100)) : null;
 
   const unRemediedList = prescriptions.filter((p) => !p.isRemedied);
   const potentialRecovery = unRemediedList.reduce((sum, p) => sum + Number(p.deltaScore || 0), 0);
+  const lastUpdatedLabel = forecast.lastUpdated
+    ? new Date(forecast.lastUpdated).toLocaleDateString('vi-VN')
+    : '';
+  const sourceLabel = formatCalculationSource(forecast.calculationSource);
 
   if (mode === 'compact') {
     const topPrescription = unRemediedList[0] || prescriptions[0] || null;
     return (
       <>
-        <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-4">
+        <section className="student-paper p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <div className="w-9 h-9 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-200 flex items-center justify-center">
-                <Gauge className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900">Dự Báo Điểm Thi ĐGNL</h3>
-                <p className="text-[11px] text-slate-500">Gợi ý chủ đề giúp tăng điểm nhanh</p>
-              </div>
-            </div>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${statusInfo.badgeCls}`}>
-              {deficitScore <= 0 ? 'Đạt mục tiêu' : `Cần thêm ${deficitScore} điểm`}
+            <h3 className="text-sm font-semibold text-[#3A352F]">
+              Dự báo điểm thi ĐGNL
+            </h3>
+            <span className={`student-stamp text-[11px] ${statusInfo.stampCls}`}>
+              {deficitScore == null
+                ? 'CHƯA ĐẶT MỐC'
+                : deficitScore <= 0
+                  ? 'ĐẠT MỤC TIÊU'
+                  : `THIẾU ${deficitScore}Đ`}
             </span>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-950 text-white space-y-2.5">
-            <div className="flex items-baseline justify-between">
+          <div className="student-chalkboard p-4 space-y-3">
+            <div className="flex items-baseline justify-between gap-3">
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-300">
-                  Điểm dự kiến hiện tại
-                </div>
-                <div className="flex items-baseline gap-1.5 mt-0.5">
-                  <span className="text-2xl font-black">{predictedScore}</span>
-                  <span className="text-xs text-slate-300">/ 1200 điểm</span>
+                <div className="text-xs font-medium text-[#D5E8DC]">Điểm dự kiến</div>
+                <div className="flex items-baseline gap-1 mt-0.5 tabular-nums">
+                  <span className="text-2xl font-bold text-[#FAF6EA]">
+                    {predictedScore > 0 ? predictedScore : '—'}
+                  </span>
+                  <span className="text-xs text-[#D5E8DC]">/ 1.200</span>
                 </div>
               </div>
-              {scoreRange && <div className="text-right">
-                <div className="text-[10px] text-slate-300 font-semibold">
-                  Khoảng tin cậy 95%{forecast?.sem ? ` (SEM ±${forecast.sem})` : ''}
+              {scoreRange && (
+                <div className="text-right tabular-nums">
+                  <div className="text-xs font-medium text-[#D5E8DC]">Khoảng 95%</div>
+                  <div className="text-xs font-bold text-[#F6E6A0]">
+                    {minScore} – {maxScore}
+                  </div>
                 </div>
-                <div className="text-xs font-extrabold text-amber-300">
-                  {minScore} — {maxScore} điểm
-                </div>
-              </div>}
+              )}
             </div>
 
-            <div className="relative h-2.5 rounded-full bg-white/15 overflow-hidden">
-              {scoreRange && <div
-                className="absolute top-0 bottom-0 bg-cyan-400/45 rounded-full"
-                style={{ left: `${minPct}%`, width: `${Math.max(3, maxPct - minPct)}%` }}
-              />}
-              <div
-                className="absolute top-0 bottom-0 w-1.5 bg-white rounded-full"
-                style={{ left: `calc(${predPct}% - 3px)` }}
-              />
-              <div
-                className="absolute top-0 bottom-0 w-1 bg-amber-400"
-                style={{ left: `calc(${targetPct}% - 2px)` }}
-              />
+            <div className="relative h-2.5 rounded-full bg-white/15 border border-white/25 overflow-hidden">
+              {scoreRange && (
+                <div
+                  className="absolute top-0 bottom-0 bg-[#93C5FD]/60 rounded-full"
+                  style={{ left: `${minPct}%`, width: `${Math.max(3, maxPct - minPct)}%` }}
+                />
+              )}
+              {predictedScore > 0 && (
+                <div
+                  className="absolute top-0 bottom-0 w-1.5 bg-[#FAF6EA] rounded-full"
+                  style={{ left: `calc(${predPct}% - 3px)` }}
+                />
+              )}
+              {targetPct != null && (
+                <div
+                  className="absolute top-0 bottom-0 w-1 bg-[#F6E6A0]"
+                  style={{ left: `calc(${targetPct}% - 2px)` }}
+                />
+              )}
             </div>
-            <div className="flex items-center justify-between text-[10px] text-slate-300">
-              <span>Mục tiêu: {targetScore} điểm</span>
-            </div>
+
+            {targetScore != null && (
+              <div className="text-xs text-[#D5E8DC] tabular-nums">
+                Mục tiêu: <strong className="font-bold text-[#F6E6A0]">{targetScore} điểm</strong>
+              </div>
+            )}
           </div>
 
           {showPrescription && topPrescription && (
-            <div className="p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-200/80 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700 flex items-center gap-1">
-                  <Zap className="w-3 h-3 text-amber-500" />
-                  Ưu tiên ôn #{topPrescription.priorityRank}
+            <div className="pt-3 border-t-2 border-dashed border-[#E0D8C8] space-y-2.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-[#92400E] bg-[#FFF3B0] border border-[#9A9081] px-2 py-0.5 rounded-md tabular-nums">
+                  Ưu tiên #{topPrescription.priorityRank}
                 </span>
-                <span className="text-[11px] font-black text-emerald-700">+{topPrescription.deltaScore} điểm</span>
+                <span className="font-bold text-[#357A5A] tabular-nums">
+                  +{topPrescription.deltaScore} điểm
+                </span>
               </div>
-              <div className="text-xs font-bold text-slate-900 line-clamp-2">{topPrescription.displayTitle}</div>
-              <div className="flex items-center gap-2 pt-1">
+              <div className="text-sm font-extrabold text-[#3A352F] line-clamp-2">
+                {topPrescription.displayTitle}
+              </div>
+              <div className="flex items-center gap-2 pt-0.5">
                 <button
+                  type="button"
                   onClick={() => handleStartPrescriptionPlar(topPrescription)}
                   disabled={startingSkillId === topPrescription.skillId}
-                  className="flex-1 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all"
+                  className="student-btn-primary flex-1 py-2 px-3 disabled:opacity-60 text-xs font-extrabold cursor-pointer"
                 >
-                  <Zap className="w-3.5 h-3.5" />
-                  <span>
-                    {startingSkillId === topPrescription.skillId
-                      ? 'Đang đưa vào Sơ đồ DAG...'
-                      : topPrescription.isRemedied
-                        ? 'Mở lại trên Sơ đồ DAG'
-                        : 'Đưa vào Lộ trình (DAG)'}
-                  </span>
+                  {startingSkillId === topPrescription.skillId
+                    ? 'Đang mở lộ trình…'
+                    : topPrescription.isRemedied
+                      ? 'Mở lại trên lộ trình'
+                      : 'Đưa vào lộ trình'}
                 </button>
                 {onOpenFullForecast && (
                   <button
+                    type="button"
                     onClick={onOpenFullForecast}
-                    className="py-2 px-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1"
+                    className="student-btn-paper py-2 px-3 text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
                   >
                     <span>Chi tiết</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -310,7 +341,7 @@ export default function ScorePredictionPanel({
               </div>
             </div>
           )}
-        </div>
+        </section>
 
         <PrescriptionPracticeModal
           isOpen={showPrescription && Boolean(activePrescription)}
@@ -326,304 +357,339 @@ export default function ScorePredictionPanel({
 
   return (
     <>
-      <div className="bg-white rounded-3xl p-6 lg:p-7 border border-slate-200/80 shadow-xs space-y-6">
-        {/* Section Header */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-slate-100">
+      <section className="student-paper p-5 sm:p-6 space-y-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b-2 border-dashed border-[#E0D8C8]">
           <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
-                Dự báo điểm thi & Lộ trình bù điểm
-              </span>
-              <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border flex items-center gap-1.5 ${statusInfo.badgeCls}`}>
-                <span className={`w-2 h-2 rounded-full ${statusInfo.dotCls}`} />
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="font-handwriting-bold text-xl font-bold text-[#3A352F]">
+                Bảng xanh dự báo điểm thi
+              </h2>
+              <span className={`student-stamp text-xs ${statusInfo.stampCls}`}>
                 {statusInfo.label}
               </span>
             </div>
-            <h2 className="text-lg lg:text-xl font-extrabold text-slate-900">
-              Dự Báo Điểm Thi ĐGNL & Gợi Ý Bài Tập Tăng Điểm Nhanh
-            </h2>
-            <p className="text-xs text-slate-500">
-              Ước tính khoảng điểm bạn có thể đạt nếu đi thi hiện tại và chọn sẵn các chủ đề dễ gỡ điểm nhất khi tự ôn luyện.
+            <p className="text-xs sm:text-sm text-[#6E665B]">
+              Ước lượng điểm hiện tại trên thang 1.200 và các chuyên đề ưu tiên giúp bù điểm nhanh.
             </p>
           </div>
 
           <button
-            onClick={handleRecalculate}
+            type="button"
+            onClick={() => handleRecalculate()}
             disabled={recalculating}
-            className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-extrabold flex items-center gap-2 self-start lg:self-auto transition-all shadow-sm"
+            className="student-btn-primary inline-flex items-center gap-1.5 px-4 py-2 disabled:opacity-60 text-xs font-extrabold self-start sm:self-auto cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${recalculating ? 'animate-spin' : ''}`} />
-            <span>{recalculating ? 'Đang cập nhật...' : 'Cập nhật dự báo điểm'}</span>
+            <span>{recalculating ? 'Đang tính lại…' : 'Cập nhật dự báo'}</span>
           </button>
         </div>
 
-        {/* Top Grid: Confidence Band + Target Balance Sheet */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Left 7 cols: 1200-Point Scale */}
-          <div className="lg:col-span-7 p-5 rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-950 text-white flex flex-col justify-between space-y-5">
+        {/* Top 2-Col Band: Classroom Chalkboard + Target Comparison Sheet */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          {/* Left 7 cols: Wooden-Tray Chalkboard Scale */}
+          <div className="lg:col-span-7 student-chalkboard p-5 sm:p-6 flex flex-col justify-between gap-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
-                  <TrendingUp className="w-3.5 h-3.5" />
-                  Điểm dự kiến hiện tại (Thang 1200)
-                </span>
-                <div className="flex items-baseline gap-2 mt-1">
-                  <span className="text-4xl font-black tracking-tight">{predictedScore}</span>
-                  <span className="text-sm font-bold text-slate-300">/ 1200 điểm</span>
+                <div className="text-xs font-semibold text-[#D5E8DC] flex items-center gap-1.5">
+                  <ChalkStarDoodle color="#F6E6A0" className="w-4 h-4" />
+                  <span>Điểm dự kiến hiện tại</span>
+                </div>
+                <div className="flex items-baseline gap-2 mt-1 tabular-nums">
+                  <span className="text-4xl sm:text-5xl font-bold tracking-tight text-[#FAF6EA]">
+                    {predictedScore > 0 ? predictedScore : '—'}
+                  </span>
+                  <span className="text-sm font-semibold text-[#D5E8DC]">/ 1.200 điểm</span>
                 </div>
               </div>
 
-              {scoreRange && <div className="p-3 rounded-2xl bg-white/10 border border-white/15 text-right">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
-                  Khoảng tin cậy 95% SEM{forecast?.sem ? ` (±${forecast.sem})` : ''}
+              {scoreRange && (
+                <div className="text-left sm:text-right tabular-nums bg-white/10 border border-dashed border-[#FAF6EA]/40 rounded-xl px-3.5 py-2">
+                  <div className="text-xs font-medium text-[#D5E8DC]">
+                    Khoảng tin cậy 95%{forecast?.sem ? ` (±${forecast.sem})` : ''}
+                  </div>
+                  <div className="text-base font-bold text-[#F6E6A0] mt-0.5">
+                    {minScore} – {maxScore} điểm
+                  </div>
                 </div>
-                <div className="text-base font-black text-amber-300 mt-0.5">
-                  [{minScore} — {maxScore} điểm]
-                </div>
-              </div>}
+              )}
             </div>
 
-            {/* Interactive Scale Bar */}
+            {/* Chalk Ruler 0 - 1200 */}
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-[11px] text-slate-300 font-semibold">
-                <span>0 điểm</span>
-                {scoreRange && <span className="text-cyan-300">Vùng tin cậy 95% SEM: [{minScore} — {maxScore} điểm]</span>}
-                <span>1200 điểm</span>
+              <div className="relative h-4 rounded-full bg-black/25 border-2 border-[#FAF6EA]/45 overflow-hidden">
+                {scoreRange && (
+                  <div
+                    className="absolute top-0 bottom-0 bg-[#93C5FD]/55 rounded-full"
+                    style={{ left: `${minPct}%`, width: `${Math.max(3, maxPct - minPct)}%` }}
+                    title={`Khoảng dự kiến: ${minScore} – ${maxScore} điểm`}
+                  />
+                )}
+                {predictedScore > 0 && (
+                  <div
+                    className="absolute top-0 bottom-0 w-2 bg-[#FAF6EA] rounded-full"
+                    style={{ left: `calc(${predPct}% - 4px)` }}
+                    title={`Điểm dự kiến: ${predictedScore} điểm`}
+                  />
+                )}
+                {targetPct != null && (
+                  <div
+                    className="absolute top-0 bottom-0 w-1.5 bg-[#F6E6A0]"
+                    style={{ left: `calc(${targetPct}% - 3px)` }}
+                    title={`Mục tiêu: ${targetScore} điểm`}
+                  />
+                )}
               </div>
 
-              <div className="relative h-4 rounded-full bg-white/10 border border-white/15 overflow-hidden">
-                {scoreRange && <div
-                  className="absolute top-0 bottom-0 bg-gradient-to-r from-cyan-400/40 via-blue-400/60 to-cyan-400/40 rounded-full"
-                  style={{ left: `${minPct}%`, width: `${Math.max(3, maxPct - minPct)}%` }}
-                  title={`Khoảng điểm dự kiến: ${minScore} - ${maxScore} điểm`}
-                />}
-                <div
-                  className="absolute top-0 bottom-0 w-2 bg-white rounded-full shadow"
-                  style={{ left: `calc(${predPct}% - 4px)` }}
-                  title={`Điểm dự kiến: ${predictedScore} điểm`}
-                />
-                <div
-                  className="absolute top-0 bottom-0 w-1 bg-amber-400"
-                  style={{ left: `calc(${targetPct}% - 2px)` }}
-                  title={`Điểm mục tiêu: ${targetScore} điểm`}
-                />
+              <div className="flex items-center justify-between text-[11px] font-semibold text-[#D5E8DC] tabular-nums">
+                {RULER_TICKS.map((tick) => (
+                  <span key={tick}>{tick}</span>
+                ))}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300 pt-1">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-white inline-block" />
-                  Dự kiến hiện tại: <strong className="text-white">{predictedScore} điểm</strong>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 border-t border-dashed border-white/25 text-xs text-[#E8F4EC]">
+                <span className="inline-flex items-center gap-1.5 tabular-nums">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#FAF6EA]" />
+                  Dự kiến: <strong className="font-bold text-white">{predictedScore > 0 ? `${predictedScore}` : '—'}</strong>
                 </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-amber-400 inline-block" />
-                  Mục tiêu đăng ký: <strong className="text-amber-300">{targetScore} điểm</strong>
-                </span>
-                <span className="text-slate-300">
-                  Cơ sở tính: <strong className="text-white">{formatCalculationSource(forecast.calculationSource)}</strong>
-                </span>
+                {targetScore != null && (
+                  <span className="inline-flex items-center gap-1.5 tabular-nums">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#F6E6A0]" />
+                    Mục tiêu: <strong className="font-bold text-[#F6E6A0]">{targetScore}</strong>
+                  </span>
+                )}
+                {sourceLabel && (
+                  <span className="text-[#D5E8DC]">
+                    Nguồn: <strong className="text-white">{sourceLabel}</strong>
+                  </span>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Right 5 cols: Target Comparison */}
-          <div className="lg:col-span-5 p-5 rounded-2xl bg-slate-50 border border-slate-200/90 flex flex-col justify-between space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold text-slate-800 flex items-center gap-2">
-                <Scale className="w-4 h-4 text-indigo-600" />
-                So Sánh Với Mục Tiêu Nguyện Vọng
-              </span>
-              <span className="text-[11px] font-bold text-slate-400">
-                {forecast.lastUpdated
-                  ? new Date(forecast.lastUpdated).toLocaleDateString('vi-VN')
-                  : 'Hôm nay'}
-              </span>
+          {/* Right 5 cols: Warm Paper Comparison Note */}
+          <div className="lg:col-span-5 student-paper-soft bg-[#FCF9EE] p-5 flex flex-col justify-between gap-4">
+            <WashiTape tone="mint" className="w-20 h-5 absolute -top-2.5 right-6 -rotate-2 pointer-events-none" />
+
+            <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-dashed border-[#E0D8C8]">
+              <h3 className="text-sm font-semibold text-[#3A352F]">
+                Đối chiếu mục tiêu
+              </h3>
+              {lastUpdatedLabel && (
+                <span className="text-xs font-medium text-[#6E665B] tabular-nums">
+                  {lastUpdatedLabel}
+                </span>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-3.5 rounded-2xl bg-white border border-slate-200">
-                <div className="text-[10px] font-bold uppercase text-slate-400">Mục tiêu nguyện vọng</div>
-                <div className="text-2xl font-black text-indigo-700 mt-0.5 flex items-baseline gap-1">
-                  <Target className="w-4 h-4 text-indigo-500 self-center" />
-                  <span>{targetScore} điểm</span>
+            <div className="grid grid-cols-2 divide-x-2 divide-dashed divide-[#DFD7C7]">
+              <div className="pr-4">
+                <div className="text-xs font-semibold text-[#6E665B]">Mục tiêu đăng ký</div>
+                <div className="text-[28px] leading-tight font-bold text-[#357A5A] mt-1 tabular-nums">
+                  {targetScore != null ? targetScore : '—'}
+                </div>
+                <div className="text-xs font-medium text-[#6E665B]">
+                  {targetScore != null ? 'điểm ĐGNL' : 'Chưa thiết lập'}
                 </div>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-white border border-slate-200">
-                <div className="text-[10px] font-bold uppercase text-slate-400">Số điểm cần cải thiện</div>
+              <div className="pl-4">
+                <div className="text-xs font-semibold text-[#6E665B]">Cần cải thiện</div>
                 <div
-                  className={`text-2xl font-black mt-0.5 ${
-                    deficitScore <= 0
-                      ? 'text-emerald-600'
-                      : deficitScore <= 80
-                        ? 'text-amber-600'
-                        : 'text-rose-600'
+                  className={`text-[28px] leading-tight font-bold mt-1 tabular-nums ${
+                    deficitScore == null
+                      ? 'text-[#5C5449]'
+                      : deficitScore <= 0
+                        ? 'text-[#357A5A]'
+                        : deficitScore <= 80
+                          ? 'text-[#B45309]'
+                          : 'text-[#C45A4C]'
                   }`}
                 >
-                  {deficitScore <= 0 ? 'Đã đạt' : `-${deficitScore} điểm`}
+                  {deficitScore == null ? '—' : deficitScore <= 0 ? 'Đạt' : `-${deficitScore}`}
+                </div>
+                <div className="text-xs font-medium text-[#6E665B]">
+                  {deficitScore != null && deficitScore > 0 ? 'điểm còn thiếu' : 'so với mục tiêu'}
                 </div>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 text-xs text-slate-700 leading-relaxed flex items-start gap-2.5">
-              <ShieldAlert className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
-              <div>
-                {deficitScore <= 0 ? (
-                  <span>
-                    Điểm dự kiến của bạn đã <strong className="text-emerald-700">đạt hoặc vượt mục tiêu</strong>. Hãy duy trì ôn tập đều đặn để giữ vững phong độ nhé!
-                  </span>
-                ) : showPrescription ? (
-                  <span>
-                    Hoàn thành <strong className="text-indigo-800">{unRemediedList.length} chủ đề gợi ý</strong> bên dưới sẽ giúp bạn tăng thêm khoảng{' '}
-                    <strong className="text-emerald-700">+{potentialRecovery} điểm</strong> trong thời gian ôn tập ngắn nhất.
-                  </span>
-                ) : <span>Tiếp tục học theo lộ trình cá nhân và theo dõi điểm dự báo sau mỗi bài làm.</span>}
-              </div>
-            </div>
+            <p className="pt-3 border-t-2 border-dashed border-[#E0D8C8] text-xs sm:text-[13px] text-[#4F483F] leading-relaxed">
+              {deficitScore == null ? (
+                'Cập nhật điểm mục tiêu trong phần tài khoản để theo dõi khoảng cách cần bù.'
+              ) : deficitScore <= 0 ? (
+                <>
+                  Điểm dự kiến đã <strong className="student-highlighter-mint text-[#357A5A]">đạt mục tiêu</strong>. Duy trì làm bài đều để giữ phong độ.
+                </>
+              ) : showPrescription && unRemediedList.length > 0 ? (
+                <>
+                  Hoàn thành <strong className="text-[#3A352F]">{unRemediedList.length} chuyên đề ưu tiên</strong> bên dưới dự kiến bù thêm khoảng{' '}
+                  <strong className="student-highlighter font-bold text-[#3A352F] tabular-nums">+{potentialRecovery} điểm</strong>.
+                </>
+              ) : (
+                'Tiếp tục hoàn thành các chặng trong lộ trình học để nâng điểm dự báo.'
+              )}
+            </p>
           </div>
         </div>
 
-        {/* Recommended Topics List */}
-        {showPrescription && <div className="space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-sm lg:text-base font-extrabold text-slate-900 flex items-center gap-2">
-                <Zap className="w-4 h-4 text-amber-500 fill-amber-500" />
-                <span>Toa Bù Điểm Tối Ưu Knapsack ROI</span>
-              </h3>
-              <p className="text-xs text-slate-500">
-                Thuật toán 0/1 Knapsack chọn các chuyên đề tăng điểm cao nhất trong quỹ giờ ôn của em và chuyển thẳng thành chặng học ưu tiên 4 bước (Khởi động → Lý thuyết → Luyện tập thích ứng → Tổng kết) trên Lộ trình cá nhân hóa.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1">
-                <span>Quỹ giờ ôn:</span>
-                <select
-                  value={timeBudgetHours}
-                  onChange={(e) => {
-                    const nextBudget = Number(e.target.value);
-                    setTimeBudgetHours(nextBudget);
-                    handleRecalculate(nextBudget);
-                  }}
-                  disabled={recalculating}
-                  className="bg-transparent font-extrabold text-indigo-700 focus:outline-none cursor-pointer"
-                >
-                  <option value={3}>3.0 giờ</option>
-                  <option value={4.5}>4.5 giờ</option>
-                  <option value={6}>6.0 giờ</option>
-                  <option value={8}>8.0 giờ</option>
-                  <option value={10}>10.0 giờ</option>
-                </select>
-              </label>
-              <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-extrabold">
-                Đã hoàn thành {prescriptions.filter((p) => p.isRemedied).length}/{prescriptions.length} chuyên đề
-              </span>
-            </div>
-          </div>
+        {/* Priority Recovery Notes */}
+        {showPrescription && (
+          <div className="space-y-4 pt-2">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h3 className="font-handwriting-bold text-lg sm:text-xl font-bold text-[#3A352F]">
+                  Giấy nhớ chuyên đề bù điểm ưu tiên
+                </h3>
+                <PencilSquiggle color="#C45A4C" className="w-32 h-2.5 mt-0.5" />
+                <p className="text-xs text-[#6E665B] mt-1">
+                  Chọn quỹ giờ ôn để sắp xếp các chuyên đề tăng điểm nhanh nhất vào lộ trình học.
+                </p>
+              </div>
 
-          {prescriptions.length === 0 ? (
-            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500 font-semibold">
-              Chưa có gợi ý bài tập bù điểm nào. Bạn hãy bấm &quot;Cập nhật dự báo điểm&quot; để hệ thống tổng hợp từ bài làm mới nhất nhé.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {prescriptions.map((item) => {
-                const isDone = Boolean(item.isRemedied);
-                return (
-                  <div
-                    key={item.patternId}
-                    className={`rounded-2xl p-5 border-2 flex flex-col justify-between gap-4 transition-all ${
-                      isDone
-                        ? 'bg-emerald-50/40 border-emerald-200'
-                        : item.priorityRank === 1
-                          ? 'bg-amber-50/40 border-amber-300 shadow-xs'
-                          : 'bg-white border-slate-200 hover:border-indigo-300'
-                    }`}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#3A352F] bg-[#FFFDF5] border-[1.5px] border-[#8A8174] shadow-[2px_2px_0_rgba(138,129,116,0.2)] rounded-xl px-3 py-1.5">
+                  <span>Quỹ giờ ôn:</span>
+                  <select
+                    value={timeBudgetHours}
+                    onChange={(e) => {
+                      const nextBudget = Number(e.target.value);
+                      setTimeBudgetHours(nextBudget);
+                      handleRecalculate(nextBudget);
+                    }}
+                    disabled={recalculating}
+                    className="bg-transparent font-bold text-[#357A5A] tabular-nums focus:outline-none cursor-pointer"
                   >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${
-                            isDone
-                              ? 'bg-emerald-600 text-white'
-                              : item.prescriptionStatus === 'IN_PROGRESS' || item.prescriptionStatus === 'ADDED_TO_ROADMAP'
-                                ? 'bg-blue-600 text-white'
-                                : item.priorityRank === 1
-                                  ? 'bg-amber-500 text-white'
-                                  : 'bg-indigo-600 text-white'
-                          }`}
-                        >
-                          {isDone
-                            ? 'Đã khắc phục'
-                            : item.prescriptionStatus === 'IN_PROGRESS' || item.prescriptionStatus === 'ADDED_TO_ROADMAP'
-                              ? 'Đang học P-L-A-R'
-                              : `Ưu tiên #${item.priorityRank}`}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-extrabold border border-slate-200">
-                          ~+{Math.round(Number(item.roiScore || 14))} điểm / giờ học
-                        </span>
-                      </div>
+                    <option value={3}>3.0 giờ</option>
+                    <option value={4.5}>4.5 giờ</option>
+                    <option value={6}>6.0 giờ</option>
+                    <option value={8}>8.0 giờ</option>
+                    <option value={10}>10.0 giờ</option>
+                  </select>
+                </label>
 
-                      <div>
-                        <h4 className="text-sm font-extrabold text-slate-900 leading-snug">
+                <span className="px-3 py-1.5 rounded-xl bg-[#FAF6E8] border-[1.5px] border-[#8A8174] text-[#3A352F] text-xs font-bold tabular-nums">
+                  Xong {prescriptions.filter((p) => p.isRemedied).length}/{prescriptions.length}
+                </span>
+              </div>
+            </div>
+
+            {prescriptions.length === 0 ? (
+              <div className="rounded-xl bg-[#FBF4DF] border-[1.5px] border-dashed border-[#B5AA98]/35 p-6 text-center text-xs font-bold text-[#6E665B]">
+                Chưa có chuyên đề bù điểm. Nhấn &ldquo;Cập nhật dự báo&rdquo; để tổng hợp từ bài làm mới nhất.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
+                {prescriptions.map((item) => {
+                  const isDone = Boolean(item.isRemedied);
+                  const isInRoadmap =
+                    item.prescriptionStatus === 'IN_PROGRESS' ||
+                    item.prescriptionStatus === 'ADDED_TO_ROADMAP';
+                  const hasRoi = Number(item.roiScore) > 0;
+                  const isTop = !isDone && item.priorityRank === 1;
+
+                  return (
+                    <article
+                      key={item.patternId}
+                      className={`p-5 pt-6 flex flex-col justify-between gap-4 transition-transform duration-150 hover:rotate-0 ${
+                        isDone
+                          ? 'student-sticky-mint'
+                          : isTop
+                            ? 'student-sticky-note -rotate-[0.7deg]'
+                            : 'student-paper-soft rotate-[0.4deg]'
+                      }`}
+                    >
+                      {isTop ? (
+                        <WashiTape tone="peach" className="w-20 h-5 absolute -top-2.5 left-1/2 -translate-x-1/2 -rotate-2 pointer-events-none" />
+                      ) : !isDone ? (
+                        <PaperclipDoodle className="w-5 h-10 absolute -top-3 left-4 pointer-events-none" />
+                      ) : null}
+
+                      <div className="space-y-3">
+                        <div className={`flex items-center justify-between gap-2 text-xs ${!isTop && !isDone ? 'pl-5' : ''}`}>
+                          {isDone ? (
+                            <span className="student-stamp text-[11px] text-[#4F7562]">
+                              ĐÃ KHẮC PHỤC
+                            </span>
+                          ) : (
+                            <span
+                              className={`px-2.5 py-0.5 rounded-md border-[1.5px] border-[#8A8174] font-extrabold ${
+                                isInRoadmap
+                                  ? 'bg-[#EFF4F9] text-[#456E96]'
+                                  : isTop
+                                    ? 'bg-[#B85B54] text-white'
+                                    : 'bg-[#F6ECD1] text-[#3A352F]'
+                              }`}
+                            >
+                              {isInRoadmap ? 'Đang trong lộ trình' : `Ưu tiên #${item.priorityRank}`}
+                            </span>
+                          )}
+
+                          {hasRoi && (
+                            <span className="font-mono font-extrabold text-[#5C5449] tabular-nums">
+                              +{Math.round(Number(item.roiScore))} đ/h
+                            </span>
+                          )}
+                        </div>
+
+                        <h4 className="text-sm sm:text-[15px] font-extrabold text-[#3A352F] leading-snug">
                           {item.displayTitle}
                         </h4>
-                      </div>
 
-                      <div className="grid grid-cols-2 gap-2 pt-1">
-                        <div className="p-2.5 rounded-xl bg-white border border-slate-200/90">
-                          <div className="text-[10px] font-bold text-slate-400">Điểm có thể tăng</div>
-                          <div className="text-sm font-black text-emerald-600">+{item.deltaScore} điểm</div>
-                        </div>
-                        <div className="p-2.5 rounded-xl bg-white border border-slate-200/90">
-                          <div className="text-[10px] font-bold text-slate-400">Thời gian ôn dự kiến</div>
-                          <div className="text-sm font-black text-slate-800 flex items-center gap-1">
-                            <Clock className="w-3.5 h-3.5 text-indigo-500" />
-                            <span>{item.studyHoursNeeded} giờ</span>
+                        <div className="grid grid-cols-2 gap-3 py-2.5 border-y-2 border-dashed border-[#E0D8C8] tabular-nums">
+                          <div>
+                            <div className="text-xs font-semibold text-[#6E665B]">Tăng dự kiến</div>
+                            <div className="text-sm font-mono font-black text-[#4F7562] mt-0.5">
+                              +{item.deltaScore} điểm
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-xs font-semibold text-[#6E665B]">Thời lượng ôn</div>
+                            <div className="text-sm font-mono font-black text-[#3A352F] mt-0.5">
+                              {item.studyHoursNeeded} giờ
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
 
-                    <button
-                      type="button"
-                      disabled={startingSkillId === item.skillId}
-                      onClick={() => handleStartPrescriptionPlar(item)}
-                      className={`w-full py-2.5 px-4 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition-all disabled:opacity-60 ${
-                        isDone
-                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                          : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-600/20'
-                      }`}
-                    >
-                      {startingSkillId === item.skillId ? (
-                        <>
-                          <RefreshCw className="w-4 h-4 animate-spin" />
-                          <span>Đang đưa vào Lộ trình...</span>
-                        </>
-                      ) : isDone ? (
-                        <>
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>Đã khắc phục • Mở lại trên Sơ đồ DAG</span>
-                        </>
-                      ) : item.prescriptionStatus === 'IN_PROGRESS' || item.prescriptionStatus === 'ADDED_TO_ROADMAP' ? (
-                        <>
-                          <ArrowRight className="w-4 h-4" />
-                          <span>Xem vị trí trên Sơ đồ DAG</span>
-                        </>
-                      ) : (
-                        <>
-                          <Zap className="w-4 h-4 text-amber-300" />
-                          <span>Đưa vào Lộ trình DAG (+{item.deltaScore} điểm)</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>}
-      </div>
+                      <button
+                        type="button"
+                        disabled={startingSkillId === item.skillId}
+                        onClick={() => handleStartPrescriptionPlar(item)}
+                        className={`w-full py-2.5 px-3.5 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 disabled:opacity-60 cursor-pointer ${
+                          isDone ? 'student-btn-paper' : 'student-btn-primary'
+                        }`}
+                      >
+                        {startingSkillId === item.skillId ? (
+                          <>
+                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                            <span>Đang đưa vào lộ trình…</span>
+                          </>
+                        ) : isDone ? (
+                          <>
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Mở lại trên lộ trình</span>
+                          </>
+                        ) : isInRoadmap ? (
+                          <>
+                            <span>Xem vị trí trên lộ trình</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </>
+                        ) : (
+                          <>
+                            <span>Đưa vào lộ trình (+{item.deltaScore} điểm)</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </>
+                        )}
+                      </button>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
 
       <PrescriptionPracticeModal
         isOpen={showPrescription && Boolean(activePrescription)}
