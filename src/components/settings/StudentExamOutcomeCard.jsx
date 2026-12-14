@@ -1,23 +1,25 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Award,
   Plus,
   Edit3,
-  CheckCircle2,
-  Calendar,
-  Star,
   ExternalLink,
   RefreshCw,
-  TrendingUp,
-  Target,
-  Sparkles,
-  FileCheck2,
-  MessageSquareQuote
+  Star
 } from 'lucide-react';
 import { outcomeService } from '../../services/outcomeService';
 import { tokenStorage } from '../../services/apiClient';
 import { formatCourseDisplayName } from '../../utils/outcomeValidation';
 import PostExamOutcomeModal from '../modals/PostExamOutcomeModal';
+import {
+  NotebookBinderHoles,
+  PaperclipDoodle,
+  Pencil2BDoodle,
+  PencilSquiggle,
+  RedPenCircle,
+  WashiTape
+} from '../student/StationeryDoodles';
+
+const RULER_TICKS = [0, 300, 600, 900, 1200];
 
 function formatVnDate(isoStr) {
   if (!isoStr) return '';
@@ -76,150 +78,126 @@ export default function StudentExamOutcomeCard({ currentTargetScore = null }) {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Hero Header Banner */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 p-6 sm:p-7 text-white shadow-lg border border-blue-900/50">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-blue-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute -left-8 -bottom-10 h-40 w-40 rounded-full bg-indigo-500/15 blur-2xl" />
+    <div className="space-y-6 max-w-[1380px] mx-auto pt-1">
+      {/* Ruled Notebook Sheet Header */}
+      <header className="student-notebook-page p-5 sm:py-6 sm:pl-16 sm:pr-7 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <NotebookBinderHoles count={2} className="absolute left-3 top-5 bottom-5" />
+        <Pencil2BDoodle className="hidden lg:block w-32 h-8 absolute -top-4 right-56 -rotate-2 pointer-events-none" />
 
-        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-5">
-          <div className="space-y-2.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold tracking-wide text-blue-200">
-              <Award className="w-3.5 h-3.5 text-amber-300" />
-              <span>KẾT QUẢ KỲ THI ĐGNL ĐHQG-HCM</span>
-            </div>
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-              Điểm thi chính thức &amp; Hành trình tiến bộ
-            </h2>
-            <p className="text-xs sm:text-sm text-blue-100/80 max-w-2xl leading-relaxed">
-              Lưu lại kết quả kỳ thi ĐGNL ĐHQG-HCM Đợt 1 và Đợt 2 của bạn để theo dõi trọn vẹn bước tiến từ bài đánh giá đầu vào đến kỳ thi thật.
+        <div className="space-y-1">
+          <h2 className="font-handwriting-bold text-2xl font-bold tracking-tight text-[#3A352F]">
+            Phiếu điểm thi thật ĐGNL
+          </h2>
+          <PencilSquiggle color="#B85B54" className="w-36 h-2.5" />
+          <p className="text-xs sm:text-sm text-[#5C5449] max-w-2xl pt-0.5">
+            Lưu điểm thi chính thức Đợt 1 và Đợt 2 để đối chiếu hành trình từ đầu vào đến mục tiêu.
+          </p>
+          {activeCourseLabel && (
+            <p className="text-xs font-extrabold text-[#4F7562] pt-0.5">
+              Khóa đang theo học: <span className="student-highlighter-mint">{activeCourseLabel}</span>
             </p>
-            {activeCourseLabel && (
-              <div className="inline-flex items-center gap-2 pt-1 text-xs font-semibold text-cyan-200">
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>{activeCourseLabel}</span>
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={loadMyOutcome}
-              disabled={loading}
-              title="Làm mới dữ liệu"
-              className="p-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/15 text-white transition-colors cursor-pointer"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-white hover:bg-blue-50 text-blue-700 text-xs sm:text-sm font-black shadow-lg shadow-black/20 transition-all cursor-pointer active:scale-95"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Cập nhật điểm thi thật</span>
-            </button>
-          </div>
+          )}
         </div>
-      </div>
 
-      {/* 3 Reference Milestone Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Card 1: Entry Diagnostic */}
-        <div className="relative overflow-hidden rounded-3xl bg-white border border-slate-200/90 p-5 shadow-xs">
-          <div className="absolute inset-x-0 top-0 h-1 bg-slate-400" />
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>Điểm đánh giá đầu vào</span>
-            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-bold text-slate-500">
-              Mốc ban đầu
-            </span>
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-1.5">
-            <span className="text-2xl sm:text-3xl font-black text-slate-900 tabular-nums">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={loadMyOutcome}
+            disabled={loading}
+            aria-label="Làm mới dữ liệu điểm thi"
+            className="student-btn-paper p-2.5 cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 text-[#4F7562] ${loading ? 'animate-spin' : ''}`} />
+          </button>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="student-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-xs sm:text-sm font-extrabold cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Cập nhật điểm thi thật</span>
+          </button>
+        </div>
+      </header>
+
+      {/* 3 Tactile Milestone Desk Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+        <div className="student-paper p-5 sm:-rotate-[0.5deg] hover:rotate-0 transition-transform">
+          <div className="text-xs font-semibold text-[#6E665B]">Đầu vào ban đầu</div>
+          <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
+            <span className="text-[28px] leading-tight font-bold text-[#3A352F]">
               {snapshots.baselineScore != null ? snapshots.baselineScore : '—'}
             </span>
-            <span className="text-xs font-semibold text-slate-400">/ 1200 điểm</span>
+            <span className="text-xs font-semibold text-[#6E665B]">/ 1.200</span>
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-500">
+          <p className="mt-1.5 text-xs text-[#5C5449]">
             {snapshots.baselineScore != null
-              ? 'Ghi nhận tự động từ bài kiểm tra đầu vào đầu tiên'
-              : 'Chưa có bài đánh giá năng lực đầu vào'}
+              ? 'Ghi nhận từ bài đánh giá đầu vào'
+              : 'Chưa có bài đầu vào'}
           </p>
         </div>
 
-        {/* Card 2: Pre-exam Forecast */}
-        <div className="relative overflow-hidden rounded-3xl bg-white border border-blue-200/80 p-5 shadow-xs">
-          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-600" />
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>Dự báo năng lực trước thi</span>
-            <Sparkles className="w-4 h-4 text-blue-600" />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-1.5">
-            <span className="text-2xl sm:text-3xl font-black text-blue-700 tabular-nums">
+        <div className="student-paper-sky p-5 sm:rotate-[0.4deg] hover:rotate-0 transition-transform">
+          <WashiTape tone="blue" className="w-20 h-5 absolute -top-2.5 left-1/2 -translate-x-1/2 -rotate-1 pointer-events-none" />
+          <div className="text-xs font-semibold text-[#2F6FA8]">Dự báo trước thi</div>
+          <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
+            <span className="text-[28px] leading-tight font-bold text-[#255C8C]">
               {snapshots.courseEndScore != null ? snapshots.courseEndScore : '—'}
             </span>
-            <span className="text-xs font-semibold text-slate-400">/ 1200 điểm</span>
+            <span className="text-xs font-semibold text-[#5A7A99]">/ 1.200</span>
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-500">
+          <p className="mt-1.5 text-xs text-[#4A627A] tabular-nums">
             {snapshots.courseEndMin != null && snapshots.courseEndMax != null
-              ? `Vùng ước lượng tham khảo: ${snapshots.courseEndMin} – ${snapshots.courseEndMax} điểm`
-              : 'Tổng hợp tự động từ quá trình luyện tập & thi thử'}
+              ? `Vùng ước lượng: ${snapshots.courseEndMin} – ${snapshots.courseEndMax} điểm`
+              : 'Tổng hợp từ quá trình ôn luyện'}
           </p>
         </div>
 
-        {/* Card 3: Personal Target */}
-        <div className="relative overflow-hidden rounded-3xl bg-white border border-emerald-200/80 p-5 shadow-xs">
-          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500" />
-          <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-            <span>Điểm mục tiêu cá nhân</span>
-            <Target className="w-4 h-4 text-emerald-600" />
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-1.5">
-            <span className="text-2xl sm:text-3xl font-black text-emerald-700 tabular-nums">
+        <div className="student-sticky-note p-5 sm:-rotate-[0.6deg] hover:rotate-0 transition-transform">
+          <WashiTape tone="mint" className="w-20 h-5 absolute -top-2.5 right-6 rotate-2 pointer-events-none" />
+          <div className="text-xs font-semibold text-[#8A6117]">Mục tiêu cá nhân</div>
+          <div className="mt-2 flex items-baseline gap-1.5 tabular-nums">
+            <span className="text-[28px] leading-tight font-bold text-[#357A5A]">
               {snapshots.targetScore != null ? snapshots.targetScore : '—'}
             </span>
-            <span className="text-xs font-semibold text-slate-400">/ 1200 điểm</span>
+            <span className="text-xs font-semibold text-[#7A5416]">/ 1.200</span>
           </div>
-          <p className="mt-1.5 text-[11px] text-slate-500 truncate">
-            {activeCourseLabel || 'Mục tiêu phấn đấu trong kỳ thi ĐGNL'}
+          <p className="mt-1.5 text-xs font-medium text-[#7A5416] truncate">
+            {activeCourseLabel || 'Điểm mục tiêu đã đăng ký'}
           </p>
         </div>
-      </div>
+      </section>
 
-      {/* Main Content: Loading / Error / Empty / Official Exam Cards */}
+      {/* Main Content */}
       {loading ? (
-        <div className="rounded-3xl bg-white border border-slate-200 p-10 text-center text-xs text-slate-500 font-semibold">
-          Đang đồng bộ kết quả thi ĐGNL chính thức...
+        <div role="status" className="student-paper p-8 text-center text-xs font-bold text-[#6E665B]">
+          Đang đồng bộ kết quả thi chính thức…
         </div>
       ) : loadError ? (
-        <div className="p-5 rounded-3xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">
-          {loadError} Bạn vẫn có thể bấm <strong>&ldquo;Cập nhật điểm thi thật&rdquo;</strong> khi máy chủ sẵn sàng.
+        <div role="alert" className="student-sticky-note p-5 text-xs text-[#78350F] font-bold">
+          {loadError} Bạn có thể thử cập nhật lại khi máy chủ sẵn sàng.
         </div>
       ) : results.length === 0 ? (
-        <div className="rounded-3xl bg-white border border-dashed border-slate-300 p-8 sm:p-10 text-center space-y-3">
-          <div className="mx-auto w-12 h-12 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-            <Award className="w-6 h-6" />
-          </div>
-          <div className="text-sm font-extrabold text-slate-900">
-            Chưa có điểm thi ĐGNL ĐHQG-HCM chính thức nào được lưu
-          </div>
-          <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-            Ngay sau khi nhận giấy báo điểm kỳ thi ĐGNL Đợt 1 hoặc Đợt 2, hãy cập nhật điểm số để xem biểu đồ đối sánh tiến bộ so với đầu vào và mục tiêu của bạn.
+        <section className="student-paper border-dashed p-8 text-center space-y-3">
+          <h3 className="text-base font-semibold text-[#3A352F]">
+            Chưa lưu điểm thi ĐGNL chính thức
+          </h3>
+          <p className="text-xs sm:text-sm text-[#6E665B] max-w-md mx-auto leading-relaxed">
+            Sau khi nhận giấy báo điểm Đợt 1 hoặc Đợt 2, nhập điểm tại đây để đối chiếu tiến bộ so với đầu vào và mục tiêu.
           </p>
           <div className="pt-1">
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold shadow-xs transition-colors cursor-pointer"
+              className="student-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Khai báo điểm thi ngay</span>
+              <span>Khai báo điểm thi</span>
             </button>
           </div>
-        </div>
+        </section>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5 pt-2">
           {results.map((item) => {
             const gainPositive = item.scoreGain != null && item.scoreGain >= 0;
             const officialPct = Math.min(100, Math.max(0, (item.officialScore / 1200) * 100));
@@ -233,187 +211,165 @@ export default function StudentExamOutcomeCard({ currentTargetScore = null }) {
                 : null;
 
             return (
-              <div
+              <article
                 key={item.examResultId || `${item.examYear}-${item.examPhase}`}
-                className="rounded-3xl bg-white border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-5"
+                className="student-paper p-5 sm:p-6 pt-7 space-y-4"
               >
-                {/* Top Header Row */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-blue-600 text-white text-xs font-extrabold shadow-2xs">
-                      <Award className="w-3.5 h-3.5" />
-                      <span>
-                        {item.examPhaseLabel} • {item.examYear}
+                <PaperclipDoodle className="w-6 h-11 absolute -top-3.5 left-5 pointer-events-none" />
+
+                {/* Top Row */}
+                <div className="flex flex-wrap items-center justify-between gap-3 pl-7">
+                  <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                    <span className="px-3 py-1 rounded-lg bg-[#4F7562] border-[1.5px] border-[#8A8174] text-[#FAF6EA] font-extrabold">
+                      {item.examPhaseLabel} · {item.examYear}
+                    </span>
+                    {item.examDate && (
+                      <span className="font-semibold text-[#6E665B] tabular-nums">
+                        Ngày thi: {formatVnDate(item.examDate)}
                       </span>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold">
-                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                      <span>Ngày thi: {formatVnDate(item.examDate)}</span>
-                    </span>
+                    )}
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-bold ${
+                      className={`student-stamp text-[11px] ${
                         item.isVerified
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          ? 'text-[#4F7562]'
                           : item.hasProofAttachment
-                            ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
-                            : 'bg-slate-100 text-slate-600'
+                            ? 'text-[#456E96]'
+                            : 'text-[#6E665B]'
                       }`}
                     >
-                      <FileCheck2 className="w-3.5 h-3.5" />
-                      <span>
-                        {item.isVerified
-                          ? 'Đã xác thực giấy báo điểm'
-                          : item.hasProofAttachment
-                            ? 'Đã đính kèm giấy báo điểm'
-                            : 'Học viên tự cập nhật'}
-                      </span>
+                      {item.isVerified
+                        ? 'ĐÃ XÁC THỰC'
+                        : item.hasProofAttachment
+                          ? 'CÓ GIẤY BÁO ĐIỂM'
+                          : 'TỰ CẬP NHẬT'}
                     </span>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => openEditModal(item)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-slate-700 hover:text-blue-700 text-xs font-bold transition-colors cursor-pointer"
+                    className="student-btn-paper inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold cursor-pointer"
                   >
-                    <Edit3 className="w-3.5 h-3.5" />
+                    <Edit3 className="w-3.5 h-3.5 text-[#4F7562]" />
                     <span>Chỉnh sửa</span>
                   </button>
                 </div>
 
-                {/* Score Trajectory & Visual Scale (0 - 1200) */}
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center rounded-2xl bg-slate-50/80 border border-slate-200/80 p-4 sm:p-5">
-                  {/* Hero Official Score */}
-                  <div className="lg:col-span-4 flex items-center gap-4 border-b lg:border-b-0 lg:border-r border-slate-200/80 pb-4 lg:pb-0 lg:pr-4">
-                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex flex-col items-center justify-center shrink-0 shadow-md shadow-blue-500/20">
-                      <span className="text-[10px] font-bold uppercase text-blue-200 leading-none">ĐGNL</span>
-                      <span className="text-lg font-black leading-tight">{item.officialScore}</span>
+                {/* Official Score + Plastic School Ruler Bar */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center border-y-2 border-dashed border-[#E0D8C8] py-4">
+                  <div className="lg:col-span-3 lg:border-r-2 lg:border-dashed lg:border-[#E0D8C8] lg:pr-4">
+                    <div className="text-xs font-semibold text-[#6E665B]">
+                      Điểm thi chính thức
                     </div>
-                    <div>
-                      <div className="text-xs font-bold text-slate-500">Điểm thi chính thức</div>
-                      <div className="flex items-baseline gap-1.5 mt-0.5">
-                        <span className="text-2xl sm:text-3xl font-black text-slate-950 tabular-nums">
+                    <div className="flex items-center gap-2 mt-1.5 tabular-nums">
+                      <span className="relative inline-flex items-baseline px-3 py-0.5">
+                        <RedPenCircle className="absolute -inset-x-2 -inset-y-1.5 w-[calc(100%+16px)] h-[calc(100%+12px)] pointer-events-none" />
+                        <span className="relative text-[28px] leading-tight font-bold text-[#2F6FA8]">
                           {item.officialScore}
                         </span>
-                        <span className="text-xs font-bold text-slate-400">/ 1200</span>
-                      </div>
+                      </span>
+                      <span className="text-xs font-semibold text-[#6E665B]">/ 1.200</span>
                     </div>
                   </div>
 
-                  {/* Visual Scale Bar */}
-                  <div className="lg:col-span-8 space-y-3 lg:pl-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-4">
-                        <span className="text-slate-600 font-semibold">
-                          Đầu vào:{' '}
-                          <strong className="text-slate-900">
-                            {item.baselineScore != null ? item.baselineScore : '—'}
-                          </strong>
-                        </span>
-                        <span className="text-slate-600 font-semibold">
-                          Dự báo:{' '}
-                          <strong className="text-blue-700">
-                            {item.courseEndScore != null ? item.courseEndScore : '—'}
-                          </strong>
-                        </span>
-                        <span className="text-slate-600 font-semibold">
-                          Mục tiêu:{' '}
-                          <strong className="text-emerald-700">
-                            {item.targetScore != null ? item.targetScore : '—'}
-                          </strong>
-                        </span>
-                      </div>
-                      <span className="text-[11px] font-bold text-slate-400">Thang 0 – 1200</span>
+                  <div className="lg:col-span-9 space-y-2.5">
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-[#5C5449] tabular-nums">
+                      <span>
+                        Đầu vào: <strong className="font-mono text-[#3A352F]">{item.baselineScore ?? '—'}</strong>
+                      </span>
+                      <span>
+                        Dự báo: <strong className="font-mono text-[#456E96]">{item.courseEndScore ?? '—'}</strong>
+                      </span>
+                      <span>
+                        Mục tiêu: <strong className="font-mono text-[#4F7562]">{item.targetScore ?? '—'}</strong>
+                      </span>
                     </div>
 
-                    <div className="relative pt-1 pb-2">
-                      <div className="h-3 w-full rounded-full bg-slate-200/90 overflow-hidden relative">
+                    <div className="relative pt-2">
+                      <div className="student-ruler-body h-6 w-full rounded-lg overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-600 to-emerald-500 transition-all duration-500"
+                          className="student-pencil-hatch h-full border-r-[1.5px] border-[#9A9081] transition-all duration-300"
                           style={{ width: `${officialPct}%` }}
                         />
                       </div>
                       {baselinePct != null && (
                         <div
-                          className="absolute top-0 h-5 w-0.5 bg-slate-500"
+                          className="absolute top-0 bottom-0 w-0.5 bg-[#5A534A]"
                           style={{ left: `${baselinePct}%` }}
                           title={`Đầu vào: ${item.baselineScore} điểm`}
                         />
                       )}
                       {targetPct != null && (
                         <div
-                          className="absolute top-0 h-5 w-0.5 bg-amber-500"
+                          className="absolute top-0 bottom-0 w-0.5 bg-[#B85B54]"
                           style={{ left: `${targetPct}%` }}
                           title={`Mục tiêu: ${item.targetScore} điểm`}
-                        />
+                        >
+                          <span className="absolute -top-1 -left-1.5 w-3 h-3 rounded-full bg-[#B85B54] border-[1.5px] border-[#8A8174]" />
+                        </div>
                       )}
                     </div>
 
-                    {/* Achievement Badges */}
-                    <div className="flex flex-wrap items-center gap-2 text-xs">
-                      {item.scoreGain != null ? (
-                        <span
-                          className={`inline-flex items-center gap-1 px-3 py-1 rounded-full font-extrabold ${
-                            gainPositive
-                              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                              : 'bg-amber-50 text-amber-800 border border-amber-200'
-                          }`}
-                        >
-                          <TrendingUp className="w-3.5 h-3.5" />
-                          <span>
-                            {item.scoreGain >= 0
-                              ? `+${item.scoreGain} điểm so với đầu vào`
-                              : `${item.scoreGain} điểm so với đầu vào`}
-                          </span>
-                        </span>
-                      ) : (
-                        <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-600 font-semibold">
-                          Chưa có điểm đầu vào để tính độ tăng
-                        </span>
-                      )}
-
-                      {item.isGoalMet === true && (
-                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-blue-50 text-blue-800 border border-blue-200 font-extrabold">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
-                          <span>Vượt / Đạt mục tiêu ({item.targetScore} điểm)</span>
-                        </span>
-                      )}
-
-                      {item.isGoalMet === false && (
-                        <span className="px-3 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
-                          Còn cách mục tiêu {item.targetScore - item.officialScore} điểm
-                        </span>
-                      )}
-
-                      {item.courseRating != null && (
-                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-bold">
-                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
-                          <span>{item.courseRating}/5 sao</span>
-                        </span>
-                      )}
-
-                      {item.proofImageUrl && (
-                        <a
-                          href={item.proofImageUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white text-blue-700 border border-blue-200 font-bold hover:bg-blue-50 transition-colors"
-                        >
-                          <span>Xem giấy báo điểm</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                      )}
+                    <div className="flex items-center justify-between text-[11px] font-mono font-bold text-[#6E665B] tabular-nums">
+                      {RULER_TICKS.map((tick) => (
+                        <span key={tick}>{tick}</span>
+                      ))}
                     </div>
                   </div>
                 </div>
 
-                {/* Optional Student Reflection Feedback */}
+                {/* Rubber Stamps & Proof Link */}
+                <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
+                  {item.scoreGain != null && (
+                    <span
+                      className={`student-stamp ${
+                        gainPositive ? 'text-[#4F7562]' : 'text-[#B85B54]'
+                      }`}
+                    >
+                      {item.scoreGain >= 0
+                        ? `+${item.scoreGain} ĐIỂM SO VỚI ĐẦU VÀO`
+                        : `${item.scoreGain} ĐIỂM SO VỚI ĐẦU VÀO`}
+                    </span>
+                  )}
+
+                  {item.isGoalMet === true && (
+                    <span className="student-stamp text-[#456E96]">
+                      ĐẠT MỤC TIÊU ({item.targetScore})
+                    </span>
+                  )}
+
+                  {item.isGoalMet === false && item.targetScore != null && (
+                    <span className="px-2.5 py-1 rounded-lg bg-[#FBF4DF] text-[#4F483F] border border-[#C0B6A4] font-bold">
+                      Còn cách mục tiêu {item.targetScore - item.officialScore} điểm
+                    </span>
+                  )}
+
+                  {item.courseRating != null && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFF3B0] text-[#3A352F] border-[1.5px] border-[#8A8174] font-extrabold">
+                      <Star className="w-3.5 h-3.5 fill-[#F59E0B] text-[#3A352F]" />
+                      <span>{item.courseRating}/5</span>
+                    </span>
+                  )}
+
+                  {item.proofImageUrl && (
+                    <a
+                      href={item.proofImageUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[#456E96] font-extrabold hover:underline"
+                    >
+                      <span>Xem giấy báo điểm</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+
                 {item.courseFeedback && (
-                  <div className="flex items-start gap-2.5 rounded-2xl bg-blue-50/50 border border-blue-100 px-4 py-3 text-xs text-slate-700">
-                    <MessageSquareQuote className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
-                    <p className="italic leading-relaxed">&ldquo;{item.courseFeedback}&rdquo;</p>
-                  </div>
+                  <blockquote className="student-sticky-note px-4 py-3 text-sm text-[#3A352F] leading-relaxed">
+                    &ldquo;{item.courseFeedback}&rdquo;
+                  </blockquote>
                 )}
-              </div>
+              </article>
             );
           })}
         </div>

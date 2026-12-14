@@ -633,7 +633,74 @@ export default function AccountSettingsPage({
         )}
       </AnimatePresence>
 
-      {/* Header Banner */}
+      {/* Header Banner: Bright ruled notebook sheet for Student, dark executive banner for other roles */}
+      {activeRole === 'student' ? (
+        <div className="student-notebook-page p-6 sm:pl-16 sm:pr-8 space-y-5">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h1 className="font-handwriting-bold text-2xl sm:text-[1.75rem] font-bold tracking-tight text-[#3A352F]">
+                Hồ sơ &amp; Cài đặt tài khoản
+              </h1>
+              <p className="text-xs sm:text-sm text-[#5C5449] max-w-2xl">
+                Cập nhật thông tin cá nhân, mục tiêu thi ĐGNL, liên kết phụ huynh và học bạ điện tử.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('dashboard')}
+                  className="student-btn-paper px-4 py-2 text-xs font-extrabold cursor-pointer"
+                >
+                  Về Tổng quan
+                </button>
+              )}
+              <span className="student-stamp text-xs text-[#4F7562]">ĐÃ XÁC THỰC</span>
+            </div>
+          </div>
+
+          <div className="pt-4 border-t-2 border-dashed border-[#E0D8C8] flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <img
+                src={avatarUrl || AVATAR_PRESETS[0].url}
+                alt={fullName || 'Avatar'}
+                className="w-12 h-12 rounded-xl object-cover border-[1.5px] border-[#8A8174]"
+              />
+              <div>
+                <div className="text-sm font-extrabold text-[#3A352F] flex items-center gap-2">
+                  <span>{fullName || 'Chưa cập nhật tên'}</span>
+                  <span className="text-[11px] px-2 py-0.5 rounded-md bg-[#EEF5F0] text-[#4F7562] font-bold border border-[#C0B6A4]">
+                    {ROLE_LABELS[activeRole]}
+                  </span>
+                </div>
+                <div className="text-xs text-[#6E665B] font-mono mt-0.5">
+                  {email} · Phụ huynh: <strong className="text-[#456E96]">{representativeLabel}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5 text-xs">
+              <div className="px-3 py-1.5 rounded-xl bg-[#FAF6E8] border-[1.5px] border-[#8A8174]/35">
+                <span className="text-[#6E665B]">Mã kết nối: </span>
+                <strong className="text-[#456E96] font-mono">{isLoadingLinkCode ? 'Đang tải…' : parentConnectCode || 'Chưa có'}</strong>
+              </div>
+              <div className="px-3 py-1.5 rounded-xl bg-[#FDF8DF] border-[1.5px] border-[#8A8174]/35">
+                <span className="text-[#4A3B0C]">Mục tiêu: </span>
+                <strong className="text-[#3A352F] font-mono">{targetScore ? `${targetScore}/1.200` : 'Chưa đặt'}</strong>
+              </div>
+              <div className="px-3 py-1.5 rounded-xl bg-[#EEF5F0] border-[1.5px] border-[#8A8174]/35">
+                <span className="text-[#4F7562]">Năng lực θ: </span>
+                <strong className="text-[#4F7562] font-mono">
+                  {studentDashboard?.theta0 != null
+                    ? `${Number(studentDashboard.theta0) >= 0 ? '+' : ''}${Number(studentDashboard.theta0).toFixed(2)}`
+                    : 'Chưa có'}
+                </strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-8 shadow-xl border border-slate-800">
         <div className="absolute top-0 right-0 -mr-16 -mt-16 w-80 h-80 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-1/3 -mb-16 w-60 h-60 rounded-full bg-purple-500/10 blur-2xl pointer-events-none" />
@@ -713,6 +780,7 @@ export default function AccountSettingsPage({
           </div>
         </div>
       </div>
+      )}
 
       {/* Main Settings Navigation Tabs */}
       {activationGuidance && (
@@ -721,7 +789,7 @@ export default function AccountSettingsPage({
           <p className="mt-1">Trong <strong>Thông tin cá nhân</strong>, bổ sung họ tên, số điện thoại, trường THPT, điểm mục tiêu, ngày thi dự kiến và thời lượng tự học. Sau đó bấm <strong>Lưu thay đổi hồ sơ</strong> ở cuối biểu mẫu để tiếp tục. Thông tin phụ huynh có thể cập nhật sau.</p>
         </div>
       )}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-2 shadow-xs flex flex-wrap gap-2">
+      <div className={activeRole === 'student' ? 'student-paper-soft bg-[#FAF6E8] p-2 flex flex-wrap gap-2' : 'bg-white rounded-2xl border border-slate-200/80 p-2 shadow-xs flex flex-wrap gap-2'}>
         <button
           type="button"
           onClick={() => setActiveTab('profile')}
