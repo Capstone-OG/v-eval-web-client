@@ -1,3 +1,4 @@
+import { avatarInitials } from '../../../utils/accountPresentation.js';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Building2,
@@ -1638,7 +1639,7 @@ export default function DirectorCampusManagerDashboardView({
           <div className="space-y-3">
             {teachers.map((t) => {
               const isActive = t.status === 'Active';
-              const initials = t.name ? t.name.slice(0, 2).toUpperCase() : 'GV';
+              const initials = avatarInitials(t.name, 'GV');
 
               return (
                 <div
@@ -1646,7 +1647,7 @@ export default function DirectorCampusManagerDashboardView({
                   className="p-4 rounded-2xl bg-slate-50/80 hover:bg-slate-100/80 border border-slate-200/90 flex items-center justify-between gap-3 transition-all"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-700 to-indigo-700 text-white font-black text-xs flex items-center justify-center shrink-0 shadow-2xs">
+                    <div className="w-9 h-9 rounded-xl bg-blue-600 text-white font-black text-xs flex items-center justify-center shrink-0 shadow-2xs">
                       {initials}
                     </div>
 

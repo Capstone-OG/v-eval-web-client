@@ -1,3 +1,4 @@
+import { avatarInitials } from '../../../utils/accountPresentation.js';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   AlertOctagon,
@@ -1089,14 +1090,7 @@ export default function AdminEarlyWarningsMentorPanel({
                             const deficit = hasScore
                               ? (alert.deficitScore ?? Math.max(0, (alert.targetScore || 0) - alert.currentPredictedScore))
                               : 0;
-                            const initials = String(alert.studentName || 'HS')
-                              .trim()
-                              .split(/\s+/)
-                              .filter(Boolean)
-                              .slice(-2)
-                              .map((p) => p[0])
-                              .join('')
-                              .toUpperCase() || 'HS';
+                            const initials = avatarInitials(alert.studentName, 'HS');
 
                             const meetingMeta = isResolved
                               ? {
@@ -1133,8 +1127,8 @@ export default function AdminEarlyWarningsMentorPanel({
                                     <span
                                       className={`w-9 h-9 rounded-xl border-2 font-mono text-xs font-black flex items-center justify-center shrink-0 ${
                                         !isResolved && !alert.counselingDate
-                                          ? 'bg-slate-900 border-slate-900 text-white'
-                                          : 'bg-slate-100 border-slate-300 text-slate-700'
+                                          ? 'bg-blue-600 border-blue-600 text-white'
+                                          : 'bg-blue-600 border-blue-600 text-white'
                                       }`}
                                     >
                                       {initials}

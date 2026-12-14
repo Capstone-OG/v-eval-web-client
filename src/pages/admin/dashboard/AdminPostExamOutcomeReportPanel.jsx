@@ -1,3 +1,4 @@
+import { avatarInitials } from '../../../utils/accountPresentation.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import DirectorPageOverviewHeader from './AdminDirectorPageOverviewHeader.jsx';
 import {
@@ -58,12 +59,7 @@ const formatVnDate = (isoStr) => {
   return isoStr;
 };
 
-const getInitials = (name = '') => {
-  const words = String(name).trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return 'HV';
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return `${words[0][0]}${words[words.length - 1][0]}`.toUpperCase();
-};
+const getInitials = (name = '') => avatarInitials(name, 'HV');
 
 export default function AdminPostExamOutcomeReportPanel({
   currentUser,
@@ -1483,7 +1479,7 @@ export default function AdminPostExamOutcomeReportPanel({
                             {/* Student Identity */}
                             <td className="px-5 py-3 align-middle">
                               <div className="flex items-center gap-3">
-                                <div className="w-9 h-9 rounded-xl bg-slate-100 border-2 border-slate-300 font-mono text-xs font-black text-slate-700 flex items-center justify-center shrink-0">
+                                <div className="w-9 h-9 rounded-xl bg-blue-600 border-2 border-blue-600 font-mono text-xs font-black text-white flex items-center justify-center shrink-0">
                                   {getInitials(item.studentName)}
                                 </div>
                                 <div className="min-w-0">
@@ -1686,7 +1682,7 @@ export default function AdminPostExamOutcomeReportPanel({
             {/* Clean Light Header */}
             <div className="px-6 py-4 bg-slate-50/90 border-b-2 border-slate-200 flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-slate-900 border-2 border-slate-900 flex items-center justify-center font-mono text-xs font-black text-white shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-blue-600 border-2 border-blue-600 flex items-center justify-center font-mono text-xs font-black text-white shrink-0">
                   {getInitials(selectedStudentItem.studentName)}
                 </div>
                 <div className="min-w-0">
