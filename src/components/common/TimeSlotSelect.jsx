@@ -185,8 +185,8 @@ export default function TimeSlotSelect({
                     }}
                     className={`px-2 py-2 rounded-xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
                       isSelected
-                        ? 'bg-slate-900 border-slate-900 text-white shadow-xs'
-                        : 'bg-white border-slate-200 hover:border-slate-900 text-slate-800 hover:bg-slate-50'
+                        ? 'bg-blue-700 border-blue-700 text-white shadow-xs'
+                        : 'bg-white border-slate-200 hover:border-blue-500 text-slate-800 hover:text-blue-800 hover:bg-blue-50/60'
                     }`}
                   >
                     <span className="font-mono text-xs font-extrabold tabular-nums leading-none inline-flex items-center gap-1">
@@ -196,7 +196,7 @@ export default function TimeSlotSelect({
                     {opt.duration && (
                       <span
                         className={`font-mono text-[10px] font-semibold mt-1 leading-none ${
-                          isSelected ? 'text-slate-300' : 'text-slate-500'
+                          isSelected ? 'text-blue-100' : 'text-slate-500'
                         }`}
                       >
                         +{opt.duration}
