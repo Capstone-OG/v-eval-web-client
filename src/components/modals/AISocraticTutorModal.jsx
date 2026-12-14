@@ -514,14 +514,14 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
         },
       }}
     >
-      <div className="relative w-full h-full bg-white flex overflow-hidden">
+      <div data-portal="student" className="relative w-full h-full bg-[#FCFBF8] text-[#2E2A25] flex overflow-hidden">
         {isDragOver && (
           <Box
             sx={{
               position: 'absolute',
               inset: 0,
               zIndex: 40,
-              bgcolor: 'rgba(79,70,229,0.12)',
+              bgcolor: 'rgba(53,122,90,0.12)',
               backdropFilter: 'blur(2px)',
               display: 'flex',
               alignItems: 'center',
@@ -530,11 +530,11 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
               pointerEvents: 'none',
             }}
           >
-            <Paper elevation={6} sx={{ p: 3, borderRadius: 3, textAlign: 'center', border: '2px dashed #4f46e5' }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 800, color: 'primary.main' }}>
+            <Paper elevation={4} sx={{ p: 3, borderRadius: 3, textAlign: 'center', border: '2px dashed #357A5A', bgcolor: '#FFFDF8' }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#357A5A' }}>
                 Thả câu hỏi vào đây để Gia sư AI phân tích ngay!
               </Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography variant="caption" sx={{ color: '#6E665B' }}>
                 Không cần sao chép — Sổ tay AI sẽ tự ghim đề bài và hướng dẫn từng bước.
               </Typography>
             </Paper>
@@ -543,31 +543,31 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
 
         {/* Left History Drawer (Always mounted for smooth open & close animation) */}
         <aside
-          className={`h-full bg-slate-50 flex flex-col shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`h-full bg-[#FAF6EC] flex flex-col shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isHistoryOpen
-              ? 'w-56 md:w-[16vw] opacity-100 border-r border-slate-200/90'
+              ? 'w-56 md:w-[16vw] opacity-100 border-r border-dashed border-[#D8D0C0]'
               : 'w-0 opacity-0 border-r-0 pointer-events-none'
           }`}
         >
           <div className="w-56 md:w-[16vw] h-full flex flex-col shrink-0">
             {/* Top Drawer Controls */}
-            <div className="p-3 border-b border-slate-200/80 space-y-2">
+            <div className="p-3 border-b border-dashed border-[#D8D0C0] space-y-2">
               <button
                 onClick={handleCreateNewSession}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-2xl shadow-xs transition-all cursor-pointer"
+                className="student-btn-primary w-full flex items-center justify-center gap-2 py-2.5 px-3 text-xs font-extrabold cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Bắt đầu phiên hỏi mới</span>
               </button>
 
               <div className="relative">
-                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-[#6E665B]" />
                 <input
                   type="text"
                   value={historySearchTerm}
                   onChange={(e) => setHistorySearchTerm(e.target.value)}
                   placeholder="Tìm theo chủ đề, câu hỏi..."
-                  className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="w-full pl-8 pr-3 py-1.5 bg-white border border-[#D8D0C0] rounded-xl text-xs text-[#2E2A25] placeholder:text-[#8E8477] focus:outline-none focus:border-[#357A5A]"
                 />
               </div>
             </div>
@@ -575,8 +575,8 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
             {/* Sessions List */}
             <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
               {filteredSessions.length === 0 ? (
-                <div className="p-6 text-center text-slate-400 space-y-2">
-                  <MessageSquare className="w-8 h-8 mx-auto opacity-40 text-slate-400" />
+                <div className="p-6 text-center text-[#8E8477] space-y-2">
+                  <MessageSquare className="w-8 h-8 mx-auto opacity-45 text-[#8E8477]" />
                   <p className="text-xs">Không tìm thấy phiên hỏi nào.</p>
                 </div>
               ) : (
@@ -587,36 +587,36 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
                     <div
                       key={s.id}
                       onClick={() => setActiveSessionId(s.id)}
-                      className={`group relative p-2.5 rounded-2xl transition-all cursor-pointer border ${
+                      className={`group relative p-2.5 rounded-xl transition-all cursor-pointer border ${
                         isActive
-                          ? 'bg-white border-blue-500 shadow-xs ring-1 ring-blue-500/20'
-                          : 'bg-white/60 hover:bg-white border-slate-200/70 hover:border-slate-300'
+                          ? 'bg-white border-[#357A5A] shadow-2xs'
+                          : 'bg-white/75 hover:bg-white border-[#DFD7C8] hover:border-[#C9BFAE]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-1.5">
-                        <h4 className={`text-xs font-bold truncate flex-1 ${isActive ? 'text-blue-900' : 'text-slate-700'}`}>
+                        <h4 className={`text-xs font-extrabold truncate flex-1 ${isActive ? 'text-[#2E5E49]' : 'text-[#3A352F]'}`}>
                           {s.title}
                         </h4>
                         <button
                           onClick={(e) => handleDeleteSession(e, s.id)}
-                          className="opacity-0 group-hover:opacity-100 p-1 hover:text-rose-600 text-slate-400 rounded-md transition-all cursor-pointer shrink-0"
+                          className="opacity-0 group-hover:opacity-100 p-1 hover:text-[#C45A4C] text-[#8E8477] rounded-md transition-all cursor-pointer shrink-0"
                           title="Xóa phiên hỏi này"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
 
-                      <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400 gap-1">
-                        <span className="truncate max-w-[120px] font-semibold text-slate-500">
+                      <div className="mt-1 flex items-center justify-between text-[10px] text-[#6E665B] gap-1">
+                        <span className="truncate max-w-[120px] font-semibold">
                           {s.skill || 'Tự do'}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
                           {s.isSynced && (
                             <span title="Đã đồng bộ máy chủ">
-                              <Cloud className="w-3 h-3 text-emerald-500" />
+                              <Cloud className="w-3 h-3 text-[#357A5A]" />
                             </span>
                           )}
-                          <span className="bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded-md font-bold">
+                          <span className="bg-[#FAF6EC] text-[#5E574D] border border-[#E4DDD0] px-1.5 py-0.2 rounded-md font-bold tabular-nums">
                             {msgCount} tin
                           </span>
                           <span>{formatSessionTime(s.updatedAt || s.createdAt)}</span>
@@ -630,15 +630,15 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
           </div>
         </aside>
 
-        {/* Right Fixed-Width Column: Header + Chat Workspace (Never resizes or reflows when toggling History) */}
-        <div className="flex-1 md:w-[34vw] md:flex-none flex flex-col h-full min-w-0 overflow-hidden">
-          {/* Modal Top Header */}
-          <div className="p-3.5 sm:p-4 border-b border-slate-800 bg-gradient-to-r from-slate-950 via-blue-950 to-slate-900 text-white flex items-center justify-between gap-3 shrink-0">
+        {/* Right Fixed-Width Column: Header + Chat Workspace */}
+        <div className="flex-1 md:w-[34vw] md:flex-none flex flex-col h-full min-w-0 overflow-hidden bg-[#FCFBF8]">
+          {/* Modal Top Header - Pastel Stationery Strip */}
+          <div className="px-4 py-3.5 border-b border-dashed border-[#D8D0C0] bg-[#FFFFFF] text-[#2E2A25] flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               {/* Toggle History Drawer Button */}
               <button
                 onClick={() => setIsHistoryOpen(!isHistoryOpen)}
-                className="p-2 bg-white/10 hover:bg-white/20 text-cyan-200 rounded-xl transition-all cursor-pointer flex items-center justify-center shrink-0"
+                className="p-2 bg-[#FAF6EC] hover:bg-[#F2ECE0] border border-[#DFD7C8] text-[#4A443C] rounded-xl transition-colors cursor-pointer flex items-center justify-center shrink-0"
                 title={isHistoryOpen ? 'Thu gọn lịch sử' : 'Mở lịch sử phiên hỏi'}
               >
                 {isHistoryOpen ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
@@ -646,17 +646,17 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
 
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">
-                    Gia Sư AI
+                  <h2 className="font-handwriting-bold text-lg sm:text-xl font-bold text-[#2E2A25] leading-tight truncate">
+                    Gia sư AI
                   </h2>
                   {activeSession?.skill && (
-                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/30 text-cyan-300 border border-cyan-400/30 text-[10px] font-bold truncate max-w-[160px]">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#EEF6FD] text-[#2F6FA8] border border-[#BED9F2] text-[10px] font-bold truncate max-w-[160px]">
                       {activeSession.skill}
                     </span>
                   )}
                 </div>
-                <p className="text-[11px] text-slate-300 font-medium truncate">
-                  {activeSession?.title || 'Hướng dẫn tư duy phản biện từng bước • Không đưa sẵn đáp án'}
+                <p className="text-[11px] text-[#6E665B] font-medium truncate">
+                  {activeSession?.title || 'Gợi mở tư duy từng bước • Không đưa sẵn đáp án'}
                 </p>
               </div>
             </div>
@@ -664,39 +664,39 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 onClick={handleCreateNewSession}
-                className="hidden sm:flex items-center gap-1 px-3 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer"
+                className="hidden sm:flex items-center gap-1 px-3 py-1.5 bg-[#ECF6F0] hover:bg-[#DFF0E5] border border-[#B8DEC6] text-[#2E5E49] rounded-xl text-xs font-extrabold transition-colors cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Phiên Mới</span>
+                <span>Phiên mới</span>
               </button>
               <button
                 onClick={onClose}
-                className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-full transition-all cursor-pointer"
+                className="p-2 text-[#5E574D] hover:text-[#2E2A25] hover:bg-[#FAF6EC] border border-[#DFD7C8] rounded-xl transition-colors cursor-pointer"
                 title="Đóng khung chat"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>
 
           {/* Right Main Chat Panel */}
-          <main className="flex-1 flex flex-col justify-between bg-slate-50/30 overflow-hidden min-h-0">
+          <main className="flex-1 flex flex-col justify-between bg-[#FCFBF8] overflow-hidden min-h-0">
 
             {/* Context Sticky Banner if active session is linked to an exam question */}
             {activeSession?.questionLatex && (
-              <div className="mx-3 sm:mx-4 mt-3 sm:mt-4 p-3 bg-indigo-50/80 border border-indigo-200 rounded-2xl flex items-start justify-between gap-3 shadow-2xs shrink-0">
+              <div className="mx-3 sm:mx-4 mt-3 p-3 bg-[#FFFDF2] border border-[#DEC16B] rounded-xl flex items-start justify-between gap-3 shrink-0">
                 <div className="space-y-1 text-xs min-w-0">
-                  <div className="flex items-center gap-1.5 font-extrabold text-indigo-950">
-                    <Target className="w-4 h-4 text-indigo-600 shrink-0" />
+                  <div className="flex items-center gap-1.5 font-extrabold text-[#7A5316]">
+                    <Target className="w-4 h-4 text-[#9A6A16] shrink-0" />
                     <span>Đang hỗ trợ câu hỏi bài tập:</span>
                   </div>
-                  <div className="text-slate-700 line-clamp-2 font-medium">
+                  <div className="text-[#3A352F] line-clamp-2 font-medium">
                     <MathText text={activeSession.questionLatex} />
                   </div>
                   {activeSession.selectedWrong && (
-                    <div className="text-[11px] text-rose-700 font-bold flex items-center gap-1.5 pt-0.5">
+                    <div className="text-[11px] text-[#C45A4C] font-bold flex items-center gap-1.5 pt-0.5">
                       <span>Phương án em đã chọn:</span>
-                      <span className="bg-white px-2 py-0.5 rounded-md border border-rose-200 text-rose-800 font-bold">
+                      <span className="bg-white px-2 py-0.5 rounded-md border border-[#F0C2B5] text-[#A5493D] font-bold">
                         <MathText text={String(activeSession.selectedWrong)} />
                       </span>
                     </div>
@@ -707,8 +707,8 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
 
             {/* Rate Limit Warning Banner */}
             {rateLimitWarning && (
-              <div className="m-3 sm:m-4 p-3 bg-amber-50 border border-amber-200 rounded-2xl text-amber-800 text-xs font-semibold flex items-start gap-2.5 shadow-2xs shrink-0">
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="m-3 sm:m-4 p-3 bg-[#FFF6CC] border border-[#E5CF85] rounded-xl text-[#7A5316] text-xs font-semibold flex items-start gap-2.5 shrink-0">
+                <AlertCircle className="w-4 h-4 text-[#9A6A16] shrink-0 mt-0.5" />
                 <div className="flex-1">{rateLimitWarning}</div>
               </div>
             )}
@@ -732,22 +732,22 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
                     <div className="flex items-start gap-2.5 max-w-[94%] sm:max-w-[85%]">
                       <div className={`p-3.5 sm:p-4 rounded-2xl text-xs sm:text-sm font-medium leading-relaxed ${
                         isAI
-                          ? 'bg-white text-slate-800 border border-slate-200/90 rounded-tl-none shadow-xs'
-                          : 'bg-blue-600 text-white rounded-tr-none shadow-xs'
+                          ? 'bg-white text-[#2E2A25] border border-[#DFD7C8] rounded-tl-none shadow-2xs'
+                          : 'bg-[#357A5A] text-white rounded-tr-none shadow-2xs'
                       }`}>
                         {isAI ? (
                           <div className="space-y-2">
                             <MathText text={m.text || '...'} />
 
-                            <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500">
+                            <div className="pt-2 border-t border-dashed border-[#E6DFD0] flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#6E665B]">
                               {m.topicLabel ? (
-                                <span className="flex items-center gap-1 font-bold text-blue-600">
-                                  <Layers className="w-3 h-3 text-blue-500" />
+                                <span className="flex items-center gap-1 font-bold text-[#2F6FA8]">
+                                  <Layers className="w-3 h-3 text-[#2F6FA8]" />
                                   <span>{m.topicLabel}</span>
                                 </span>
                               ) : (
-                                <span className="flex items-center gap-1 text-slate-400">
-                                  <HelpCircle className="w-3 h-3 text-slate-400" />
+                                <span className="flex items-center gap-1 text-[#8E8477]">
+                                  <HelpCircle className="w-3 h-3 text-[#8E8477]" />
                                   <span>Hướng dẫn giải bài từng bước</span>
                                 </span>
                               )}
@@ -776,10 +776,10 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
                                     disabled={isDisabled}
                                     className={`flex items-center gap-1 transition-colors ${
                                       (m.isReported || serverFeedback?.isReported)
-                                        ? 'text-rose-600 font-bold cursor-default'
+                                        ? 'text-[#C45A4C] font-bold cursor-default'
                                         : canReport
-                                          ? 'text-slate-400 hover:text-rose-600 cursor-pointer'
-                                          : 'text-slate-300 cursor-not-allowed opacity-70'
+                                          ? 'text-[#8E8477] hover:text-[#C45A4C] cursor-pointer'
+                                          : 'text-[#C9BFAE] cursor-not-allowed opacity-70'
                                     }`}
                                     title={reportTitle}
                                   >
@@ -797,20 +797,20 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
                     </div>
 
                     {isAI && isUnderReview && (
-                      <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800 max-w-[94%] sm:max-w-[85%]">
-                        <Clock className="w-3 h-3 text-amber-600 shrink-0" />
+                      <div className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#FFF6CC] border border-[#E5CF85] text-[11px] font-semibold text-[#7A5316] max-w-[94%] sm:max-w-[85%]">
+                        <Clock className="w-3 h-3 text-[#9A6A16] shrink-0" />
                         <span>Giảng viên &amp; Quản lý Học vụ đang xem xét chỉnh sửa phản hồi này cho em.</span>
                       </div>
                     )}
 
                     {isAI && approvedCorrection && (
-                      <div className="mt-2 p-3.5 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-xs text-slate-800 space-y-2 max-w-[94%] sm:max-w-[85%] shadow-2xs">
-                        <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-emerald-200/80">
-                          <span className="inline-flex items-center gap-1.5 font-extrabold text-emerald-900">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <div className="mt-2 p-3.5 rounded-2xl bg-[#ECF6F0] border border-[#B8DEC6] text-xs text-[#2E2A25] space-y-2 max-w-[94%] sm:max-w-[85%]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-dashed border-[#B8DEC6]">
+                          <span className="inline-flex items-center gap-1.5 font-extrabold text-[#2E5E49]">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-[#357A5A] shrink-0" />
                             <span>Nội dung chỉnh sửa đã được duyệt</span>
                           </span>
-                          <span className="text-[10px] font-bold text-emerald-700 bg-white/80 px-2 py-0.5 rounded-full border border-emerald-200">
+                          <span className="text-[10px] font-bold text-[#357A5A] bg-white px-2 py-0.5 rounded-full border border-[#B8DEC6]">
                             {approvedCorrection.teacherName}
                             {approvedCorrection.approvedAt
                               ? ` · ${new Date(approvedCorrection.approvedAt).toLocaleDateString('vi-VN')}`
@@ -820,8 +820,8 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
 
                         {approvedCorrection.goldenSolution && (
                           <div className="space-y-1">
-                            <p className="text-[11px] font-bold text-emerald-900">Hướng dẫn chuẩn hóa:</p>
-                            <div className="p-2.5 rounded-xl bg-white border border-emerald-200/80 text-xs text-slate-900 leading-relaxed">
+                            <p className="text-[11px] font-bold text-[#2E5E49]">Hướng dẫn chuẩn hóa:</p>
+                            <div className="p-2.5 rounded-xl bg-white border border-[#B8DEC6] text-xs text-[#2E2A25] leading-relaxed">
                               <MathText text={approvedCorrection.goldenSolution} />
                             </div>
                           </div>
@@ -829,8 +829,8 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
 
                         {approvedCorrection.socraticSteps?.length > 0 && (
                           <div className="space-y-1">
-                            <p className="text-[11px] font-bold text-emerald-900">Các bước gợi mở chuẩn:</p>
-                            <ol className="list-decimal list-inside space-y-0.5 text-[11.5px] text-slate-800 bg-white/80 p-2.5 rounded-xl border border-emerald-100">
+                            <p className="text-[11px] font-bold text-[#2E5E49]">Các bước gợi mở chuẩn:</p>
+                            <ol className="list-decimal list-inside space-y-0.5 text-[11.5px] text-[#2E2A25] bg-white/90 p-2.5 rounded-xl border border-[#D7EFE0]">
                               {approvedCorrection.socraticSteps.map((step, sIdx) => (
                                 <li key={sIdx}>
                                   <MathText text={step} />
@@ -841,42 +841,42 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
                         )}
 
                         {approvedCorrection.teacherNotes && (
-                          <p className="text-[11.5px] text-slate-700 leading-relaxed">
-                            <strong className="text-emerald-900">Nhận xét từ Giảng viên:</strong>{' '}
+                          <p className="text-[11.5px] text-[#4A443C] leading-relaxed">
+                            <strong className="text-[#2E5E49]">Nhận xét từ Giảng viên:</strong>{' '}
                             {approvedCorrection.teacherNotes}
                           </p>
                         )}
 
                         {(approvedCorrection.trapName || approvedCorrection.trapExplanation) && (
-                          <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 text-[11px] text-amber-950 space-y-0.5">
+                          <div className="p-2.5 rounded-xl bg-[#FFFDF2] border border-[#E5CF85] text-[11px] text-[#7A5316] space-y-0.5">
                             {approvedCorrection.trapName && (
                               <p className="font-bold">Lưu ý bẫy hay gặp: {approvedCorrection.trapName}</p>
                             )}
                             {approvedCorrection.trapExplanation && <p>{approvedCorrection.trapExplanation}</p>}
                             {approvedCorrection.trapSocraticHint && (
-                              <p className="italic text-amber-900">Gợi ý: {approvedCorrection.trapSocraticHint}</p>
+                              <p className="italic text-[#7A5316]">Gợi ý: {approvedCorrection.trapSocraticHint}</p>
                             )}
                           </div>
                         )}
                       </div>
                     )}
 
-                    <span className="text-[10px] text-slate-400 mt-1 px-1">{m.timestamp}</span>
+                    <span className="text-[10px] text-[#8E8477] mt-1 px-1 tabular-nums">{m.timestamp}</span>
                   </div>
                 );
               })}
 
               {isTyping && (
-                <div className="flex items-center justify-between p-3 rounded-2xl bg-white border border-blue-200 text-xs font-semibold shadow-xs max-w-md">
-                  <div className="flex items-center gap-2 text-blue-600">
-                    <RefreshCw className="w-4 h-4 animate-spin text-blue-600" />
-                    <span>Gia sư AI đang phân tích & gợi mở từng bước...</span>
+                <div className="flex items-center justify-between p-3 rounded-xl bg-white border border-[#BED9F2] text-xs font-semibold max-w-md">
+                  <div className="flex items-center gap-2 text-[#2F6FA8]">
+                    <RefreshCw className="w-4 h-4 animate-spin text-[#2F6FA8]" />
+                    <span>Gia sư AI đang phân tích &amp; gợi mở từng bước...</span>
                   </div>
                   <button
                     onClick={handleStopStream}
-                    className="flex items-center gap-1 px-2.5 py-1 text-[11px] bg-red-50 text-red-600 rounded-lg hover:bg-red-100 font-bold transition-all cursor-pointer"
+                    className="flex items-center gap-1 px-2.5 py-1 text-[11px] bg-[#FFF1EB] text-[#C45A4C] border border-[#F0C2B5] rounded-lg hover:bg-[#FBE0D7] font-bold transition-colors cursor-pointer"
                   >
-                    <Square className="w-3 h-3 fill-red-600" />
+                    <Square className="w-3 h-3 fill-[#C45A4C]" />
                     <span>Dừng</span>
                   </button>
                 </div>
@@ -886,13 +886,13 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
             </div>
 
             {/* Quick Prompts */}
-            <div className="px-3 sm:px-4 py-2 border-t border-slate-100 bg-white flex flex-wrap gap-1.5 shrink-0">
+            <div className="px-3 sm:px-4 py-2 border-t border-dashed border-[#DFD7C8] bg-[#FFFFFF] flex flex-wrap gap-1.5 shrink-0">
               {quickPrompts.map((p, idx) => (
                 <button
                   key={idx}
                   onClick={() => handleSendMessage(p)}
                   disabled={isTyping}
-                  className="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 text-[11px] font-medium transition-all cursor-pointer disabled:opacity-50 truncate"
+                  className="px-2.5 py-1 rounded-xl bg-[#FAF6EC] hover:bg-[#EEF6FD] hover:text-[#2F6FA8] border border-[#E4DDD0] text-[#4A443C] text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50 truncate"
                 >
                   {p}
                 </button>
@@ -900,7 +900,7 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
             </div>
 
             {/* Input Form */}
-            <form onSubmit={(e) => { e.preventDefault(); handleSendMessage(); }} className="p-3 sm:p-4 bg-white border-t border-slate-200/80 shrink-0">
+            <form onSubmit={(e) => { e.preventDefault(); handleSendMessage(); }} className="p-3 sm:p-4 bg-[#FFFFFF] border-t border-[#E4DDD0] shrink-0">
               <div className="relative">
                 <input
                   type="text"
@@ -908,12 +908,12 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
                   onChange={(e) => setInputText(e.target.value)}
                   placeholder="Nhập thắc mắc hoặc hướng giải của bạn..."
                   disabled={isTyping}
-                  className="w-full pl-4 pr-12 py-3 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-slate-800 disabled:opacity-60"
+                  className="w-full pl-4 pr-12 py-3 text-xs sm:text-sm bg-[#FCFBF8] border-[1.5px] border-[#C9BFAE] rounded-xl focus:outline-none focus:border-[#357A5A] transition-colors text-[#2E2A25] placeholder:text-[#8E8477] disabled:opacity-60"
                 />
                 <button
                   type="submit"
                   disabled={isTyping || !inputText.trim()}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-xs transition-all disabled:opacity-50 cursor-pointer"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-[#357A5A] hover:bg-[#2B674B] text-white rounded-lg transition-colors disabled:opacity-45 cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
                 </button>
@@ -925,81 +925,88 @@ export default function AISocraticTutorModal({ isOpen, onClose, initialContext =
 
       </div>
 
-      {/* Report Modal */}
+      {/* Report Modal - Horizontal Landscape Pastel Notebook */}
       {reportingInteraction && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
-          <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4 animate-fade-in">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-rose-600 font-extrabold text-sm">
-                <Flag className="w-4 h-4" />
-                <span>Góp Ý Chất Lượng Câu Trả Lời Của AI</span>
+        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-[#2E2A25]/45 backdrop-blur-xs">
+          <div className="w-[min(92vw,760px)] bg-[#FFFDF8] rounded-[22px] border-[1.5px] border-[#C9BFAE] shadow-2xl overflow-hidden text-[#2E2A25] animate-fade-in">
+            <div className="px-6 py-4 bg-[#FAF6EC] border-b border-dashed border-[#D8D0C0] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-[#FFF1EB] border border-[#F0C2B5] flex items-center justify-center text-[#C45A4C]">
+                  <Flag className="w-4 h-4" />
+                </div>
+                <h3 className="font-handwriting-bold text-lg sm:text-xl font-bold text-[#2E2A25]">
+                  Góp ý chất lượng câu trả lời của AI
+                </h3>
               </div>
               <button
                 onClick={() => setReportingInteraction(null)}
-                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="p-2 rounded-xl border border-[#C9BFAE] bg-white text-[#5E574D] hover:text-[#2E2A25] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <p className="text-xs text-slate-500">
-              Ý kiến của bạn sẽ được gửi trực tiếp đến Hội đồng Học thuật Mentor để tinh chỉnh phản hồi của Gia sư AI.
-            </p>
+            <form onSubmit={handleSubmitReport} className="p-5 sm:p-6 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+                <div className="md:col-span-6 space-y-3">
+                  <p className="text-xs text-[#6E665B] leading-relaxed">
+                    Ý kiến của bạn sẽ được gửi trực tiếp đến Giảng viên và Bộ phận Học thuật để tinh chỉnh phản hồi của Gia sư AI.
+                  </p>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-extrabold text-[#2E2A25] block">Lý do báo cáo</label>
+                    <select
+                      value={reportReason}
+                      onChange={(e) => setReportReason(e.target.value)}
+                      className="w-full p-2.5 bg-white border border-[#C9BFAE] rounded-xl text-xs font-semibold text-[#2E2A25] focus:outline-none focus:border-[#357A5A]"
+                    >
+                      <option value="revealed_direct_answer">AI vô tình tiết lộ đáp án trực tiếp (Mất tính gợi mở)</option>
+                      <option value="hallucination">AI cung cấp thông tin sai lệch / Ảo giác kiến thức</option>
+                      <option value="confusing_guidance">Gợi ý khó hiểu hoặc không bám sát đề bài</option>
+                      <option value="other">Lý do khác</option>
+                    </select>
+                  </div>
+                </div>
 
-            <form onSubmit={handleSubmitReport} className="space-y-3">
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700">Lý do báo cáo:</label>
-                <select
-                  value={reportReason}
-                  onChange={(e) => setReportReason(e.target.value)}
-                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                >
-                  <option value="revealed_direct_answer">AI vô tình tiết lộ đáp án trực tiếp (Mất tính gợi mở)</option>
-                  <option value="hallucination">AI cung cấp thông tin sai lệch / Ảo giác kiến thức</option>
-                  <option value="confusing_guidance">Gợi ý khó hiểu hoặc không bám sát đề bài</option>
-                  <option value="other">Lý do khác</option>
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700">Ghi chú chi tiết (nếu có):</label>
-                <textarea
-                  value={reportNote}
-                  onChange={(e) => setReportNote(e.target.value)}
-                  placeholder="Ví dụ: AI nói thẳng đáp án là B ở dòng thứ 2..."
-                  rows={3}
-                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                />
+                <div className="md:col-span-6 space-y-1.5">
+                  <label className="text-xs font-extrabold text-[#2E2A25] block">Ghi chú chi tiết (nếu có)</label>
+                  <textarea
+                    value={reportNote}
+                    onChange={(e) => setReportNote(e.target.value)}
+                    placeholder="Ví dụ: AI nói thẳng đáp án là B ở dòng thứ 2..."
+                    rows={4}
+                    className="w-full p-2.5 bg-white border border-[#C9BFAE] rounded-xl text-xs text-[#2E2A25] focus:outline-none focus:border-[#357A5A] resize-none"
+                  />
+                </div>
               </div>
 
               {reportError && (
-                <div className="p-2.5 bg-rose-50 text-rose-800 border border-rose-200 rounded-xl text-xs font-semibold flex items-start gap-1.5">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="p-2.5 bg-[#FFF1EB] text-[#A5493D] border border-[#F0C2B5] rounded-xl text-xs font-semibold flex items-start gap-1.5">
+                  <AlertCircle className="w-4 h-4 text-[#C45A4C] shrink-0 mt-0.5" />
                   <span>{reportError}</span>
                 </div>
               )}
 
               {reportSuccess && (
-                <div className="p-2.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1.5">
-                  <Check className="w-4 h-4 text-emerald-600" />
+                <div className="p-2.5 bg-[#ECF6F0] text-[#2E5E49] border border-[#B8DEC6] rounded-xl text-xs font-bold flex items-center gap-1.5">
+                  <Check className="w-4 h-4 text-[#357A5A]" />
                   <span>Đã gửi báo cáo thành công! Giáo viên phụ trách sẽ kiểm tra và gửi Quản lý duyệt.</span>
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-dashed border-[#D8D0C0]">
                 <button
                   type="button"
                   onClick={() => setReportingInteraction(null)}
-                  className="px-4 py-2 bg-slate-100 text-slate-600 font-bold text-xs rounded-xl hover:bg-slate-200 transition-all cursor-pointer"
+                  className="px-4 py-2 bg-white border border-[#C9BFAE] text-[#4A443C] font-bold text-xs rounded-xl hover:bg-[#FAF6EC] transition-colors cursor-pointer"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmittingReport}
-                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 bg-[#C45A4C] hover:bg-[#AD4B3E] text-white font-extrabold text-xs rounded-xl transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {isSubmittingReport ? 'Đang gửi...' : 'Gửi Báo Cáo'}
+                  {isSubmittingReport ? 'Đang gửi...' : 'Gửi báo cáo'}
                 </button>
               </div>
             </form>

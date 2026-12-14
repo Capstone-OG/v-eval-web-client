@@ -550,25 +550,23 @@ export default function Sidebar({
     // Phân tách chuẩn Core Flow 2 (Lộ trình cá nhân hóa) & Core Flow 3 (Luyện tập P-L-A-R + Sổ tay lỗi sai SM-2)
     const entries = Object.fromEntries(navSections.flatMap((section) => section.items).map((item) => [item.id, item]));
     navSections = [
-      { sectionTitle: 'Tổng quan', items: [entries.dashboard] },
+      { sectionTitle: 'Bàn học', items: [{ ...entries.dashboard, label: 'Tổng quan', sublabel: undefined }] },
       { sectionTitle: 'Học tập', items: [
         {
           id: 'roadmap-group',
-          label: 'Lộ trình của tôi',
-          sublabel: 'Lộ trình, P-L-A-R & Sổ tay',
+          label: 'Lộ trình & Ôn tập',
           icon: Network,
-          iconColor: 'from-blue-500 to-indigo-600',
           children: [
             {
               id: 'roadmap',
-              label: 'Lộ trình cá nhân hóa',
+              label: 'Lộ trình cá nhân',
               active: activeTab === 'roadmap',
               locked: withLock('roadmap'),
               onClick: () => setActiveTab('roadmap')
             },
             {
               id: 'adaptive-practice',
-              label: 'Luyện tập (P-L-A-R)',
+              label: 'Luyện tập theo chặng',
               active: activeTab === 'adaptive-practice',
               locked: withLock('adaptive-practice'),
               onClick: () => setActiveTab('adaptive-practice')
@@ -582,65 +580,61 @@ export default function Sidebar({
             },
             {
               id: 'foundation-knowledge',
-              label: 'Kiến thức nền',
+              label: 'Kiến thức nền (SGK)',
               active: activeTab === 'foundation-knowledge',
               locked: withLock('foundation-knowledge'),
               onClick: () => setActiveTab('foundation-knowledge')
             },
             {
               id: 'mistake-notebook',
-              label: 'Sổ tay lỗi sai (SM-2)',
+              label: 'Sổ tay lỗi sai',
               active: activeTab === 'mistake-notebook',
               locked: withLock('mistake-notebook'),
               onClick: () => setActiveTab('mistake-notebook')
             }
           ]
         },
-        { ...entries.schedule, label: 'Thời khóa biểu & Điểm danh', locked: withLock('schedule') }
+        { ...entries.schedule, label: 'Thời khóa biểu', sublabel: undefined, locked: withLock('schedule') }
       ] },
-      { sectionTitle: 'Đánh giá', items: [
+      { sectionTitle: 'Thi & Điểm số', items: [
         {
           id: 'exams',
-          label: 'Kiểm tra & Thi thử',
-          sublabel: 'Đầu vào, Thi thử & Quiz',
+          label: 'Phòng thi & Luyện đề',
           icon: ClipboardCheck,
-          iconColor: 'from-orange-400 to-rose-500',
           children: [
             { ...entries.diagnostic, label: 'Đánh giá đầu vào' },
             { ...entries.mock, label: 'Thi thử V-ACT', locked: withLock('mock') },
             {
               id: 'quiz-practice',
-              label: 'Luyện tập Quiz',
+              label: 'Luyện tập nhanh',
               active: activeTab === 'quiz-practice',
               locked: withLock('quiz-practice'),
               onClick: () => setActiveTab('quiz-practice')
             }
           ] },
-        entries.history,
-        { ...entries.analytics, label: 'Báo cáo học tập', locked: withLock('analytics') },
+        { ...entries.history, label: 'Bài đã làm', sublabel: undefined },
+        { ...entries.analytics, label: 'Học bạ & Dự báo', sublabel: undefined, locked: withLock('analytics') },
         {
           id: 'outcomes',
-          label: 'Kết quả thi thật ĐGNL',
-          sublabel: 'Điểm chính thức & Tiến bộ khóa học',
+          label: 'Điểm thi thật ĐGNL',
           icon: Award,
-          iconColor: 'from-blue-600 to-indigo-600',
-          activeGlow: 'shadow-blue-500/30',
           active: activeTab === 'outcomes',
           locked: withLock('outcomes'),
           onClick: () => setActiveTab('outcomes')
         }
       ] },
       {
-        sectionTitle: 'Dịch vụ học viên',
-        items: [entries.tuition ? { ...entries.tuition, locked: withLock('tuition') } : null].filter(Boolean)
+        sectionTitle: 'Học phí',
+        items: [entries.tuition ? { ...entries.tuition, label: 'Học phí & Gói học', sublabel: undefined, locked: withLock('tuition') } : null].filter(Boolean)
       }
     ];
   }
 
   const isManagerSidebar = role === 'manager';
+  const isStudentSidebar = role === 'student';
 
   return (
-    <aside className={`${mobile ? 'flex w-full min-h-full p-5' : (isCollapsed ? 'hidden lg:flex w-20 p-3 h-full sticky top-0 overflow-y-auto' : (isManagerSidebar ? 'hidden lg:flex w-[272px] px-4 py-5 h-full sticky top-0 overflow-y-auto' : 'hidden lg:flex w-72 p-5 h-full sticky top-0 overflow-y-auto'))} flex-col ${isManagerSidebar ? 'border-r border-zinc-200 bg-white' : 'border-r border-slate-200/80 bg-gradient-to-b from-slate-50/80 to-white'} select-none shrink-0 transition-all duration-200`}>
+    <aside className={`${mobile ? 'flex w-full min-h-full p-5' : (isCollapsed ? 'hidden lg:flex w-20 p-3 h-full sticky top-0 overflow-y-auto' : (isManagerSidebar || isStudentSidebar ? 'hidden lg:flex w-[264px] px-4 py-5 h-full sticky top-0 overflow-y-auto' : 'hidden lg:flex w-72 p-5 h-full sticky top-0 overflow-y-auto'))} flex-col relative ${isStudentSidebar ? 'student-sidebar-notebook' : isManagerSidebar ? 'border-r border-zinc-200 bg-white' : 'border-r border-slate-200/80 bg-gradient-to-b from-slate-50/80 to-white'} select-none shrink-0 transition-all duration-200`}>
       <div className="space-y-6 shrink-0">
         {/* Brand Identity Header - Synchronized with Home Page (PublicHeader.jsx) */}
         <div className={`flex items-center px-1 ${!isCollapsed ? 'justify-between gap-2' : 'justify-center'}`}>
@@ -684,7 +678,21 @@ export default function Sidebar({
           {navSections.map((section) => (
             <div key={section.sectionTitle} className="space-y-1.5">
               {!isCollapsed ? (
-                isManagerSidebar ? (
+                isStudentSidebar ? (
+                  <div className="px-2 pb-1 text-xs font-semibold tracking-wide text-[#736757] flex items-center gap-2">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        section.sectionTitle.includes('Thi')
+                          ? 'bg-[#D47264]'
+                          : section.sectionTitle.includes('Học')
+                            ? 'bg-[#3B7CB8]'
+                            : 'bg-[#357A5A]'
+                      }`}
+                    />
+                    <span className="truncate">{section.sectionTitle}</span>
+                    <span className="flex-1 min-w-3 border-t border-dashed border-[#D3C7B0]" />
+                  </div>
+                ) : isManagerSidebar ? (
                   <div className="px-3 pb-1 text-xs font-medium text-zinc-500">
                     {section.sectionTitle}
                   </div>
@@ -695,7 +703,7 @@ export default function Sidebar({
                   </div>
                 )
               ) : (
-                <div className="h-px w-8 mx-auto bg-slate-200 my-2" />
+                <div className={`h-px w-8 mx-auto my-2 ${isStudentSidebar ? 'bg-[#DDD5C3]' : 'bg-slate-200'}`} />
               )}
               <div className="space-y-1">
                 {section.items.filter(Boolean).map((item) => {
@@ -745,8 +753,12 @@ export default function Sidebar({
                           aria-expanded={isExpanded}
                           aria-controls={`nav-group-${item.id}-${mobile ? 'mobile' : 'desktop'}`}
                           onClick={() => toggleGroup(item.id)}
-                          className={`flex w-full items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-left transition-all cursor-pointer ${
-                            activeGroup
+                          className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
+                            isStudentSidebar
+                              ? activeGroup
+                                ? 'border-[1.5px] border-[#8EC2A5] bg-[#EAF6EE] text-[#285E45] font-bold shadow-[2px_2px_0_rgba(110,165,134,0.2)]'
+                                : 'border-2 border-transparent text-[#3A352F] hover:border-[#E2DACB] hover:bg-[#F8F5EE]'
+                              : activeGroup
                               ? isTextbookGroup
                                 ? 'border-emerald-200 bg-emerald-50 text-emerald-950 font-bold'
                                 : isExamGroup
@@ -757,26 +769,32 @@ export default function Sidebar({
                         >
                           <div className="flex-1 min-w-0">
                             <span
-                              className={`block text-xs sm:text-sm truncate ${
-                                activeGroup ? 'font-extrabold' : 'font-bold text-slate-800'
+                              className={`block text-[13px] truncate ${
+                                isStudentSidebar
+                                  ? activeGroup ? 'font-bold text-[#1C4536]' : 'font-semibold text-[#2E2922]'
+                                  : activeGroup ? 'font-extrabold' : 'font-bold text-slate-800'
                               }`}
                             >
                               {item.label}
                             </span>
                             {item.sublabel && <span className="block text-[11px] text-slate-600 font-medium truncate">{item.sublabel}</span>}
                           </div>
-                          <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''} ${activeGroup ? (isTextbookGroup ? 'text-emerald-700' : 'text-indigo-600') : 'text-slate-400'}`} />
+                          <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''} ${isStudentSidebar ? 'text-[#5A5246]' : activeGroup ? (isTextbookGroup ? 'text-emerald-700' : 'text-indigo-600') : 'text-slate-400'}`} />
                         </button>
                         <div id={`nav-group-${item.id}-${mobile ? 'mobile' : 'desktop'}`} hidden={!isExpanded}>
-                          <div className={`mb-2 ml-3.5 mt-1 space-y-1 border-l-2 pl-3 ${isTextbookGroup ? 'border-emerald-200' : isExamGroup ? 'border-indigo-200' : 'border-indigo-100'}`}>
+                          <div className={`mb-1.5 ml-3 mt-1.5 space-y-1 pl-3 ${isStudentSidebar ? 'border-l-2 border-dashed border-[#C9C0AE]' : isTextbookGroup ? 'border-l border-emerald-200' : isExamGroup ? 'border-l border-indigo-200' : 'border-l border-indigo-100'}`}>
                             {item.children.map((child) => (
                               <button
                                 key={child.id}
                                 type="button"
                                 aria-current={child.active ? 'page' : undefined}
                                 onClick={() => { child.onClick?.(); onNavigate?.(); }}
-                                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
-                                  child.active
+                                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-[13px] transition-all cursor-pointer ${
+                                  isStudentSidebar
+                                    ? child.active
+                                      ? 'border-[1.5px] border-[#2A6348] bg-[#357A5A] font-bold text-[#FFFDF8] shadow-[2px_2px_0_rgba(42,99,72,0.24)]'
+                                      : 'border-2 border-transparent font-semibold text-[#4F483F] hover:border-[#E2DACB] hover:bg-[#F8F5EE] hover:text-[#3A352F]'
+                                    : child.active
                                     ? isTextbookGroup
                                       ? 'bg-gradient-to-r from-emerald-600 to-teal-600 font-bold text-white shadow-sm shadow-emerald-500/25'
                                       : isExamGroup
@@ -828,6 +846,31 @@ export default function Sidebar({
                         }`}
                       >
                         <Icon className="w-5 h-5 shrink-0" />
+                      </button>
+                    );
+                  }
+
+                  if (isStudentSidebar) {
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-current={item.active ? 'page' : undefined}
+                        onClick={() => {
+                          item.onClick?.();
+                          onNavigate?.();
+                        }}
+                        title={item.label}
+                        className={`w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-left text-[13px] transition-all cursor-pointer ${
+                          item.active
+                            ? 'border-[1.5px] border-[#2A6348] bg-[#357A5A] text-[#FFFDF8] font-bold shadow-[2.5px_2.5px_0_rgba(42,99,72,0.26)]'
+                            : 'border-2 border-transparent text-[#3A352F] hover:border-[#E2DACB] hover:bg-[#F8F5EE] font-semibold'
+                        }`}
+                      >
+                        <span className="truncate flex-1">{item.label}</span>
+                        {item.locked && (
+                          <Lock className={`w-3.5 h-3.5 shrink-0 ${item.active ? 'text-white/85' : 'text-[#A16207]'}`} />
+                        )}
                       </button>
                     );
                   }
