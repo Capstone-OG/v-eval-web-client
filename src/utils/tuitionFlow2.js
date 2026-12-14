@@ -220,14 +220,18 @@ export function resolveCoursePaymentLink({
     return { state: 'paid', transaction: paidTx };
   }
 
+  if (pkg.isEnrollmentClosed) {
+    return { state: 'closed', transaction: null };
+  }
+
+  if (isPaid) {
+    return { state: 'locked_active', transaction: null };
+  }
+
   const pendingTx =
     matchingTxs.find((tx) => getPaymentStatusView(tx.status).kind === 'pending' && tx.orderCode) || null;
   if (pendingTx) {
     return { state: 'pending', transaction: pendingTx };
-  }
-
-  if (pkg.isEnrollmentClosed) {
-    return { state: 'closed', transaction: null };
   }
 
   return { state: 'open', transaction: null };

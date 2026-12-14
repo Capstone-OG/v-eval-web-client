@@ -191,14 +191,23 @@ test('resolveCoursePaymentLink links paid, pending, closed, and open courses to 
   assert.equal(link1.state, 'paid');
   assert.equal(link1.transaction?.orderCode, '4760');
 
-  const link2 = resolveCoursePaymentLink({
+  const link2Locked = resolveCoursePaymentLink({
     pkg: term2,
     transactionHistory: paidByCourseName,
     tuitionStatus: { isPaid: true, courseName: term1.name },
     isPaid: true
   });
-  assert.equal(link2.state, 'pending');
-  assert.equal(link2.transaction?.orderCode, '4761');
+  assert.equal(link2Locked.state, 'locked_active');
+  assert.equal(link2Locked.transaction, null);
+
+  const link2PendingWhenUnpaid = resolveCoursePaymentLink({
+    pkg: term2,
+    transactionHistory: [paidByCourseName[1]],
+    tuitionStatus: null,
+    isPaid: false
+  });
+  assert.equal(link2PendingWhenUnpaid.state, 'pending');
+  assert.equal(link2PendingWhenUnpaid.transaction?.orderCode, '4761');
 
   const link3 = resolveCoursePaymentLink({
     pkg: closedCourse,

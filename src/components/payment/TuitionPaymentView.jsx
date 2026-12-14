@@ -320,6 +320,10 @@ export default function TuitionPaymentView({
 
   const handleCreatePayment = async (pkg) => {
     if (!studentId) { notifyError('Chưa xác định được tài khoản học sinh để thanh toán.'); return; }
+    if (isPaid) {
+      notifyError('Học viên đã kích hoạt đợt học hiện tại, các đợt học khác đang tạm khóa.');
+      return;
+    }
     if (pkg?.isEnrollmentClosed) {
       notifyError(pkg.blockReason || 'Khóa học đã vượt ngưỡng tiến độ tuyển sinh 30%.');
       return;
@@ -369,6 +373,10 @@ export default function TuitionPaymentView({
 
   const handleResumePayment = async (transaction) => {
     if (resumeBusy.current || isLoading) return;
+    if (isPaid) {
+      notifyError('Học viên đã kích hoạt đợt học hiện tại, không thể tiếp tục giao dịch đợt khác.');
+      return;
+    }
     if (onBeforePayment?.() === false) { setSelectedReceipt(null); return; }
     resumeBusy.current = true;
     setResumingOrder(transaction.orderCode);
@@ -579,7 +587,9 @@ export default function TuitionPaymentView({
             {isPaid ? 'Các đợt học tại cơ sở' : 'Chọn đợt học & thanh toán'}
           </h2>
           <p className="text-xs text-slate-500">
-            Khóa đang chạy trừ thẳng buổi đã qua · Tạm đóng nhận khi vượt 30% tiến độ.
+            {isPaid
+              ? 'Đã kích hoạt đợt học hiện tại · Các đợt học khác tạm khóa để tránh đăng ký trùng.'
+              : 'Khóa đang chạy trừ thẳng buổi đã qua · Tạm đóng nhận khi vượt 30% tiến độ.'}
           </p>
         </div>
 
@@ -617,6 +627,7 @@ export default function TuitionPaymentView({
             const isPaidCourse = link.state === 'paid';
             const isPendingCourse = link.state === 'pending';
             const isClosedCourse = link.state === 'closed';
+            const isLockedActiveCourse = link.state === 'locked_active';
             const isOpenCourse = link.state === 'open';
             const isSelected = isOpenCourse && selectedPlan === pkg.id;
 
@@ -652,9 +663,11 @@ export default function TuitionPaymentView({
                       ? 'bg-amber-50/15 border border-amber-300 shadow-2xs'
                       : isClosedCourse
                         ? 'bg-slate-50/75 border border-slate-200/90'
-                        : isSelected
-                          ? 'bg-white border-2 border-blue-600 shadow-sm shadow-blue-500/10 cursor-pointer'
-                          : 'bg-white border border-slate-200 hover:border-slate-300 cursor-pointer'
+                        : isLockedActiveCourse
+                          ? 'bg-slate-50/75 border border-slate-200/90 opacity-85'
+                          : isSelected
+                            ? 'bg-white border-2 border-blue-600 shadow-sm shadow-blue-500/10 cursor-pointer'
+                            : 'bg-white border border-slate-200 hover:border-slate-300 cursor-pointer'
                 }`}
               >
                 <div className="space-y-3.5">
@@ -668,7 +681,9 @@ export default function TuitionPaymentView({
                             ? 'bg-amber-50 text-amber-800 border-amber-200'
                             : isClosedCourse
                               ? 'bg-rose-50 text-rose-700 border-rose-200'
-                              : 'bg-blue-50 text-blue-700 border-blue-200'
+                              : isLockedActiveCourse
+                                ? 'bg-slate-100 text-slate-600 border-slate-200'
+                                : 'bg-blue-50 text-blue-700 border-blue-200'
                       }`}
                     >
                       {isPaidCourse ? (
@@ -683,6 +698,11 @@ export default function TuitionPaymentView({
                         </>
                       ) : isClosedCourse ? (
                         <span>Đã ngừng nhận</span>
+                      ) : isLockedActiveCourse ? (
+                        <>
+                          <Lock className="w-3 h-3" />
+                          <span>Đã khóa</span>
+                        </>
                       ) : (
                         <span>{pkg.badge}</span>
                       )}
@@ -846,6 +866,15 @@ export default function TuitionPaymentView({
                       <Lock className="w-3.5 h-3.5" />
                       <span>Đã ngừng nhận đăng ký</span>
                     </button>
+                  ) : isLockedActiveCourse ? (
+                    <button
+                      type="button"
+                      disabled
+                      className="w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-400 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-not-allowed"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Đã khóa (Đang học đợt hiện tại)</span>
+                    </button>
                   ) : (
                     <button
                       type="button"
@@ -948,7 +977,7 @@ export default function TuitionPaymentView({
                         </span>
                       </td>
                       <td className="py-3 px-3.5 text-center">
-                        {statusView.kind === 'pending' && tx.orderCode && (
+                        {!isPaid && statusView.kind === 'pending' && tx.orderCode && (
                           <button type="button" onClick={() => handleResumePayment(tx)} disabled={resumingOrder !== null || isLoading}
                             className="mr-2 my-0.5 inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-600 disabled:opacity-50 cursor-pointer disabled:cursor-wait">
                             <CreditCard className="h-3 w-3" />{resumingOrder === tx.orderCode ? 'Đang kiểm tra…' : 'Thanh toán'}
@@ -1120,7 +1149,7 @@ export default function TuitionPaymentView({
                 </div>
               </div>
 
-              {receiptView.kind === 'pending' && selectedReceipt.orderCode && (
+              {!isPaid && receiptView.kind === 'pending' && selectedReceipt.orderCode && (
                 <button
                   type="button"
                   onClick={() => handleResumePayment(selectedReceipt)}
