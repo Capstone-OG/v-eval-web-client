@@ -10,6 +10,7 @@ import {
 } from '@mui/material';
 import { Bot, CheckCircle2, Clock, HelpCircle, XCircle } from 'lucide-react';
 import MathText from './MathText';
+import ExamRichContent from '../curriculum/ExamRichContent';
 import DiagnosticAnswerTree from '../diagnostic/DiagnosticAnswerTree';
 import { makeQuestionDragProps } from '../../utils/aiQuestionDrag';
 import {
@@ -342,7 +343,7 @@ export default function AttemptAnswerReviewList({
                     {q.passageTitle || 'Ngữ liệu đọc hiểu'}
                   </Typography>
                   <Box sx={{ fontSize: '0.82rem', color: 'text.secondary', lineHeight: 1.6 }}>
-                    <MathText text={q.passageContent} />
+                    <ExamRichContent text={q.passageContent} />
                   </Box>
                 </Box>
               )}

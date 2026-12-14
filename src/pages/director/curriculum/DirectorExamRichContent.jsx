@@ -192,8 +192,8 @@ function ExamDetectedChart({ chart }) {
       <div className="p-4">
         {chart.type === 'pie' ? (
           <div className="space-y-3">
-            <div className="w-full h-56">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="w-full min-h-[224px]">
+              <ResponsiveContainer width="100%" height={224} minWidth={240}>
                 <PieChart margin={{ top: 12, right: 16, bottom: 12, left: 16 }}>
                   <Pie
                     data={chart.items}
@@ -243,8 +243,8 @@ function ExamDetectedChart({ chart }) {
             </div>
           </div>
         ) : (
-          <div className="w-full h-64">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="w-full min-h-[256px]">
+            <ResponsiveContainer width="100%" height={256} minWidth={240}>
               <BarChart data={chart.items} margin={{ top: 22, right: 16, left: -6, bottom: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
                 <XAxis

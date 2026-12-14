@@ -46,8 +46,8 @@ export function repairUnderlineTags(input) {
     s = s.replace(/<\/u>\s+([,.?!:;])/g, '</u>$1');
   }
 
-  // Thu gọn khoảng trắng thừa
-  s = s.replace(/\s{2,}/g, ' ');
+  // Thu gọn khoảng trắng ngang thừa (giữ nguyên xuống dòng \r/\n để không phá bảng Markdown)
+  s = s.replace(/[ \t]{2,}/g, ' ');
   return s.trim();
 }
 

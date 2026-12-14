@@ -577,7 +577,16 @@ export function convertInlineSpaceMatricesToMarkdown(text) {
  */
 export function splitExamContentBlocks(text) {
   if (!text) return [];
-  const raw = convertInlineSpaceMatricesToMarkdown(String(text));
+  // Normalize CRLF -> LF, split prose attached before a Markdown table header,
+  // and collapse blank lines between consecutive Markdown table rows.
+  const normalizedTableLead = String(text)
+    .replace(/\r\n/g, '\n')
+    .replace(
+      /^([^\n|]+?)\s+(\|[^\n]+\|)\s*(?=(?:\n\s*)+\|(?:\s*:?-{2,}:?\s*\|)+)/gm,
+      '$1\n$2'
+    )
+    .replace(/(\|[^\n]*\|)[ \t]*\n(?:[ \t]*\n)+(?=[ \t]*\|)/g, '$1\n');
+  const raw = convertInlineSpaceMatricesToMarkdown(normalizedTableLead);
 
   // First separate any raw HTML <table>...</table> segments cleanly
   const htmlTableSegments = raw.split(/(<table\b[\s\S]*?<\/table>)/gi);

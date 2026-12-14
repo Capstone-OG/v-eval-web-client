@@ -16,6 +16,7 @@ import {
 import { contentService } from '../../services/contentService';
 import { practiceService } from '../../services/practiceService';
 import MathText from '../common/MathText';
+import ExamRichContent from '../curriculum/ExamRichContent';
 import { AnswerLetterCircle } from '../student/StationeryDoodles';
 import {
   extractWorksheetQuestions,
@@ -278,7 +279,7 @@ export default function AssignedWorksheetModal({
                         <span>Ngữ liệu đọc hiểu</span>
                       </div>
                       <div className="text-sm text-[#2F2B25] leading-[1.75] font-sans whitespace-pre-wrap">
-                        <MathText text={currentQuestion.passageContent} />
+                        <ExamRichContent text={currentQuestion.passageContent} />
                       </div>
                       {currentQuestion.passageImageUrl && (
                         <img
