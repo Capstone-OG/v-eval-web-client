@@ -922,34 +922,59 @@ export default function ConnectedRoadmapPage({
       )}
 
       {/* CORE FLOW 3: FULL-WIDTH DEDICATED P-L-A-R PRACTICE STUDIO */}
-      {workspaceMode === 'study' && !loading && roadmap && quickStudySkill && (
-        <PlarNodeStudioPanel
-          node={{
-            nodeId: null,
-            skillId: quickStudySkill.skillId,
-            skillName: quickStudySkill.name,
-            subjectName: quickStudySkill.subjectName,
-            chapterName: quickStudySkill.chapterName,
-            lessonName: quickStudySkill.lessonName,
-            gradeLevel: quickStudySkill.gradeLevel || 0,
-            masteryPlt: Number(quickStudySkill.masteryPlt || 0),
-            status: quickStudySkill.status || 'IN_PROGRESS',
-            stepOrder: quickStudySkill.stepOrder || 0
-          }}
-          nextNode={null}
-          studentId={studentId}
-          isPaid={isPaid}
-          onBackToMap={() => {
-            setQuickStudySkill(null);
-            if (onBackToRoadmap) onBackToRoadmap();
-            else setWorkspaceMode('map');
-          }}
-          onNavigateTuition={onNavigateTuition}
-          onOpenAiTutorWithContext={onOpenAiTutorWithContext}
-          onNodeCompleted={() => load({ silent: true })}
-          onNodeEvaluated={() => load({ silent: true })}
-        />
-      )}
+      {workspaceMode === 'study' && !loading && roadmap && quickStudySkill && (() => {
+        const matchedQuickNode =
+          allNodes.find(
+            (n) =>
+              n.status !== 'SKIPPED_PRUNED' &&
+              ((quickStudySkill.roadmapNodeId && String(n.nodeId) === String(quickStudySkill.roadmapNodeId)) ||
+                (quickStudySkill.skillId && String(n.skillId).toLowerCase() === String(quickStudySkill.skillId).toLowerCase()))
+          ) || null;
+        const resolvedNode = matchedQuickNode || {
+          nodeId: null,
+          skillId: quickStudySkill.skillId,
+          skillName: quickStudySkill.name,
+          subjectName: quickStudySkill.subjectName,
+          chapterName: quickStudySkill.chapterName,
+          lessonName: quickStudySkill.lessonName,
+          gradeLevel: quickStudySkill.gradeLevel || 0,
+          masteryPlt: Number(quickStudySkill.masteryPlt || 0),
+          status: quickStudySkill.status || 'IN_PROGRESS',
+          stepOrder: quickStudySkill.stepOrder || 0
+        };
+        const matchedIdx = matchedQuickNode ? allNodes.findIndex((n) => n.nodeId === matchedQuickNode.nodeId) : -1;
+        const resolvedNextNode =
+          matchedIdx >= 0
+            ? allNodes.slice(matchedIdx + 1).find((n) => n.status !== 'SKIPPED_PRUNED') || null
+            : null;
+        return (
+          <PlarNodeStudioPanel
+            node={resolvedNode}
+            nextNode={resolvedNextNode}
+            studentId={studentId}
+            isPaid={isPaid}
+            onBackToMap={() => {
+              setQuickStudySkill(null);
+              if (onBackToRoadmap) onBackToRoadmap();
+              else setWorkspaceMode('map');
+            }}
+            onNavigateTuition={onNavigateTuition}
+            onOpenAiTutorWithContext={onOpenAiTutorWithContext}
+            onNodeCompleted={() => load({ silent: true })}
+            onNodeEvaluated={() => load({ silent: true })}
+            onSelectNextNode={
+              matchedQuickNode
+                ? (nextId) => {
+                    setQuickStudySkill(null);
+                    setSelectedNodeId(nextId);
+                    load({ silent: true });
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
+                : undefined
+            }
+          />
+        );
+      })()}
 
       {workspaceMode === 'study' && !loading && roadmap && !quickStudySkill && (selectedNode || activeFsmNode) && (() => {
         const currentStudyNode = selectedNode || activeFsmNode;
@@ -980,30 +1005,40 @@ export default function ConnectedRoadmapPage({
         );
       })()}
 
-      {workspaceMode === 'map' && !loading && roadmap && quickStudySkill && (
-        <PlarNodeStudioPanel
-          node={{
-            nodeId: null,
-            skillId: quickStudySkill.skillId,
-            skillName: quickStudySkill.name,
-            subjectName: quickStudySkill.subjectName,
-            chapterName: quickStudySkill.chapterName,
-            lessonName: quickStudySkill.lessonName,
-            gradeLevel: quickStudySkill.gradeLevel || 0,
-            masteryPlt: Number(quickStudySkill.masteryPlt || 0),
-            status: quickStudySkill.status || 'IN_PROGRESS',
-            stepOrder: quickStudySkill.stepOrder || 0
-          }}
-          nextNode={null}
-          studentId={studentId}
-          isPaid={isPaid}
-          onBackToMap={() => setQuickStudySkill(null)}
-          onNavigateTuition={onNavigateTuition}
-          onOpenAiTutorWithContext={onOpenAiTutorWithContext}
-          onNodeCompleted={() => load({ silent: true })}
-          onNodeEvaluated={() => load({ silent: true })}
-        />
-      )}
+      {workspaceMode === 'map' && !loading && roadmap && quickStudySkill && (() => {
+        const matchedQuickNode =
+          allNodes.find(
+            (n) =>
+              n.status !== 'SKIPPED_PRUNED' &&
+              ((quickStudySkill.roadmapNodeId && String(n.nodeId) === String(quickStudySkill.roadmapNodeId)) ||
+                (quickStudySkill.skillId && String(n.skillId).toLowerCase() === String(quickStudySkill.skillId).toLowerCase()))
+          ) || null;
+        const resolvedNode = matchedQuickNode || {
+          nodeId: null,
+          skillId: quickStudySkill.skillId,
+          skillName: quickStudySkill.name,
+          subjectName: quickStudySkill.subjectName,
+          chapterName: quickStudySkill.chapterName,
+          lessonName: quickStudySkill.lessonName,
+          gradeLevel: quickStudySkill.gradeLevel || 0,
+          masteryPlt: Number(quickStudySkill.masteryPlt || 0),
+          status: quickStudySkill.status || 'IN_PROGRESS',
+          stepOrder: quickStudySkill.stepOrder || 0
+        };
+        return (
+          <PlarNodeStudioPanel
+            node={resolvedNode}
+            nextNode={null}
+            studentId={studentId}
+            isPaid={isPaid}
+            onBackToMap={() => setQuickStudySkill(null)}
+            onNavigateTuition={onNavigateTuition}
+            onOpenAiTutorWithContext={onOpenAiTutorWithContext}
+            onNodeCompleted={() => load({ silent: true })}
+            onNodeEvaluated={() => load({ silent: true })}
+          />
+        );
+      })()}
 
       {workspaceMode === 'map' && !loading && roadmap && !quickStudySkill && (
         <div className="student-paper p-3.5 sm:p-4 space-y-3">
@@ -1164,6 +1199,16 @@ export default function ConnectedRoadmapPage({
               dagFocus={dagFocus}
               onSelectNode={handleOpenNodeStudio}
               onStudySkill={(sk) => {
+                const matchedNode = allNodes.find(
+                  (n) =>
+                    n.status !== 'SKIPPED_PRUNED' &&
+                    ((sk?.roadmapNodeId && String(n.nodeId) === String(sk.roadmapNodeId)) ||
+                      (sk?.skillId && String(n.skillId).toLowerCase() === String(sk.skillId).toLowerCase()))
+                );
+                if (matchedNode?.nodeId) {
+                  handleOpenNodeStudio(matchedNode.nodeId);
+                  return;
+                }
                 if (onOpenQuickStudySkill) {
                   onOpenQuickStudySkill(sk);
                 } else {
