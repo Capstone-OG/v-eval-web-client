@@ -1819,7 +1819,7 @@ export default function PlarNodeStudioPanel({
                   Bước 1 · Khởi động
                 </span>
                 <span className="text-xs text-[#6B6356]">
-                  Làm nóng tư duy bằng vài câu kiểm tra nhanh (không ảnh hưởng điểm tiến độ)
+                  Làm nóng tư duy &amp; hiệu chỉnh mức độ nắm vững ban đầu cho chặng học
                 </span>
               </div>
               <span className="text-xs font-bold text-[#225684] tabular-nums bg-[#EEF6FD] border border-[#BFD9F2] px-2.5 py-0.5 rounded-full">
