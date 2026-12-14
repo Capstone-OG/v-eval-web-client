@@ -201,17 +201,6 @@ export default function App() {
 
   const activeTab = resolvePortalTab(role, requestedTab, ROLE_PORTAL_DEFINITIONS[role]?.tabs);
 
-  // Tự động thu gọn sidebar khi vào Phân Tích Đề / Studio để tối đa không gian làm việc
-  useEffect(() => {
-    if (
-      activeTab === 'exam-ingest' ||
-      activeTab === 'exam-studio' ||
-      activeTab === 'textbook-studio'
-    ) {
-      setIsSidebarCollapsed(true);
-    }
-  }, [activeTab]);
-
   // Latest diagnostic assessment result
   const [latestDiagnosticResult, setLatestDiagnosticResult] = useState(null);
   const [roadmapDagFocus, setRoadmapDagFocus] = useState(null);
