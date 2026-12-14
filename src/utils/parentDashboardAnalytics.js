@@ -335,3 +335,33 @@ export function buildWeeklyCompanionTip({
   return `Tuần này phụ huynh nên ${combined}.`;
 }
 
+/**
+ * Strip campus address suffixes and English tier notes from class names for compact parent header display.
+ */
+export function formatCompactClassLabel(rawGrade = '') {
+  return String(rawGrade || '')
+    .split(/\s*[-–—]\s*Cơ sở(?=\s|$|\d)/i)[0]
+    .replace(/\s*\((?:Foundation|Acceleration|Accelerated|Breakthrough|Advanced)\)/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Extract a concise single-line banner message from an alert without repeating escalation action hints.
+ */
+export function formatCompactAlertBanner(alert = null) {
+  const summary = formatParentAlertSummary(alert);
+  if (!summary.detail) return summary;
+
+  const compactDetail = summary.detail
+    .replace(/\s*Đề nghị chuyển Quản lý cơ sở[\s\S]*$/i, '')
+    .replace(/\s*Cần can thiệp sư phạm khẩn cấp[\s\S]*$/i, '')
+    .replace(/[.\s]+$/, '')
+    .trim();
+
+  return {
+    headline: summary.headline,
+    detail: compactDetail || summary.detail
+  };
+}
+

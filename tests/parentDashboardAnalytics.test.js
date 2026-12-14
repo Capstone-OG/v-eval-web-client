@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildWeeklyCompanionTip,
+  formatCompactAlertBanner,
+  formatCompactClassLabel,
   formatParentAlertSummary,
   getPillarStatusBadge,
   getReadinessGaugeMetrics,
@@ -176,5 +178,22 @@ test('formatParentAlertSummary strips redundant warning prefixes without truncat
   });
   assert.match(tip, /10 giờ\/tuần/);
   assert.match(tip, /KHTN/);
+});
+
+test('formatCompactClassLabel and formatCompactAlertBanner strip long address and escalation text cleanly', () => {
+  assert.equal(
+    formatCompactClassLabel('Lớp Nền tảng (Foundation) 01 - Cơ sở 1 - Khu đô thị ĐHQG-HCM, TP. Thủ Đức'),
+    'Lớp Nền tảng 01'
+  );
+
+  const compact = formatCompactAlertBanner({
+    alertType: 'RED',
+    message:
+      'Cảnh báo học tập Mức 3: Học sinh chỉ đạt 0.1/10.0 giờ tự học (1% cam kết) trong 2 tuần liên tiếp. Đề nghị chuyển Quản lý cơ sở chủ trì họp 3 bên cùng Phụ huynh.'
+  });
+  assert.equal(
+    compact.detail,
+    'Học sinh chỉ đạt 0.1/10.0 giờ tự học (1% cam kết) trong 2 tuần liên tiếp'
+  );
 });
 

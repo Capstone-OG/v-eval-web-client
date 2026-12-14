@@ -41,6 +41,8 @@ import { userService } from '../../services/userService';
 import { toast } from '../../context/ToastContext';
 import {
   buildWeeklyCompanionTip,
+  formatCompactAlertBanner,
+  formatCompactClassLabel,
   formatParentAlertSummary,
   getPillarStatusBadge,
   getReadinessGaugeMetrics,
@@ -52,25 +54,25 @@ import {
 
 const TIER_MAP = {
   READY: {
-    label: 'Chuẩn bị vững vàng',
+    label: 'Sẵn sàng cao',
     badgeCls: 'bg-emerald-50 text-emerald-800 border-emerald-200',
     scoreCls: 'text-emerald-600',
     statusText: 'Đã sẵn sàng đạt mục tiêu kỳ thi ĐGNL'
   },
   ACCELERATING: {
-    label: 'Tiệm cận ngưỡng an toàn',
+    label: 'Gần đạt chuẩn',
     badgeCls: 'bg-blue-50 text-blue-800 border-blue-200',
     scoreCls: 'text-blue-600',
     statusText: 'Đang tăng tốc tốt, cần duy trì nhịp ôn luyện'
   },
   PREPARING: {
-    label: 'Đang tích lũy kiến thức',
+    label: 'Đang tích lũy',
     badgeCls: 'bg-amber-50 text-amber-800 border-amber-200',
     scoreCls: 'text-amber-600',
     statusText: 'Cần tăng cường rèn luyện các dạng bài trọng tâm'
   },
   NOT_READY: {
-    label: 'Cần gia đình kèm cặp',
+    label: 'Cần kèm cặp',
     badgeCls: 'bg-rose-50 text-rose-800 border-rose-200',
     scoreCls: 'text-rose-600',
     statusText: 'Cần gia đình động viên và kèm cặp thêm'
@@ -601,7 +603,7 @@ export default function ParentDashboardView({
   const teacherName =
     currentChild.assignedTeacherName && currentChild.assignedTeacherName !== 'Chưa có giáo viên phụ trách'
       ? currentChild.assignedTeacherName
-      : 'Chưa có giáo viên phụ trách';
+      : 'Chưa phân công';
   const teacherPhone =
     currentChild.teacherContactPhone && currentChild.teacherContactPhone !== 'Chưa có'
       ? currentChild.teacherContactPhone
@@ -610,12 +612,19 @@ export default function ParentDashboardView({
   const ringRadius = 17;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - readinessGauge.score / 100);
-  const criticalAlertSummary = formatParentAlertSummary(criticalAlert);
-  const hasAssignedGrade = currentChild.grade && currentChild.grade !== 'Chưa phân lớp';
+  const criticalAlertBanner = formatCompactAlertBanner(criticalAlert);
+  const compactClassLabel = formatCompactClassLabel(currentChild.grade);
+  const hasAssignedGrade = Boolean(compactClassLabel) && compactClassLabel !== 'Chưa phân lớp';
   const hasSchoolName =
     currentChild.school &&
     currentChild.school !== 'Chưa cập nhật' &&
     !String(currentChild.school).startsWith('Cơ sở ');
+  const compactMilestoneLabel = (() => {
+    const raw = String(currentMilestoneTitle || '').trim();
+    if (!raw) return `Đạt ${skillsProgressPct}%`;
+    const match = raw.match(/^(Chặng\s+\d+)\b/i);
+    return match ? match[1] : raw;
+  })();
 
   return (
     <div className="space-y-3 animate-fade">
@@ -666,31 +675,19 @@ export default function ParentDashboardView({
             </div>
 
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight truncate">
-                  {currentChild.studentName}
-                </h1>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[10px] font-bold text-emerald-700">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  Đang đồng hành
-                </span>
-              </div>
+              <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight truncate">
+                {currentChild.studentName}
+              </h1>
 
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 font-medium mt-0.5">
                 {hasAssignedGrade && (
-                  <span className="text-slate-700 font-semibold">{currentChild.grade}</span>
+                  <span className="text-slate-700 font-semibold">{compactClassLabel}</span>
                 )}
                 {hasAssignedGrade && targetScore > 0 && <span className="text-slate-300">·</span>}
                 {targetScore > 0 && (
                   <span>
-                    Mục tiêu: <strong className="text-blue-700 font-bold">{targetScore}/1200đ</strong>
+                    Mục tiêu: <strong className="text-blue-700 font-bold">{targetScore}đ</strong>
                   </span>
-                )}
-                {hasSchoolName && (
-                  <>
-                    <span className="text-slate-300">·</span>
-                    <span>{currentChild.school}</span>
-                  </>
                 )}
               </div>
             </div>
@@ -698,16 +695,12 @@ export default function ParentDashboardView({
 
           {/* Bên Phải: GV phụ trách + phân cấp nút Chính (Nhắn GV) / Phụ (+ Thêm con) */}
           <div className="flex flex-wrap items-center gap-2.5 pt-2.5 lg:pt-0 border-t lg:border-t-0 border-slate-100 shrink-0">
-            <div className="text-left lg:text-right mr-1">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                GV phụ trách
-              </span>
-              <div className="flex items-center gap-1.5 mt-0.5 text-xs">
-                <strong className="font-extrabold text-slate-800">{teacherName}</strong>
-                {teacherPhone !== 'Chưa có' && (
-                  <span className="text-slate-400 font-mono hidden sm:inline">· {teacherPhone}</span>
-                )}
-              </div>
+            <div className="text-left lg:text-right mr-1 text-xs">
+              <span className="text-slate-400 font-semibold">GV: </span>
+              <strong className="font-extrabold text-slate-800">{teacherName}</strong>
+              {teacherPhone !== 'Chưa có' && (
+                <span className="text-slate-400 font-mono hidden sm:inline"> · {teacherPhone}</span>
+              )}
             </div>
 
             <button
@@ -717,7 +710,7 @@ export default function ParentDashboardView({
               title="Nhắn tin hoặc trao đổi trực tiếp với Giáo viên"
             >
               <MessageSquare className="w-3.5 h-3.5" />
-              <span>Nhắn Tin Giáo Viên</span>
+              <span>Nhắn GV</span>
             </button>
 
             <button
@@ -736,16 +729,15 @@ export default function ParentDashboardView({
 
       {showLinkPanel && renderStudentLinkingCenter()}
 
-      {/* DẢI NHẮC CẢNH BÁO NGHIÊM TRỌNG — GỌN ĐỂ CHỪA KHÔNG GIAN CHO BIỂU ĐỒ */}
+      {/* DẢI NHẮC CẢNH BÁO NGHIÊM TRỌNG — GỌN 1 DÒNG ĐỂ CHỪA KHÔNG GIAN CHO BIỂU ĐỒ */}
       {criticalAlert && (
         <div className="px-3.5 py-2 rounded-2xl bg-white border border-rose-200/80 border-l-4 border-l-rose-500 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-xs">
-          <div className="flex items-start sm:items-center gap-2 min-w-0">
-            <span className="mt-0.5 sm:mt-0 px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-black uppercase shrink-0">
-              Cần chú ý
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-black uppercase shrink-0">
+              Mức 3
             </span>
-            <p className="text-[11.5px] text-slate-700 leading-snug">
-              <strong className="font-extrabold text-slate-900">{criticalAlertSummary.headline}: </strong>
-              <span>{criticalAlertSummary.detail}</span>
+            <p className="text-[11.5px] text-slate-700 font-medium truncate" title={criticalAlertBanner.detail}>
+              {criticalAlertBanner.detail}
             </p>
           </div>
           <button
@@ -753,7 +745,7 @@ export default function ParentDashboardView({
             onClick={onNavigateWarnings}
             className="px-3 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold shrink-0 cursor-pointer transition-colors self-start sm:self-center"
           >
-            {criticalAlert.counselingDate ? 'Xem Lịch Họp 3 Bên' : 'Họp 3 Bên'}
+            {criticalAlert.counselingDate ? 'Lịch Họp 3 Bên' : 'Họp 3 Bên'}
           </button>
         </div>
       )}
@@ -834,7 +826,7 @@ export default function ParentDashboardView({
               <Award className="w-3.5 h-3.5 text-amber-600" />
               <span>Sẵn Sàng Thi</span>
             </span>
-            <span className="text-[10px] font-semibold text-slate-400">An toàn ≥ 65</span>
+            <span className="text-[10px] font-semibold text-slate-400">Chuẩn ≥ 65</span>
           </div>
 
           <div className="flex items-center justify-between gap-2">
@@ -972,7 +964,7 @@ export default function ParentDashboardView({
 
             <div className="flex items-center justify-between gap-2 text-[10.5px]">
               <span className="text-slate-500 font-medium truncate" title={currentMilestoneTitle || `Đã làm chủ ${skillsProgressPct}%`}>
-                {currentMilestoneTitle || `Đã làm chủ ${skillsProgressPct}% mục tiêu`}
+                {compactMilestoneLabel}
               </span>
               <button
                 type="button"
@@ -994,18 +986,13 @@ export default function ParentDashboardView({
         {/* Biểu đồ 1: Năng lực 4 miền ĐGNL */}
         <div className="lg:col-span-6 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
-            <div>
-              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-blue-600" />
-                <span>Biểu Đồ Năng Lực 4 Miền Kiến Thức</span>
-              </h2>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Độ thành thạo hiện tại của con so với ngưỡng mục tiêu (%).
-              </p>
-            </div>
+            <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-blue-600" />
+              <span>Năng Lực 4 Miền</span>
+            </h2>
             {weakestDomain && weakestDomain.studentScore < weakestDomain.targetScore && (
               <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-extrabold shrink-0">
-                Ưu tiên bù: {weakestDomain.shortLabel}
+                Ưu tiên: {weakestDomain.shortLabel}
               </span>
             )}
           </div>
@@ -1078,21 +1065,16 @@ export default function ParentDashboardView({
         {/* Biểu đồ 2: Xu hướng điểm số qua các bài thi */}
         <div className="lg:col-span-6 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
-            <div>
-              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-indigo-600" />
-                <span>Xu Hướng Điểm Qua Các Đợt Thi</span>
-              </h2>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Quy đổi điểm thực tế về thang ĐGNL 1200 so với mục tiêu {targetScore ? `${targetScore}đ` : '900đ'}.
-              </p>
-            </div>
+            <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-indigo-600" />
+              <span>Xu Hướng Điểm</span>
+            </h2>
             <button
               type="button"
               onClick={onNavigateResults}
               className="text-xs font-extrabold text-blue-600 hover:underline shrink-0 cursor-pointer"
             >
-              Xem lịch sử
+              Lịch sử
             </button>
           </div>
 
@@ -1153,9 +1135,9 @@ export default function ParentDashboardView({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-slate-50 px-3.5 py-2 rounded-2xl border border-slate-100 text-slate-600 font-semibold">
-                <span>Tổng số bài đã chấm: <strong className="text-slate-900">{examSeries.listItems.length} bài</strong></span>
+                <span><strong className="text-slate-900">{examSeries.listItems.length} bài thi</strong></span>
                 <span>
-                  Bài gần nhất: <strong className="text-indigo-700">{examSeries.listItems[0]?.score1200 ?? '--'} / 1200đ</strong>
+                  Gần nhất: <strong className="text-indigo-700">{examSeries.listItems[0]?.score1200 ?? '--'}đ</strong>
                 </span>
               </div>
             </div>
@@ -1190,7 +1172,7 @@ export default function ParentDashboardView({
                     onClick={onNavigateWarnings}
                     className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold cursor-pointer transition-colors"
                   >
-                    {criticalAlert.counselingDate ? 'Xem Lịch Họp' : 'Xử Lý & Họp 3 Bên'}
+                    {criticalAlert.counselingDate ? 'Lịch Họp' : 'Họp 3 Bên'}
                   </button>
                 )}
                 <button
@@ -1286,8 +1268,8 @@ export default function ParentDashboardView({
               {[
                 {
                   key: 'theta',
-                  title: 'Giải đề & phản xạ',
-                  weightLabel: 'Trọng số 50%',
+                  title: 'Giải đề',
+                  weightLabel: '50%',
                   value: Number(readiness.normalizedThetaScore || 0),
                   unit: 'đ',
                   barCls: 'bg-blue-600',
@@ -1295,8 +1277,8 @@ export default function ParentDashboardView({
                 },
                 {
                   key: 'coverage',
-                  title: 'Độ phủ 4 môn ĐGNL',
-                  weightLabel: 'Trọng số 35%',
+                  title: 'Độ phủ 4 môn',
+                  weightLabel: '35%',
                   value: Number(readiness.skillCoverageScore || 0),
                   unit: '%',
                   barCls: 'bg-teal-600',
@@ -1304,8 +1286,8 @@ export default function ParentDashboardView({
                 },
                 {
                   key: 'consistency',
-                  title: 'Đều đặn hằng tuần',
-                  weightLabel: 'Trọng số 15%',
+                  title: 'Chuyên cần',
+                  weightLabel: '15%',
                   value: Number(readiness.consistencyScore || 0),
                   unit: '%',
                   barCls: 'bg-emerald-600',
@@ -1347,14 +1329,14 @@ export default function ParentDashboardView({
             </div>
 
             <div className="flex items-center justify-between text-[10px] text-slate-400 font-semibold pt-0.5">
-              <span>Vạch chuẩn mục tiêu từng mặt: 70</span>
-              <span>An toàn tổng: ≥ 65</span>
+              <span>Chuẩn mỗi mặt: 70</span>
+              <span>Đạt chung: ≥ 65</span>
             </div>
 
             {/* Khung Gợi Ý Đồng Hành Tuần Này */}
             <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100 space-y-1">
               <span className="text-[10px] font-black uppercase tracking-wider text-blue-700 block">
-                Gợi ý đồng hành tuần này
+                Gợi ý tuần này
               </span>
               <p className="text-xs text-slate-700 leading-relaxed font-medium">
                 {buildWeeklyCompanionTip({
