@@ -105,7 +105,7 @@ const ROLE_PORTAL_DEFINITIONS = {
       { id: 'roadmap', label: 'Cây tri thức & Lộ trình', icon: Network },
       { id: 'schedule', label: 'Thời khóa biểu & Điểm danh', icon: Calendar },
       { id: 'worksheets', label: 'Phiếu bài tập', icon: FileSpreadsheet },
-      { id: 'analytics', label: 'Báo cáo & Dự báo', icon: BarChart3 },
+      { id: 'analytics', label: 'Học bạ & Dự báo', icon: BarChart3 },
       { id: 'outcomes', label: 'Kết quả thi thật ĐGNL', icon: TrendingUp },
       { id: 'tuition', label: 'Học phí & Gói học', icon: CreditCard }
     ]
@@ -270,6 +270,7 @@ export default function App() {
   // Latest diagnostic assessment result
   const [latestDiagnosticResult, setLatestDiagnosticResult] = useState(null);
   const [roadmapDagFocus, setRoadmapDagFocus] = useState(null);
+  const [selectedQuickStudySkill, setSelectedQuickStudySkill] = useState(null);
   const [backgroundMockJobs, setBackgroundMockJobs] = useState([]);
   useEffect(() => subscribeBackgroundMockSubmits(setBackgroundMockJobs), []);
   const activation = useStudentActivation(currentUser, role === 'student' && appView === 'dashboard');
@@ -699,14 +700,14 @@ export default function App() {
         }
       : basePortal;
   const SUB_TAB_TITLES = {
-    'adaptive-practice': 'Luyện tập (P-L-A-R)',
+    'adaptive-practice': 'Luyện tập theo chặng',
     'foundation-knowledge': 'Kiến thức nền',
-    'mistake-notebook': 'Sổ tay lỗi sai (SM-2)',
+    'mistake-notebook': 'Sổ tay lỗi sai',
     worksheets: 'Phiếu bài tập',
-    'quiz-practice': 'Luyện tập Quiz',
+    'quiz-practice': 'Luyện tập nhanh',
     live: 'Lớp học trực tuyến',
     settings: 'Cài đặt tài khoản',
-    mock: 'Thi thử V-ACT'
+    mock: 'Thi thử ĐGNL'
   };
   const pageTitle =
     SUB_TAB_TITLES[activeTab] ||
@@ -725,14 +726,14 @@ export default function App() {
     if (role === 'student') {
       if (activation.step === 'loading' && PAID_STUDENT_TABS.has(activeTab)) {
         return (
-          <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 text-center text-sm font-medium text-slate-600">
-            Đang kiểm tra trạng thái kích hoạt tài khoản...
+          <div role="status" className="mx-auto max-w-xl student-paper rounded-2xl p-6 sm:p-8 text-center text-sm font-medium text-[#5C5447]">
+            Đang kiểm tra trạng thái kích hoạt tài khoản…
           </div>
         );
       }
       if (getStudentTabGate({ role, activeTab, activationStep: activation.step }) === 'blocked') {
         return (
-          <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
+          <div className="mx-auto max-w-xl student-paper rounded-2xl p-6 sm:p-8">
             <ActivationChecklist activation={activation} onAction={continueActivation} />
           </div>
         );
@@ -821,7 +822,11 @@ export default function App() {
         <StudentRoadmapWorkspace
           viewMode="study"
           initialNodeId={selectedPlarNodeId}
-          onBackToRoadmap={() => setActiveTab('roadmap')}
+          initialQuickStudySkill={selectedQuickStudySkill}
+          onBackToRoadmap={() => {
+            setSelectedQuickStudySkill(null);
+            setActiveTab('roadmap');
+          }}
           onNavigateDiagnostic={() => setActiveTab('diagnostic')}
           onNavigateDashboard={() => setActiveTab('dashboard')}
           onNavigateTuition={() => setActiveTab('tuition')}
@@ -983,7 +988,7 @@ export default function App() {
     }
     if (activeTab === 'roadmap' && role !== 'parent') {
       if (role === 'student' && activation.step !== 'ready') {
-        return <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8"><ActivationChecklist activation={activation} onAction={continueActivation} /></div>;
+        return <div className="mx-auto max-w-xl student-paper rounded-2xl p-6 sm:p-8"><ActivationChecklist activation={activation} onAction={continueActivation} /></div>;
       }
       if (role === 'student') {
         return (
@@ -991,7 +996,12 @@ export default function App() {
             viewMode="map"
             dagFocus={roadmapDagFocus}
             onOpenPlarNode={(nodeId) => {
+              setSelectedQuickStudySkill(null);
               setSelectedPlarNodeId(nodeId);
+              setActiveTab('adaptive-practice');
+            }}
+            onOpenQuickStudySkill={(skill) => {
+              setSelectedQuickStudySkill(skill);
               setActiveTab('adaptive-practice');
             }}
             onNavigateDiagnostic={() => setActiveTab('diagnostic')}
@@ -1280,7 +1290,7 @@ export default function App() {
       case 'student':
       default:
         return (
-          <div className="space-y-6 animate-fade">
+          <div className="space-y-5 max-w-[1380px] mx-auto">
             <HeroBanner
               currentUser={currentUser}
               studentDashboard={studentDashboard}
@@ -1292,6 +1302,7 @@ export default function App() {
             />
             <MetricsGrid
               studentDashboard={studentDashboard}
+              currentUser={currentUser}
               onOpenRadar={() => setActiveModal('radar')}
               onOpenDAG={openRoadmap}
               onOpenZPD={handleOpenAdaptiveQuiz}
@@ -1361,11 +1372,20 @@ export default function App() {
     );
   }
 
+  const isStudentPortal = role === 'student';
+
   return (
-      <div className="h-screen w-full bg-[#FDFBF7] text-slate-900 flex flex-col font-sans selection:bg-[#FACC15] selection:text-slate-950 relative overflow-hidden">
-        {/* Ambient Home-Style Background Glows */}
-        <div className="fixed -top-24 -left-24 w-[480px] h-[480px] rounded-full bg-blue-500/8 blur-[130px] pointer-events-none z-0"></div>
-        <div className="fixed top-1/3 -right-24 w-[420px] h-[420px] rounded-full bg-[#FACC15]/10 blur-[130px] pointer-events-none z-0"></div>
+      <div
+        data-portal={isStudentPortal ? 'student' : role}
+        className={`h-screen w-full ${isStudentPortal ? 'bg-student-desk text-[#3A352F]' : 'bg-[#FDFBF7] text-slate-900'} flex flex-col font-sans selection:bg-[#F8EDA8] selection:text-[#3A352F] relative overflow-hidden`}
+      >
+        {!isStudentPortal && (
+          <>
+            {/* Ambient Home-Style Background Glows */}
+            <div className="fixed -top-24 -left-24 w-[480px] h-[480px] rounded-full bg-blue-500/8 blur-[130px] pointer-events-none z-0"></div>
+            <div className="fixed top-1/3 -right-24 w-[420px] h-[420px] rounded-full bg-[#FACC15]/10 blur-[130px] pointer-events-none z-0"></div>
+          </>
+        )}
 
           <div className="flex flex-1 relative z-10 min-h-0 overflow-hidden">
             {/* Left Role-Dedicated Sidebar */}
