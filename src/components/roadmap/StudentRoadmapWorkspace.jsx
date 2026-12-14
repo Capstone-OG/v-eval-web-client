@@ -1,27 +1,3 @@
-import ConnectedRoadmapPage from './ConnectedRoadmapPage';
-
-export default function StudentRoadmapWorkspace({
-  viewMode = 'map',
-  initialNodeId = null,
-  dagFocus = null,
-  onOpenPlarNode,
-  onBackToRoadmap,
-  onNavigateDiagnostic,
-  onNavigateDashboard,
-  onNavigateTuition,
-  onOpenAiTutorWithContext
-}) {
-  return (
-    <ConnectedRoadmapPage
-      viewMode={viewMode}
-      initialNodeId={initialNodeId}
-      dagFocus={dagFocus}
-      onOpenPlarNode={onOpenPlarNode}
-      onBackToRoadmap={onBackToRoadmap}
-      onNavigateDiagnostic={onNavigateDiagnostic}
-      onNavigateDashboard={onNavigateDashboard}
-      onNavigateTuition={onNavigateTuition}
-      onOpenAiTutorWithContext={onOpenAiTutorWithContext}
-    />
-  );
-}
+// Compatibility import. Edit the implementation in src/pages/student/ instead.
+export { default } from '../../pages/student/roadmap/StudentRoadmapWorkspace.jsx';
+export * from '../../pages/student/roadmap/StudentRoadmapWorkspace.jsx';

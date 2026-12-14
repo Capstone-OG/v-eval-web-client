@@ -111,7 +111,7 @@ export default function Sidebar({
               {
                 id: 'roadmap_approval',
                 label: 'Duyệt lộ trình học sinh',
-                sublabel: 'Rà soát bản nháp & trình Giám đốc',
+                sublabel: 'Rà soát bản nháp & trình Quản lý cơ sở',
                 icon: ClipboardCheck,
                 active: activeTab === 'roadmap_approval',
                 onClick: () => setActiveTab('roadmap_approval'),
@@ -441,7 +441,7 @@ export default function Sidebar({
               {
                 id: 'roadmap_approval',
                 label: 'Duyệt lộ trình học sinh',
-                sublabel: 'Rà soát bản nháp & trình Giám đốc',
+                sublabel: 'Rà soát bản nháp & trình Quản lý cơ sở',
                 icon: ClipboardCheck,
                 active: activeTab === 'roadmap_approval',
                 onClick: () => setActiveTab('roadmap_approval'),
