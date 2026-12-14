@@ -1,3 +1,4 @@
+import { savePortalLocation } from './utils/portalRecovery.js';
 import { resolvePortalTab } from './pages/portalNavigation';
 import { ROLE_PAGES } from './pages/rolePages';
 import { toast } from './context/ToastContext';
@@ -184,7 +185,7 @@ export default function App() {
   });
 
   // Active Tab inside the current role's portal (persist in sessionStorage so F5 stays on current page)
-  const [requestedTab, setActiveTab] = useState(() => {
+  const [requestedTab, setRequestedTab] = useState(() => {
     const savedUser = authService.getCurrentUser();
     const initialRole = authService.resolveAppRole(savedUser);
     const uid = savedUser?.userId || savedUser?.id || savedUser?.studentId;
@@ -200,6 +201,12 @@ export default function App() {
   });
 
   const activeTab = resolvePortalTab(role, requestedTab, ROLE_PORTAL_DEFINITIONS[role]?.tabs);
+  const setActiveTab = useCallback((tab) => {
+    const safeTab = resolvePortalTab(role, tab, ROLE_PORTAL_DEFINITIONS[role]?.tabs);
+    savePortalLocation(sessionStorage, currentUser, role, safeTab);
+    setRequestedTab(tab);
+  }, [currentUser, role]);
+
 
   // Latest diagnostic assessment result
   const [latestDiagnosticResult, setLatestDiagnosticResult] = useState(null);
@@ -270,7 +277,7 @@ export default function App() {
   // Interactive Modal States: 'adaptive' | 'mock' | 'ai' | 'radar' | null
   const [activeModal, setActiveModal] = useState(null);
   const [aiTutorInitialContext, setAiTutorInitialContext] = useState(null);
-  const [selectedPlarNodeId, setSelectedPlarNodeId] = useState(() => {
+  const [selectedPlarNodeId, setPlarNodeId] = useState(() => {
     const savedUser = authService.getCurrentUser();
     const uid = savedUser?.userId || savedUser?.id || savedUser?.studentId;
     if (!uid) return null;
@@ -280,6 +287,11 @@ export default function App() {
       return null;
     }
   });
+
+  const setSelectedPlarNodeId = useCallback((nodeId) => {
+    savePortalLocation(sessionStorage, currentUser, role, null, nodeId);
+    setPlarNodeId(nodeId);
+  }, [currentUser, role]);
 
   useEffect(() => {
     const uid = currentUser?.userId || currentUser?.id || currentUser?.studentId;
