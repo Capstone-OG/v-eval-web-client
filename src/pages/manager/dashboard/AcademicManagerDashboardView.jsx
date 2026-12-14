@@ -34,7 +34,11 @@ import { userService } from '../../../services/userService.js';
 import { practiceService } from '../../../services/practiceService.js';
 import { toast } from '../../../context/ToastContext.jsx';
 import EarlyWarningsMentorPanel from './ManagerEarlyWarningsMentorPanel.jsx';
-import { computeCourseTuitionTotal } from '../../../utils/tuitionFlow2.js';
+import {
+  computeCoursePricePerSession,
+  computeCourseTuitionTotal,
+  resolveConsistentPricePerSession
+} from '../../../utils/tuitionFlow2.js';
 import TimeSlotSelect, {
   STANDARD_SHIFT_PRESETS,
   computeSlotDurationLabel,
@@ -1206,7 +1210,11 @@ export default function AcademicManagerDashboardView({
   const handleOpenEditCourse = (crs) => {
     setEditingCourseId(crs.courseId);
     const totalSessions = Number(crs.totalSessions || 40);
-    const pricePerSession = Number(crs.pricePerSession || (totalSessions > 0 ? Math.round(Number(crs.tuitionFee || 0) / totalSessions) : 10000));
+    const pricePerSession = resolveConsistentPricePerSession(crs.tuitionFee, crs.pricePerSession, totalSessions);
+    const tuitionFee =
+      crs.tuitionFee !== null && crs.tuitionFee !== undefined
+        ? Number(crs.tuitionFee)
+        : computeCourseTuitionTotal(totalSessions, pricePerSession);
     setCourseForm({
       code: crs.code || '',
       name: crs.name || '',
@@ -1214,7 +1222,7 @@ export default function AcademicManagerDashboardView({
       durationWeeks: crs.durationWeeks || 12,
       totalSessions,
       pricePerSession,
-      tuitionFee: Number(crs.tuitionFee || computeCourseTuitionTotal(totalSessions, pricePerSession)),
+      tuitionFee,
       maxEnrollmentProgressPct: Number(crs.maxEnrollmentProgressPct || 30),
       progressOverridePct: crs.progressOverridePct !== null && crs.progressOverridePct !== undefined ? String(crs.progressOverridePct) : '',
       maxClassSize: crs.maxClassSize || 20
@@ -1244,7 +1252,17 @@ export default function AcademicManagerDashboardView({
     setCourseBusy(true);
     try {
       const totalSessions = Math.max(1, Number(courseForm.totalSessions || 40));
-      const pricePerSession = Math.max(0, Number(courseForm.pricePerSession || 10000));
+      const hasTuitionInput = String(courseForm.tuitionFee ?? '').trim() !== '';
+      const hasUnitInput = String(courseForm.pricePerSession ?? '').trim() !== '';
+      const parsedUnit = hasUnitInput
+        ? Math.max(0, Number(courseForm.pricePerSession))
+        : (hasTuitionInput ? computeCoursePricePerSession(courseForm.tuitionFee, totalSessions) : 10000);
+      const parsedTuition = hasTuitionInput
+        ? Math.max(0, Number(courseForm.tuitionFee))
+        : computeCourseTuitionTotal(totalSessions, parsedUnit);
+      const pricePerSession =
+        parsedTuition === 0 ? 0 : resolveConsistentPricePerSession(parsedTuition, parsedUnit, totalSessions);
+      const tuitionFee = parsedTuition;
       const parsedOverride = String(courseForm.progressOverridePct ?? '').trim();
       const hasOverride = parsedOverride !== '';
 
@@ -1256,7 +1274,7 @@ export default function AcademicManagerDashboardView({
           durationWeeks: Number(courseForm.durationWeeks || 12),
           totalSessions,
           pricePerSession,
-          tuitionFee: Number(courseForm.tuitionFee || computeCourseTuitionTotal(totalSessions, pricePerSession)),
+          tuitionFee,
           maxEnrollmentProgressPct: Number(courseForm.maxEnrollmentProgressPct || 30),
           progressOverridePct: hasOverride ? Number(parsedOverride) : null,
           clearProgressOverride: !hasOverride,
@@ -1272,7 +1290,7 @@ export default function AcademicManagerDashboardView({
           durationWeeks: Number(courseForm.durationWeeks || 12),
           totalSessions,
           pricePerSession,
-          tuitionFee: Number(courseForm.tuitionFee || computeCourseTuitionTotal(totalSessions, pricePerSession)),
+          tuitionFee,
           maxEnrollmentProgressPct: Number(courseForm.maxEnrollmentProgressPct || 30),
           progressOverridePct: hasOverride ? Number(parsedOverride) : null,
           maxClassSize: Math.min(20, Math.max(5, Number(courseForm.maxClassSize || 20)))
@@ -4378,7 +4396,17 @@ export default function AcademicManagerDashboardView({
                       type="number"
                       min="0"
                       value={courseForm.tuitionFee}
-                      onChange={(e) => setCourseForm({ ...courseForm, tuitionFee: e.target.value })}
+                      onChange={(e) => {
+                        const nextFee = e.target.value;
+                        setCourseForm((prev) => ({
+                          ...prev,
+                          tuitionFee: nextFee,
+                          pricePerSession:
+                            String(nextFee).trim() === ''
+                              ? ''
+                              : computeCoursePricePerSession(nextFee, prev.totalSessions)
+                        }));
+                      }}
                       className="w-full h-9 px-3 rounded-lg border border-zinc-200 bg-zinc-50 font-semibold text-zinc-950 tabular-nums focus:outline-none focus:border-blue-600"
                     />
                   </div>

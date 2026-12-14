@@ -5,9 +5,11 @@ import paymentService from '../src/services/paymentService.js';
 import {
   clampTargetScore,
   computeCoursePriceBreakdown,
+  computeCoursePricePerSession,
   computeCourseTuitionTotal,
   formatPayableSessionsSummary,
   mergeCourseWithQuote,
+  resolveConsistentPricePerSession,
   resolveCoursePaymentLink
 } from '../src/utils/tuitionFlow2.js';
 
@@ -21,6 +23,22 @@ test('clampTargetScore keeps target scores inside valid 400..1200 range', () => 
 test('computeCourseTuitionTotal computes totalSessions * pricePerSession accurately', () => {
   assert.equal(computeCourseTuitionTotal(40, 10000), 400000);
   assert.equal(computeCourseTuitionTotal(32, 10000), 320000);
+  assert.equal(computeCoursePricePerSession(800000, 40), 20000);
+  assert.equal(computeCoursePricePerSession(500000, 30), 16667);
+});
+
+test('resolveConsistentPricePerSession and mergeCourseWithQuote auto-heal drifted tuitionFee vs pricePerSession', () => {
+  assert.equal(resolveConsistentPricePerSession(800000, 10000, 40), 20000);
+  assert.equal(resolveConsistentPricePerSession(400000, 10000, 40), 10000);
+  assert.equal(resolveConsistentPricePerSession(500000, 10000, 30), 16667);
+
+  const fallbackMerged = mergeCourseWithQuote(
+    { id: 'c-drift', courseId: 'c-drift', name: 'Dot 1', price: 800000, tuitionFee: 800000, totalSessions: 40, pricePerSession: 10000 },
+    null
+  );
+  assert.equal(fallbackMerged.unitPrice, 20000);
+  assert.equal(fallbackMerged.originalAmount, 800000);
+  assert.equal(fallbackMerged.finalAmount, 800000);
 });
 
 test('mergeCourseWithQuote charges full price for fresh courses and discounts only elapsed sessions', () => {
@@ -226,4 +244,15 @@ test('resolveCoursePaymentLink links paid, pending, closed, and open courses to 
   });
   assert.equal(link2Open.state, 'open');
   assert.equal(link2Open.transaction, null);
+
+  const stalePendingLink = resolveCoursePaymentLink({
+    pkg: { ...term1, finalAmount: 140000 },
+    transactionHistory: [
+      { paymentId: 'p-old', orderCode: '4837', courseId: 'c1', courseName: term1.name, amount: 280000, status: 'PENDING' }
+    ],
+    tuitionStatus: null,
+    isPaid: false
+  });
+  assert.equal(stalePendingLink.state, 'open');
+  assert.equal(stalePendingLink.transaction, null);
 });
