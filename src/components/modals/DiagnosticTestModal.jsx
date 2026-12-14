@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Target, CheckCircle2, ArrowRight, X, Sparkles, Award, RefreshCw } from 'lucide-react';
+import { Target, ArrowRight, X, Sparkles, Award, RefreshCw } from 'lucide-react';
 import MathText from '../common/MathText';
+import { AnswerLetterCircle } from '../student/StationeryDoodles';
 import { contentService } from '../../services/contentService';
 import { tokenStorage } from '../../services/apiClient';
 
@@ -94,155 +95,177 @@ export default function DiagnosticTestModal({ isOpen, onClose, onCompleteTest })
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
-      <div className="relative w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col my-auto max-h-[90vh]">
-        
-        {/* Header */}
-        <div className="p-6 border-b border-slate-100 bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center text-white">
-              <Target className="w-6 h-6 text-cyan-300" />
+    <div data-portal="student" className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#332E28]/50 backdrop-blur-xs animate-fade-in font-sans">
+      <div className="relative w-[min(95vw,1000px)] max-h-[88dvh] bg-[#FFFDF8] rounded-2xl shadow-2xl border-[1.5px] border-[#C9BFAE] overflow-hidden flex flex-col text-[#332E28]">
+        {/* Paper Header */}
+        <div className="shrink-0 px-6 py-4 border-b border-[#E3DAC9] bg-[#FAF6EC] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#EEF6FD] border border-[#B9D8F4] flex items-center justify-center text-[#2F6FA8] shrink-0">
+              <Target className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-lg font-extrabold tracking-tight">
-                Bài Kiểm Tra Chẩn Đoán Đầu Vào (Flow 1)
+            <div className="min-w-0">
+              <h2 className="font-handwriting-bold text-lg sm:text-xl font-bold text-[#2F2B25] leading-snug">
+                Bài đánh giá năng lực đầu vào
               </h2>
-              <p className="text-xs text-blue-100 font-medium">
-                Ước lượng Vector năng lực Theta 0 chuẩn 3PL IRT & Phân bổ lớp học
+              <p className="text-xs text-[#6B6356] font-medium">
+                Đo lường năng lực nền tảng và gợi ý lộ trình học phù hợp
               </p>
             </div>
           </div>
 
-          <button 
+          <button
+            type="button"
             onClick={onClose}
-            className="p-2 text-white/80 hover:text-white hover:bg-white/10 rounded-full transition-all"
+            aria-label="Đóng cửa sổ"
+            className="p-2 text-[#61594E] hover:text-[#332E28] bg-white border border-[#DDD4C2] hover:bg-[#FFF8DD] rounded-xl transition-all cursor-pointer shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-5 overflow-y-auto">
+        <div className="flex-1 min-h-0 overflow-y-auto bg-white">
           {loading ? (
-            <div className="py-12 text-center space-y-3">
-              <RefreshCw className="w-6 h-6 text-blue-600 animate-spin mx-auto" />
-              <div className="text-xs font-bold text-slate-600">
-                Đang tải câu hỏi khảo sát từ Content Service Backend...
+            <div className="py-16 text-center space-y-3">
+              <RefreshCw className="w-6 h-6 text-[#2F6FA8] animate-spin mx-auto" />
+              <div className="text-xs font-bold text-[#5C5449]">
+                Đang tải bộ câu hỏi khảo sát...
               </div>
             </div>
           ) : questions.length === 0 ? (
-            <div className="py-10 text-center space-y-3">
-              <div className="text-xs font-bold text-slate-600">
-                Chưa tải được câu hỏi từ Content Service. Vui lòng mở tab "Khảo thí 30 câu" để làm đề đầy đủ.
+            <div className="py-12 text-center space-y-3">
+              <div className="text-xs font-bold text-[#5C5449]">
+                Chưa tải được câu hỏi. Vui lòng mở mục Đánh giá đầu vào để làm đề đầy đủ.
               </div>
               <button
+                type="button"
                 onClick={onClose}
-                className="px-4 py-2 bg-blue-600 text-white text-xs font-bold rounded-xl"
+                className="student-btn-primary px-4 py-2 text-xs font-bold cursor-pointer"
               >
                 Đóng
               </button>
             </div>
           ) : !isCalculated ? (
-            <div className="space-y-4">
-              
-              {/* Question progress */}
-              <div className="flex items-center justify-between text-xs font-bold text-slate-500">
-                <span>Câu hỏi {currentStep + 1} / {questions.length}</span>
-                <span className="text-blue-600 font-extrabold">{currentQ.domain}</span>
-              </div>
-
-              {/* Progress bar */}
-              <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                <div 
-                  className="bg-blue-600 h-full rounded-full transition-all"
-                  style={{ width: `${((currentStep + 1) / questions.length) * 100}%` }}
-                ></div>
-              </div>
-
-              {/* Question content */}
-              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80">
-                <div className="text-xs font-bold text-slate-400 mb-1">
-                  Kỹ năng: {currentQ.skill} (Độ khó b: {currentQ.difficulty})
+            <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[420px]">
+              {/* Left Spacious Question & 2-Col Options */}
+              <div className="lg:col-span-8 p-6 space-y-5">
+                <div className="p-5 bg-[#FFFDF8] rounded-2xl border-[1.5px] border-[#DDD4C2] border-l-[4px] border-l-[#3B7CB8] space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="px-2.5 py-0.5 rounded-lg bg-[#EEF6FD] border border-[#BFD9F2] text-xs font-bold text-[#225684] tabular-nums">
+                      Câu {currentStep + 1} / {questions.length}
+                    </span>
+                    <span className="text-xs font-semibold text-[#6B6356]">
+                      Chuyên đề: <strong className="text-[#2F2B25]">{currentQ.skill}</strong>
+                    </span>
+                  </div>
+                  <h3 className="text-[15px] sm:text-[16px] font-semibold text-[#2E2924] leading-[1.7]">
+                    <MathText text={currentQ.question} />
+                  </h3>
                 </div>
-                <h3 className="text-sm font-extrabold text-slate-900 leading-snug">
-                  <MathText text={currentQ.question} />
-                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {currentQ.options.map((opt, idx) => {
+                    const isSelected = selectedAnswers[currentQ.id] === idx;
+                    const letter = ['A', 'B', 'C', 'D'][idx];
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => handleSelectOption(idx)}
+                        className={`group w-full p-4 rounded-xl text-left text-sm font-medium transition-all flex items-start gap-3.5 border-[1.5px] cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#FFF9F7] border-[#E4A495] text-[#2F2420] font-semibold shadow-[2px_2px_0_rgba(209,52,42,0.12)]'
+                            : 'bg-white border-[#DDD4C2] text-[#332E28] hover:border-[#CBBFA8] hover:bg-[#FFFDF8]'
+                        }`}
+                      >
+                        <AnswerLetterCircle
+                          letter={letter}
+                          state={isSelected ? 'selected' : 'idle'}
+                          size="sm"
+                          className="mt-0.5"
+                        />
+                        <span className="flex-1 leading-relaxed pt-0.5"><MathText text={opt} /></span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              {/* Options */}
-              <div className="space-y-2.5">
-                {currentQ.options.map((opt, idx) => {
-                  const isSelected = selectedAnswers[currentQ.id] === idx;
-                  return (
-                    <button
-                      key={idx}
-                      onClick={() => handleSelectOption(idx)}
-                      className={`w-full p-3.5 rounded-2xl text-left text-xs font-bold transition-all flex items-center justify-between border ${
-                        isSelected 
-                          ? 'bg-blue-50 border-blue-500 text-blue-800 ring-2 ring-blue-500/20 shadow-sm' 
-                          : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      <MathText text={opt} />
-                      {isSelected && <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />}
-                    </button>
-                  );
-                })}
+              {/* Right Progress & Action Rail */}
+              <div className="lg:col-span-4 border-t lg:border-t-0 lg:border-l border-[#E3DAC9] bg-[#FAF6EC]/80 p-5 flex flex-col justify-between gap-4">
+                <div className="space-y-4">
+                  <div className="rounded-xl bg-white border border-[#DDD4C2] p-4 space-y-2.5">
+                    <div className="flex items-center justify-between text-xs font-bold text-[#3A352F]">
+                      <span>Tiến độ khảo sát</span>
+                      <span className="text-[#2F6FA8] tabular-nums">{currentStep + 1}/{questions.length}</span>
+                    </div>
+                    <div className="w-full bg-[#EFE9DC] h-2 rounded-full overflow-hidden">
+                      <div
+                        className="bg-[#357A5A] h-full rounded-full transition-all"
+                        style={{ width: `${((currentStep + 1) / questions.length) * 100}%` }}
+                      />
+                    </div>
+                    <div className="text-xs font-semibold text-[#225684] pt-1">
+                      Miền hiện tại: {currentQ.domain}
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={selectedAnswers[currentQ.id] === undefined}
+                  onClick={handleNext}
+                  className="student-btn-primary w-full py-3 px-4 disabled:opacity-50 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <span>{currentStep < questions.length - 1 ? 'Câu tiếp theo' : 'Hoàn tất & Xem kết quả'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
               </div>
-
-              {/* Next CTA */}
-              <button
-                disabled={selectedAnswers[currentQ.id] === undefined}
-                onClick={handleNext}
-                className="w-full py-3 px-4 bg-blue-600 disabled:opacity-50 hover:bg-blue-700 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-blue-500/20 flex items-center justify-center gap-2 transition-all mt-4"
-              >
-                <span>{currentStep < questions.length - 1 ? 'Câu tiếp theo' : 'Chấm điểm & Ước lượng Theta 0'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-
             </div>
           ) : (
-            /* Results Screen */
-            <div className="text-center space-y-4 py-4 animate-fade-in">
-              <div className="w-16 h-16 mx-auto rounded-3xl bg-emerald-100 text-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-                <Award className="w-8 h-8" />
-              </div>
-
-              <div>
-                <span className="px-3 py-1 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-full border border-emerald-300">
-                  Hoàn thành Chẩn đoán thành công!
+            /* Results Screen — Horizontal 2-Column Summary */
+            <div className="p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-6 items-center animate-fade-in">
+              <div className="md:col-span-5 text-center space-y-3 p-5 rounded-2xl bg-[#ECF6F0] border-[1.5px] border-[#A7D4BC]">
+                <div className="w-14 h-14 mx-auto rounded-2xl bg-white border border-[#8EC2A5] text-[#357A5A] flex items-center justify-center">
+                  <Award className="w-7 h-7" />
+                </div>
+                <span className="inline-block px-3 py-1 bg-white text-[#225C41] text-xs font-bold rounded-full border border-[#A7D4BC]">
+                  Hoàn thành bài đánh giá
                 </span>
-                <h3 className="text-2xl font-extrabold text-slate-900 mt-2">
-                  Vector Theta 0 = {calculatedTheta >= 0 ? `+${calculatedTheta}` : calculatedTheta}
+                <h3 className="text-2xl font-extrabold tabular-nums text-[#1D523A]">
+                  Chỉ số: {calculatedTheta >= 0 ? `+${calculatedTheta}` : calculatedTheta}
                 </h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  Giá trị tiên nghiệm P(L0) được đồng bộ vào bảng StudentMasteryStates.
+                <p className="text-xs text-[#2B654A]">
+                  Kết quả đã được đồng bộ vào hồ sơ học tập của bạn.
                 </p>
               </div>
 
-              <div className="p-4 bg-blue-50/80 border border-blue-200 rounded-2xl text-left space-y-2 text-xs">
-                <div className="font-bold text-blue-900 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-blue-600" />
-                  <span>Kết quả Phân bổ Lớp học (Placement):</span>
+              <div className="md:col-span-7 space-y-4">
+                <div className="p-5 bg-[#EEF6FD] border border-[#B9D8F4] rounded-2xl space-y-2.5 text-xs sm:text-sm">
+                  <div className="font-bold text-[#225684] flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#2F6FA8]" />
+                    <span>Gợi ý xếp lớp học</span>
+                  </div>
+                  <div className="text-[#35302A]">
+                    • Nhóm gợi ý: <strong className="text-[#1D4E7B]">{calculatedClass}</strong>
+                  </div>
+                  <div className="text-[#35302A]">
+                    • Cơ sở đăng ký: <strong className="text-[#2F2B25]">{currentUser?.campusName || 'Hệ thống V-Eval'}</strong>
+                  </div>
                 </div>
-                <div className="text-slate-700">
-                  • Lớp được gán: <strong className="text-blue-700">{calculatedClass}</strong>
-                </div>
-                <div className="text-slate-700">
-                  • Cơ sở đăng ký: <strong className="text-slate-900">{currentUser?.campusName || 'Hệ thống V-Eval'}</strong>
-                </div>
-              </div>
 
-              <button
-                onClick={handleFinish}
-                className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-2xl shadow-lg shadow-blue-500/20 transition-all"
-              >
-                Vào Trang chủ Dashboard ngay
-              </button>
+                <button
+                  type="button"
+                  onClick={handleFinish}
+                  className="student-btn-primary w-full py-3 px-5 font-bold text-sm cursor-pointer"
+                >
+                  Vào trang tổng quan ngay
+                </button>
+              </div>
             </div>
           )}
         </div>
-
       </div>
     </div>
   );

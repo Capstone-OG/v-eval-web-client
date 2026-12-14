@@ -193,12 +193,12 @@ export default function AttemptAnswerReviewList({
 
       {/* 7-Question Range Chunk Switcher */}
       {!groupByDomain && chunks.length > 1 && (
-        <div className="w-full min-w-0 rounded-2xl border-[3px] border-slate-300/90 bg-slate-50/90 p-3.5 space-y-2.5 shadow-[0_6px_16px_-4px_rgba(0,0,0,0.09)]">
+        <div className="w-full min-w-0 rounded-xl border border-[#DDD4C2] bg-[#FAF6EC] p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-600">
+            <span className="text-xs font-bold text-[#5C5449]">
               Chọn cụm câu hỏi để xem nhanh (mỗi cụm {chunkSize} câu):
             </span>
-            <span className="text-[11px] font-bold text-slate-500">
+            <span className="text-[11px] font-bold text-[#776F63]">
               Cụm {safeChunkIndex + 1}/{chunks.length}
             </span>
           </div>
@@ -212,8 +212,8 @@ export default function AttemptAnswerReviewList({
                   onClick={() => setChunkIndex(c.index)}
                   className={`whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                     active
-                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50'
+                      ? 'bg-[#2F6FA8] text-white border-[#2F6FA8] shadow-2xs'
+                      : 'bg-white text-[#4E473E] border-[#D6CEBE] hover:border-[#8DBCE4] hover:bg-[#EEF6FD]'
                   }`}
                 >
                   {c.label}
@@ -242,17 +242,17 @@ export default function AttemptAnswerReviewList({
               : {})}
             sx={{
               p: { xs: 2, sm: 2.5 },
-              borderRadius: 3,
+              borderRadius: '14px',
               cursor: allowAiTutor ? 'grab' : 'default',
               '&:active': allowAiTutor ? { cursor: 'grabbing' } : undefined,
-              border: '3px solid',
-              borderColor: q.isCorrect ? 'success.main' : q.isUnanswered ? 'rgba(148, 163, 184, 0.65)' : 'error.main',
-              boxShadow: '0 10px 24px -6px rgba(0, 0, 0, 0.13), 0 4px 10px -2px rgba(0, 0, 0, 0.06)',
+              border: '1.5px solid',
+              borderColor: q.isCorrect ? '#8EC2A5' : q.isUnanswered ? '#D6CEBE' : '#E4A495',
+              boxShadow: '0 2px 8px rgba(74, 64, 48, 0.05)',
               bgcolor: q.isCorrect
-                ? 'rgba(16,185,129,0.03)'
+                ? '#F7FCF9'
                 : q.isUnanswered
-                ? 'background.paper'
-                : 'rgba(239,68,68,0.03)',
+                ? '#FFFFFF'
+                : '#FFF9F7',
             }}
           >
             <Stack spacing={1.5}>
@@ -422,15 +422,14 @@ export default function AttemptAnswerReviewList({
                   sx={{
                     p: 1.5,
                     borderRadius: 2,
-                    bgcolor: 'rgba(79,70,229,0.05)',
-                    border: '1px solid',
-                    borderColor: 'rgba(79,70,229,0.18)',
+                    bgcolor: '#F4F9FE',
+                    border: '1px solid #C9DDF0',
                   }}
                 >
-                  <Typography variant="caption" sx={{ fontWeight: 800, color: 'primary.main', display: 'block', mb: 0.5 }}>
+                  <Typography variant="caption" sx={{ fontWeight: 800, color: '#265C8C', display: 'block', mb: 0.5 }}>
                     Lời giải chi tiết:
                   </Typography>
-                  <Box sx={{ fontSize: '0.82rem', color: 'text.secondary', lineHeight: 1.6 }}>
+                  <Box sx={{ fontSize: '0.84rem', color: '#4E473E', lineHeight: 1.65 }}>
                     <MathText text={q.explanation} />
                   </Box>
                 </Box>

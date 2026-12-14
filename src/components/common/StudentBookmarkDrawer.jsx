@@ -450,11 +450,11 @@ export default function StudentBookmarkDrawer({
               }}
               aria-label="Mở Sổ tay Công thức & Mô phỏng"
               title="Sổ tay Công thức & Phòng Mô phỏng (Toán · Lý · Hóa · Anh · Sinh · Sử · Địa)"
-              className="group flex flex-col items-center gap-2 rounded-l-2xl border border-r-0 border-indigo-200/90 bg-white/95 backdrop-blur-md px-2.5 py-3.5 shadow-lg shadow-slate-900/10 hover:bg-indigo-600 hover:border-indigo-600 transition-all duration-200 cursor-pointer"
+              className="group flex flex-col items-center gap-2 rounded-l-xl border-[1.5px] border-r-0 border-[#D8B85B] bg-[#FFF4BE] px-2.5 py-3.5 shadow-[-2px_2px_0_rgba(196,162,74,0.28)] hover:-translate-x-0.5 hover:bg-[#FDEBA0] transition-all duration-150 cursor-pointer"
             >
-              <Bookmark className="w-4.5 h-4.5 text-indigo-600 fill-indigo-100 group-hover:text-white group-hover:fill-white/20 transition-colors" />
+              <Bookmark className="w-4 h-4 text-[#8A5E14] fill-[#FFFFFF]/70 transition-colors" />
               <span
-                className="text-[11px] font-bold tracking-wide text-slate-700 group-hover:text-white transition-colors select-none"
+                className="text-[11px] font-extrabold tracking-wide text-[#7A5312] select-none"
                 style={{ writingMode: 'vertical-rl' }}
               >
                 Tra cứu
@@ -469,11 +469,11 @@ export default function StudentBookmarkDrawer({
               }}
               aria-label="Mở Máy tính Casio 580"
               title="Máy tính khoa học Casio fx-580VN X (MathDA)"
-              className="group flex flex-col items-center gap-1.5 rounded-l-2xl border border-r-0 border-slate-200/90 bg-white/95 backdrop-blur-md px-2.5 py-3 shadow-lg shadow-slate-900/10 hover:bg-slate-900 hover:border-slate-900 transition-all duration-200 cursor-pointer"
+              className="group flex flex-col items-center gap-1.5 rounded-l-xl border-[1.5px] border-r-0 border-[#7EB899] bg-[#E3F5EA] px-2.5 py-3 shadow-[-2px_2px_0_rgba(88,150,116,0.26)] hover:-translate-x-0.5 hover:bg-[#D2EEDF] transition-all duration-150 cursor-pointer"
             >
-              <Calculator className="w-4 h-4 text-slate-700 group-hover:text-white transition-colors" />
+              <Calculator className="w-4 h-4 text-[#2B6B4D]" />
               <span
-                className="text-[10px] font-bold tracking-wide text-slate-700 group-hover:text-white transition-colors select-none"
+                className="text-[10.5px] font-bold tracking-wide text-[#2B6B4D] select-none"
                 style={{ writingMode: 'vertical-rl' }}
               >
                 FX-580
@@ -495,21 +495,20 @@ export default function StudentBookmarkDrawer({
             onDrop={handleAiDrop}
             aria-label="Hỏi Gia sư AI"
             title="Hỏi Gia sư AI giải đáp bài tập 24/7"
-            className={`group relative flex flex-col items-center gap-1.5 rounded-l-2xl border border-r-0 backdrop-blur-md px-2.5 py-3 shadow-lg shadow-slate-900/10 transition-all duration-200 cursor-pointer ${
+            className={`group relative flex flex-col items-center gap-1.5 rounded-l-xl border-[1.5px] border-r-0 border-[#7EB3DF] px-2.5 py-3 shadow-[-2px_2px_0_rgba(82,140,192,0.26)] transition-all duration-150 cursor-pointer ${
               isAiDragOver
-                ? 'bg-blue-600 border-blue-600 text-white scale-105'
-                : 'border-blue-200/90 bg-white/95 hover:bg-gradient-to-b hover:from-blue-600 hover:to-indigo-600 hover:border-blue-600'
+                ? 'bg-[#2F6FA8] text-[#FFFDF8] -translate-x-1 scale-105'
+                : 'bg-[#E5F2FD] hover:-translate-x-0.5 hover:bg-[#D4E9FB]'
             }`}
           >
-            <span className="absolute top-1.5 left-1.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-white" />
             <Bot
               className={`w-4 h-4 transition-colors ${
-                isAiDragOver ? 'text-white' : 'text-blue-600 group-hover:text-white'
+                isAiDragOver ? 'text-[#FFF4BE]' : 'text-[#265D8F]'
               }`}
             />
             <span
-              className={`text-[11px] font-bold tracking-wide transition-colors select-none ${
-                isAiDragOver ? 'text-white' : 'text-slate-700 group-hover:text-white'
+              className={`text-[11px] font-extrabold tracking-wide transition-colors select-none ${
+                isAiDragOver ? 'text-[#FFFDF8]' : 'text-[#265D8F]'
               }`}
               style={{ writingMode: 'vertical-rl' }}
             >
@@ -527,30 +526,30 @@ export default function StudentBookmarkDrawer({
         >
           <aside
             onClick={(e) => e.stopPropagation()}
-            className={`relative h-full bg-white shadow-2xl border-l border-slate-200 flex flex-col transition-all duration-200 ${isWide ? 'w-full max-w-[97vw]' : 'w-full max-w-5xl'
+            className={`relative h-full bg-[#FEFDF6] shadow-2xl border-l-[1.5px] border-[#9A9081] flex flex-col transition-all duration-200 ${isWide ? 'w-full max-w-[97vw]' : 'w-full max-w-5xl'
               }`}
           >
             {/* Header */}
-            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 bg-white shrink-0">
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-b-2 border-dashed border-[#D8D0C0] bg-[#FAF6E8] shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                  <Bookmark className="w-4 h-4 fill-indigo-200" />
+                <span className="w-8 h-8 rounded-xl bg-[#FBF1B8] border-[1.5px] border-[#8A8174] text-[#3A352F] flex items-center justify-center shrink-0">
+                  <Bookmark className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+                  <h2 className="font-handwriting-bold text-base sm:text-lg font-bold text-[#3A352F] truncate">
                     Sổ Tay Công Thức &amp; Phòng Mô Phỏng
                   </h2>
-                  <p className="text-[11px] text-slate-500 truncate">
+                  <p className="text-[11px] text-[#6E665B] truncate">
                     Tổng hợp đầy đủ SGK GDPT 2018 (Lớp 10–12) · Quy đổi SI · Dựng hình 3D/2D, Đồ thị &amp; PhET
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsWide((w) => !w)}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                  className="student-btn-paper hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-extrabold cursor-pointer"
                 >
                   {isWide ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
                   <span>{isWide ? 'Thu gọn' : 'Toàn màn hình'}</span>
@@ -559,21 +558,21 @@ export default function StudentBookmarkDrawer({
                   type="button"
                   onClick={() => setIsOpen(false)}
                   aria-label="Đóng sổ tra cứu"
-                  className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  className="student-btn-paper p-2 cursor-pointer"
                 >
-                  <X className="w-4.5 h-4.5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
             {/* 3 PRIMARY TABS */}
-            <div className="flex items-center gap-2 px-5 py-2.5 border-b border-slate-200/80 bg-slate-50/80 shrink-0 overflow-x-auto">
+            <div className="flex items-center gap-2 px-5 py-2.5 border-b-[1.5px] border-[#B5AA98] bg-[#FFFFFF] shrink-0 overflow-x-auto">
               <button
                 type="button"
                 onClick={() => setMainTab('formulas')}
-                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${mainTab === 'formulas'
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
+                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${mainTab === 'formulas'
+                    ? 'bg-[#4F7562] text-[#FAF6EA] border-[1.5px] border-[#8A8174] shadow-[2px_2px_0_rgba(138,129,116,0.2)]'
+                    : 'bg-[#FAF6E8] text-[#4F483F] border-[1.5px] border-[#8A8174]/35 hover:border-[#9A9081]'
                   }`}
               >
                 <BookMarked className="w-4 h-4" />
@@ -582,9 +581,9 @@ export default function StudentBookmarkDrawer({
               <button
                 type="button"
                 onClick={() => setMainTab('simulations')}
-                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${mainTab === 'simulations'
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:border-indigo-300 hover:text-indigo-700'
+                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${mainTab === 'simulations'
+                    ? 'bg-[#4F7562] text-[#FAF6EA] border-[1.5px] border-[#8A8174] shadow-[2px_2px_0_rgba(138,129,116,0.2)]'
+                    : 'bg-[#FAF6E8] text-[#4F483F] border-[1.5px] border-[#8A8174]/35 hover:border-[#9A9081]'
                   }`}
               >
                 <Cpu className="w-4 h-4" />
@@ -593,9 +592,9 @@ export default function StudentBookmarkDrawer({
               <button
                 type="button"
                 onClick={() => setMainTab('calculator')}
-                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${mainTab === 'calculator'
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-400 hover:text-slate-900'
+                className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all cursor-pointer ${mainTab === 'calculator'
+                    ? 'bg-[#5A534A] text-[#FAF6EA] border-[1.5px] border-[#8A8174] shadow-[2px_2px_0_rgba(79,117,98,0.26)]'
+                    : 'bg-[#FAF6E8] text-[#4F483F] border-[1.5px] border-[#8A8174]/35 hover:border-[#9A9081]'
                   }`}
               >
                 <Calculator className="w-4 h-4" />

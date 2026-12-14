@@ -703,14 +703,14 @@ export default function App() {
     if (role === 'student') {
       if (activation.step === 'loading' && PAID_STUDENT_TABS.has(activeTab)) {
         return (
-          <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 text-center text-sm font-medium text-slate-600">
-            Đang kiểm tra trạng thái kích hoạt tài khoản...
+          <div role="status" className="mx-auto max-w-xl student-paper rounded-2xl p-6 sm:p-8 text-center text-sm font-medium text-[#5C5447]">
+            Đang kiểm tra trạng thái kích hoạt tài khoản…
           </div>
         );
       }
       if (getStudentTabGate({ role, activeTab, activationStep: activation.step }) === 'blocked') {
         return (
-          <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
+          <div className="mx-auto max-w-xl student-paper rounded-2xl p-6 sm:p-8">
             <ActivationChecklist activation={activation} onAction={continueActivation} />
           </div>
         );
@@ -955,7 +955,7 @@ export default function App() {
     }
     if (activeTab === 'roadmap' && role !== 'parent') {
       if (role === 'student' && activation.step !== 'ready') {
-        return <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8"><ActivationChecklist activation={activation} onAction={continueActivation} /></div>;
+        return <div className="mx-auto max-w-xl student-paper rounded-2xl p-6 sm:p-8"><ActivationChecklist activation={activation} onAction={continueActivation} /></div>;
       }
       if (role === 'student') {
         return (

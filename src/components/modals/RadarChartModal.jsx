@@ -42,124 +42,149 @@ export default function RadarChartModal({ isOpen, onClose, studentDashboard, onO
     currentMilestoneTitle: 'Chưa khởi tạo lộ trình'
   };
 
+  const domainPastels = [
+    'bg-[#EEF6FD] border-[#BFD9F2] text-[#225684]',
+    'bg-[#FFF2EB] border-[#F0C8BA] text-[#9A3F34]',
+    'bg-[#ECF6F0] border-[#A7D4BC] text-[#225C41]',
+    'bg-[#FFF8DD] border-[#E6D292] text-[#7A5316]'
+  ];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md animate-fade-in">
-      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col my-auto max-h-[90vh]">
-        {/* Header */}
-        <div className="p-6 border-b border-slate-100 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-600 flex items-center justify-center text-white">
-              <Award className="w-6 h-6 text-cyan-300" />
+    <div data-portal="student" className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#332E28]/50 backdrop-blur-xs animate-fade-in font-sans">
+      <div className="relative w-[min(95vw,980px)] max-h-[88dvh] bg-[#FFFDF8] rounded-2xl shadow-2xl border-[1.5px] border-[#C9BFAE] overflow-hidden flex flex-col text-[#332E28]">
+        {/* Pastel Paper Header */}
+        <div className="shrink-0 px-6 py-4 border-b border-dashed border-[#DDD4C2] bg-[#FAF6EC] flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-[#EEF6FD] border border-[#BFD9F2] flex items-center justify-center text-[#2F6FA8] shrink-0">
+              <Award className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-lg font-extrabold tracking-tight">
-                Biểu Đồ Đa Giác Năng Lực 4 Miền & Tiến Độ DAG (Flow 5)
+            <div className="min-w-0">
+              <h2 className="font-handwriting-bold text-lg sm:text-xl font-bold text-[#2F2B25] leading-snug">
+                Biểu đồ năng lực 4 miền &amp; Tiến độ lộ trình
               </h2>
-              <p className="text-xs text-blue-200 font-medium">
-                Đối sánh năng lực BKT thực tế với chuẩn mục tiêu ĐGNL ĐHQG TP.HCM
+              <p className="text-xs text-[#6B6356] font-medium">
+                Đối sánh năng lực hiện tại với chuẩn mục tiêu ĐGNL ĐHQG TP.HCM
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-white hover:bg-white/10 rounded-full transition-all"
+            aria-label="Đóng biểu đồ"
+            className="p-2 rounded-xl border border-[#DDD4C2] bg-white text-[#61594E] hover:text-[#2F2B25] hover:bg-[#FFF8DD] transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Content */}
-        <div className="p-6 space-y-6 overflow-y-auto">
-          {/* Radar Chart Section */}
-          <div className="bg-slate-50 p-4 rounded-3xl border border-slate-200/80">
-            <div className="text-xs font-extrabold text-slate-900 mb-2 flex items-center justify-between">
-              <span className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-blue-600" />
-                <span>Biểu đồ Dual Radar 4 Miền Năng Lực (Hiện tại vs Mục tiêu)</span>
+        {/* Wide Horizontal 2-Column Content */}
+        <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 overflow-y-auto bg-white items-center">
+          {/* Left: Radar Chart */}
+          <div className="lg:col-span-7 bg-[#FFFEFA] p-4 rounded-2xl border-[1.5px] border-[#DDD4C2]">
+            <div className="text-xs font-bold text-[#2F2B25] mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-[#2F6FA8]" />
+                <span>So sánh 4 miền (Hiện tại vs Mục tiêu)</span>
               </span>
               {studentDashboard?.currentEstimatedScore && (
-                <span className="px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[11px] font-extrabold">
-                  Ước tính: {studentDashboard.currentEstimatedScore} / {studentDashboard.targetScore}đ
+                <span className="px-2.5 py-0.5 rounded-lg bg-[#EEF6FD] border border-[#BFD9F2] text-[#225684] text-xs font-bold tabular-nums">
+                  Dự kiến: {studentDashboard.currentEstimatedScore} / {studentDashboard.targetScore}đ
                 </span>
               )}
             </div>
 
-            <div className="h-64 w-full">
+            <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <RadarChart cx="50%" cy="50%" outerRadius="78%" data={radarData}>
-                  <PolarGrid stroke="#CBD5E1" />
-                  <PolarAngleAxis dataKey="subject" tick={{ fill: '#334155', fontSize: 11, fontWeight: 700 }} />
-                  <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 9 }} />
+                  <PolarGrid stroke="#DDD4C2" />
+                  <PolarAngleAxis dataKey="subject" tick={{ fill: '#3A352F', fontSize: 12, fontWeight: 700 }} />
+                  <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fontSize: 10, fill: '#7A7164' }} />
                   <Radar
                     name="Năng lực hiện tại (%)"
                     dataKey="score"
-                    stroke="#1E65FF"
+                    stroke="#2F6FA8"
                     strokeWidth={2.5}
-                    fill="#1E65FF"
-                    fillOpacity={0.35}
+                    fill="#3B7CB8"
+                    fillOpacity={0.28}
                   />
                   <Radar
                     name="Chuẩn mục tiêu (%)"
                     dataKey="target"
-                    stroke="#F59E0B"
+                    stroke="#D47264"
                     strokeWidth={2}
                     strokeDasharray="4 4"
-                    fill="#FBBF24"
+                    fill="#F2A999"
                     fillOpacity={0.12}
                   />
                   <Tooltip />
-                  <Legend wrapperStyle={{ fontSize: '11px', fontWeight: 700 }} />
+                  <Legend wrapperStyle={{ fontSize: '12px', fontWeight: 600 }} />
                 </RadarChart>
               </ResponsiveContainer>
             </div>
           </div>
 
-          {/* DAG Nodes Summary */}
-          <div className="space-y-3">
-            <div className="text-xs font-extrabold text-slate-900 flex items-center justify-between">
-              <span className="flex items-center gap-2">
-                <GitFork className="w-4 h-4 text-indigo-600" />
-                <span>Tổng hợp tiến độ đồ thị tiên quyết DAG:</span>
-              </span>
-              <span className="text-indigo-600 font-black">
-                {roadmap.completedMilestones}/{roadmap.totalMilestones} chặng ({roadmap.progressPercentage}%)
-              </span>
+          {/* Right: 4 Pastel Domain Cards + Roadmap Progress */}
+          <div className="lg:col-span-5 space-y-4">
+            <div className="grid grid-cols-2 gap-2.5">
+              {radarData.map((item, idx) => (
+                <div
+                  key={item.subject}
+                  className={`p-3.5 rounded-2xl border-[1.5px] space-y-1 ${domainPastels[idx % domainPastels.length]}`}
+                >
+                  <div className="text-xs font-bold truncate">{item.subject}</div>
+                  <div className="flex items-baseline gap-1.5 tabular-nums">
+                    <span className="text-xl font-extrabold">{item.score}%</span>
+                    <span className="text-[11px] opacity-75">/ {item.target}%</span>
+                  </div>
+                </div>
+              ))}
             </div>
 
-            <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2">
-              <div className="w-full h-2.5 bg-white rounded-full overflow-hidden border border-indigo-100">
+            <div className="p-4 rounded-2xl bg-[#ECF6F0] border-[1.5px] border-[#A7D4BC] space-y-2.5">
+              <div className="text-xs font-bold text-[#1D523A] flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5">
+                  <GitFork className="w-4 h-4 text-[#357A5A]" />
+                  <span>Tiến độ lộ trình</span>
+                </span>
+                <span className="font-extrabold tabular-nums">
+                  {roadmap.completedMilestones}/{roadmap.totalMilestones} chặng ({roadmap.progressPercentage}%)
+                </span>
+              </div>
+              <div className="w-full h-2.5 bg-white rounded-full overflow-hidden border border-[#A7D4BC]">
                 <div
-                  className="h-full bg-gradient-to-r from-blue-600 to-indigo-600 rounded-full"
+                  className="student-pencil-hatch h-full rounded-full"
                   style={{ width: `${Math.min(100, roadmap.progressPercentage || 0)}%` }}
                 />
               </div>
-              <div className="text-xs font-bold text-indigo-950">
-                Chặng đang mở khóa: <span className="text-blue-700">{roadmap.currentMilestoneTitle}</span>
+              <div className="text-xs font-semibold text-[#225C41]">
+                Chặng đang học: <strong className="text-[#1D523A]">{roadmap.currentMilestoneTitle}</strong>
               </div>
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-3">
+        <div className="shrink-0 px-6 py-3.5 border-t border-[#E3DAC9] bg-[#FAF6EC] flex items-center justify-between gap-3">
           {onOpenFullAnalytics ? (
             <button
+              type="button"
               onClick={() => {
                 onClose();
                 onOpenFullAnalytics();
               }}
-              className="px-4 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold text-xs rounded-xl flex items-center gap-1.5 transition-all"
+              className="student-btn-paper px-4 py-2 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
-              <span>Mở Trang Phân Tích Đầy Đủ (Flow 5)</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>Mở trang Học bạ &amp; Dự báo đầy đủ</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#357A5A]" />
             </button>
           ) : (
             <div />
           )}
           <button
+            type="button"
             onClick={onClose}
-            className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs rounded-xl shadow-md shadow-blue-500/20"
+            className="student-btn-primary px-5 py-2 text-xs font-bold cursor-pointer"
           >
             Đóng
           </button>
