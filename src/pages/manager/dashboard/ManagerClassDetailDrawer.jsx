@@ -1,3 +1,4 @@
+import { avatarInitials } from '../../../utils/accountPresentation.js';
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import {
   AlertTriangle,
@@ -27,16 +28,7 @@ function formatVnDate(isoDate) {
 }
 
 function getInitials(name, fallback = 'HS') {
-  const parts = String(name || '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length === 0) return fallback;
-  return parts
-    .slice(0, 1)
-    .map((p) => p[0])
-    .join('')
-    .toUpperCase();
+  return avatarInitials(name, fallback);
 }
 
 export default function ManagerClassDetailDrawer({

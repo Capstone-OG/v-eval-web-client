@@ -1,3 +1,4 @@
+import { avatarInitials } from '../../../utils/accountPresentation.js';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import DirectorPageOverviewHeader from './TeacherDirectorPageOverviewHeader.jsx';
 import {
@@ -1747,7 +1748,7 @@ export default function TeacherAiTutorModerationView({ currentUser, onBackToDash
                               ? 'bg-blue-600 text-white border border-blue-600'
                               : 'bg-blue-600 text-white border border-blue-600'
                           }`}>
-                            {item.student_name ? item.student_name.trim().charAt(0).toUpperCase() : 'HS'}
+                            {avatarInitials(item.student_name, 'HS')}
                           </div>
                           <div className="min-w-0">
                             <h4 className="text-xs font-extrabold text-slate-900 truncate">{item.student_name}</h4>

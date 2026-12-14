@@ -1,3 +1,4 @@
+import { avatarInitials } from '../../../utils/accountPresentation.js';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Users,
@@ -1319,7 +1320,7 @@ export default function TeacherDashboardView({
                             <div className="bg-blue-50/70 border-b-2 border-slate-200/80 px-4 py-3 flex items-center justify-between gap-2.5">
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <div className="w-9 h-9 rounded-xl bg-blue-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
-                                  {String(st.studentName || 'H').charAt(0)}
+                                  {avatarInitials(st.studentName, 'HS')}
                                 </div>
                                 <div className="min-w-0">
                                   <h3
@@ -1527,7 +1528,7 @@ export default function TeacherDashboardView({
                                   >
                                     <div className="flex items-center gap-2.5">
                                       <div className="w-8 h-8 rounded-xl bg-blue-600 text-white font-extrabold flex items-center justify-center text-xs shrink-0 shadow-2xs">
-                                        {String(row.studentName || 'H').charAt(0)}
+                                        {avatarInitials(row.studentName, 'HS')}
                                       </div>
                                       <div>
                                         <div className="font-extrabold text-slate-900 hover:text-blue-700 transition-colors">
@@ -1897,7 +1898,7 @@ export default function TeacherDashboardView({
                                       : 'bg-blue-600 border-blue-600 text-white'
                                       }`}
                                   >
-                                    {String(resolvedStudentName || 'H').charAt(0).toUpperCase()}
+                                    {avatarInitials(resolvedStudentName, 'HS')}
                                   </div>
                                   <div className="min-w-0">
                                     <div className="font-extrabold text-slate-900 truncate">
@@ -2273,7 +2274,7 @@ export default function TeacherDashboardView({
                                   >
                                     <div className="flex items-center gap-2 min-w-0">
                                       <div className="w-6 h-6 rounded-full bg-blue-600 text-white text-[11px] font-black flex items-center justify-center shrink-0">
-                                        {(st.studentName || 'H').charAt(0)}
+                                        {avatarInitials(st.studentName, 'HS')}
                                       </div>
                                       <span className="font-bold text-slate-800 truncate" title={st.studentName}>
                                         {st.studentName}

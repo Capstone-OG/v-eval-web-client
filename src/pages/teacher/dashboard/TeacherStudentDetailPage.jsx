@@ -1,3 +1,4 @@
+import { avatarInitials } from '../../../utils/accountPresentation.js';
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   ArrowLeft,
@@ -601,7 +602,7 @@ export default function TeacherStudentDetailPage({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="w-12 h-12 rounded-2xl bg-blue-600 text-white font-black text-lg flex items-center justify-center shrink-0 shadow-xs">
-              {String(student.studentName || 'H').charAt(0)}
+              {avatarInitials(student.studentName, 'HS')}
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">

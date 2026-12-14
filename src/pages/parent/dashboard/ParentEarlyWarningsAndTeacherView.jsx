@@ -1,3 +1,4 @@
+import { avatarInitials } from '../../../utils/accountPresentation.js';
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   AlertCircle,
@@ -486,12 +487,7 @@ export default function ParentEarlyWarningsAndTeacherView({
             <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-blue-600 text-white font-extrabold flex items-center justify-center text-xs shrink-0 shadow-2xs">
-                  {teacherName
-                    .split(/\s+/)
-                    .slice(0, 1)
-                    .map((w) => w[0])
-                    .join('')
-                    .toUpperCase() || 'GV'}
+                  {avatarInitials(teacherName, 'GV')}
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-extrabold text-slate-900 truncate">{teacherName}</h3>

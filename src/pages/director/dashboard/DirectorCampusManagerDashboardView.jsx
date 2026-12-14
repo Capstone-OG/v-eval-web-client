@@ -1,3 +1,4 @@
+import { avatarInitials } from '../../../utils/accountPresentation.js';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Building2,
@@ -1638,7 +1639,7 @@ export default function DirectorCampusManagerDashboardView({
           <div className="space-y-3">
             {teachers.map((t) => {
               const isActive = t.status === 'Active';
-              const initials = t.name ? t.name.trim().charAt(0).toUpperCase() : 'GV';
+              const initials = avatarInitials(t.name, 'GV');
 
               return (
                 <div
