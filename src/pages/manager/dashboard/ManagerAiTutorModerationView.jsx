@@ -252,6 +252,8 @@ export default function ManagerAiTutorModerationView({ currentUser, onBackToDash
         if (isMounted) {
           if (currentUser?.classId) {
             setTeacherClasses([{ id: currentUser.classId, name: currentUser.className || 'Lớp phụ trách' }]);
+          } else {
+            setTeacherClasses([]);
           }
           setSelectedClassFilter('all');
         }

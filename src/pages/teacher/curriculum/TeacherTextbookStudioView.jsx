@@ -7,7 +7,6 @@ import CurriculumStudioEditor from './TeacherCurriculumStudioEditor.jsx';
 import {
   getStoredTextbookContext,
   getSavedTextbookData,
-  GDPT_PRESETS,
   getChunksForLesson,
   buildTheoryFromChunks,
   buildMethodFromChunks,
@@ -56,11 +55,9 @@ export default function TeacherTextbookStudioView({ onBack, onNavigateTab, role 
 
       if (!isMounted) return;
 
-      const preset = GDPT_PRESETS[`${subCode}_${grade}`] || GDPT_PRESETS['PHYS_10'];
       const chapters =
         (savedData?.skeleton?.chapters?.length > 0 && savedData.skeleton.chapters) ||
         (savedData?.chapters?.length > 0 && savedData.chapters) ||
-        preset?.chapters ||
         [];
 
       const cIdx = Math.max(0, Math.min(chapters.length - 1, Number(ctx.selectedChapterIdx || 0)));
@@ -90,8 +87,8 @@ export default function TeacherTextbookStudioView({ onBack, onNavigateTab, role 
         lessonChunks.length > 0
           ? buildTheoryFromChunks(lessonChunks, les?.title || '', subCode)
           : chunks.length > 0
-          ? buildTheoryFromChunks(chunks.slice(0, 12), les?.title || '', subCode)
-          : '';
+            ? buildTheoryFromChunks(chunks.slice(0, 12), les?.title || '', subCode)
+            : '';
 
       const resolvedTheory =
         (pat?.theoryRecap && !isGenericPlaceholder(pat.theoryRecap) ? pat.theoryRecap : '') ||
@@ -127,21 +124,21 @@ export default function TeacherTextbookStudioView({ onBack, onNavigateTab, role 
       const firstEx = Array.isArray(pat?.exercises) && pat.exercises.length > 0 ? pat.exercises[0] : null;
       const sampleQuestion = firstEx
         ? {
-            questionId: firstEx.id || null,
-            difficultyLevel: Number(firstEx.difficultyLevel || firstEx.bloomLevel || pat?.bloomLevel) || 2,
-            content: firstEx.contentLatex || firstEx.stem || firstEx.content || '',
-            options: [
-              `A. ${firstEx.optionA || firstEx.options?.[0] || ''}`,
-              `B. ${firstEx.optionB || firstEx.options?.[1] || ''}`,
-              `C. ${firstEx.optionC || firstEx.options?.[2] || ''}`,
-              `D. ${firstEx.optionD || firstEx.options?.[3] || ''}`
-            ],
-            correct:
-              typeof firstEx.correctOption === 'string'
-                ? Math.max(0, ['A', 'B', 'C', 'D'].indexOf(firstEx.correctOption.toUpperCase()))
-                : Number(firstEx.correctIndex || 0),
-            explanation: firstEx.explanation || firstEx.solution || ''
-          }
+          questionId: firstEx.id || null,
+          difficultyLevel: Number(firstEx.difficultyLevel || firstEx.bloomLevel || pat?.bloomLevel) || 2,
+          content: firstEx.contentLatex || firstEx.stem || firstEx.content || '',
+          options: [
+            `A. ${firstEx.optionA || firstEx.options?.[0] || ''}`,
+            `B. ${firstEx.optionB || firstEx.options?.[1] || ''}`,
+            `C. ${firstEx.optionC || firstEx.options?.[2] || ''}`,
+            `D. ${firstEx.optionD || firstEx.options?.[3] || ''}`
+          ],
+          correct:
+            typeof firstEx.correctOption === 'string'
+              ? Math.max(0, ['A', 'B', 'C', 'D'].indexOf(firstEx.correctOption.toUpperCase()))
+              : Number(firstEx.correctIndex || 0),
+          explanation: firstEx.explanation || firstEx.solution || ''
+        }
         : null;
 
       const bloomLvl = Number(pat?.bloomLevel) || 2;

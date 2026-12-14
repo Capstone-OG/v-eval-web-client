@@ -14,8 +14,6 @@ import {
   MessageSquare,
   RefreshCw,
   Send,
-  ShieldAlert,
-  Sparkles,
   Target,
   TrendingUp,
   UserMinus,
@@ -40,9 +38,8 @@ import paymentService from '../../../services/paymentService.js';
 import { userService } from '../../../services/userService.js';
 import { toast } from '../../../context/ToastContext.jsx';
 import {
-  buildWeeklyCompanionTip,
-  formatParentAlertSummary,
-  getPillarStatusBadge,
+  formatCompactAlertBanner,
+  formatCompactClassLabel,
   getReadinessGaugeMetrics,
   resolveDomainRadarChartData,
   resolveParentForecastSummary,
@@ -52,25 +49,25 @@ import {
 
 const TIER_MAP = {
   READY: {
-    label: 'Chuẩn bị vững vàng',
+    label: 'Sẵn sàng cao',
     badgeCls: 'bg-emerald-50 text-emerald-800 border-emerald-200',
     scoreCls: 'text-emerald-600',
     statusText: 'Đã sẵn sàng đạt mục tiêu kỳ thi ĐGNL'
   },
   ACCELERATING: {
-    label: 'Tiệm cận ngưỡng an toàn',
+    label: 'Gần đạt chuẩn',
     badgeCls: 'bg-blue-50 text-blue-800 border-blue-200',
     scoreCls: 'text-blue-600',
     statusText: 'Đang tăng tốc tốt, cần duy trì nhịp ôn luyện'
   },
   PREPARING: {
-    label: 'Đang tích lũy kiến thức',
+    label: 'Đang tích lũy',
     badgeCls: 'bg-amber-50 text-amber-800 border-amber-200',
     scoreCls: 'text-amber-600',
     statusText: 'Cần tăng cường rèn luyện các dạng bài trọng tâm'
   },
   NOT_READY: {
-    label: 'Cần gia đình kèm cặp',
+    label: 'Cần kèm cặp',
     badgeCls: 'bg-rose-50 text-rose-800 border-rose-200',
     scoreCls: 'text-rose-600',
     statusText: 'Cần gia đình động viên và kèm cặp thêm'
@@ -350,19 +347,6 @@ export default function ParentDashboardView({
     }
   };
 
-  // Xác nhận đã xem cảnh báo học tập
-  const handleMarkAlertRead = async (alertId) => {
-    try {
-      await practiceService.markAlertAsRead(alertId, currentChildId);
-      setChildAlerts((prev) =>
-        prev.map((a) => (a.alertId === alertId ? { ...a, isRead: true } : a))
-      );
-      toast.success('Đã xác nhận nắm thông tin cảnh báo.');
-    } catch {
-      toast.error('Không thể cập nhật trạng thái cảnh báo.');
-    }
-  };
-
   // Hủy liên kết con
   const handleConfirmUnlink = () => {
     toast.success(`Đã hủy liên kết với học sinh ${currentChild?.studentName || ''}.`);
@@ -601,7 +585,7 @@ export default function ParentDashboardView({
   const teacherName =
     currentChild.assignedTeacherName && currentChild.assignedTeacherName !== 'Chưa có giáo viên phụ trách'
       ? currentChild.assignedTeacherName
-      : 'Chưa có giáo viên phụ trách';
+      : 'Chưa phân công';
   const teacherPhone =
     currentChild.teacherContactPhone && currentChild.teacherContactPhone !== 'Chưa có'
       ? currentChild.teacherContactPhone
@@ -610,21 +594,28 @@ export default function ParentDashboardView({
   const ringRadius = 17;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - readinessGauge.score / 100);
-  const criticalAlertSummary = formatParentAlertSummary(criticalAlert);
-  const hasAssignedGrade = currentChild.grade && currentChild.grade !== 'Chưa phân lớp';
+  const criticalAlertBanner = formatCompactAlertBanner(criticalAlert);
+  const compactClassLabel = formatCompactClassLabel(currentChild.grade);
+  const hasAssignedGrade = Boolean(compactClassLabel) && compactClassLabel !== 'Chưa phân lớp';
   const hasSchoolName =
     currentChild.school &&
     currentChild.school !== 'Chưa cập nhật' &&
     !String(currentChild.school).startsWith('Cơ sở ');
+  const compactMilestoneLabel = (() => {
+    const raw = String(currentMilestoneTitle || '').trim();
+    if (!raw) return `Đạt ${skillsProgressPct}%`;
+    const match = raw.match(/^(Chặng\s+\d+)\b/i);
+    return match ? match[1] : raw;
+  })();
 
   return (
     <div className="space-y-3 animate-fade">
       {/* ========================================================================= */}
-      {/* TẦNG 1 — HỒ SƠ ĐỒNG HÀNH SIÊU GỌN + HÀNH ĐỘNG PHÂN CẤP RÕ RÀNG            */}
+      {/* TẦNG 1 — THANH TIÊU ĐỀ MỞ SIÊU GỌN + HÀNH ĐỘNG PHÂN CẤP RÕ RÀNG            */}
       {/* ========================================================================= */}
-      <div className="bg-white rounded-2xl px-4 py-3 border border-slate-200/80 shadow-xs space-y-2.5">
+      <div className="pb-3 border-b border-slate-200/80 space-y-2.5">
         {children.length > 1 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/60">
             <span id="parent-child-selector-label" className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
               Con đang theo dõi ({children.length})
             </span>
@@ -638,7 +629,7 @@ export default function ParentDashboardView({
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                     child.studentId === currentChildId
                       ? 'border-blue-600 bg-blue-600 text-white shadow-xs'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50'
                   }`}
                 >
                   <Users className="h-3.5 w-3.5 shrink-0" />
@@ -650,74 +641,45 @@ export default function ParentDashboardView({
           </div>
         )}
 
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Bên Trái: Tên con + 1 hàng ngữ cảnh nối liền với dữ liệu bên dưới */}
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-cyan-600 text-white font-extrabold text-sm shadow-xs ring-2 ring-blue-500/15 shrink-0">
-              {currentChild.studentName
-                ? currentChild.studentName
-                    .trim()
-                    .split(/\s+/)
-                    .slice(-2)
-                    .map((w) => w[0])
-                    .join('')
-                    .toUpperCase()
-                : 'HS'}
-            </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {/* Bên Trái: Tên con + 2 pill lớp & mục tiêu gọn sạch (bỏ avatar lặp) */}
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight truncate">
+              {currentChild.studentName}
+            </h1>
 
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight truncate">
-                  {currentChild.studentName}
-                </h1>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[10px] font-bold text-emerald-700">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                  Đang đồng hành
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 font-medium mt-0.5">
-                {hasAssignedGrade && (
-                  <span className="text-slate-700 font-semibold">{currentChild.grade}</span>
-                )}
-                {hasAssignedGrade && targetScore > 0 && <span className="text-slate-300">·</span>}
-                {targetScore > 0 && (
-                  <span>
-                    Mục tiêu: <strong className="text-blue-700 font-bold">{targetScore}/1200đ</strong>
-                  </span>
-                )}
-                {hasSchoolName && (
-                  <>
-                    <span className="text-slate-300">·</span>
-                    <span>{currentChild.school}</span>
-                  </>
-                )}
-              </div>
-            </div>
+            {hasAssignedGrade && (
+              <span className="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200/80 text-slate-700 text-[11px] font-bold">
+                {compactClassLabel}
+              </span>
+            )}
+            {targetScore > 0 && (
+              <span className="px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200/80 text-blue-700 text-[11px] font-bold">
+                Mục tiêu {targetScore}đ
+              </span>
+            )}
           </div>
 
-          {/* Bên Phải: GV phụ trách + phân cấp nút Chính (Nhắn GV) / Phụ (+ Thêm con) */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-2.5 lg:pt-0 border-t lg:border-t-0 border-slate-100 shrink-0">
-            <div className="text-left lg:text-right mr-1">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                GV phụ trách
-              </span>
-              <div className="flex items-center gap-1.5 mt-0.5 text-xs">
+          {/* Bên Phải: Chỉ hiện GV khi đã phân công + 2 nút gọn */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {teacherName !== 'Chưa phân công' && (
+              <div className="text-left sm:text-right mr-1 text-xs">
+                <span className="text-slate-400 font-semibold">GV: </span>
                 <strong className="font-extrabold text-slate-800">{teacherName}</strong>
                 {teacherPhone !== 'Chưa có' && (
-                  <span className="text-slate-400 font-mono hidden sm:inline">· {teacherPhone}</span>
+                  <span className="text-slate-400 font-mono hidden sm:inline"> · {teacherPhone}</span>
                 )}
               </div>
-            </div>
+            )}
 
             <button
               type="button"
               onClick={onNavigateWarnings}
-              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+              className="px-3 py-1.5 rounded-xl bg-blue-50/90 hover:bg-blue-100 text-blue-700 border border-blue-200/90 text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer"
               title="Nhắn tin hoặc trao đổi trực tiếp với Giáo viên"
             >
               <MessageSquare className="w-3.5 h-3.5" />
-              <span>Nhắn Tin Giáo Viên</span>
+              <span>Nhắn GV</span>
             </button>
 
             <button
@@ -725,7 +687,7 @@ export default function ParentDashboardView({
               onClick={() => setShowLinkPanel((prev) => !prev)}
               aria-expanded={showLinkPanel}
               aria-controls="parent-child-linking"
-              className="px-2.5 py-2 rounded-xl text-slate-600 hover:text-blue-700 hover:bg-slate-100 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span>{showLinkPanel ? 'Ẩn thêm con' : 'Thêm con'}</span>
@@ -736,16 +698,15 @@ export default function ParentDashboardView({
 
       {showLinkPanel && renderStudentLinkingCenter()}
 
-      {/* DẢI NHẮC CẢNH BÁO NGHIÊM TRỌNG — GỌN ĐỂ CHỪA KHÔNG GIAN CHO BIỂU ĐỒ */}
+      {/* DẢI NHẮC CẢNH BÁO NGHIÊM TRỌNG — GỌN 1 DÒNG ĐỂ CHỪA KHÔNG GIAN CHO BIỂU ĐỒ */}
       {criticalAlert && (
         <div className="px-3.5 py-2 rounded-2xl bg-white border border-rose-200/80 border-l-4 border-l-rose-500 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-xs">
-          <div className="flex items-start sm:items-center gap-2 min-w-0">
-            <span className="mt-0.5 sm:mt-0 px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-black uppercase shrink-0">
-              Cần chú ý
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-black uppercase shrink-0">
+              Mức 3
             </span>
-            <p className="text-[11.5px] text-slate-700 leading-snug">
-              <strong className="font-extrabold text-slate-900">{criticalAlertSummary.headline}: </strong>
-              <span>{criticalAlertSummary.detail}</span>
+            <p className="text-[11.5px] text-slate-700 font-medium truncate" title={criticalAlertBanner.detail}>
+              {criticalAlertBanner.detail}
             </p>
           </div>
           <button
@@ -753,7 +714,7 @@ export default function ParentDashboardView({
             onClick={onNavigateWarnings}
             className="px-3 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-extrabold shrink-0 cursor-pointer transition-colors self-start sm:self-center"
           >
-            {criticalAlert.counselingDate ? 'Xem Lịch Họp 3 Bên' : 'Họp 3 Bên'}
+            {criticalAlert.counselingDate ? 'Lịch Họp 3 Bên' : 'Họp 3 Bên'}
           </button>
         </div>
       )}
@@ -834,7 +795,7 @@ export default function ParentDashboardView({
               <Award className="w-3.5 h-3.5 text-amber-600" />
               <span>Sẵn Sàng Thi</span>
             </span>
-            <span className="text-[10px] font-semibold text-slate-400">An toàn ≥ 65</span>
+            <span className="text-[10px] font-semibold text-slate-400">Chuẩn ≥ 65</span>
           </div>
 
           <div className="flex items-center justify-between gap-2">
@@ -972,7 +933,7 @@ export default function ParentDashboardView({
 
             <div className="flex items-center justify-between gap-2 text-[10.5px]">
               <span className="text-slate-500 font-medium truncate" title={currentMilestoneTitle || `Đã làm chủ ${skillsProgressPct}%`}>
-                {currentMilestoneTitle || `Đã làm chủ ${skillsProgressPct}% mục tiêu`}
+                {compactMilestoneLabel}
               </span>
               <button
                 type="button"
@@ -994,18 +955,13 @@ export default function ParentDashboardView({
         {/* Biểu đồ 1: Năng lực 4 miền ĐGNL */}
         <div className="lg:col-span-6 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
-            <div>
-              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-blue-600" />
-                <span>Biểu Đồ Năng Lực 4 Miền Kiến Thức</span>
-              </h2>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Độ thành thạo hiện tại của con so với ngưỡng mục tiêu (%).
-              </p>
-            </div>
+            <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+              <BarChart3 className="w-4 h-4 text-blue-600" />
+              <span>Năng Lực 4 Miền</span>
+            </h2>
             {weakestDomain && weakestDomain.studentScore < weakestDomain.targetScore && (
               <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-extrabold shrink-0">
-                Ưu tiên bù: {weakestDomain.shortLabel}
+                Ưu tiên: {weakestDomain.shortLabel}
               </span>
             )}
           </div>
@@ -1078,21 +1034,16 @@ export default function ParentDashboardView({
         {/* Biểu đồ 2: Xu hướng điểm số qua các bài thi */}
         <div className="lg:col-span-6 bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
-            <div>
-              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-indigo-600" />
-                <span>Xu Hướng Điểm Qua Các Đợt Thi</span>
-              </h2>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                Quy đổi điểm thực tế về thang ĐGNL 1200 so với mục tiêu {targetScore ? `${targetScore}đ` : '900đ'}.
-              </p>
-            </div>
+            <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-indigo-600" />
+              <span>Xu Hướng Điểm</span>
+            </h2>
             <button
               type="button"
               onClick={onNavigateResults}
               className="text-xs font-extrabold text-blue-600 hover:underline shrink-0 cursor-pointer"
             >
-              Xem lịch sử
+              Lịch sử
             </button>
           </div>
 
@@ -1153,219 +1104,13 @@ export default function ParentDashboardView({
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] bg-slate-50 px-3.5 py-2 rounded-2xl border border-slate-100 text-slate-600 font-semibold">
-                <span>Tổng số bài đã chấm: <strong className="text-slate-900">{examSeries.listItems.length} bài</strong></span>
+                <span><strong className="text-slate-900">{examSeries.listItems.length} bài thi</strong></span>
                 <span>
-                  Bài gần nhất: <strong className="text-indigo-700">{examSeries.listItems[0]?.score1200 ?? '--'} / 1200đ</strong>
+                  Gần nhất: <strong className="text-indigo-700">{examSeries.listItems[0]?.score1200 ?? '--'}đ</strong>
                 </span>
               </div>
             </div>
           )}
-        </div>
-      </div>
-
-      {/* ========================================================================= */}
-      {/* TẦNG 3 — CÂN ĐỐI 2 CỘT: CẢNH BÁO TINH GỌN | CẤU THÀNH SẴN SÀNG 3 MẶT     */}
-      {/* ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* CỘT TRÁI (7 PHẦN): CẢNH BÁO HỌC TẬP TINH GỌN */}
-        <div className="lg:col-span-7">
-          <div className="h-full bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-              <div className="flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
-                <h2 className="text-sm font-extrabold text-slate-900">
-                  Cảnh Báo Học Tập
-                </h2>
-                {childAlerts.length > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-black">
-                    {childAlerts.length}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2.5 shrink-0">
-                {criticalAlert && (
-                  <button
-                    type="button"
-                    onClick={onNavigateWarnings}
-                    className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold cursor-pointer transition-colors"
-                  >
-                    {criticalAlert.counselingDate ? 'Xem Lịch Họp' : 'Xử Lý & Họp 3 Bên'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onNavigateWarnings}
-                  className="text-xs font-extrabold text-blue-600 hover:underline cursor-pointer"
-                >
-                  Xem tất cả
-                </button>
-              </div>
-            </div>
-
-            {childAlerts.length === 0 ? (
-              <div className="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 text-emerald-950 flex items-center gap-2.5 text-xs">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>
-                  <strong className="font-extrabold">Tiến độ của con ổn định:</strong> Không ghi nhận dấu hiệu nghỉ học hay sa sút nghiêm trọng.
-                </span>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {childAlerts.slice(0, 3).map((alert) => {
-                  const isRed =
-                    String(alert.alertType).toUpperCase() === 'RED' ||
-                    String(alert.alertType).toUpperCase() === 'UNREALISTIC_GOAL';
-                  const cleaned = formatParentAlertSummary(alert);
-
-                  return (
-                    <div
-                      key={alert.alertId}
-                      className={`px-3.5 py-2.5 rounded-2xl border border-slate-200/80 border-l-4 ${
-                        isRed ? 'border-l-rose-500 bg-rose-50/25' : 'border-l-amber-500 bg-amber-50/25'
-                      } flex items-start justify-between gap-3`}
-                    >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                              isRed ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            {isRed ? 'Mức 3' : 'Lưu ý'}
-                          </span>
-                          {!alert.isRead && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600">
-                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                              Mới
-                            </span>
-                          )}
-                          {alert.counselingDate && (
-                            <span className="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-bold">
-                              Họp: {new Date(alert.counselingDate).toLocaleDateString('vi-VN')}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-slate-700 leading-relaxed">
-                          {cleaned.detail}
-                        </p>
-                      </div>
-
-                      {!alert.isRead && (
-                        <button
-                          type="button"
-                          onClick={() => handleMarkAlertRead(alert.alertId)}
-                          className="px-2.5 py-1 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold shrink-0 cursor-pointer"
-                        >
-                          Đã xem
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-        </div>
-
-        {/* CỘT PHẢI (5 PHẦN): CẤU THÀNH SẴN SÀNG 3 MẶT + GỢI Ý HÀNH ĐỘNG */}
-        <div className="lg:col-span-5">
-          <div className="h-full bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between space-y-3.5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-500" />
-                <span>Cấu Thành Sẵn Sàng Thi</span>
-              </h3>
-              <span className={`px-2.5 py-0.5 rounded-full border text-[11px] font-black tabular-nums ${tierInfo.badgeCls}`}>
-                {readinessValue.toFixed(1)} / 100
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              {[
-                {
-                  key: 'theta',
-                  title: 'Giải đề & phản xạ',
-                  weightLabel: 'Trọng số 50%',
-                  value: Number(readiness.normalizedThetaScore || 0),
-                  unit: 'đ',
-                  barCls: 'bg-blue-600',
-                  textCls: 'text-blue-700'
-                },
-                {
-                  key: 'coverage',
-                  title: 'Độ phủ 4 môn ĐGNL',
-                  weightLabel: 'Trọng số 35%',
-                  value: Number(readiness.skillCoverageScore || 0),
-                  unit: '%',
-                  barCls: 'bg-teal-600',
-                  textCls: 'text-teal-700'
-                },
-                {
-                  key: 'consistency',
-                  title: 'Đều đặn hằng tuần',
-                  weightLabel: 'Trọng số 15%',
-                  value: Number(readiness.consistencyScore || 0),
-                  unit: '%',
-                  barCls: 'bg-emerald-600',
-                  textCls: 'text-emerald-700'
-                }
-              ].map((pillar) => {
-                const status = getPillarStatusBadge(pillar.value);
-                const pct = Math.min(100, Math.max(0, pillar.value));
-                return (
-                  <div key={pillar.key} className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-bold text-slate-800 truncate">{pillar.title}</span>
-                        <span className="text-[10px] font-semibold text-slate-400 shrink-0">({pillar.weightLabel})</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${status.badgeCls}`}>
-                          {status.label}
-                        </span>
-                        <span className={`font-black tabular-nums ${pillar.textCls}`}>
-                          {pillar.value.toFixed(1)}{pillar.unit}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="relative w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full ${pillar.barCls} rounded-full transition-all duration-500`}
-                        style={{ width: `${pct}%` }}
-                      />
-                      <span
-                        className="absolute top-0 bottom-0 w-0.5 bg-slate-600/45"
-                        style={{ left: '70%' }}
-                        title="Ngưỡng chuẩn 70"
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center justify-between text-[10px] text-slate-400 font-semibold pt-0.5">
-              <span>Vạch chuẩn mục tiêu từng mặt: 70</span>
-              <span>An toàn tổng: ≥ 65</span>
-            </div>
-
-            {/* Khung Gợi Ý Đồng Hành Tuần Này */}
-            <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100 space-y-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-blue-700 block">
-                Gợi ý đồng hành tuần này
-              </span>
-              <p className="text-xs text-slate-700 leading-relaxed font-medium">
-                {buildWeeklyCompanionTip({
-                  readiness,
-                  weakestDomain,
-                  studyHours: rawStudyHours,
-                  recommendedHours: Number(discipline.recommendedHours || 10)
-                })}
-              </p>
-            </div>
-          </div>
         </div>
       </div>
 

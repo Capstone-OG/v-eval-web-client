@@ -1,28 +1,17 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { 
-  CreditCard, 
-  ShieldCheck, 
-  CheckCircle2, 
-  Sparkles, 
-  Clock, 
-  ArrowRight, 
-  QrCode, 
-  FileText, 
-  Award,
-  Zap,
-  AlertCircle,
-  Network,
+import {
+  CreditCard,
+  CheckCircle2,
+  Clock,
+  ArrowRight,
+  FileText,
   RefreshCw,
   Eye,
-  Check,
   Calendar,
-  Layers,
-  GraduationCap,
-  MessageSquare,
   BookOpen,
-  Printer,
+  ChevronDown,
+  Target,
   X,
-  Users,
   Lock
 } from 'lucide-react';
 import PayOsCheckoutModal from '../../../components/modals/PayOsCheckoutModal.jsx';
@@ -33,26 +22,30 @@ import { practiceService } from '../../../services/practiceService.js';
 import { userService } from '../../../services/userService.js';
 import { tokenStorage } from '../../../services/apiClient.js';
 import { setTuitionPaid } from '../../../components/curriculum/curriculumAccess.js';
+import { formatCompactClassLabel } from '../../../utils/parentDashboardAnalytics.js';
 import {
   clampTargetScore,
   computeCoursePriceBreakdown,
   formatVnd,
-  mergeCourseWithQuote
+  mergeCourseWithQuote,
+  resolveCoursePaymentLink
 } from '../../../utils/tuitionFlow2.js';
 
-export default function ParentTuitionPaymentView({ 
-  currentUser, 
+function formatShortVnDate(raw) {
+  if (!raw) return '';
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(raw));
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : String(raw);
+}
+
+export default function ParentTuitionPaymentView({
+  currentUser,
   onBeforePayment,
   isParent = false,
   activeChild = null,
   childrenList = [],
   onSelectChildId,
-  onNavigateLive,
-  onNavigateRoadmap, 
-  onNavigateAdaptive,
-  onNavigateSchedule,
-  onNavigateAiTutor,
-  showToast 
+  onNavigateRoadmap,
+  showToast
 }) {
   const { toast } = useToast();
   const notifySuccess = useCallback((msg) => {
@@ -139,6 +132,7 @@ export default function ParentTuitionPaymentView({
   const [activeTerms, setActiveTerms] = useState([]);
   const [courseQuotesMap, setCourseQuotesMap] = useState(() => new Map());
   const [coursesLoading, setCoursesLoading] = useState(true);
+  const [showOtherCourses, setShowOtherCourses] = useState(false);
   const [goalScore, setGoalScore] = useState(() =>
     clampTargetScore(selectedChild?.targetScore ?? currentUser?.targetScore, 850)
   );
@@ -313,6 +307,7 @@ export default function ParentTuitionPaymentView({
     setTuitionStatus(null);
     setTransactionHistory([]);
     setSelectedReceipt(null);
+    setShowOtherCourses(false);
     loadTuitionAndHistory();
 
     const handleTuitionPaid = (event) => {
@@ -329,6 +324,10 @@ export default function ParentTuitionPaymentView({
 
   const handleCreatePayment = async (pkg) => {
     if (!studentId) { notifyError('Chưa xác định được tài khoản học sinh để thanh toán.'); return; }
+    if (isPaid) {
+      notifyError('Học viên đã kích hoạt đợt học hiện tại, các đợt học khác đang tạm khóa.');
+      return;
+    }
     if (pkg?.isEnrollmentClosed) {
       notifyError(pkg.blockReason || 'Khóa học đã vượt ngưỡng tiến độ tuyển sinh 30%.');
       return;
@@ -378,6 +377,10 @@ export default function ParentTuitionPaymentView({
 
   const handleResumePayment = async (transaction) => {
     if (resumeBusy.current || isLoading) return;
+    if (isPaid) {
+      notifyError('Học viên đã kích hoạt đợt học hiện tại, không thể tiếp tục giao dịch đợt khác.');
+      return;
+    }
     if (onBeforePayment?.() === false) { setSelectedReceipt(null); return; }
     resumeBusy.current = true;
     setResumingOrder(transaction.orderCode);
@@ -401,7 +404,9 @@ export default function ParentTuitionPaymentView({
           checkoutUrl: result.payment.checkoutUrl,
           amount: result.payment.amount,
           courseName: result.payment.courseName,
-          studentName: currentUser?.fullName || 'Học viên V-Eval',
+          studentName: isParent
+            ? (selectedChild?.studentName || 'Học viên')
+            : (currentUser?.fullName || 'Học viên V-Eval'),
           durationWeeks: resolvedPackages.find((plan) => plan.courseId === result.payment.courseId)?.durationWeeks
         });
         setIsModalOpen(true);
@@ -430,601 +435,820 @@ export default function ParentTuitionPaymentView({
     void loadTuitionAndHistory();
   };
 
-  // 6 Quyền lợi & Phân hệ được mở khóa hoàn toàn
-  const unlockedPerks = [
-    {
-      id: 'roadmap',
-      title: 'Lộ Trình Cá Nhân Thích Ứng',
-      desc: 'Mở khóa 100% các chặng học theo năng lực thực tế, phân bổ dạng bài theo điểm thi đầu vào.',
-      icon: Network,
-      color: 'text-indigo-600 bg-indigo-50 border-indigo-200',
-      action: isParent ? undefined : onNavigateRoadmap,
-      actionLabel: isParent ? 'Đã Mở Khóa' : 'Vào Lộ Trình'
-    },
-    {
-      id: 'curriculum',
-      title: 'Bài Giảng Chuyên Đề & Video',
-      desc: 'Học đầy đủ bài giảng của lớp học phần và lộ trình cá nhân.',
-      icon: BookOpen,
-      color: 'text-slate-700 bg-slate-100 border-slate-200',
-      action: isParent ? undefined : onNavigateRoadmap,
-      actionLabel: isParent ? 'Đã Mở Khóa' : 'Xem Bài Học'
-    },
-    {
-      id: 'adaptive',
-      title: 'Kho Luyện Tập Thích Ứng',
-      desc: 'Sinh câu hỏi bám sát năng lực hiện tại và cập nhật tiến độ liên tục.',
-      icon: Zap,
-      color: 'text-slate-700 bg-slate-100 border-slate-200',
-      action: isParent ? undefined : (onNavigateAdaptive || onNavigateRoadmap),
-      actionLabel: isParent ? 'Đã Mở Khóa' : 'Luyện Tập'
-    },
-    {
-      id: 'ai_tutor',
-      title: 'Gia Sư AI Gợi Mở',
-      desc: isParent ? 'Gia sư AI gợi ý từng bước khi con gặp bài khó.' : 'Gia sư AI gợi ý từng bước khi bạn gặp bài khó.',
-      icon: MessageSquare,
-      color: 'text-slate-700 bg-slate-100 border-slate-200',
-      action: isParent ? undefined : onNavigateAiTutor,
-      actionLabel: isParent ? 'Đã Mở Khóa' : 'Hỏi Gia Sư AI'
-    },
-    {
-      id: 'schedule',
-      title: 'Thời Khóa Biểu & Điểm Danh',
-      desc: 'Tra cứu lịch học định kỳ, lịch bù/dạy thay và chuyên cần tại cơ sở.',
-      icon: Calendar,
-      color: 'text-slate-700 bg-slate-100 border-slate-200',
-      action: isParent ? undefined : onNavigateSchedule,
-      actionLabel: isParent ? 'Đã Mở Khóa' : 'Xem Lịch Học'
-    },
-    {
-      id: 'live',
-      title: 'Lớp Học Phần & Giáo Viên',
-      desc: 'Học tập theo nhóm nhỏ cùng giảng viên phụ trách tại cơ sở.',
-      icon: Users,
-      color: 'text-slate-700 bg-slate-100 border-slate-200',
-      action: isParent ? undefined : onNavigateLive,
-      actionLabel: isParent ? 'Đã Mở Khóa' : 'Vào Lớp Học'
+  const activePaidTransaction = useMemo(() => {
+    if (!isPaid || !Array.isArray(transactionHistory) || transactionHistory.length === 0) {
+      return null;
     }
-  ];
+    const statusCourseId = String(tuitionStatus?.courseId || '').trim().toLowerCase();
+    const statusCourseName = String(tuitionStatus?.courseName || '').trim().toLowerCase();
+    const successList = transactionHistory.filter((tx) => getPaymentStatusView(tx.status).success);
+    if (successList.length === 0) return null;
 
-  return (
-    <div className="space-y-8 animate-fade-in w-full pb-16">
-      
-      {/* Top Banner */}
-      <div className="bg-gradient-to-r from-blue-900 via-indigo-950 to-slate-900 rounded-3xl p-6 lg:p-8 text-white border border-blue-800/60 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-cyan-300 text-xs font-bold uppercase tracking-wider mb-2.5">
-            <CreditCard className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Học Phí &amp; Đăng Ký Đợt Học</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Nộp Học Phí &amp; Kích Hoạt Lộ Trình
-          </h1>
-          <p className="text-xs sm:text-sm text-blue-200/80 mt-1.5 max-w-2xl leading-relaxed">
-            Quét mã QR ngân hàng để thanh toán trực tuyến. Khóa học được kích hoạt tự động ngay sau khi giao dịch thành công.
-          </p>
-          {isParent && childrenList.length > 1 && (
-            <div className="flex flex-wrap items-center gap-2 pt-3 mt-3 border-t border-white/10">
-              <span className="text-xs text-slate-300 font-bold">Chọn con để nộp học phí:</span>
-              {childrenList.map((c, idx) => {
-                const cId = c.studentId || c.id;
-                const isCur = (selectedChild?.studentId || selectedChild?.id) === cId;
-                return (
-                  <button
-                    key={cId || idx}
-                    type="button"
-                    onClick={() => {
-                      setSelectedChild(c);
-                      if (cId) onSelectChildId?.(cId);
-                    }}
-                    className={`px-3 py-1 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                      isCur
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white'
-                    }`}
-                  >
-                    {c.studentName || `Con ${idx + 1}`}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+    return (
+      successList.find((tx) => {
+        const txId = String(tx.courseId || '').trim().toLowerCase();
+        const txName = String(tx.courseName || '').trim().toLowerCase();
+        return (statusCourseId && txId && statusCourseId === txId) ||
+          (statusCourseName && txName && statusCourseName === txName);
+      }) || successList[0]
+    );
+  }, [isPaid, transactionHistory, tuitionStatus?.courseId, tuitionStatus?.courseName]);
 
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              loadTuitionAndHistory();
-              loadCampusTermsAndCourses();
-            }}
-            disabled={isSyncing || coursesLoading}
-            className="bg-white/10 hover:bg-white/15 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/20 text-xs text-white font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
-          >
-            <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin text-cyan-300' : 'text-slate-300'}`} />
-            <span>{isSyncing ? 'Đang làm mới...' : 'Làm mới'}</span>
-          </button>
+  const compactAssignedClass = formatCompactClassLabel(tuitionStatus?.assignedClassName || '');
+  const activeStartDate = formatShortVnDate(tuitionStatus?.startDate);
+  const activeEndDate = formatShortVnDate(tuitionStatus?.endDate);
+  const activeDateRange = activeStartDate && activeEndDate ? `${activeStartDate} → ${activeEndDate}` : '';
 
-          <div className="bg-white/10 backdrop-blur-md px-5 py-3 rounded-2xl border border-white/20 text-xs text-white space-y-1 shrink-0">
-            <div className="flex items-center gap-2 text-cyan-300 font-bold">
-              <ShieldCheck className="w-4 h-4" />
-              <span>Thanh toán chuyển khoản QR</span>
-            </div>
-            <div className="text-blue-100/90 text-[11px]">
-              Tự động kích hoạt ngay khi hoàn tất
-            </div>
-          </div>
-        </div>
-      </div>
+  const linkedPackages = useMemo(
+    () =>
+      resolvedPackages.map((pkg) => ({
+        pkg,
+        link: resolveCoursePaymentLink({
+          pkg,
+          transactionHistory,
+          tuitionStatus,
+          isPaid
+        })
+      })),
+    [resolvedPackages, transactionHistory, tuitionStatus, isPaid]
+  );
 
-      {/* Tuition Active Status Card & Quick Navigation */}
-      <div className={`p-5 rounded-3xl border shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${
-        isPaid 
-          ? 'bg-linear-to-r from-emerald-50 via-teal-50 to-white border-emerald-200 text-emerald-950' 
-          : 'bg-linear-to-r from-amber-50 via-orange-50 to-white border-amber-200 text-amber-950'
-      }`}>
-        <div className="flex items-start gap-3.5">
-          <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${
-            isPaid ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'
-          }`}>
-            {isPaid ? <CheckCircle2 className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
-          </div>
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-black uppercase">
-                {isPaid ? 'Trạng Thái Khóa Học: Đã Kích Hoạt (Đã Đóng Học Phí)' : 'Cần kích hoạt khóa học để xem nội dung'}
-              </span>
-              <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase border ${
-                isPaid ? 'bg-emerald-200 text-emerald-900 border-emerald-300' : 'bg-amber-200 text-amber-900 border-amber-300'
-              }`}>
-                {isPaid ? 'Toàn Quyền Truy Cập' : 'Cần Kích Hoạt'}
-              </span>
-            </div>
-            <p className="text-xs text-slate-600 mt-1 leading-relaxed max-w-2xl font-medium">
-              {isPaid 
-                ? 'Tài khoản của bạn đã được mở khóa toàn bộ bài giảng chi tiết, video lý thuyết và bài tập củng cố của Lớp học chung & Lộ trình cá nhân.' 
-                : 'Chọn đợt học phù hợp (Đợt 1 hoặc Đợt 2) bên dưới và hoàn tất thanh toán để mở khóa bài giảng, bài tập và lộ trình học cá nhân.'}
-            </p>
-          </div>
-        </div>
+  const otherCourses = useMemo(
+    () => linkedPackages.filter(({ link }) => link.state !== 'paid'),
+    [linkedPackages]
+  );
 
-        <div className="flex items-center gap-2.5 shrink-0 w-full md:w-auto">
-          {onNavigateRoadmap && isPaid && (
+  const formatPlacementClass = (placementPreview) => {
+    if (!placementPreview) return null;
+    return (
+      placementPreview.candidateClassName ||
+      `${placementPreview.dominantWeakDomainName} (${
+        placementPreview.recommendedTier === 'FOUNDATION'
+          ? 'Cơ bản'
+          : placementPreview.recommendedTier === 'ACCELERATED'
+            ? 'Tăng tốc'
+            : 'Nâng cao'
+      })`
+    );
+  };
+
+  const renderChildSelector = () => {
+    if (!isParent || childrenList.length <= 1) return null;
+    return (
+      <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-100">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Học sinh:</span>
+        {childrenList.map((c, idx) => {
+          const cId = c.studentId || c.id;
+          const isCur = (selectedChild?.studentId || selectedChild?.id) === cId;
+          return (
             <button
+              key={cId || idx}
               type="button"
-              onClick={onNavigateRoadmap}
-              className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer"
+              onClick={() => {
+                setSelectedChild(c);
+                if (cId) onSelectChildId?.(cId);
+              }}
+              className={`px-3 py-1 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                isCur
+                  ? 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-slate-50 border border-slate-200 text-slate-700 hover:border-blue-300 hover:bg-blue-50'
+              }`}
             >
-              <Network className="w-4 h-4" />
-              <span>Đến Lộ Trình Học Tập</span>
-              <ArrowRight className="w-4 h-4" />
+              {c.studentName || `Con ${idx + 1}`}
             </button>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderTransactionHistorySection = () => (
+    <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-3.5">
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div className="flex items-center gap-2.5">
+          <FileText className="w-4 h-4 text-blue-600" />
+          <h3 className="text-sm font-extrabold text-slate-900">
+            Lịch sử giao dịch &amp; Biên lai
+          </h3>
+          {transactionHistory.length > 0 && (
+            <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">
+              {transactionHistory.length}
+            </span>
           )}
-
-        </div>
-      </div>
-
-      {/* NẾU ĐÃ THANH TOÁN: Hiển thị Thẻ Gói Đang Kích Hoạt & 6 Phân Hệ Đã Mở Khóa */}
-      {(
-        <div className="space-y-6">
-          {/* Active Course Card */}
-          {isPaid && <div className="bg-gradient-to-r from-blue-50/70 via-white to-white text-slate-900 rounded-2xl p-6 border border-blue-200/80 border-l-4 border-l-blue-600 shadow-sm space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-2 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
-                    Đợt học đang kích hoạt
-                  </span>
-                </div>
-
-                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-                  {tuitionStatus?.courseName || 'Khóa Luyện Thi Đánh Giá Năng Lực'}
-                </h2>
-              </div>
-
-              {onNavigateRoadmap && (
-                <button
-                  type="button"
-                  onClick={onNavigateRoadmap}
-                  className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm shadow-blue-600/20 transition-colors cursor-pointer shrink-0 self-start sm:self-center"
-                >
-                  <span>Vào lộ trình học</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
-              <div className="bg-white rounded-xl p-4 border border-slate-200/90">
-                <span className="text-slate-500 text-[11px] block">Thời hạn khóa học</span>
-                <span className="text-sm font-bold text-blue-700 mt-0.5 block">
-                  {tuitionStatus?.durationWeeks || 12} tuần học tập
-                </span>
-                <span className="text-[11px] text-slate-500 block mt-0.5">
-                  {tuitionStatus?.startDate ? `Từ ${tuitionStatus.startDate}` : 'Bắt đầu ngay'} {tuitionStatus?.endDate ? `đến ${tuitionStatus.endDate}` : ''}
-                </span>
-              </div>
-
-              <div className="bg-white rounded-xl p-4 border border-slate-200/90">
-                <span className="text-slate-500 text-[11px] block">Lớp học tại cơ sở</span>
-                <span className="text-sm font-bold text-slate-900 mt-0.5 block truncate">
-                  {tuitionStatus?.assignedClassName || 'Lớp Luyện Thi ĐGNL'}
-                </span>
-                <span className="text-[11px] text-slate-500 block mt-0.5">
-                  Đã đồng bộ lịch học và điểm danh
-                </span>
-              </div>
-            </div>
-          </div>
-
-          }
-          {/* Membership benefits remain visible before payment. */}
-          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-5">
-            <div className="flex items-center justify-between flex-wrap gap-3">
-              <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                Quyền lợi trong đợt học
-              </h3>
-              <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${isPaid ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
-                {isPaid ? 'Đã mở khóa đầy đủ' : 'Thanh toán để mở khóa'}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {unlockedPerks.map((perk) => {
-                const IconComponent = perk.icon;
-                return (
-                  <div 
-                    key={perk.id}
-                    className="p-4 rounded-xl bg-slate-50/60 border border-slate-200/80 hover:border-blue-300 hover:bg-blue-50/20 transition-all flex flex-col justify-between gap-3 group"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-lg flex items-center justify-center border border-blue-100 bg-blue-50/80 text-blue-600 shrink-0">
-                          <IconComponent className="w-4 h-4" />
-                        </div>
-                        <h4 className="text-sm font-bold text-slate-900 group-hover:text-blue-700 transition-colors">
-                          {perk.title}
-                        </h4>
-                      </div>
-                      <p className="text-xs text-slate-500 leading-relaxed">
-                        {perk.desc}
-                      </p>
-                    </div>
-
-                    {isPaid && perk.action && (
-                      <button
-                        type="button"
-                        onClick={perk.action}
-                        className="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 cursor-pointer pt-1"
-                      >
-                        <span>{perk.actionLabel}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Active Academic Terms & Courses Grid (Đồng bộ trực tiếp từ AcademicTerms & Courses của cơ sở) */}
-      <div className="space-y-6">
-        <div className="text-center max-w-2xl mx-auto">
-          <h2 className="text-xl sm:text-2xl font-black text-slate-900">
-            {isPaid ? 'Đăng Ký Khóa Học Đợt Tiếp Theo' : 'Chọn Mục Tiêu & Đăng Ký Khóa Học'}
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1.5">
-            Khóa mới tính nguyên giá; khóa đang học sẽ trừ thẳng số buổi đã qua và tự động xếp lớp phù hợp năng lực.
-          </p>
         </div>
 
-        {coursesLoading ? (
-          <div className="py-12 text-center text-xs font-bold text-slate-500 animate-pulse">
-            Đang tải danh sách đợt học và khóa học của cơ sở...
-          </div>
-        ) : resolvedPackages.length === 0 ? (
-          <div className="bg-white rounded-3xl p-8 border border-slate-200 text-center space-y-2">
-            <BookOpen className="w-8 h-8 text-slate-300 mx-auto" />
-            <h3 className="text-sm font-extrabold text-slate-800">
-              Cơ sở hiện chưa mở khóa học nào cho đợt tuyển sinh này
-            </h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Vui lòng liên hệ Quản lý cơ sở để biết lịch khai giảng Đợt 1 / Đợt 2 tiếp theo.
-            </p>
-          </div>
-        ) : (
-        <div
-          className={`grid grid-cols-1 gap-6 ${
-            resolvedPackages.length === 1
-              ? 'max-w-lg mx-auto'
-              : resolvedPackages.length === 2
-                ? 'md:grid-cols-2'
-                : 'md:grid-cols-3'
-          }`}
+        <button
+          type="button"
+          onClick={() => {
+            loadTuitionAndHistory();
+            loadCampusTermsAndCourses();
+          }}
+          disabled={isSyncing || coursesLoading}
+          className="px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600 text-xs font-bold hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer transition-colors"
         >
-          {resolvedPackages.map((pkg) => {
-            const isSelected = selectedPlan === pkg.id;
-            const breakdown = computeCoursePriceBreakdown(pkg);
-            const formattedPrice = formatVnd(pkg.finalAmount);
-            const formattedOriginal = formatVnd(pkg.originalAmount);
-            const hasDiscount = pkg.discountAmount > 0 && pkg.passedSessions > 0;
-
-            return (
-              <div 
-                key={pkg.id}
-                onClick={() => setSelectedPlan(pkg.id)}
-                className={`rounded-2xl p-5 transition-all flex flex-col relative cursor-pointer ${
-                  pkg.isEnrollmentClosed
-                    ? 'bg-slate-50/70 border border-rose-200'
-                    : isSelected
-                      ? 'bg-white border-2 border-blue-600 shadow-md shadow-blue-500/10'
-                      : 'bg-white border border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                {/* Clean Single-Line Badge */}
-                {pkg.badge && (
-                  <div className={`inline-flex w-fit px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap mb-3 ${
-                    pkg.isEnrollmentClosed
-                      ? 'bg-rose-100 text-rose-700'
-                      : 'bg-blue-50 text-blue-700'
-                  }`}>
-                    {pkg.isEnrollmentClosed ? 'Đã ngừng nhận đăng ký' : pkg.badge}
-                  </div>
-                )}
-
-                <div className="flex-1 flex flex-col gap-4">
-                  <div className="min-h-[3.25rem] flex flex-col justify-between">
-                    <h3
-                      title={pkg.name}
-                      className="text-sm xl:text-[15px] font-bold tracking-tight text-slate-900 leading-snug whitespace-nowrap truncate"
-                    >
-                      {pkg.name}
-                    </h3>
-                    <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 mt-1.5">
-                      <Calendar className={`w-3.5 h-3.5 shrink-0 ${pkg.isEnrollmentClosed ? 'text-rose-500' : 'text-blue-600'}`} />
-                      <span>{pkg.description}</span>
-                    </p>
-                  </div>
-
-                  {/* Course Progress */}
-                  <div className="space-y-1.5 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-slate-500 font-medium whitespace-nowrap">Tiến độ</span>
-                      <span className={`font-semibold whitespace-nowrap ${pkg.isEnrollmentClosed ? 'text-rose-700' : 'text-emerald-700'}`}>
-                        {pkg.isEnrollmentClosed
-                          ? `Đã học ${pkg.courseProgressPct}% • Đã đóng`
-                          : pkg.courseProgressPct > 0
-                            ? `Đã học ${pkg.courseProgressPct}% • Còn nhận`
-                            : 'Chưa khai giảng'}
-                      </span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${pkg.isEnrollmentClosed ? 'bg-rose-500' : 'bg-emerald-500'}`}
-                        style={{ width: `${Math.min(100, Math.round(pkg.courseProgressPct))}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-100 min-h-[4.5rem] flex flex-col items-center text-center justify-start gap-1.5">
-                    <div className="flex items-baseline justify-center gap-1.5 flex-wrap">
-                      <span className={`text-2xl sm:text-3xl font-bold tracking-tight ${pkg.isEnrollmentClosed ? 'text-slate-400' : 'text-slate-900'}`}>
-                        {formattedPrice}
-                      </span>
-                      <span className="text-xs text-slate-500 font-medium">
-                        {breakdown.summaryLabel}
-                      </span>
-                    </div>
-                    {hasDiscount ? (
-                      <div className="flex items-center justify-center gap-2 text-xs flex-wrap">
-                        <span className="line-through text-slate-400 font-medium">{formattedOriginal}</span>
-                        <span className={`px-2 py-0.5 rounded-full font-semibold text-[11px] whitespace-nowrap ${
-                          pkg.isEnrollmentClosed
-                            ? 'bg-rose-50 text-rose-700'
-                            : 'bg-emerald-50 text-emerald-700'
-                        }`}>
-                          Trừ {pkg.passedSessions} buổi đã qua (−{formatVnd(pkg.discountAmount)})
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="text-[11px] text-slate-400 font-medium">
-                        {pkg.isEnrollmentClosed ? 'Không tiếp nhận đăng ký mới' : 'Học phí nguyên khóa'}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Unified Breakdown Box (Hiển thị đầy đủ cả với khóa đã đóng, kèm khóa nút đăng ký) */}
-                  <div className={`flex-1 p-3.5 rounded-xl border space-y-2 text-xs flex flex-col justify-between ${
-                    pkg.isEnrollmentClosed
-                      ? 'bg-rose-50/40 border-rose-200/80'
-                      : 'bg-slate-50/80 border-slate-200/70'
-                  }`}>
-                    <div className="space-y-2">
-                      <div className="flex justify-between gap-2 text-slate-600">
-                        <span>Đơn giá buổi học</span>
-                        <span className="font-semibold text-slate-900 whitespace-nowrap">{formatVnd(pkg.unitPrice)}/buổi</span>
-                      </div>
-                      <div className="flex justify-between gap-2 text-slate-600">
-                        <span>Học phí gốc ({breakdown.totalSessions} buổi)</span>
-                        <span className="font-semibold text-slate-900 whitespace-nowrap">
-                          {formatVnd(breakdown.originalAmount)}
-                        </span>
-                      </div>
-                      {breakdown.passedSessions > 0 && (
-                        <div className={`flex justify-between gap-2 ${pkg.isEnrollmentClosed ? 'text-rose-700' : 'text-emerald-700'}`}>
-                          <span>Buổi đã qua</span>
-                          <span className="font-semibold whitespace-nowrap">
-                            −{breakdown.passedSessions} buổi (−{formatVnd(breakdown.passedDiscountAmount)})
-                          </span>
-                        </div>
-                      )}
-                      <div className="pt-1.5 border-t border-slate-200/70 flex justify-between gap-2 text-slate-800">
-                        <span className="font-medium">{pkg.isEnrollmentClosed ? 'Số buổi còn lại' : 'Số buổi cần đóng'}</span>
-                        <span className={`font-bold whitespace-nowrap ${pkg.isEnrollmentClosed ? 'text-slate-500' : 'text-slate-900'}`}>
-                          {breakdown.payableSessions} buổi ({formatVnd(breakdown.payableAmount)})
-                        </span>
-                      </div>
-                    </div>
-
-                    {pkg.isEnrollmentClosed ? (
-                      <div className="pt-2 border-t border-rose-200/70 flex items-center gap-1.5 text-[11px] font-medium text-rose-700">
-                        <Lock className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                        <span>Đã học quá {pkg.maxEnrollmentProgressPct}% nên tạm đóng nhận học viên mới.</span>
-                      </div>
-                    ) : pkg.placementPreview ? (
-                      <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-2">
-                        <span className="text-slate-500 shrink-0">Lớp dự kiến</span>
-                        <span className="font-semibold text-blue-700 truncate">
-                          {pkg.placementPreview.candidateClassName || `${pkg.placementPreview.dominantWeakDomainName} (${pkg.placementPreview.recommendedTier === 'FOUNDATION' ? 'Cơ bản' : pkg.placementPreview.recommendedTier === 'ACCELERATED' ? 'Tăng tốc' : 'Nâng cao'})`}
-                        </span>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className="pt-5">
-                  <button
-                    type="button"
-                    disabled={isLoading || pkg.isEnrollmentClosed}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleCreatePayment(pkg);
-                    }}
-                    className={`w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 ${
-                      pkg.isEnrollmentClosed
-                        ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                        : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs cursor-pointer'
-                    }`}
-                  >
-                    {pkg.isEnrollmentClosed ? (
-                      <>
-                        <Lock className="w-4 h-4" />
-                        <span>Đã ngừng nhận đăng ký</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>Đăng ký &amp; Thanh toán</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        )}
+          <RefreshCw className={`w-3.5 h-3.5 ${isSyncing || coursesLoading ? 'animate-spin text-blue-600' : ''}`} />
+          <span>Làm mới</span>
+        </button>
       </div>
 
-      {/* Transaction History Section (Lấy trực tiếp từ Database) */}
-      <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-xs space-y-4">
-        <div className="flex items-center justify-between flex-wrap gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <FileText className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-extrabold text-slate-900">
-                Lịch Sử Giao Dịch &amp; Biên Lai Học Phí
-              </h3>
-              <p className="text-xs text-slate-500">
-                Thông tin đối soát và biên lai thanh toán học phí của tài khoản
-              </p>
-            </div>
-          </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-y border-slate-100">
+            <tr>
+              <th className="py-2.5 px-3.5">Mã đơn</th>
+              <th className="py-2.5 px-3.5">Đợt / Khóa học</th>
+              <th className="py-2.5 px-3.5">Số tiền</th>
+              <th className="py-2.5 px-3.5">Kênh</th>
+              <th className="py-2.5 px-3.5">Thời gian</th>
+              <th className="py-2.5 px-3.5 text-center">Trạng thái</th>
+              <th className="py-2.5 px-3.5 text-center">Biên lai</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {transactionHistory.length > 0 ? (
+              transactionHistory.map((tx, idx) => {
+                const orderCodeDisplay = tx.orderCode ? `#${tx.orderCode}` : (tx.paymentId ? `#${tx.paymentId.slice(0, 8)}` : `#${idx + 1}`);
+                const statusView = getPaymentStatusView(tx.status);
+                const formattedAmount = tx.amount === 0
+                  ? 'Miễn phí'
+                  : new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(tx.amount);
+                const formattedDate = tx.paidAt
+                  ? new Date(tx.paidAt).toLocaleString('vi-VN')
+                  : (tx.createdAt ? new Date(tx.createdAt).toLocaleString('vi-VN') : 'Vừa xong');
 
-          <button
-            type="button"
-            onClick={loadTuitionAndHistory}
-            disabled={isSyncing}
-            className="px-3.5 py-1.5 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer transition-colors"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin text-blue-600' : ''}`} />
-            <span>Tải lại lịch sử</span>
-          </button>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-y border-slate-100">
-              <tr>
-                <th className="py-3 px-4">Mã Đơn Hàng</th>
-                <th className="py-3 px-4">Khóa Học</th>
-                <th className="py-3 px-4">Số Tiền</th>
-                <th className="py-3 px-4">Kênh Thanh Toán</th>
-                <th className="py-3 px-4">Thời Gian</th>
-                <th className="py-3 px-4 text-center">Trạng Thái</th>
-                <th className="py-3 px-4 text-center">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {transactionHistory.length > 0 ? (
-                transactionHistory.map((tx, idx) => {
-                  const orderCodeDisplay = tx.orderCode ? `#${tx.orderCode}` : (tx.paymentId ? `#${tx.paymentId.slice(0, 8)}` : `#${idx + 1}`);
-                  const statusView = getPaymentStatusView(tx.status);
-                  const formattedAmount = tx.amount === 0 
-                    ? 'Miễn phí' 
-                    : new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(tx.amount);
-                  const formattedDate = tx.paidAt 
-                    ? new Date(tx.paidAt).toLocaleString('vi-VN') 
-                    : (tx.createdAt ? new Date(tx.createdAt).toLocaleString('vi-VN') : 'Vừa xong');
-
-                  return (
-                    <tr key={tx.paymentId || tx.id || idx} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-3.5 px-4 font-mono font-bold text-slate-800">
-                        {orderCodeDisplay}
-                      </td>
-                      <td className="py-3.5 px-4 font-semibold text-slate-900">
-                        {tx.courseName || 'Khóa Luyện Thi Đánh Giá Năng Lực'}
-                      </td>
-                      <td className="py-3.5 px-4 font-extrabold text-slate-900">
-                        {formattedAmount}
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-600 font-medium">
-                        {tx.counterAccountBankName || (!tx.method || /payos/i.test(tx.method) ? 'Chuyển khoản QR' : tx.method)}
-                      </td>
-                      <td className="py-3.5 px-4 text-slate-500">
-                        {formattedDate}
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase border ${statusView.tone}`}>
-                          {statusView.success ? <CheckCircle2 className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                          <span>{statusView.label}</span>
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        {statusView.kind === 'pending' && tx.orderCode && (
-                          <button type="button" onClick={() => handleResumePayment(tx)} disabled={resumingOrder !== null || isLoading}
-                            className="mr-2 my-1 inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer disabled:cursor-wait">
-                            <CreditCard className="h-3 w-3" />{resumingOrder === tx.orderCode ? 'Đang kiểm tra…' : 'Tiếp tục thanh toán'}
-                          </button>
-                        )}
+                return (
+                  <tr key={tx.paymentId || tx.id || idx} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-3 px-3.5 font-mono font-bold text-slate-800">
+                      {orderCodeDisplay}
+                    </td>
+                    <td className="py-3 px-3.5 font-semibold text-slate-900">
+                      {tx.courseName || 'Khóa Luyện Thi Đánh Giá Năng Lực'}
+                    </td>
+                    <td className="py-3 px-3.5 font-extrabold text-slate-900 tabular-nums">
+                      {formattedAmount}
+                    </td>
+                    <td className="py-3 px-3.5 text-slate-600 font-medium">
+                      {tx.counterAccountBankName || (!tx.method || /payos/i.test(tx.method) ? 'Chuyển khoản QR' : tx.method)}
+                    </td>
+                    <td className="py-3 px-3.5 text-slate-500 tabular-nums">
+                      {formattedDate}
+                    </td>
+                    <td className="py-3 px-3.5 text-center">
+                      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${statusView.tone}`}>
+                        {statusView.success ? <CheckCircle2 className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+                        <span>{statusView.label}</span>
+                      </span>
+                    </td>
+                    <td className="py-3 px-3.5 text-center">
+                      {!isPaid && statusView.kind === 'pending' && tx.orderCode && (
                         <button
                           type="button"
-                          onClick={() => setSelectedReceipt(tx)}
-                          className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                          onClick={() => handleResumePayment(tx)}
+                          disabled={resumingOrder !== null || isLoading}
+                          className="mr-2 my-0.5 inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-600 disabled:opacity-50 cursor-pointer disabled:cursor-wait"
                         >
-                          <Eye className="w-3 h-3" />
-                          <span>Chi tiết</span>
+                          <CreditCard className="h-3 w-3" />
+                          {resumingOrder === tx.orderCode ? 'Đang kiểm tra…' : 'Thanh toán'}
                         </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              ) : (
-                <tr>
-                  <td colSpan={7} className="py-8 px-4 text-center text-xs text-slate-500 font-medium">
-                    {isSyncing ? 'Đang làm mới lịch sử giao dịch...' : 'Chưa có giao dịch học phí nào được ghi nhận cho tài khoản này.'}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedReceipt(tx)}
+                        className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                      >
+                        <Eye className="w-3 h-3" />
+                        <span>Chi tiết</span>
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
+            ) : (
+              <tr>
+                <td colSpan={7} className="py-7 px-4 text-center text-xs text-slate-500 font-medium">
+                  {isSyncing ? 'Đang làm mới lịch sử giao dịch...' : 'Chưa có giao dịch học phí nào được ghi nhận.'}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-5 animate-fade-in w-full pb-12">
+      {isPaid ? (
+        <>
+          {/* ================================================================= */}
+          {/* CHẾ ĐỘ ĐÃ ĐÓNG HỌC PHÍ — 1 THẺ HIỆN TẠI + BẢNG BIÊN LAI + GẬP GỌN */}
+          {/* ================================================================= */}
+          <div className="rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden">
+            {isParent && childrenList.length > 1 && (
+              <div className="px-5 pt-4">{renderChildSelector()}</div>
+            )}
+
+            {/* Top Identity Strip */}
+            <div className="px-5 py-4 bg-gradient-to-r from-emerald-50/60 via-white to-white border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-emerald-100/80 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">
+                      {tuitionStatus?.courseName || 'Khóa Luyện Thi Đánh Giá Năng Lực'}
+                    </h1>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                      <span>Đã kích hoạt</span>
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Đợt học hiện tại đã hoàn tất học phí và mở khóa đầy đủ lộ trình.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+                {activePaidTransaction && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedReceipt(activePaidTransaction)}
+                    className="px-3.5 py-2 rounded-xl bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Xem biên lai</span>
+                  </button>
+                )}
+
+                {onNavigateRoadmap && (
+                  <button
+                    type="button"
+                    onClick={onNavigateRoadmap}
+                    className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                  >
+                    <span>Vào lộ trình</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Bottom 4-Column Full-Width Key-Value Strip */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 lg:divide-x divide-slate-100 bg-slate-50/45">
+              <div className="px-5 py-3.5 space-y-0.5 min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Học viên
+                </span>
+                <span className="text-sm font-bold text-slate-900 block truncate">
+                  {isParent
+                    ? (selectedChild?.studentName || 'Học viên')
+                    : (currentUser?.fullName || 'Học viên V-Eval')}
+                </span>
+                <span className="text-[11px] text-slate-500 block truncate">
+                  Trạng thái: Đang theo học
+                </span>
+              </div>
+
+              <div className="px-5 py-3.5 space-y-0.5 min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Lớp đang học
+                </span>
+                <span className="text-sm font-bold text-slate-900 block truncate">
+                  {compactAssignedClass || 'Lớp ĐGNL'}
+                </span>
+                <span className="text-[11px] text-slate-500 block truncate">
+                  Đã đồng bộ lịch học
+                </span>
+              </div>
+
+              <div className="px-5 py-3.5 space-y-0.5 min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Thời hạn khóa học
+                </span>
+                <span className="text-sm font-bold text-slate-900 block">
+                  {tuitionStatus?.durationWeeks || 12} tuần
+                </span>
+                <span className="text-[11px] text-slate-500 block truncate tabular-nums">
+                  {activeDateRange || 'Đang diễn ra'}
+                </span>
+              </div>
+
+              <div className="px-5 py-3.5 space-y-0.5 min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Đã thanh toán
+                </span>
+                <span className="text-sm font-extrabold text-emerald-700 block tabular-nums">
+                  {activePaidTransaction ? formatVnd(activePaidTransaction.amount || 0) : 'Đã xác nhận'}
+                </span>
+                <span className="text-[11px] text-slate-500 block truncate font-mono">
+                  {activePaidTransaction?.orderCode
+                    ? `#${activePaidTransaction.orderCode}`
+                    : 'Chuyển khoản QR'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Bảng Lịch sử giao dịch & Biên lai lên ngay trên màn hình chính */}
+          {renderTransactionHistorySection()}
+
+          {/* Thanh gập gọn các đợt học khác (mặc định đóng để màn hình sạch tuyệt đối) */}
+          {otherCourses.length > 0 && (
+            <div className="rounded-2xl bg-white border border-slate-200/80 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowOtherCourses((prev) => !prev)}
+                aria-expanded={showOtherCourses}
+                className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                  <Lock className="w-3.5 h-3.5 text-slate-400" />
+                  <span>Các đợt học khác tại cơ sở ({otherCourses.length} đợt)</span>
+                  <span className="hidden sm:inline text-[11px] font-medium text-slate-400">
+                    · Tạm khóa khi đang học đợt hiện tại
+                  </span>
+                </div>
+                <ChevronDown
+                  className={`w-4 h-4 text-slate-400 transition-transform ${showOtherCourses ? 'rotate-180' : ''}`}
+                />
+              </button>
+
+              {showOtherCourses && (
+                <div className="border-t border-slate-100 p-4 sm:p-5 bg-slate-50/40">
+                  <div
+                    className={`grid grid-cols-1 gap-4 ${
+                      otherCourses.length === 1 ? 'max-w-xl' : 'md:grid-cols-2'
+                    }`}
+                  >
+                    {otherCourses.map(({ pkg, link }) => {
+                      const isClosed = link.state === 'closed';
+                      const periodText = String(pkg.description || '').replace(/^Thời gian:\s*/i, '').trim();
+                      const breakdown = computeCoursePriceBreakdown(pkg);
+                      const hasDiscount = pkg.discountAmount > 0 && pkg.passedSessions > 0;
+                      const placementClass = formatPlacementClass(pkg.placementPreview);
+
+                      return (
+                        <div
+                          key={pkg.id}
+                          className="rounded-2xl p-4 sm:p-5 bg-white border border-slate-200/90 flex flex-col justify-between gap-4"
+                        >
+                          <div className="space-y-3">
+                            {/* Badge trạng thái + Tiến độ */}
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                                  isClosed
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                                }`}
+                              >
+                                <Lock className="w-3 h-3" />
+                                <span>{isClosed ? 'Đã ngừng nhận' : 'Đã khóa'}</span>
+                              </span>
+                              <span className={`text-[11px] font-semibold ${isClosed ? 'text-rose-600' : 'text-slate-500'}`}>
+                                {pkg.courseProgressPct > 0 ? `Đã học ${pkg.courseProgressPct}%` : 'Chưa khai giảng'}
+                              </span>
+                            </div>
+
+                            {/* Tên đợt, thời gian & thanh tiến độ */}
+                            <div className="space-y-1.5">
+                              <h4 title={pkg.name} className="text-sm font-bold text-slate-900 leading-snug truncate">
+                                {pkg.name}
+                              </h4>
+                              <p className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                                <Calendar className={`w-3.5 h-3.5 shrink-0 ${isClosed ? 'text-rose-400' : 'text-blue-500'}`} />
+                                <span>{periodText}</span>
+                              </p>
+                              <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full ${isClosed ? 'bg-rose-400' : 'bg-blue-400'}`}
+                                  style={{ width: `${Math.min(100, Math.round(pkg.courseProgressPct))}%` }}
+                                />
+                              </div>
+                            </div>
+
+                            {/* Giá & Chi tiết buổi học giống chế độ chưa thanh toán */}
+                            {isClosed ? (
+                              <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200/80 space-y-1.5 text-xs">
+                                <div className="flex items-start gap-1.5 text-rose-700 font-semibold">
+                                  <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                  <span>Đã vượt ngưỡng {pkg.maxEnrollmentProgressPct}% tiến độ nên tạm đóng nhận học viên mới.</span>
+                                </div>
+                                <div className="text-[11px] text-slate-600 pl-5">
+                                  Còn {breakdown.remainingSessions}/{breakdown.totalSessions} buổi · Đơn giá {formatVnd(pkg.unitPrice)}/buổi
+                                </div>
+                                {pkg.suggestedCourse?.name && (
+                                  <div className="text-[11px] text-slate-600 pl-5">
+                                    Đề xuất: <strong className="text-blue-700">{pkg.suggestedCourse.name}</strong>
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <>
+                                <div className="pt-2.5 border-t border-slate-100 space-y-1">
+                                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                                    <span className="text-xl font-extrabold tracking-tight text-slate-900 tabular-nums">
+                                      {formatVnd(pkg.finalAmount)}
+                                    </span>
+                                    <span className="text-xs text-slate-500 font-medium">
+                                      {breakdown.summaryLabel}
+                                    </span>
+                                  </div>
+                                  {hasDiscount ? (
+                                    <div className="flex items-center gap-2 text-xs flex-wrap">
+                                      <span className="line-through text-slate-400">{formatVnd(pkg.originalAmount)}</span>
+                                      <span className="text-emerald-700 font-semibold">
+                                        Trừ {pkg.passedSessions} buổi đã qua (−{formatVnd(pkg.discountAmount)})
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <p className="text-xs text-slate-500">
+                                      Học phí nguyên khóa ({breakdown.totalSessions} buổi)
+                                    </p>
+                                  )}
+                                </div>
+
+                                <div className="p-3 rounded-xl bg-slate-50/85 border border-slate-200/70 space-y-1.5 text-xs">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-slate-500">Số buổi học</span>
+                                    <span className="font-semibold text-slate-800">
+                                      {breakdown.payableSessions} / {breakdown.totalSessions} buổi ({pkg.durationWeeks || 14} tuần)
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-slate-500">Đơn giá / Sĩ số</span>
+                                    <span className="font-semibold text-slate-800">
+                                      {formatVnd(pkg.unitPrice)}/buổi · ≤{pkg.maxClassSize || 20} HV
+                                    </span>
+                                  </div>
+                                  {placementClass && (
+                                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-200/70">
+                                      <span className="text-slate-500 shrink-0">Lớp dự kiến</span>
+                                      <span className="font-bold text-blue-700 truncate">{placementClass}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              </>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled
+                            className="w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-400 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-not-allowed"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>{isClosed ? 'Đã ngừng nhận đăng ký' : 'Đã khóa (Đang học đợt hiện tại)'}</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {/* ================================================================= */}
+          {/* CHẾ ĐỘ CHƯA ĐÓNG HỌC PHÍ — BANNER TINH TẾ + 3 THẺ + DẢI QUYỀN LỢI */}
+          {/* ================================================================= */}
+          <div className="rounded-2xl bg-gradient-to-r from-blue-50/90 via-indigo-50/45 to-white border border-blue-200/75 shadow-2xs p-4 sm:p-5 space-y-3">
+            {renderChildSelector()}
+
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-600/20">
+                  <CreditCard className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">
+                      {isParent && selectedChild?.studentName
+                        ? `Nộp học phí — ${selectedChild.studentName}`
+                        : 'Kích hoạt khóa học & Lộ trình cá nhân'}
+                    </h1>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                      <Clock className="w-3 h-3" />
+                      <span>Chưa kích hoạt</span>
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    Thanh toán chuyển khoản VietQR tự động kích hoạt · Khóa đang chạy trừ thẳng buổi đã qua, đóng nhận khi vượt 30%.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0 self-start md:self-center">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-blue-200/80 text-xs font-bold text-blue-700 shadow-2xs">
+                  <Target className="w-3.5 h-3.5" />
+                  <span>Mục tiêu {goalScore}đ</span>
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    loadTuitionAndHistory();
+                    loadCampusTermsAndCourses();
+                  }}
+                  disabled={isSyncing || coursesLoading}
+                  className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncing || coursesLoading ? 'animate-spin text-blue-600' : ''}`} />
+                  <span>Làm mới</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {coursesLoading ? (
+            <div className="py-12 text-center text-xs font-semibold text-slate-500 animate-pulse">
+              Đang tải danh sách đợt học của cơ sở...
+            </div>
+          ) : linkedPackages.length === 0 ? (
+            <div className="bg-white rounded-2xl p-8 border border-slate-200 text-center space-y-2">
+              <BookOpen className="w-8 h-8 text-slate-300 mx-auto" />
+              <h3 className="text-sm font-bold text-slate-800">
+                Hiện chưa có đợt học nào đang mở nhận đăng ký
+              </h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Vui lòng liên hệ Quản lý cơ sở để biết lịch khai giảng đợt tiếp theo.
+              </p>
+            </div>
+          ) : (
+            <div
+              className={`grid grid-cols-1 gap-4 ${
+                linkedPackages.length === 1
+                  ? 'max-w-lg'
+                  : linkedPackages.length === 2
+                    ? 'md:grid-cols-2'
+                    : 'md:grid-cols-3'
+              }`}
+            >
+              {linkedPackages.map(({ pkg, link }) => {
+                const isClosed = link.state === 'closed';
+                const isPending = link.state === 'pending';
+                const isOpen = link.state === 'open';
+                const isSelected = isOpen && selectedPlan === pkg.id;
+                const breakdown = computeCoursePriceBreakdown(pkg);
+                const hasDiscount = pkg.discountAmount > 0 && pkg.passedSessions > 0;
+                const periodText = String(pkg.description || '').replace(/^Thời gian:\s*/i, '').trim();
+                const placementClass = formatPlacementClass(pkg.placementPreview);
+
+                return (
+                  <div
+                    key={pkg.id}
+                    onClick={() => {
+                      if (isOpen) setSelectedPlan(pkg.id);
+                    }}
+                    className={`rounded-2xl transition-all flex flex-col justify-between overflow-hidden ${
+                      isPending
+                        ? 'bg-white border border-amber-300 ring-2 ring-amber-400/15 shadow-sm'
+                        : isClosed
+                          ? 'bg-slate-50/85 border border-slate-200/80 opacity-85'
+                          : isSelected
+                            ? 'bg-white border border-blue-500 ring-2 ring-blue-500/15 shadow-md shadow-blue-900/5 cursor-pointer'
+                            : 'bg-white border border-slate-200/90 hover:border-blue-300 hover:shadow-sm cursor-pointer'
+                    }`}
+                  >
+                    {/* Top subtle accent stripe */}
+                    <div
+                      className={`h-1 w-full ${
+                        isPending
+                          ? 'bg-amber-400'
+                          : isClosed
+                            ? 'bg-rose-300/70'
+                            : isSelected
+                              ? 'bg-gradient-to-r from-blue-600 to-indigo-600'
+                              : 'bg-slate-100'
+                      }`}
+                    />
+
+                    <div className="p-5 flex-1 flex flex-col justify-between gap-4">
+                      <div className="space-y-3.5">
+                        {/* Badge trạng thái + Tiến độ */}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                                isPending
+                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                  : isClosed
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : isSelected
+                                      ? 'bg-blue-600 text-white border-blue-600'
+                                      : 'bg-blue-50 text-blue-700 border-blue-200'
+                              }`}
+                            >
+                              {isPending ? (
+                                <>
+                                  <Clock className="w-3 h-3" />
+                                  <span>Chờ thanh toán</span>
+                                </>
+                              ) : isClosed ? (
+                                <>
+                                  <Lock className="w-3 h-3" />
+                                  <span>Đã ngừng nhận</span>
+                                </>
+                              ) : (
+                                <span>{pkg.badge}</span>
+                              )}
+                            </span>
+
+                            {isSelected && (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                                Đang chọn
+                              </span>
+                            )}
+                          </div>
+
+                          <span className={`text-[11px] font-semibold whitespace-nowrap ${isClosed ? 'text-rose-600' : 'text-slate-500'}`}>
+                            {pkg.courseProgressPct > 0 ? `Đã học ${pkg.courseProgressPct}%` : 'Chưa khai giảng'}
+                          </span>
+                        </div>
+
+                        {/* Tên đợt, thời gian & thanh tiến độ */}
+                        <div className="space-y-1.5">
+                          <h3 title={pkg.name} className="text-sm font-extrabold text-slate-900 leading-snug truncate">
+                            {pkg.name}
+                          </h3>
+                          <p className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                            <Calendar className={`w-3.5 h-3.5 shrink-0 ${isClosed ? 'text-rose-400' : 'text-blue-600'}`} />
+                            <span>{periodText}</span>
+                          </p>
+                          <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${isClosed ? 'bg-rose-400' : 'bg-gradient-to-r from-blue-500 to-indigo-500'}`}
+                              style={{ width: `${Math.min(100, Math.round(pkg.courseProgressPct))}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Giá & Chi tiết buổi học */}
+                        {isClosed ? (
+                          <>
+                            <div className="pt-3 border-t border-slate-200/70 space-y-1">
+                              <div className="text-sm font-bold text-slate-500">
+                                Khóa học đã đóng tuyển sinh mới
+                              </div>
+                              <p className="text-xs text-slate-500">
+                                Còn {breakdown.remainingSessions}/{breakdown.totalSessions} buổi · Tiến độ {pkg.courseProgressPct}%
+                              </p>
+                            </div>
+
+                            <div className="p-3.5 rounded-xl bg-rose-50/70 border border-rose-200/80 space-y-1.5 text-xs">
+                              <div className="flex items-start gap-1.5 text-rose-700 font-semibold">
+                                <Lock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                                <span>Vượt ngưỡng {pkg.maxEnrollmentProgressPct}% tiến độ nên tạm đóng nhận học viên mới.</span>
+                              </div>
+                              {pkg.suggestedCourse?.name && (
+                                <div className="text-[11px] text-slate-600 pl-5">
+                                  Đề xuất: <strong className="text-blue-700">{pkg.suggestedCourse.name}</strong>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="p-3.5 rounded-xl bg-white/80 border border-slate-200/70 space-y-2 text-xs text-slate-500">
+                              <div className="flex items-center justify-between gap-2">
+                                <span>Thời lượng gốc</span>
+                                <span className="font-semibold text-slate-700">
+                                  {pkg.durationWeeks || 14} tuần · {breakdown.totalSessions} buổi
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span>Đơn giá / Sĩ số</span>
+                                <span className="font-semibold text-slate-700">
+                                  {formatVnd(pkg.unitPrice)}/buổi · ≤{pkg.maxClassSize || 20} HV
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
+                                <span>Quy định tuyển sinh</span>
+                                <span className="font-semibold text-rose-600">Đóng khi &gt;{pkg.maxEnrollmentProgressPct}%</span>
+                              </div>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="pt-3 border-t border-slate-100 space-y-1">
+                              <div className="flex items-baseline gap-1.5 flex-wrap">
+                                <span className={`text-2xl font-black tracking-tight tabular-nums ${isSelected ? 'text-blue-700' : 'text-slate-900'}`}>
+                                  {formatVnd(pkg.finalAmount)}
+                                </span>
+                                <span className="text-xs text-slate-500 font-medium">
+                                  {breakdown.summaryLabel}
+                                </span>
+                              </div>
+
+                              {hasDiscount ? (
+                                <div className="flex items-center gap-2 text-xs flex-wrap">
+                                  <span className="line-through text-slate-400">{formatVnd(pkg.originalAmount)}</span>
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold text-[11px]">
+                                    Trừ {pkg.passedSessions} buổi đã qua (−{formatVnd(pkg.discountAmount)})
+                                  </span>
+                                </div>
+                              ) : (
+                                <p className="text-xs text-slate-500">
+                                  Học phí nguyên khóa ({breakdown.totalSessions} buổi)
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="p-3.5 rounded-xl bg-slate-50/85 border border-slate-200/70 space-y-2 text-xs">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-slate-500">Số buổi học</span>
+                                <span className="font-semibold text-slate-800">
+                                  {breakdown.payableSessions} / {breakdown.totalSessions} buổi ({pkg.durationWeeks || 14} tuần)
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-slate-500">Đơn giá / Sĩ số</span>
+                                <span className="font-semibold text-slate-800">
+                                  {formatVnd(pkg.unitPrice)}/buổi · ≤{pkg.maxClassSize || 20} HV
+                                </span>
+                              </div>
+                              {placementClass && (
+                                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70">
+                                  <span className="text-slate-500 shrink-0">Lớp dự kiến</span>
+                                  <span className="font-bold text-blue-700 truncate">{placementClass}</span>
+                                </div>
+                              )}
+                            </div>
+
+                            <ul className="space-y-2 pt-1 text-xs text-slate-600">
+                              {[
+                                'Lộ trình cá nhân hóa theo năng lực đầu vào',
+                                'Luyện tập thích ứng & Sổ tay ôn lỗi sai SM-2',
+                                'Gia sư AI gợi mở từng bước & Thi thử 120 câu',
+                                'Xếp lớp cơ sở, thời khóa biểu & điểm danh'
+                              ].map((perkText) => (
+                                <li key={perkText} className="flex items-start gap-2">
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                                  <span className="leading-snug">{perkText}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </>
+                        )}
+                      </div>
+
+                      {/* Nút hành động phân cấp rõ ràng giữa thẻ đang chọn vs thẻ còn lại */}
+                      <div className="pt-1">
+                        {isPending ? (
+                          <button
+                            type="button"
+                            disabled={resumingOrder !== null || isLoading}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleResumePayment(link.transaction);
+                            }}
+                            className="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+                          >
+                            <CreditCard className="w-3.5 h-3.5" />
+                            <span>
+                              {resumingOrder === link.transaction.orderCode ? 'Đang kiểm tra…' : 'Tiếp tục thanh toán VietQR'}
+                            </span>
+                          </button>
+                        ) : isClosed ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-400 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-not-allowed"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>Đã ngừng nhận đăng ký</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={isLoading}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCreatePayment(pkg);
+                            }}
+                            className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                              isSelected
+                                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-sm shadow-blue-600/20'
+                                : 'bg-blue-50/80 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200/80 hover:border-blue-600'
+                            }`}
+                          >
+                            <span>Thanh toán VietQR</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Chỉ hiện bảng Lịch sử bên dưới khi đã có giao dịch cũ/đang chờ */}
+          {transactionHistory.length > 0 && renderTransactionHistorySection()}
+        </>
+      )}
 
       {/* PayOS Checkout Modal */}
       <PayOsCheckoutModal 
@@ -1168,7 +1392,7 @@ export default function ParentTuitionPaymentView({
                 </div>
               </div>
 
-              {receiptView.kind === 'pending' && selectedReceipt.orderCode && (
+              {!isPaid && receiptView.kind === 'pending' && selectedReceipt.orderCode && (
                 <button
                   type="button"
                   onClick={() => handleResumePayment(selectedReceipt)}

@@ -40,7 +40,6 @@ import { canStudentOpenPaidModal, getDiagnosticGateState, getStudentTabGate, PAI
 import {
   AdaptiveQuizModal,
   RadarChartModal,
-  AcademicArchitectureModal,
   AISocraticTutorModal
 } from './components/modals';
 import { authService } from './services/authService';
@@ -611,11 +610,6 @@ export default function App() {
               setAppView('login');
             }
           }}
-          onOpenArchModal={() => setActiveModal('arch')}
-        />
-        <AcademicArchitectureModal
-          isOpen={activeModal === 'arch'}
-          onClose={() => setActiveModal(null)}
         />
       </>
     );
@@ -1429,11 +1423,6 @@ export default function App() {
               isOpen={activeModal === 'ai' && canStudentOpenPaidModal({ role, activationStep: activation.step })}
               onClose={() => setActiveModal(null)}
               initialContext={aiTutorInitialContext}
-            />
-
-            <AcademicArchitectureModal
-              isOpen={activeModal === 'arch'}
-              onClose={() => setActiveModal(null)}
             />
 
             {role === 'student' && (

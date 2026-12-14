@@ -3,6 +3,8 @@
  * Ngưỡng đóng cổng 30% tiến độ và Dự kiến phân nhóm K-Means.
  */
 
+import { getPaymentStatusView } from './paymentStatus.js';
+
 export const DEFAULT_TARGET_SCORE = 850;
 export const MIN_TARGET_SCORE = 400;
 export const MAX_TARGET_SCORE = 1200;
@@ -162,4 +164,75 @@ export function formatPayableSessionsSummary(data) {
     return `${payable} / ${total} buổi (đã trừ ${passed} buổi qua)`;
   }
   return `${payable} buổi`;
+}
+
+function normalizeCourseToken(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase();
+}
+
+function getTransactionTimestamp(tx) {
+  const raw = tx?.paidAt || tx?.createdAt || 0;
+  const ts = new Date(raw).getTime();
+  return Number.isFinite(ts) ? ts : 0;
+}
+
+/**
+ * Link each course package to real transaction history & active tuition status
+ * so paid, pending, closed, and open courses stay synchronized with receipts.
+ */
+export function resolveCoursePaymentLink({
+  pkg = null,
+  transactionHistory = [],
+  tuitionStatus = null,
+  isPaid = false
+} = {}) {
+  if (!pkg) {
+    return { state: 'open', transaction: null };
+  }
+
+  const pkgCourseId = normalizeCourseToken(pkg.courseId || pkg.id);
+  const pkgName = normalizeCourseToken(pkg.name);
+
+  const matchingTxs = (Array.isArray(transactionHistory) ? transactionHistory : [])
+    .filter((tx) => {
+      if (!tx) return false;
+      const txCourseId = normalizeCourseToken(tx.courseId);
+      const txName = normalizeCourseToken(tx.courseName);
+      if (pkgCourseId && txCourseId) {
+        return pkgCourseId === txCourseId;
+      }
+      return Boolean(pkgName && txName && pkgName === txName);
+    })
+    .sort((a, b) => getTransactionTimestamp(b) - getTransactionTimestamp(a));
+
+  const paidTx = matchingTxs.find((tx) => getPaymentStatusView(tx.status).success) || null;
+  const statusCourseId = normalizeCourseToken(tuitionStatus?.courseId);
+  const statusCourseName = normalizeCourseToken(tuitionStatus?.courseName);
+  const matchesActiveStatus = Boolean(
+    isPaid &&
+      ((pkgCourseId && statusCourseId && pkgCourseId === statusCourseId) ||
+        (pkgName && statusCourseName && pkgName === statusCourseName))
+  );
+
+  if (paidTx || matchesActiveStatus) {
+    return { state: 'paid', transaction: paidTx };
+  }
+
+  if (pkg.isEnrollmentClosed) {
+    return { state: 'closed', transaction: null };
+  }
+
+  if (isPaid) {
+    return { state: 'locked_active', transaction: null };
+  }
+
+  const pendingTx =
+    matchingTxs.find((tx) => getPaymentStatusView(tx.status).kind === 'pending' && tx.orderCode) || null;
+  if (pendingTx) {
+    return { state: 'pending', transaction: pendingTx };
+  }
+
+  return { state: 'open', transaction: null };
 }

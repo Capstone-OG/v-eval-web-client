@@ -39,14 +39,13 @@ import {
   Send,
   HeartHandshake,
   QrCode,
-  GraduationCap,
   RefreshCw
 } from 'lucide-react';
 import { authService, tokenStorage } from '../../../services/index.js';
 import { userService } from '../../../services/userService.js';
+import { practiceService } from '../../../services/practiceService.js';
 import { formatApiError } from '../../../utils/apiErrorHandler.js';
 import { linkedParentContact } from '../../../utils/parentContact.js';
-import { mockUser, campusesList } from '../../../data/mockData.js';
 
 // Avatar preset options
 const AVATAR_PRESETS = [
@@ -90,11 +89,12 @@ export default function ParentAccountSettingsPage({
 
   // Academic Profile States (Student specific)
   const [targetScore, setTargetScore] = useState(850);
-  const [campusId, setCampusId] = useState('campus-1');
-  const [campuses, setCampuses] = useState(campusesList);
+  const [campusId, setCampusId] = useState('');
+  const [campuses, setCampuses] = useState([]);
   const [examDate, setExamDate] = useState('');
   const [studyHoursDay, setStudyHoursDay] = useState(2.5);
   const [schoolName, setSchoolName] = useState('');
+  const [studentDashboard, setStudentDashboard] = useState(null);
 
   // Parent & Family Link States
   const [parentRelation, setParentRelation] = useState(''); // 'father' | 'mother' | 'guardian'
@@ -211,13 +211,13 @@ export default function ParentAccountSettingsPage({
       const loadedSettings = { academic: { ...academicValues, schoolName: '', examDate: '' }, parent: { ...parentValues }, preferences: { ...preferenceValues } };
 
       // 1. Initialize from props / token storage
-      const storedUser = currentUser || tokenStorage.getUser() || mockUser;
+      const storedUser = currentUser || tokenStorage.getUser() || {};
       setJoinedAt((currentUser || tokenStorage.getUser())?.createdAt || null);
-      let initialName = storedUser.fullName || storedUser.name || mockUser.name;
+      let initialName = storedUser.fullName || storedUser.name || '';
       let initialPhone = storedUser.phone || '';
-      let initialEmail = storedUser.email || mockUser.email;
-      let initialAvatar = storedUser.avatarUrl || storedUser.avatar || mockUser.avatar;
-      let initialCampus = storedUser.campusId || 'campus-1';
+      let initialEmail = storedUser.email || '';
+      let initialAvatar = storedUser.avatarUrl || storedUser.avatar || '';
+      let initialCampus = storedUser.campusId || '';
 
       setFullName(initialName);
       setPhone(initialPhone);
@@ -234,7 +234,7 @@ export default function ParentAccountSettingsPage({
       // 2. Load campus list from API if available
       try {
         const campusRes = await authService.getCampuses();
-        if (isMounted && campusRes && Array.isArray(campusRes) && campusRes.length > 0) {
+        if (isMounted && campusRes && Array.isArray(campusRes)) {
           const normalized = campusRes.map((c) => ({
             id: c.campusId || c.id,
             campusId: c.campusId || c.id,
@@ -245,7 +245,7 @@ export default function ParentAccountSettingsPage({
           setCampuses(normalized);
         }
       } catch (err) {
-        // Keep fallback campusesList
+        if (isMounted) setCampuses([]);
       }
 
       // 3. Try to fetch backend User Profile
@@ -301,11 +301,20 @@ export default function ParentAccountSettingsPage({
           setSchoolName(studentProfile.schoolName ?? '');
         }
       } catch (err) {
-        setTargetScore(mockUser.targetScore || 850);
-        loadedSettings.academic.targetScore = Number(mockUser.targetScore || 850);
+        setTargetScore(850);
+        loadedSettings.academic.targetScore = 850;
         loadedSettings.academic.schoolName = '';
-        setCampusId(mockUser.campusId || 'campus-1');
+        setCampusId('');
         setSchoolName('');
+      }
+
+      if (activeRole === 'student') {
+        const uid = storedUser.id || storedUser.userId;
+        if (uid) {
+          practiceService.getStudentDashboard(uid)
+            .then((dash) => { if (isMounted) setStudentDashboard(dash || null); })
+            .catch(() => { if (isMounted) setStudentDashboard(null); });
+        }
       }
 
       loadedSettings.parent = { parentRelation: '', parentName: '', parentPhone: '', parentEmail: '' };
@@ -665,15 +674,15 @@ export default function ParentAccountSettingsPage({
           <div className="flex items-center gap-3">
             <div className="relative">
               <img
-                src={avatarUrl || mockUser.avatar}
-                alt={fullName}
+                src={avatarUrl || AVATAR_PRESETS[0].url}
+                alt={fullName || 'Avatar'}
                 className="w-12 h-12 rounded-2xl object-cover ring-2 ring-white/20 shadow-md"
               />
               <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-emerald-500 rounded-full ring-2 ring-slate-900" />
             </div>
             <div>
               <div className="text-sm font-extrabold text-white flex items-center gap-2">
-                <span>{fullName || mockUser.name}</span>
+                <span>{fullName || 'Chưa cập nhật tên'}</span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 font-bold border border-blue-400/30">
                   {ROLE_LABELS[activeRole]}
                 </span>
@@ -695,7 +704,11 @@ export default function ParentAccountSettingsPage({
             </div>
             <div className="px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs">
               <span className="text-slate-400">Theta 0: </span>
-              <strong className="text-emerald-400">+0.65</strong>
+              <strong className="text-emerald-400">
+                {studentDashboard?.theta0 != null
+                  ? `${Number(studentDashboard.theta0) >= 0 ? '+' : ''}${Number(studentDashboard.theta0).toFixed(2)}`
+                  : 'Chưa có'}
+              </strong>
             </div>
           </div>
         </div>
@@ -796,8 +809,8 @@ export default function ParentAccountSettingsPage({
             <div className="text-center">
               <div className="relative inline-block mx-auto group">
                 <img
-                  src={avatarUrl || mockUser.avatar}
-                  alt={fullName}
+                  src={avatarUrl || AVATAR_PRESETS[0].url}
+                  alt={fullName || 'Avatar'}
                   className="w-28 h-28 rounded-3xl object-cover ring-4 ring-blue-500/20 shadow-xl transition-transform group-hover:scale-102"
                 />
                 <button
@@ -1418,147 +1431,119 @@ export default function ParentAccountSettingsPage({
               </div>
             </div>
 
-            {/* 3 Core Stats Highlight Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="p-5 rounded-2xl bg-blue-50/70 border border-blue-200/70">
-                <div className="text-[11px] font-extrabold uppercase text-blue-600 tracking-wider">
-                  Điểm ĐGNL Ước Lượng Hiện Tại
-                </div>
-                <div className="text-3xl font-black text-blue-700 mt-1">
-                  785 <span className="text-sm font-semibold text-slate-500">/ 1200 Điểm</span>
-                </div>
-                <div className="text-xs text-blue-800 font-semibold mt-1 flex items-center gap-1">
-                  <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Đạt 92.3% mục tiêu ĐH Bách Khoa</span>
-                </div>
-              </div>
+            {/* 3 Core Stats Highlight Cards (Real Data from Practice Service) */}
+            {(() => {
+              const estScore = Number(studentDashboard?.currentEstimatedScore || 0);
+              const goalScore = Number(targetScore || studentDashboard?.targetScore || 0);
+              const goalPct = estScore > 0 && goalScore > 0 ? Math.min(100, Math.round((estScore / goalScore) * 1000) / 10) : 0;
+              const thetaVal = studentDashboard?.theta0;
+              const streakDays = Number(studentDashboard?.streakAnalytics?.currentStreak || 0);
+              const radarRows = Array.isArray(studentDashboard?.radarCompetency) ? studentDashboard.radarCompetency : [];
+              const hasRealScores = estScore > 0 || radarRows.some((r) => Number(r.studentScore ?? r.currentPercentage ?? 0) > 0);
+              const roadmapPct = Number(studentDashboard?.roadmapProgress?.progressPercentage || 0);
 
-              <div className="p-5 rounded-2xl bg-emerald-50/70 border border-emerald-200/70">
-                <div className="text-[11px] font-extrabold uppercase text-emerald-700 tracking-wider">
-                  Xác Suất Trúng Tuyển NV1
-                </div>
-                <div className="text-3xl font-black text-emerald-700 mt-1">
-                  82%
-                </div>
-                <div className="text-xs text-emerald-800 font-semibold mt-1">
-                  Khoa học Máy tính - Bách Khoa (850 đ)
-                </div>
-              </div>
-
-              <div className="p-5 rounded-2xl bg-purple-50/70 border border-purple-200/70">
-                <div className="text-[11px] font-extrabold uppercase text-purple-700 tracking-wider">
-                  Chỉ Số Năng Lực IRT & Chuyên Cần
-                </div>
-                <div className="text-3xl font-black text-purple-700 mt-1">
-                  +0.65 <span className="text-xs font-bold text-slate-500">Theta</span>
-                </div>
-                <div className="text-xs text-purple-800 font-semibold mt-1">
-                  Chuỗi học liên tục {mockUser.streakDays} ngày 🔥
-                </div>
-              </div>
-            </div>
-
-            {/* Detailed Transcript Subject Table */}
-            <div className="space-y-3">
-              <div className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
-                Bảng Điểm Chi Tiết 3 Phần Thi Chuẩn Hóa VNU-HCM
-              </div>
-
-              <div className="overflow-x-auto rounded-2xl border border-slate-200">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-100/80 text-slate-700 font-extrabold border-b border-slate-200">
-                    <tr>
-                      <th className="py-3 px-4">Phần Thi / Miền Năng Lực</th>
-                      <th className="py-3 px-3 text-center">Số Câu</th>
-                      <th className="py-3 px-3 text-center">Điểm Đạt / Tối Đa</th>
-                      <th className="py-3 px-3 text-center">Tỷ Lệ</th>
-                      <th className="py-3 px-4">Xếp Loại Năng Lực</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-800">
-                    <tr className="hover:bg-slate-50 transition-colors">
-                      <td className="py-3 px-4 font-bold">
-                        <div>Phần 1: Sử dụng Ngôn ngữ</div>
-                        <div className="text-[11px] text-slate-400 font-normal">Tiếng Việt (30 câu) & Tiếng Anh (20 câu)</div>
-                      </td>
-                      <td className="py-3 px-3 text-center font-mono">50</td>
-                      <td className="py-3 px-3 text-center font-extrabold text-blue-700">310 / 400</td>
-                      <td className="py-3 px-3 text-center font-bold text-emerald-600">77.5%</td>
-                      <td className="py-3 px-4">
-                        <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 font-bold text-[11px]">
-                          Khá Giỏi
+              return (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="p-5 rounded-2xl bg-blue-50/70 border border-blue-200/70">
+                      <div className="text-[11px] font-extrabold uppercase text-blue-600 tracking-wider">
+                        Điểm ĐGNL Ước Lượng Hiện Tại
+                      </div>
+                      <div className="text-3xl font-black text-blue-700 mt-1">
+                        {estScore > 0 ? estScore : '—'} <span className="text-sm font-semibold text-slate-500">/ 1200 Điểm</span>
+                      </div>
+                      <div className="text-xs text-blue-800 font-semibold mt-1 flex items-center gap-1">
+                        <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>
+                          {estScore > 0 && goalScore > 0
+                            ? `Đạt ${goalPct}% mục tiêu (${goalScore} điểm)`
+                            : 'Chưa có bài khảo sát hoặc thi thử'}
                         </span>
-                      </td>
-                    </tr>
+                      </div>
+                    </div>
 
-                    <tr className="hover:bg-slate-50 transition-colors">
-                      <td className="py-3 px-4 font-bold">
-                        <div>Phần 2: Toán học, Tư duy Logic & Số liệu</div>
-                        <div className="text-[11px] text-slate-400 font-normal">Toán giải tích, hình học, logic mệnh đề, bảng ma trận</div>
-                      </td>
-                      <td className="py-3 px-3 text-center font-mono">30</td>
-                      <td className="py-3 px-3 text-center font-extrabold text-blue-700">255 / 300</td>
-                      <td className="py-3 px-3 text-center font-bold text-emerald-600">85.0%</td>
-                      <td className="py-3 px-4">
-                        <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[11px]">
-                          Xuất Sắc
-                        </span>
-                      </td>
-                    </tr>
+                    <div className="p-5 rounded-2xl bg-emerald-50/70 border border-emerald-200/70">
+                      <div className="text-[11px] font-extrabold uppercase text-emerald-700 tracking-wider">
+                        Tiến Độ Lộ Trình Cá Nhân
+                      </div>
+                      <div className="text-3xl font-black text-emerald-700 mt-1">
+                        {roadmapPct > 0 ? `${Math.round(roadmapPct)}%` : '—'}
+                      </div>
+                      <div className="text-xs text-emerald-800 font-semibold mt-1">
+                        {studentDashboard?.roadmapProgress?.totalMilestones > 0
+                          ? `Hoàn thành ${studentDashboard.roadmapProgress.completedMilestones || 0}/${studentDashboard.roadmapProgress.totalMilestones} chặng`
+                          : 'Chưa khởi tạo lộ trình cá nhân'}
+                      </div>
+                    </div>
 
-                    <tr className="hover:bg-slate-50 transition-colors">
-                      <td className="py-3 px-4 font-bold">
-                        <div>Phần 3: Giải quyết vấn đề (Khoa học TN & XH)</div>
-                        <div className="text-[11px] text-slate-400 font-normal">Vật lý, Hóa học, Sinh học, Lịch sử, Địa lý</div>
-                      </td>
-                      <td className="py-3 px-3 text-center font-mono">40</td>
-                      <td className="py-3 px-3 text-center font-extrabold text-amber-700">220 / 500</td>
-                      <td className="py-3 px-3 text-center font-bold text-amber-600">44.0%</td>
-                      <td className="py-3 px-4">
-                        <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-bold text-[11px]">
-                          Cần Bồi Dưỡng
-                        </span>
-                      </td>
-                    </tr>
+                    <div className="p-5 rounded-2xl bg-purple-50/70 border border-purple-200/70">
+                      <div className="text-[11px] font-extrabold uppercase text-purple-700 tracking-wider">
+                        Chỉ Số Năng Lực IRT & Chuyên Cần
+                      </div>
+                      <div className="text-3xl font-black text-purple-700 mt-1">
+                        {thetaVal != null ? `${Number(thetaVal) >= 0 ? '+' : ''}${Number(thetaVal).toFixed(2)}` : '—'}{' '}
+                        <span className="text-xs font-bold text-slate-500">Theta</span>
+                      </div>
+                      <div className="text-xs text-purple-800 font-semibold mt-1">
+                        Chuỗi học liên tục {streakDays} ngày
+                      </div>
+                    </div>
+                  </div>
 
-                    <tr className="bg-slate-50 font-black text-slate-900">
-                      <td className="py-3.5 px-4 font-extrabold uppercase">TỔNG ĐIỂM QUY ĐỔI V-ACT</td>
-                      <td className="py-3.5 px-3 text-center font-mono">120</td>
-                      <td className="py-3.5 px-3 text-center text-sm font-black text-blue-700">785 / 1200</td>
-                      <td className="py-3.5 px-3 text-center font-black text-emerald-600">65.4%</td>
-                      <td className="py-3.5 px-4">
-                        <span className="px-3 py-1 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-[11px] shadow-xs">
-                          Top 15% Toàn Quốc
-                        </span>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                  {/* Detailed Transcript Domain Table */}
+                  <div className="space-y-3">
+                    <div className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
+                      Bảng Năng Lực Chi Tiết 4 Miền V-ACT (Dữ Liệu Thực Tế)
+                    </div>
 
-            {/* Pedagogical Comments & AI Guidance */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-              <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80 text-xs space-y-1.5">
-                <div className="font-extrabold text-amber-900 flex items-center gap-1.5">
-                  <GraduationCap className="w-4 h-4 text-amber-600" />
-                  <span>Lời Phê Của Giáo Viên Chủ Nhiệm {currentUser?.assignedTeacher ? `(${currentUser.assignedTeacher})` : ''}:</span>
-                </div>
-                <p className="text-amber-800/90 leading-relaxed italic">
-                  "Em Hoàng có tư duy logic và kỹ năng phân tích số liệu rất nổi trội (đạt 85%). Tuy nhiên miền Khoa học Tự nhiên (Hóa - Sinh) còn để mất điểm đáng tiếc ở các câu đọc hiểu văn bản dài. Gia đình cần nhắc em duy trì 30 phút tự học mỗi tối trên hệ thống để cán mốc 850+ vững vàng."
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200/80 text-xs space-y-1.5">
-                <div className="font-extrabold text-blue-900 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-blue-600" />
-                  <span>Khuyến Nghị Chiến Lược Từ Gia Sư AI:</span>
-                </div>
-                <p className="text-blue-800/90 leading-relaxed">
-                  "Hệ thống đã tự động định tuyến lộ trình bồi dưỡng 5 bài tập thích ứng ZPD thuộc chuyên đề Đọc hiểu dữ liệu Sinh học và Bẫy ma trận. Tỷ lệ hoàn thành nhiệm vụ tuần này đạt 8/10 câu."
-                </p>
-              </div>
-            </div>
+                    {!hasRealScores ? (
+                      <div className="p-6 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 text-center text-xs text-slate-500">
+                        Chưa có dữ liệu điểm thực tế. Hãy hoàn thành bài khảo sát đầu vào hoặc bài thi thử để hệ thống tự động cập nhật học bạ điện tử.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-slate-100/80 text-slate-700 font-extrabold border-b border-slate-200">
+                            <tr>
+                              <th className="py-3 px-4">Miền Năng Lực</th>
+                              <th className="py-3 px-3 text-center">Mức Làm Chủ</th>
+                              <th className="py-3 px-3 text-center">Mục Tiêu</th>
+                              <th className="py-3 px-4">Đánh Giá</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 text-slate-800">
+                            {radarRows.map((row) => {
+                              const pct = Math.round(Number(row.studentScore ?? row.currentPercentage ?? 0) * 10) / 10;
+                              const targetPct = Math.round(Number(row.targetScore ?? row.targetPercentage ?? 80) * 10) / 10;
+                              const badge =
+                                pct >= 80
+                                  ? { label: 'Xuất Sắc', cls: 'bg-emerald-50 text-emerald-700' }
+                                  : pct >= 65
+                                    ? { label: 'Khá Giỏi', cls: 'bg-blue-50 text-blue-700' }
+                                    : pct > 0
+                                      ? { label: 'Cần Bồi Dưỡng', cls: 'bg-amber-50 text-amber-700' }
+                                      : { label: 'Chưa đánh giá', cls: 'bg-slate-100 text-slate-500' };
+                              return (
+                                <tr key={row.domainCode || row.domainName} className="hover:bg-slate-50 transition-colors">
+                                  <td className="py-3 px-4 font-bold">{row.domainName}</td>
+                                  <td className="py-3 px-3 text-center font-extrabold text-blue-700">{pct}%</td>
+                                  <td className="py-3 px-3 text-center font-semibold text-slate-600">{targetPct}%</td>
+                                  <td className="py-3 px-4">
+                                    <span className={`px-2.5 py-1 rounded-full font-bold text-[11px] ${badge.cls}`}>
+                                      {badge.label}
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
 
           </div>
 
