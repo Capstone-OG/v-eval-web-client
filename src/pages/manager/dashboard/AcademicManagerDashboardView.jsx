@@ -26,6 +26,7 @@ import {
   Filter,
   MapPin,
   Edit3,
+  Eye,
   Trash2,
   X,
   Search
@@ -34,6 +35,7 @@ import { userService } from '../../../services/userService.js';
 import { practiceService } from '../../../services/practiceService.js';
 import { toast } from '../../../context/ToastContext.jsx';
 import EarlyWarningsMentorPanel from './ManagerEarlyWarningsMentorPanel.jsx';
+import ManagerClassDetailDrawer from './ManagerClassDetailDrawer.jsx';
 import {
   computeCoursePricePerSession,
   computeCourseTuitionTotal,
@@ -92,6 +94,21 @@ const cleanCompactRoom = (rawRoom) => {
     .trim()
     .replace(/^CS\d+\s*[–-]\s*/i, '')
     .trim();
+};
+
+const getDomainMeta = (code) => {
+  switch (code) {
+    case 'DOM_LANG':
+      return { label: 'Ngôn ngữ', tag: 'NN' };
+    case 'DOM_MATH':
+      return { label: 'Toán & Logic', tag: 'TL' };
+    case 'DOM_NAT_SCI':
+      return { label: 'KH Tự nhiên', tag: 'TN' };
+    case 'DOM_SOC_SCI':
+      return { label: 'KH Xã hội', tag: 'XH' };
+    default:
+      return { label: 'Nền tảng chung', tag: 'NT' };
+  }
 };
 
 const groupWeeklySchedules = (weeklySchedules, fallbackSummary = '') => {
@@ -379,6 +396,8 @@ export default function AcademicManagerDashboardView({
 
   // Manual Student Enroll / Transfer & Overflow Modal (MGR_02, MGR_04, MGR_13)
   const [enrollModalClass, setEnrollModalClass] = useState(null);
+  const [detailClassId, setDetailClassId] = useState(null);
+  const [classDetailRefreshTick, setClassDetailRefreshTick] = useState(0);
   const [studentIdToEnroll, setStudentIdToEnroll] = useState('');
   const [campusStudentsList, setCampusStudentsList] = useState([]);
   const [enrollBusy, setEnrollBusy] = useState(false);
@@ -551,6 +570,7 @@ export default function AcademicManagerDashboardView({
       setCoursesList(Array.isArray(coursesRes) ? coursesRes : []);
       setRawClassesList(Array.isArray(classesRes) ? classesRes : []);
       setCampusHeatmap(heatmapRes);
+      setClassDetailRefreshTick((t) => t + 1);
     } finally {
       setLoadingData(false);
     }
@@ -2339,10 +2359,14 @@ export default function AcademicManagerDashboardView({
                               };
 
                       return (
-                        <tr key={cls.classId} className="h-[78px] hover:bg-blue-50/35 transition-colors">
+                        <tr
+                          key={cls.classId}
+                          onClick={() => setDetailClassId(cls.classId)}
+                          className="h-[78px] hover:bg-blue-50/45 transition-colors cursor-pointer group"
+                        >
                           <td className="py-3.5 px-4 align-middle">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-extrabold text-slate-950 text-[13.5px] leading-snug">
+                              <span className="font-extrabold text-slate-950 group-hover:text-blue-700 text-[13.5px] leading-snug transition-colors">
                                 {String(cls.name || '').replace(/—/g, '·')}
                               </span>
                               {focusDomainMeta && (
@@ -2434,7 +2458,7 @@ export default function AcademicManagerDashboardView({
                             </span>
                           </td>
 
-                          <td className="py-3.5 px-4 text-center align-middle">
+                          <td className="py-3.5 px-4 text-center align-middle" onClick={(e) => e.stopPropagation()}>
                             <div className="inline-flex items-center justify-center gap-2 whitespace-nowrap">
                               <button
                                 type="button"
@@ -2564,21 +2588,6 @@ export default function AcademicManagerDashboardView({
         const pagedOpsClasses = visibleOpsClasses.slice(classStartIdx, classStartIdx + classPageSize);
         const classDisplayStart = visibleOpsClasses.length === 0 ? 0 : classStartIdx + 1;
         const classDisplayEnd = Math.min(classStartIdx + classPageSize, visibleOpsClasses.length);
-
-        const getDomainMeta = (code) => {
-          switch (code) {
-            case 'DOM_LANG':
-              return { label: 'Ngôn ngữ', tag: 'NN' };
-            case 'DOM_MATH':
-              return { label: 'Toán & Logic', tag: 'TL' };
-            case 'DOM_NAT_SCI':
-              return { label: 'KH Tự nhiên', tag: 'TN' };
-            case 'DOM_SOC_SCI':
-              return { label: 'KH Xã hội', tag: 'XH' };
-            default:
-              return { label: 'Nền tảng chung', tag: 'NT' };
-          }
-        };
 
         return (
           <div className="space-y-6">
@@ -3037,7 +3046,7 @@ export default function AcademicManagerDashboardView({
                         <th className="py-3.5 px-3 font-extrabold min-w-[180px]">Giảng viên phụ trách</th>
                         <th className="py-3.5 px-3 font-extrabold min-w-[220px]">Lịch học &amp; Phòng</th>
                         <th className="py-3.5 px-3 font-extrabold text-center min-w-[108px]">Sĩ số</th>
-                        <th className="py-3.5 px-5 font-extrabold text-center min-w-[340px]">Thao tác điều phối</th>
+                        <th className="py-3.5 px-5 font-extrabold text-center min-w-[152px]">Chi tiết</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y-2 divide-slate-200/75 border-b-2 border-slate-200/75">
@@ -3070,10 +3079,14 @@ export default function AcademicManagerDashboardView({
                             .toUpperCase() || 'GV';
 
                           return (
-                            <tr key={cls.classId} className="h-[78px] hover:bg-blue-50/30 transition-colors">
+                            <tr
+                              key={cls.classId}
+                              onClick={() => setDetailClassId(cls.classId)}
+                              className="h-[78px] hover:bg-blue-50/45 transition-colors cursor-pointer group"
+                            >
                               <td className="py-3.5 px-5 align-middle">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-[13.5px] font-extrabold text-slate-950 leading-snug">
+                                  <span className="text-[13.5px] font-extrabold text-slate-950 group-hover:text-blue-700 leading-snug transition-colors">
                                     {String(cls.name || '').replace(/—/g, '·')}
                                   </span>
                                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-slate-300 bg-slate-100 text-[10.5px] font-bold text-slate-700 shrink-0">
@@ -3150,37 +3163,15 @@ export default function AcademicManagerDashboardView({
                                 </div>
                               </td>
 
-                              <td className="py-3.5 px-5 text-center align-middle">
-                                <div className="inline-flex items-center justify-center gap-2 whitespace-nowrap">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setEnrollModalClass(cls);
-                                      setStudentIdToEnroll('');
-                                      setEnrollResultNotice(null);
-                                    }}
-                                    className="h-9 px-3 rounded-xl border-2 border-slate-300 bg-white hover:border-blue-700 hover:bg-blue-700 hover:text-white text-slate-800 text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[0_3px_8px_-3px_rgba(15,23,42,0.08)] cursor-pointer transition-all"
-                                  >
-                                    <Plus className="w-3.5 h-3.5 shrink-0" />
-                                    <span>Xếp HS</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenScheduleModal(cls)}
-                                    className="h-9 px-3 rounded-xl border-2 border-slate-300 bg-white hover:border-blue-700 hover:bg-blue-700 hover:text-white text-slate-800 text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[0_3px_8px_-3px_rgba(15,23,42,0.08)] cursor-pointer transition-all"
-                                  >
-                                    <Calendar className="w-3.5 h-3.5 shrink-0" />
-                                    <span>Lịch học</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenAssignModal(cls)}
-                                    className="h-9 px-3 rounded-xl border-2 border-blue-600/80 bg-blue-50/85 hover:bg-blue-700 hover:border-blue-700 hover:text-white text-blue-800 text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[0_3px_8px_-3px_rgba(29,78,216,0.18)] cursor-pointer transition-all"
-                                  >
-                                    <UserCheck className="w-3.5 h-3.5 shrink-0" />
-                                    <span>Phân công GV</span>
-                                  </button>
-                                </div>
+                              <td className="py-3.5 px-5 text-center align-middle" onClick={(e) => e.stopPropagation()}>
+                                <button
+                                  type="button"
+                                  onClick={() => setDetailClassId(cls.classId)}
+                                  className="h-9 px-3.5 rounded-xl border-2 border-blue-600/80 bg-blue-50/85 hover:bg-blue-700 hover:border-blue-700 hover:text-white text-blue-800 text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[0_3px_8px_-3px_rgba(29,78,216,0.18)] cursor-pointer transition-all"
+                                >
+                                  <Eye className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Xem chi tiết</span>
+                                </button>
                               </td>
                             </tr>
                           );
@@ -5578,6 +5569,34 @@ export default function AcademicManagerDashboardView({
               </div>
             </div>
           </div>
+        );
+      })()}
+
+      {(() => {
+        const selectedDetailClass = detailClassId
+          ? mergedClasses.find((c) => c.classId === detailClassId) || null
+          : null;
+        if (!selectedDetailClass) return null;
+        return (
+          <ManagerClassDetailDrawer
+            cls={selectedDetailClass}
+            domainMeta={getDomainMeta(selectedDetailClass.focusDomain)}
+            conflicts={classConflictsMap[selectedDetailClass.classId] || []}
+            studentsDirectory={campusStudentsList}
+            weeklyGroups={groupWeeklySchedules(
+              selectedDetailClass.weeklySchedules,
+              selectedDetailClass.scheduleSummary
+            )}
+            refreshTick={classDetailRefreshTick}
+            onClose={() => setDetailClassId(null)}
+            onOpenEnroll={(targetCls) => {
+              setEnrollModalClass(targetCls);
+              setStudentIdToEnroll('');
+              setEnrollResultNotice(null);
+            }}
+            onOpenSchedule={(targetCls) => handleOpenScheduleModal(targetCls)}
+            onOpenAssignTeacher={(targetCls) => handleOpenAssignModal(targetCls)}
+          />
         );
       })()}
     </div>
