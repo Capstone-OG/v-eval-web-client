@@ -16,7 +16,6 @@ import {
   Save,
   Search,
   Send,
-  ShieldCheck,
   UserCheck,
   X,
   XCircle,
@@ -52,8 +51,37 @@ const STATUS_META = {
   },
 };
 
-const QUEUE_PAGE_SIZE = 8;
-const NODES_PAGE_SIZE = 8;
+const QUEUE_PAGE_SIZE = 5;
+const NODES_PAGE_SIZE = 5;
+const ROADMAP_CACHE_TTL_MS = 60_000;
+
+const getRoadmapCacheKey = (mode, campusId) =>
+  `veval_roadmap_queue_v1_${mode}_${campusId || 'all'}`;
+
+const readRoadmapCache = (key) => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeRoadmapCache = (key, updater) => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const prev = readRoadmapCache(key) || {};
+    const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
+    window.sessionStorage.setItem(key, JSON.stringify(next));
+    return next;
+  } catch {
+    return null;
+  }
+};
+
+const isRoadmapCacheFresh = (fetchedAt) =>
+  typeof fetchedAt === 'number' && Date.now() - fetchedAt < ROADMAP_CACHE_TTL_MS;
 
 const formatDateParts = (val) => {
   if (!val) return { date: '—', time: '' };
@@ -168,12 +196,23 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
   const isDirector = mode === 'director';
   const isManager = mode === 'manager';
   const isApprover = isDirector || isManager;
+  const primaryPendingKey = isDirector
+    ? 'PENDING_DIRECTOR_APPROVAL'
+    : isManager
+      ? 'PENDING_MANAGER_APPROVAL'
+      : 'DRAFT_PENDING_TEACHER';
 
-  const [statusTab, setStatusTab] = useState(
-    isDirector ? 'PENDING_DIRECTOR_APPROVAL' : isManager ? 'PENDING_MANAGER_APPROVAL' : 'DRAFT_PENDING_TEACHER'
+  const cacheKey = getRoadmapCacheKey(mode, isManager ? campusId : null);
+  const [initialCache] = useState(() => readRoadmapCache(cacheKey));
+  const initQueueFresh =
+    isRoadmapCacheFresh(initialCache?.fetchedAt) && Array.isArray(initialCache?.queue);
+
+  const [statusTab, setStatusTab] = useState(() => initialCache?.statusTab || 'ALL');
+  const [queue, setQueue] = useState(() => (initQueueFresh ? initialCache.queue : []));
+  const [queueLoading, setQueueLoading] = useState(() => !initQueueFresh);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(() =>
+    initQueueFresh ? initialCache.fetchedAt : null
   );
-  const [queue, setQueue] = useState([]);
-  const [queueLoading, setQueueLoading] = useState(true);
   const [queueError, setQueueError] = useState('');
   const [queueSearch, setQueueSearch] = useState('');
   const [queuePage, setQueuePage] = useState(1);
@@ -218,25 +257,58 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
   const [actionBusy, setActionBusy] = useState(false);
   const [actionBanner, setActionBanner] = useState(null);
 
-  const loadQueue = useCallback(async () => {
-    setQueueLoading(true);
-    setQueueError('');
-    try {
-      const data = await practiceService.getRoadmapReviewQueue('ALL', {
-        campusId: isManager ? campusId : null,
-      });
-      const list = Array.isArray(data) ? data : [];
-      setQueue(list);
-    } catch (err) {
-      setQueueError(err?.data?.detail || err?.message || 'Không tải được hàng đợi phê duyệt lộ trình.');
-    } finally {
-      setQueueLoading(false);
-    }
-  }, [isManager, campusId]);
+  const loadQueue = useCallback(
+    async ({ force = false, silent = false } = {}) => {
+      const cached = readRoadmapCache(cacheKey);
+      if (!force && isRoadmapCacheFresh(cached?.fetchedAt) && Array.isArray(cached?.queue)) {
+        setQueue(cached.queue);
+        setLastUpdatedAt(cached.fetchedAt);
+        setQueueError('');
+        setQueueLoading(false);
+        return;
+      }
+      if (!silent) setQueueLoading(true);
+      setQueueError('');
+      try {
+        const data = await practiceService.getRoadmapReviewQueue('ALL', {
+          campusId: isManager ? campusId : null,
+        });
+        const list = Array.isArray(data) ? data : [];
+        const now = Date.now();
+        setQueue(list);
+        setLastUpdatedAt(now);
+        writeRoadmapCache(cacheKey, { queue: list, fetchedAt: now });
+      } catch (err) {
+        setQueueError(err?.data?.detail || err?.message || 'Không tải được hàng đợi phê duyệt lộ trình.');
+      } finally {
+        setQueueLoading(false);
+      }
+    },
+    [cacheKey, isManager, campusId]
+  );
 
   useEffect(() => {
-    loadQueue();
+    void loadQueue();
   }, [loadQueue]);
+
+  // Auto-refresh every 1 minute (60s) when tab stays active
+  useEffect(() => {
+    if (!lastUpdatedAt) return undefined;
+    const remaining = Math.max(1000, ROADMAP_CACHE_TTL_MS - (Date.now() - lastUpdatedAt));
+    const timer = setTimeout(() => {
+      void loadQueue({ force: true, silent: true });
+    }, remaining);
+    return () => clearTimeout(timer);
+  }, [lastUpdatedAt, loadQueue]);
+
+  const handleSelectStatusTab = useCallback(
+    (nextTab) => {
+      setStatusTab(nextTab);
+      setQueuePage(1);
+      writeRoadmapCache(cacheKey, { statusTab: nextTab });
+    },
+    [cacheKey]
+  );
 
   useEffect(() => {
     if (!isApprover) {
@@ -359,7 +431,7 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
 
   const filteredQueue = useMemo(() => {
     const q = queueSearch.trim().toLowerCase();
-    return queue.filter((item) => {
+    const list = queue.filter((item) => {
       if (!roleAllowedStatuses.has(item.status)) return false;
       if (statusTab !== 'ALL' && item.status !== statusTab) return false;
       if (q) {
@@ -368,7 +440,19 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
       }
       return true;
     });
-  }, [queue, statusTab, queueSearch, roleAllowedStatuses]);
+    const priorityRank = (st) => {
+      if (st === primaryPendingKey) return 0;
+      if (
+        st === 'PENDING_DIRECTOR_APPROVAL' ||
+        st === 'PENDING_MANAGER_APPROVAL' ||
+        st === 'DRAFT_PENDING_TEACHER'
+      ) {
+        return 1;
+      }
+      return 2;
+    };
+    return list.slice().sort((a, b) => priorityRank(a.status) - priorityRank(b.status));
+  }, [queue, statusTab, queueSearch, roleAllowedStatuses, primaryPendingKey]);
 
   const selectedQueueItem = useMemo(
     () => queue.find((x) => x.roadmapId === selectedId) || null,
@@ -430,7 +514,7 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
       });
       setActionBanner({ type: 'success', text: res?.message || 'Đã cập nhật lộ trình thành công.' });
       setPendingAddSkillIds([]);
-      await loadQueue();
+      await loadQueue({ force: true });
       await loadRoadmapDetail(selectedId);
     } catch (err) {
       setActionBanner({ type: 'error', text: err?.data?.detail || err?.message || 'Không thể lưu chỉnh sửa lộ trình.' });
@@ -460,7 +544,7 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
               ? 'Đã phê duyệt và kích hoạt lộ trình!'
               : 'Đã trả lại Giảng viên chỉnh sửa.'),
       });
-      await loadQueue();
+      await loadQueue({ force: true });
       await loadRoadmapDetail(selectedId);
     } catch (err) {
       setActionBanner({ type: 'error', text: err?.data?.detail || err?.message || 'Không thể thực hiện quyết định phê duyệt.' });
@@ -871,7 +955,7 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
               )}
 
               {/* Milestone Rows — stabilized min-height + 2px dividers */}
-              <div className="min-h-[528px] flex flex-col bg-white [overflow-anchor:none]">
+              <div className="min-h-[332px] flex flex-col bg-white [overflow-anchor:none]">
                 {pagedEditNodes.length === 0 ? (
                   <div className="flex-1 flex items-center justify-center py-12 text-center text-sm font-semibold text-slate-500">
                     Không có chặng học nào phù hợp bộ lọc hiện tại.
@@ -1018,11 +1102,6 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
   const queueEndIdx = Math.min(queueStartIdx + QUEUE_PAGE_SIZE, filteredQueue.length);
   const pagedQueue = filteredQueue.slice(queueStartIdx, queueEndIdx);
 
-  const primaryPendingKey = isDirector
-    ? 'PENDING_DIRECTOR_APPROVAL'
-    : isManager
-      ? 'PENDING_MANAGER_APPROVAL'
-      : 'DRAFT_PENDING_TEACHER';
   const primaryPendingCount = isDirector
     ? counts.pendingDirector
     : isManager
@@ -1030,91 +1109,75 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
       : counts.draft;
 
   return (
-    <div ref={rootRef} className="space-y-6 w-full pb-12 [overflow-anchor:none]">
-      {/* 1. Unified 2-Zone Architectural Masthead + Integrated Status Tab Dock */}
-      <section className="overflow-hidden rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_22px_48px_-14px_rgba(15,23,42,0.18),0_8px_20px_-6px_rgba(15,23,42,0.09)]">
+    <div ref={rootRef} className="space-y-5 w-full pb-12 [overflow-anchor:none]">
+      {/* 1. Compact 2-Zone Architectural Masthead (KPI Strip + Proportional Approval Pipeline) */}
+      <section className="overflow-hidden rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_20px_44px_-14px_rgba(15,23,42,0.16),0_8px_20px_-6px_rgba(15,23,42,0.08)]">
         <div className="flex flex-col xl:flex-row">
-          {/* Left Zone: Compact Queue KPIs + Actions (Zero duplicate page header) */}
-          <div className="flex-1 bg-gradient-to-br from-white via-white to-slate-50/70 px-6 py-5 lg:px-7 flex flex-col justify-between gap-4 min-w-0 border-b-2 xl:border-b-0 xl:border-r-2 border-slate-200/90">
-            <div className="space-y-3.5">
-              <div className="grid grid-cols-3 divide-x-2 divide-slate-200/85">
-                <div className="pr-4 sm:pr-5">
-                  <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-slate-500">
-                    <span className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0" />
-                    <span>Tổng lộ trình</span>
-                  </div>
-                  <div className="mt-1.5 font-mono text-[32px] sm:text-[34px] font-black tracking-tight text-slate-950 tabular-nums leading-none">
-                    {counts.all}
-                  </div>
-                  <div className="mt-2 text-[11px] font-bold text-slate-500">
-                    Trong phạm vi
-                  </div>
+          {/* Left Zone: Compact Queue KPIs + Refresh & Cache Sync Info */}
+          <div className="flex-1 bg-gradient-to-br from-white via-white to-slate-50/70 px-6 py-4 lg:px-7 flex flex-col justify-between gap-3 min-w-0 border-b-2 xl:border-b-0 xl:border-r-2 border-slate-200/90">
+            <div className="grid grid-cols-3 divide-x-2 divide-slate-200/85">
+              <div className="pr-4 sm:pr-5">
+                <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-slate-500">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0" />
+                  <span>Tổng lộ trình</span>
                 </div>
-
-                <div className="px-4 sm:px-5">
-                  <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-blue-800">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8] shrink-0" />
-                    <span>{isDirector ? 'Chờ duyệt' : isManager ? 'Chờ duyệt' : 'Chờ rà soát'}</span>
-                  </div>
-                  <div className="mt-1.5 font-mono text-[32px] sm:text-[34px] font-black tracking-tight text-blue-700 tabular-nums leading-none">
-                    {primaryPendingCount}
-                  </div>
-                  <div className="mt-2 text-[11px] font-bold text-slate-500">
-                    Cần xử lý ngay
-                  </div>
+                <div className="mt-1 font-mono text-[28px] sm:text-[30px] font-black tracking-tight text-slate-950 tabular-nums leading-none">
+                  {counts.all}
                 </div>
-
-                <div className="pl-4 sm:pl-5">
-                  <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-[#0E5138]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#137A55] shrink-0" />
-                    <span>Đã kích hoạt</span>
-                  </div>
-                  <div className="mt-1.5 font-mono text-[32px] sm:text-[34px] font-black tracking-tight text-[#0E5138] tabular-nums leading-none">
-                    {counts.active}
-                  </div>
-                  <div className="mt-2 text-[11px] font-bold text-slate-500">
-                    Đang áp dụng
-                  </div>
+                <div className="mt-1.5 text-[11px] font-bold text-slate-500">
+                  Trong phạm vi
                 </div>
               </div>
 
-              <p className="pt-3 border-t border-slate-200/80 text-xs text-slate-600 leading-relaxed">
-                {isDirector
-                  ? 'Xem xét các ca ngoại lệ được Quản lý cơ sở chuyển lên và hậu kiểm những lộ trình đã kích hoạt.'
-                  : isManager
-                    ? 'Phê duyệt lộ trình cá nhân hóa của học sinh tại cơ sở để kích hoạt hoặc chuyển ngoại lệ lên Giám đốc.'
-                    : 'Rà soát bản nháp lộ trình sau bài đầu vào 30 câu, sắp xếp lại thứ tự chặng rồi trình Quản lý cơ sở duyệt.'}
-              </p>
+              <div className="px-4 sm:px-5">
+                <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-blue-800">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8] shrink-0" />
+                  <span>{isDirector ? 'Chờ duyệt' : isManager ? 'Chờ duyệt' : 'Chờ rà soát'}</span>
+                </div>
+                <div className="mt-1 font-mono text-[28px] sm:text-[30px] font-black tracking-tight text-blue-700 tabular-nums leading-none">
+                  {primaryPendingCount}
+                </div>
+                <div className="mt-1.5 text-[11px] font-bold text-slate-500">
+                  Ưu tiên đầu bảng
+                </div>
+              </div>
+
+              <div className="pl-4 sm:pl-5">
+                <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#0E5138]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#137A55] shrink-0" />
+                  <span>Đã kích hoạt</span>
+                </div>
+                <div className="mt-1 font-mono text-[28px] sm:text-[30px] font-black tracking-tight text-[#0E5138] tabular-nums leading-none">
+                  {counts.active}
+                </div>
+                <div className="mt-1.5 text-[11px] font-bold text-slate-500">
+                  Đang áp dụng
+                </div>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              {primaryPendingCount > 0 && statusTab !== primaryPendingKey && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatusTab(primaryPendingKey);
-                    setQueuePage(1);
-                  }}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 border-2 border-blue-700 text-white font-extrabold text-xs shadow-[0_10px_22px_-6px_rgba(29,78,216,0.48)] transition-all hover:-translate-y-[1px] cursor-pointer"
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Xem {primaryPendingCount} hồ sơ chờ xử lý</span>
-                </button>
-              )}
+            <div className="pt-2.5 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2.5">
+              <p className="text-xs text-slate-600 leading-snug max-w-md">
+                {isDirector
+                  ? 'Hồ sơ chờ duyệt ngoại lệ tự động ghim lên đầu danh sách để xử lý trước.'
+                  : isManager
+                    ? 'Phê duyệt lộ trình cơ sở để kích hoạt hoặc chuyển ngoại lệ lên Giám đốc.'
+                    : 'Rà soát bản nháp sau bài đầu vào 30 câu và trình Quản lý cơ sở duyệt.'}
+              </p>
 
               <button
                 type="button"
-                onClick={loadQueue}
+                onClick={() => void loadQueue({ force: true })}
                 disabled={queueLoading}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-blue-50/80 border-2 border-slate-300/95 hover:border-blue-600 text-slate-800 hover:text-blue-800 font-bold text-xs shadow-[0_6px_14px_-5px_rgba(15,23,42,0.10)] transition-all cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-white hover:bg-blue-50/80 border-2 border-slate-300/95 hover:border-blue-600 text-slate-800 hover:text-blue-800 font-bold text-xs shadow-[0_4px_10px_-4px_rgba(15,23,42,0.10)] transition-all cursor-pointer disabled:opacity-50 shrink-0"
               >
-                <RefreshCw className={`w-3.5 h-3.5 text-slate-700 ${queueLoading ? 'animate-spin' : ''}`} />
-                <span>{queueLoading ? 'Đang làm mới...' : 'Làm Mới Hàng Đợi'}</span>
+                <RefreshCw className={`w-3.5 h-3.5 text-blue-700 ${queueLoading ? 'animate-spin' : ''}`} />
+                <span>{queueLoading ? 'Đang tải...' : 'Làm Mới'}</span>
               </button>
             </div>
           </div>
 
-          {/* Right Zone: Horizontal Stepped Approval Pipeline (Luồng phê duyệt lộ trình) */}
+          {/* Right Zone: Proportional Approval Pipeline */}
           {(() => {
             const totalRoadmaps = Math.max(0, counts.all);
             const activePct = totalRoadmaps > 0 ? Math.round((counts.active / totalRoadmaps) * 100) : 0;
@@ -1123,72 +1186,70 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
                   {
                     step: '01',
                     key: 'PENDING_DIRECTOR_APPROVAL',
-                    label: 'Ngoại lệ chờ Giám đốc duyệt',
+                    label: 'Chờ Giám đốc duyệt',
                     count: counts.pendingDirector,
                     barCls: 'bg-[#1D4ED8]',
                     badgeCls: 'text-blue-800',
-                    activeCls: 'bg-blue-50 border-blue-600'
+                    activeCls: 'bg-blue-50 border-blue-600 ring-2 ring-blue-600/15',
                   },
                   {
                     step: '02',
                     key: 'ACTIVE',
-                    label: 'Đã phê duyệt & Kích hoạt',
+                    label: 'Đã duyệt & Kích hoạt',
                     count: counts.active,
                     barCls: 'bg-[#137A55]',
                     badgeCls: 'text-[#0E5138]',
-                    activeCls: 'bg-[#E2F3EC] border-[#137A55]'
-                  }
+                    activeCls: 'bg-[#E2F3EC] border-[#137A55] ring-2 ring-[#137A55]/15',
+                  },
                 ]
               : [
                   {
                     step: '01',
                     key: 'DRAFT_PENDING_TEACHER',
-                    label: 'Chờ GV rà soát đầu vào',
+                    label: 'Chờ GV rà soát',
                     count: counts.draft,
                     barCls: 'bg-[#D49A2A]',
                     badgeCls: 'text-[#73420A]',
-                    activeCls: 'bg-[#FBF3DA] border-[#D49A2A]'
+                    activeCls: 'bg-[#FBF3DA] border-[#D49A2A]',
                   },
                   {
                     step: '02',
                     key: 'PENDING_MANAGER_APPROVAL',
-                    label: 'Chờ Quản lý cơ sở duyệt',
+                    label: 'Chờ QL cơ sở',
                     count: counts.pendingManager,
                     barCls: 'bg-[#1D4ED8]',
                     badgeCls: 'text-blue-800',
-                    activeCls: 'bg-blue-50 border-blue-600'
+                    activeCls: 'bg-blue-50 border-blue-600',
                   },
                   {
                     step: '03',
                     key: 'PENDING_DIRECTOR_APPROVAL',
-                    label: 'Ngoại lệ chuyển Giám đốc',
+                    label: 'Chuyển Giám đốc',
                     count: counts.pendingDirector,
                     barCls: 'bg-blue-500',
                     badgeCls: 'text-blue-700',
-                    activeCls: 'bg-blue-50 border-blue-600'
+                    activeCls: 'bg-blue-50 border-blue-600',
                   },
                   {
                     step: '04',
                     key: 'ACTIVE',
-                    label: 'Đã kích hoạt học tập',
+                    label: 'Đã kích hoạt',
                     count: counts.active,
                     barCls: 'bg-[#137A55]',
                     badgeCls: 'text-[#0E5138]',
-                    activeCls: 'bg-[#E2F3EC] border-[#137A55]'
-                  }
+                    activeCls: 'bg-[#E2F3EC] border-[#137A55]',
+                  },
                 ];
 
-            const maxStageCount = Math.max(1, ...pipelineStages.map((s) => s.count));
-
             return (
-              <div className="xl:w-[510px] shrink-0 bg-white px-6 py-5 lg:px-7 flex flex-col justify-between gap-3.5">
-                <div className="flex items-start justify-between gap-2">
+              <div className="xl:w-[465px] shrink-0 bg-white px-6 py-4 lg:px-7 flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between gap-2">
                   <div>
                     <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                       Luồng phê duyệt lộ trình học
                     </div>
                     <div className="text-xs font-bold text-slate-600 mt-0.5 tabular-nums">
-                      {counts.active}/{counts.all} lộ trình đã kích hoạt ({activePct}%)
+                      {counts.active}/{counts.all} lộ trình đã kích hoạt
                     </div>
                   </div>
                   <span className="px-2.5 py-1 rounded-xl border-2 border-[#B4DFCE] bg-[#E2F3EC] font-mono text-[11px] font-extrabold text-[#0E5138] tabular-nums shrink-0">
@@ -1196,46 +1257,45 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
                   </span>
                 </div>
 
-                {/* Stepped Horizontal Funnel Bars */}
-                <div className="space-y-2">
+                {/* Single Unified Proportional Bar */}
+                <div className="h-2.5 w-full rounded-full bg-slate-200/90 overflow-hidden flex">
+                  {totalRoadmaps > 0 &&
+                    pipelineStages.map((st) => {
+                      const segPct = (st.count / totalRoadmaps) * 100;
+                      if (segPct <= 0) return null;
+                      return (
+                        <div
+                          key={st.key}
+                          className={`h-full transition-all duration-500 ${st.barCls}`}
+                          style={{ width: `${Math.max(segPct, st.count > 0 ? 3 : 0)}%` }}
+                          title={`${st.label}: ${st.count}`}
+                        />
+                      );
+                    })}
+                </div>
+
+                {/* Compact Clickable Stage Cards */}
+                <div className={`grid gap-2 ${pipelineStages.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-4'}`}>
                   {pipelineStages.map((st) => {
-                    const widthPct =
-                      st.count > 0 ? Math.max(10, Math.round((st.count / maxStageCount) * 100)) : 0;
                     const sharePct = totalRoadmaps > 0 ? Math.round((st.count / totalRoadmaps) * 100) : 0;
                     const isSelected = statusTab === st.key;
-
                     return (
                       <button
                         key={st.key}
                         type="button"
-                        onClick={() => {
-                          setStatusTab((prev) => (prev === st.key ? 'ALL' : st.key));
-                          setQueuePage(1);
-                        }}
-                        className={`w-full px-3 py-2 rounded-xl border-2 text-left transition-all cursor-pointer space-y-1.5 ${
+                        onClick={() => handleSelectStatusTab(isSelected ? 'ALL' : st.key)}
+                        className={`px-3 py-2 rounded-xl border-2 text-left transition-all cursor-pointer ${
                           isSelected
                             ? st.activeCls
                             : 'bg-slate-50/75 hover:bg-white border-slate-200/90 hover:border-blue-500'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="inline-flex items-center gap-2 font-bold text-slate-800 min-w-0">
-                            <span className="font-mono text-[10px] font-black px-1.5 py-0.5 rounded bg-white border border-slate-300 text-slate-600 shrink-0">
-                              {st.step}
-                            </span>
-                            <span className="truncate">{st.label}</span>
-                          </span>
-                          <span className={`font-mono text-[11px] font-black tabular-nums shrink-0 ${st.badgeCls}`}>
-                            {st.count} <span className="text-slate-400 font-bold">({sharePct}%)</span>
-                          </span>
+                        <div className="flex items-center justify-between gap-1 text-[10.5px] font-extrabold text-slate-600">
+                          <span className="font-mono text-slate-500">{st.step}</span>
+                          <span className={`font-mono tabular-nums ${st.badgeCls}`}>{sharePct}%</span>
                         </div>
-                        <div className="h-2 w-full rounded-full bg-slate-200/90 overflow-hidden">
-                          {widthPct > 0 && (
-                            <div
-                              className={`h-full rounded-full transition-all duration-500 ${st.barCls}`}
-                              style={{ width: `${widthPct}%` }}
-                            />
-                          )}
+                        <div className="mt-0.5 font-mono text-sm font-black text-slate-950 tabular-nums">
+                          {st.count} <span className="text-[11px] font-bold text-slate-500 font-sans truncate">{st.label}</span>
                         </div>
                       </button>
                     );
@@ -1245,47 +1305,6 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
             );
           })()}
         </div>
-
-        {/* Bottom Integrated Status Tab Dock */}
-        <div className="border-t-2 border-slate-200/90 bg-slate-100/80 px-4 sm:px-5 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-          <nav
-            role="tablist"
-            aria-label="Trạng thái lộ trình"
-            className="flex flex-wrap items-center gap-2"
-          >
-            {statusTabs.map((tab) => {
-              const active = statusTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setStatusTab(tab.key);
-                    setQueuePage(1);
-                  }}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 whitespace-nowrap cursor-pointer transition-all ${
-                    active
-                      ? 'bg-blue-700 text-white border-blue-700 shadow-[0_8px_18px_-5px_rgba(29,78,216,0.48)]'
-                      : 'bg-white text-slate-700 border-slate-300/90 hover:border-blue-500 hover:text-blue-800 shadow-[0_2px_6px_-2px_rgba(15,23,42,0.06)]'
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full font-mono text-[10px] font-black tabular-nums leading-none ${
-                      active
-                        ? 'bg-white text-blue-800'
-                        : 'bg-slate-100 text-slate-700 border border-slate-200'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
       </section>
 
       {queueError && (
@@ -1294,9 +1313,9 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
         </div>
       )}
 
-      {/* 2. Full-Width Paginated Queue List — 2px Border + Deep Shadow */}
+      {/* 2. Full-Width Paginated Queue List — Inline Filter Pills + Search + 5-Row Table */}
       <section className="rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_20px_44px_-14px_rgba(15,23,42,0.16),0_8px_20px_-6px_rgba(15,23,42,0.08)] overflow-hidden">
-        <div className="px-5 py-4 border-b-2 border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="px-5 py-3.5 border-b-2 border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base font-extrabold text-slate-950">Danh sách lộ trình</h3>
@@ -1309,18 +1328,54 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
             </p>
           </div>
 
-          <div className="relative w-full sm:w-72">
-            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={queueSearch}
-              onChange={(e) => {
-                setQueueSearch(e.target.value);
-                setQueuePage(1);
-              }}
-              placeholder="Tìm theo tên học sinh, ghi chú..."
-              className="w-full h-10 rounded-xl border-2 border-slate-300/90 bg-white pl-8.5 pr-8 text-xs font-semibold text-slate-900 placeholder:text-slate-400 shadow-[0_4px_10px_-4px_rgba(15,23,42,0.08)] focus:border-blue-600 focus:outline-none transition-colors"
-            />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <nav
+              role="tablist"
+              aria-label="Lọc theo trạng thái lộ trình"
+              className="inline-flex flex-wrap items-center gap-1.5"
+            >
+              {statusTabs.map((tab) => {
+                const active = statusTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => handleSelectStatusTab(tab.key)}
+                    className={`flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-extrabold border-2 whitespace-nowrap cursor-pointer transition-all ${
+                      active
+                        ? 'bg-blue-700 text-white border-blue-700 shadow-[0_6px_14px_-4px_rgba(29,78,216,0.45)]'
+                        : 'bg-slate-50/90 text-slate-700 border-slate-300/90 hover:border-blue-500 hover:bg-blue-50/70 hover:text-blue-800'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full font-mono text-[10px] font-black tabular-nums leading-none ${
+                        active
+                          ? 'bg-white text-blue-800'
+                          : 'bg-white text-slate-700 border border-slate-200'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={queueSearch}
+                onChange={(e) => {
+                  setQueueSearch(e.target.value);
+                  setQueuePage(1);
+                }}
+                placeholder="Tìm theo tên học sinh, ghi chú..."
+                className="w-full h-9 rounded-xl border-2 border-slate-300/90 bg-white pl-8.5 pr-8 text-xs font-semibold text-slate-900 placeholder:text-slate-400 shadow-[0_4px_10px_-4px_rgba(15,23,42,0.08)] focus:border-blue-600 focus:outline-none transition-colors"
+              />
             {queueSearch && (
               <button
                 type="button"
@@ -1334,6 +1389,7 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
+            </div>
           </div>
         </div>
 
@@ -1356,7 +1412,7 @@ export default function DirectorRoadmapApprovalStudioView({ mode = 'teacher', ca
           </div>
         ) : (
           <>
-            <div className={`bg-white overflow-x-auto [overflow-anchor:none] ${totalQueuePages > 1 ? 'min-h-[592px]' : ''}`}>
+            <div className={`bg-white overflow-x-auto [overflow-anchor:none] ${totalQueuePages > 1 ? 'min-h-[416px]' : ''}`}>
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-blue-50/75 border-b-2 border-slate-300/90 text-[11px] font-extrabold uppercase tracking-wider text-slate-700">

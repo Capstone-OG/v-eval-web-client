@@ -731,8 +731,8 @@ export default function DirectorAiTutorModerationView({ currentUser, onBackToDas
 
   return (
     <div className="space-y-5 w-full pb-12 font-sans">
-      {/* 1. Header: Unified 2-Zone Architectural Masthead + 180° Socratic Reliability Gauge for Manager; keep Director/Teacher header */}
-      {isManager ? (() => {
+      {/* 1. Header: Unified 2-Zone Architectural Masthead + 180° Socratic Reliability Gauge for Manager & Director */}
+      {isManager || isDirector ? (() => {
         const reliabilityClamped = Math.min(100, Math.max(0, Number(socraticReliability || 0)));
         const arcRadius = 52;
         const arcLength = Math.PI * arcRadius;
@@ -753,33 +753,33 @@ export default function DirectorAiTutorModerationView({ currentUser, onBackToDas
         return (
           <section className="overflow-hidden rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_22px_48px_-14px_rgba(15,23,42,0.18),0_8px_20px_-6px_rgba(15,23,42,0.09)]">
             <div className="flex flex-col xl:flex-row">
-              {/* Left Zone: Compact Moderation KPIs, Filters & Actions (Zero duplicate page header) */}
+              {/* Left Zone: Open 3-KPI Editorial Strip, Filters & Actions (Zero duplicate page header) */}
               <div className="flex-1 bg-gradient-to-br from-white via-white to-slate-50/70 px-6 py-5 lg:px-7 flex flex-col justify-between gap-4 min-w-0 border-b-2 xl:border-b-0 xl:border-r-2 border-slate-200/90">
                 <div className="space-y-3.5">
                   <div className="grid grid-cols-3 divide-x-2 divide-slate-200/85">
                     <div className="pr-4 sm:pr-5">
                       <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-blue-800">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8] shrink-0" />
-                        <span>Chờ xét duyệt</span>
+                        <span>{isDirector ? 'Chờ thẩm định' : 'Chờ xét duyệt'}</span>
                       </div>
                       <div className="mt-1.5 font-mono text-[32px] sm:text-[34px] font-black tracking-tight text-blue-700 tabular-nums leading-none">
-                        {counts.proposalsCount}
+                        {isDirector ? counts.pending : counts.proposalsCount}
                       </div>
                       <div className="mt-2 text-[11px] font-bold text-slate-500">
-                        Đề xuất từ GV
+                        {isDirector ? 'Phiên cần rà soát' : 'Đề xuất từ GV'}
                       </div>
                     </div>
 
                     <div className="px-4 sm:px-5">
                       <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-[#73420A]">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#D49A2A] shrink-0" />
-                        <span>Đã trả lại GV</span>
+                        <span>{isDirector ? 'Đề xuất từ GV' : 'Đã trả lại GV'}</span>
                       </div>
                       <div className="mt-1.5 font-mono text-[32px] sm:text-[34px] font-black tracking-tight text-[#73420A] tabular-nums leading-none">
-                        {counts.returned}
+                        {isDirector ? counts.proposalsCount : counts.returned}
                       </div>
                       <div className="mt-2 text-[11px] font-bold text-slate-500">
-                        Chờ GV sửa lại
+                        {isDirector ? 'Bản sửa sư phạm' : 'Chờ GV sửa lại'}
                       </div>
                     </div>
 
@@ -791,14 +791,16 @@ export default function DirectorAiTutorModerationView({ currentUser, onBackToDas
                       <div className="mt-1.5 font-mono text-[32px] sm:text-[34px] font-black tracking-tight text-[#0E5138] tabular-nums leading-none">
                         {counts.resolved}
                       </div>
-                      <div className="mt-2 text-[11px] font-bold text-slate-500">
-                        Đã áp dụng
+                      <div className="mt-2 font-mono text-[11px] font-bold text-slate-500 tabular-nums">
+                        {isDirector ? `${counts.total} phiên tổng` : 'Đã áp dụng'}
                       </div>
                     </div>
                   </div>
 
                   <p className="pt-3 border-t border-slate-200/80 text-xs text-slate-600 leading-relaxed">
-                    Xét duyệt các bản chỉnh sửa sư phạm do Giảng viên đề xuất: phê duyệt để áp dụng vào hệ thống hoặc trả lại kèm ghi chú.
+                    {isDirector
+                      ? 'Tiếp nhận báo cáo sai lệch kiến thức, thẩm định đề xuất từ giảng viên và cập nhật kho tri thức Socratic.'
+                      : 'Xét duyệt các bản chỉnh sửa sư phạm do Giảng viên đề xuất: phê duyệt để áp dụng vào hệ thống hoặc trả lại kèm ghi chú.'}
                   </p>
                 </div>
 
@@ -808,7 +810,7 @@ export default function DirectorAiTutorModerationView({ currentUser, onBackToDas
                       aria-label="Lọc theo lớp"
                       value={selectedClassFilter}
                       onChange={(e) => setSelectedClassFilter(e.target.value)}
-                      className="h-10 px-3.5 rounded-xl border-2 border-slate-300/95 hover:border-slate-900 bg-white text-xs font-extrabold text-slate-900 shadow-[0_6px_14px_-5px_rgba(15,23,42,0.10)] focus:outline-none focus:border-blue-600 cursor-pointer max-w-[260px]"
+                      className="h-10 px-3.5 rounded-xl border-2 border-slate-300/95 hover:border-blue-600 bg-white text-xs font-extrabold text-slate-900 shadow-[0_6px_14px_-5px_rgba(15,23,42,0.10)] focus:outline-none focus:border-blue-600 cursor-pointer max-w-[260px]"
                     >
                       <option value="all">Tất cả lớp ({availableClasses.length})</option>
                       {availableClasses.map((cls) => (
@@ -823,7 +825,7 @@ export default function DirectorAiTutorModerationView({ currentUser, onBackToDas
                     type="button"
                     onClick={loadInteractions}
                     disabled={loading}
-                    className="h-10 px-4 rounded-xl border-2 border-slate-300/95 hover:border-slate-900 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold inline-flex items-center gap-2 shadow-[0_6px_14px_-5px_rgba(15,23,42,0.10)] cursor-pointer disabled:opacity-50 transition-all"
+                    className="h-10 px-4 rounded-xl border-2 border-slate-300/95 hover:border-blue-600 bg-white hover:bg-blue-50/80 text-slate-800 hover:text-blue-800 text-xs font-bold inline-flex items-center gap-2 shadow-[0_6px_14px_-5px_rgba(15,23,42,0.10)] cursor-pointer disabled:opacity-50 transition-all"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 text-slate-700 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
                     <span>{loading ? 'Đang tải...' : 'Làm Mới'}</span>
@@ -891,43 +893,52 @@ export default function DirectorAiTutorModerationView({ currentUser, onBackToDas
                   <div className="space-y-1.5">
                     <button
                       type="button"
-                      onClick={() => setFilterMode('proposals')}
+                      onClick={() => {
+                        if (isDirector) setWorkspaceSection('ai_tutor');
+                        setFilterMode(isDirector ? 'pending' : 'proposals');
+                      }}
                       className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border text-xs transition-all cursor-pointer ${
-                        filterMode === 'proposals'
+                        filterMode === (isDirector ? 'pending' : 'proposals')
                           ? 'bg-blue-50 border-blue-600 ring-2 ring-blue-600/20'
                           : 'bg-blue-50/60 hover:bg-blue-50 border-blue-200'
                       }`}
                     >
                       <span className="inline-flex items-center gap-2 font-bold text-slate-800">
                         <span className="w-2.5 h-2.5 rounded-full bg-[#1D4ED8] shrink-0" />
-                        <span>Chờ xét duyệt</span>
+                        <span>{isDirector ? 'Cần thẩm định' : 'Chờ xét duyệt'}</span>
                       </span>
                       <span className="font-mono text-[11px] font-black text-blue-800 tabular-nums">
-                        {counts.proposalsCount} đề xuất
+                        {isDirector ? `${counts.pending} phiên` : `${counts.proposalsCount} đề xuất`}
                       </span>
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => setFilterMode('returned')}
+                      onClick={() => {
+                        if (isDirector) setWorkspaceSection('ai_tutor');
+                        setFilterMode(isDirector ? 'proposals' : 'returned');
+                      }}
                       className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border text-xs transition-all cursor-pointer ${
-                        filterMode === 'returned'
+                        filterMode === (isDirector ? 'proposals' : 'returned')
                           ? 'bg-[#FBF3DA] border-[#D49A2A] ring-2 ring-[#D49A2A]/25'
                           : 'bg-[#FBF3DA]/65 hover:bg-[#FBF3DA] border-[#EAD494]'
                       }`}
                     >
                       <span className="inline-flex items-center gap-2 font-bold text-slate-800">
                         <span className="w-2.5 h-2.5 rounded-full bg-[#D49A2A] shrink-0" />
-                        <span>Đã trả lại GV</span>
+                        <span>{isDirector ? 'Đề xuất từ GV' : 'Đã trả lại GV'}</span>
                       </span>
                       <span className="font-mono text-[11px] font-black text-[#73420A] tabular-nums">
-                        {counts.returned} mục
+                        {isDirector ? `${counts.proposalsCount} đề xuất` : `${counts.returned} mục`}
                       </span>
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => setFilterMode('resolved')}
+                      onClick={() => {
+                        if (isDirector) setWorkspaceSection('ai_tutor');
+                        setFilterMode('resolved');
+                      }}
                       className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border text-xs transition-all cursor-pointer ${
                         filterMode === 'resolved'
                           ? 'bg-[#E2F3EC] border-[#137A55] ring-2 ring-[#137A55]/20'
@@ -946,6 +957,55 @@ export default function DirectorAiTutorModerationView({ currentUser, onBackToDas
                 </div>
               </div>
             </div>
+
+            {/* Integrated Director Mode Switcher Dock */}
+            {isDirector && (
+              <div className="border-t-2 border-slate-200/90 bg-slate-100/80 px-4 sm:px-5 lg:px-6 py-2.5 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceSection('ai_tutor')}
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 whitespace-nowrap cursor-pointer transition-all ${
+                    workspaceSection === 'ai_tutor'
+                      ? 'bg-blue-700 text-white border-blue-700 shadow-[0_8px_18px_-5px_rgba(29,78,216,0.48)]'
+                      : 'bg-white text-slate-700 border-slate-300/90 hover:border-blue-500 hover:text-blue-800 shadow-[0_2px_6px_-2px_rgba(15,23,42,0.06)]'
+                  }`}
+                >
+                  <Bot className="w-3.5 h-3.5" />
+                  <span>Kiểm duyệt Gia sư AI</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full font-mono text-[10px] font-black tabular-nums leading-none ${
+                      workspaceSection === 'ai_tutor'
+                        ? 'bg-white text-blue-800'
+                        : 'bg-slate-100 text-slate-700 border border-slate-200'
+                    }`}
+                  >
+                    {counts.pending}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setWorkspaceSection('flagged_questions')}
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 whitespace-nowrap cursor-pointer transition-all ${
+                    workspaceSection === 'flagged_questions'
+                      ? 'bg-blue-700 text-white border-blue-700 shadow-[0_8px_18px_-5px_rgba(29,78,216,0.48)]'
+                      : 'bg-white text-slate-700 border-slate-300/90 hover:border-blue-500 hover:text-blue-800 shadow-[0_2px_6px_-2px_rgba(15,23,42,0.06)]'
+                  }`}
+                >
+                  <Flag className="w-3.5 h-3.5" />
+                  <span>Câu hỏi bị gắn cờ</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full font-mono text-[10px] font-black tabular-nums leading-none ${
+                      workspaceSection === 'flagged_questions'
+                        ? 'bg-white text-blue-800'
+                        : 'bg-[#FCE3E1] text-[#8C1922] border border-[#EEACA8]'
+                    }`}
+                  >
+                    {pendingQuestionFlags}
+                  </span>
+                </button>
+              </div>
+            )}
           </section>
         );
       })() : (
@@ -1076,46 +1136,6 @@ export default function DirectorAiTutorModerationView({ currentUser, onBackToDas
         />
       )}
 
-      {/* Mode Switcher: Flagged Questions Review vs AI Tutor Moderation (Academic Director only) */}
-      {isDirector && (
-        <div className="flex items-center gap-2 flex-wrap bg-white p-1.5 rounded-2xl border border-slate-200 shadow-2xs">
-          <button
-            type="button"
-            onClick={() => setWorkspaceSection('flagged_questions')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-black flex items-center gap-2 cursor-pointer transition-all ${
-              workspaceSection === 'flagged_questions'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Flag className="w-4 h-4" />
-            <span>Xét Duyệt Câu Hỏi Bị Gắn Cờ</span>
-            <span
-              className={`px-2 py-0.5 rounded-full text-[10.5px] font-black ${
-                workspaceSection === 'flagged_questions'
-                  ? 'bg-white/20 text-white'
-                  : 'bg-rose-100 text-rose-700'
-              }`}
-            >
-              {pendingQuestionFlags} chờ duyệt
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setWorkspaceSection('ai_tutor')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-black flex items-center gap-2 cursor-pointer transition-all ${
-              workspaceSection === 'ai_tutor'
-                ? 'bg-blue-700 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100'
-            }`}
-          >
-            <Bot className="w-4 h-4" />
-            <span>Kiểm Duyệt Phản Hồi Gia Sư AI ({counts.pending})</span>
-          </button>
-        </div>
-      )}
-
       {isDirector && workspaceSection === 'flagged_questions' ? (
         <FlaggedQuestionsReviewPanel
           currentUser={currentUser}
@@ -1123,8 +1143,8 @@ export default function DirectorAiTutorModerationView({ currentUser, onBackToDas
         />
       ) : (
       <>
-      {/* 2. MetricsGrid: Integrated into Masthead for Manager; keep Teacher & Director cards */}
-      {isManager ? null : isTeacher ? (
+      {/* 2. MetricsGrid: Integrated into Masthead for Manager & Director; keep Teacher cards */}
+      {isManager || isDirector ? null : isTeacher ? (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 lg:gap-5 my-6">
           {/* TEACHER CARD 1: Pending & Returned Reports */}
           <div className="bg-white rounded-2xl p-5 border border-slate-200/80 card-shadow flex flex-col justify-between hover:border-rose-300 transition-all group">
@@ -1488,12 +1508,12 @@ export default function DirectorAiTutorModerationView({ currentUser, onBackToDas
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Column (5 Cols): Filter Tabs, Search & Interaction Cards */}
         <div className="lg:col-span-5">
-          <section className={isManager ? 'rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_20px_44px_-14px_rgba(15,23,42,0.16),0_8px_20px_-6px_rgba(15,23,42,0.08)] overflow-hidden' : 'bg-white rounded-3xl p-5 border border-slate-200/80 card-shadow space-y-4'}>
-            {isManager ? (
+          <section className={isManager || isDirector ? 'rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_20px_44px_-14px_rgba(15,23,42,0.16),0_8px_20px_-6px_rgba(15,23,42,0.08)] overflow-hidden' : 'bg-white rounded-3xl p-5 border border-slate-200/80 card-shadow space-y-4'}>
+            {isManager || isDirector ? (
               <>
                 <div className="px-5 py-4 border-b-2 border-slate-200 flex items-center justify-between gap-2">
                   <h2 className="text-base font-extrabold text-slate-950">
-                    Hàng đợi xét duyệt
+                    {isDirector ? 'Hàng đợi kiểm duyệt & đối soát' : 'Hàng đợi xét duyệt'}
                   </h2>
                   <span className="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 font-mono text-[11px] font-extrabold text-slate-800 tabular-nums">
                     {filteredList.length} phiên
@@ -1502,22 +1522,31 @@ export default function DirectorAiTutorModerationView({ currentUser, onBackToDas
 
                 {/* Clean 2px Segmented Tabs + Search */}
                 <div className="px-5 py-3 border-b-2 border-slate-200 bg-slate-50/75 space-y-2.5">
-                  <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border-2 border-slate-300/90 bg-white text-xs font-extrabold">
-                    {[
-                      { id: 'proposals', label: 'Chờ duyệt', count: counts.proposalsCount },
-                      { id: 'returned', label: 'Đã trả lại', count: counts.returned },
-                      { id: 'resolved', label: 'Đã duyệt', count: counts.resolved }
-                    ].map((t) => {
+                  <div className={`flex flex-wrap items-center gap-1 p-1 rounded-xl border-2 border-slate-300/90 bg-white text-xs font-extrabold`}>
+                    {(isDirector
+                      ? [
+                          { id: 'pending', label: 'Cần xử lý', count: counts.pending },
+                          { id: 'proposals', label: 'Đề xuất GV', count: counts.proposalsCount },
+                          { id: 'reported', label: 'Báo cáo', count: counts.reported },
+                          { id: 'resolved', label: 'Đã duyệt', count: counts.resolved },
+                          { id: 'all', label: 'Tất cả', count: counts.total }
+                        ]
+                      : [
+                          { id: 'proposals', label: 'Chờ duyệt', count: counts.proposalsCount },
+                          { id: 'returned', label: 'Đã trả lại', count: counts.returned },
+                          { id: 'resolved', label: 'Đã duyệt', count: counts.resolved }
+                        ]
+                    ).map((t) => {
                       const active = filterMode === t.id;
                       return (
                         <button
                           key={t.id}
                           type="button"
                           onClick={() => setFilterMode(t.id)}
-                          className={`py-1.5 px-2 rounded-lg text-xs font-extrabold cursor-pointer transition-all inline-flex items-center justify-center gap-1 tabular-nums ${
+                          className={`flex-1 min-w-[72px] py-1.5 px-2 rounded-lg text-[11.5px] font-extrabold cursor-pointer transition-all inline-flex items-center justify-center gap-1 tabular-nums whitespace-nowrap ${
                             active
                               ? 'bg-blue-700 text-white shadow-[0_6px_14px_-4px_rgba(29,78,216,0.45)]'
-                              : 'text-slate-700 hover:text-slate-950'
+                              : 'text-slate-700 hover:text-blue-800'
                           }`}
                         >
                           <span>{t.label}</span>
@@ -1658,8 +1687,8 @@ export default function DirectorAiTutorModerationView({ currentUser, onBackToDas
                       onClick={() => setFilterMode('all')}
                       className={`flex-1 min-w-[60px] py-2 px-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                         filterMode === 'all'
-                          ? 'bg-slate-900 text-white shadow-xs'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-blue-700 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-blue-800'
                       }`}
                     >
                       <span>Toàn bộ</span>
@@ -1691,9 +1720,9 @@ export default function DirectorAiTutorModerationView({ currentUser, onBackToDas
             )}
 
             {/* Interaction List */}
-            <div className={isManager ? 'divide-y divide-zinc-200 max-h-[640px] overflow-y-auto' : 'space-y-3 max-h-[680px] overflow-y-auto pr-1'}>
+            <div className={isManager || isDirector ? 'divide-y divide-zinc-200 max-h-[640px] overflow-y-auto' : 'space-y-3 max-h-[680px] overflow-y-auto pr-1'}>
               {filteredList.length === 0 ? (
-                <div className={isManager ? 'py-12 px-5 text-center space-y-2' : 'p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-500 text-xs space-y-2'}>
+                <div className={isManager || isDirector ? 'py-12 px-5 text-center space-y-2' : 'p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-500 text-xs space-y-2'}>
                   <CheckCircle2 className="w-7 h-7 text-emerald-600 mx-auto" />
                   <p className="text-sm font-semibold text-zinc-900">
                     {isTeacher
@@ -1831,18 +1860,18 @@ export default function DirectorAiTutorModerationView({ currentUser, onBackToDas
           {!selectedItem ? (
             <div
               className={
-                isManager
+                isManager || isDirector
                   ? 'rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_20px_44px_-14px_rgba(15,23,42,0.16),0_8px_20px_-6px_rgba(15,23,42,0.08)] py-16 px-8 text-center space-y-2'
                   : 'bg-white rounded-3xl p-12 text-center border border-slate-200/80 card-shadow text-slate-400 space-y-3'
               }
             >
-              <Bot className={isManager ? 'w-10 h-10 mx-auto text-slate-400' : 'w-12 h-12 mx-auto text-blue-400 opacity-60'} />
-              <p className={isManager ? 'text-sm font-extrabold text-slate-950' : 'font-extrabold text-slate-700 text-sm'}>
+              <Bot className={isManager || isDirector ? 'w-10 h-10 mx-auto text-slate-400' : 'w-12 h-12 mx-auto text-blue-400 opacity-60'} />
+              <p className={isManager || isDirector ? 'text-sm font-extrabold text-slate-950' : 'font-extrabold text-slate-700 text-sm'}>
                 {isTeacher
                   ? 'Không gian làm việc sư phạm sẵn sàng'
                   : 'Chọn một phiên tương tác bên trái để xem chi tiết'}
               </p>
-              <p className={isManager ? 'text-xs text-slate-600 max-w-md mx-auto' : 'text-xs text-slate-400'}>
+              <p className={isManager || isDirector ? 'text-xs text-slate-600 max-w-md mx-auto' : 'text-xs text-slate-400'}>
                 {isTeacher
                   ? 'Vui lòng chọn một câu hỏi bị phản ánh từ danh sách bên trái để xem chi tiết đề bài, nhật ký đàm thoại và gửi đề xuất sư phạm.'
                   : 'Hiển thị đề bài, đáp án đối soát, nhật ký hội thoại và đề xuất từ Giảng viên để thẩm định.'}
@@ -1853,7 +1882,7 @@ export default function DirectorAiTutorModerationView({ currentUser, onBackToDas
               {/* Inspection Card Container */}
               <div
                 className={
-                  isManager
+                  isManager || isDirector
                     ? 'bg-white rounded-2xl p-6 sm:p-7 border-2 border-slate-300/95 shadow-[0_20px_44px_-14px_rgba(15,23,42,0.16),0_8px_20px_-6px_rgba(15,23,42,0.08)] space-y-5'
                     : 'bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 card-shadow space-y-5'
                 }

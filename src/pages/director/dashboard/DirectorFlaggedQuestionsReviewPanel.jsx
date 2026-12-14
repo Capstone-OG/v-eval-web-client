@@ -397,7 +397,7 @@ export default function DirectorFlaggedQuestionsReviewPanel({ currentUser, onPen
               type="button"
               onClick={() => setStatusFilter(tab.id)}
               className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
-                statusFilter === tab.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+                statusFilter === tab.id ? 'bg-blue-700 text-white shadow-xs' : 'text-slate-600 hover:text-blue-800'
               }`}
             >
               {tab.label}
