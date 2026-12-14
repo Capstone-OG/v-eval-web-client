@@ -2,10 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildWeeklyCompanionTip,
+  formatCompactAlertBanner,
+  formatCompactClassLabel,
   formatParentAlertSummary,
   getPillarStatusBadge,
   getReadinessGaugeMetrics,
   normalizeSubmissionScore1200,
+  parseParentAlertBreakdown,
   resolveDomainRadarChartData,
   resolveParentForecastSummary,
   resolveRecentExamsSeries,
@@ -176,5 +179,42 @@ test('formatParentAlertSummary strips redundant warning prefixes without truncat
   });
   assert.match(tip, /10 giờ\/tuần/);
   assert.match(tip, /KHTN/);
+});
+
+test('formatCompactClassLabel and formatCompactAlertBanner strip long address and escalation text cleanly', () => {
+  assert.equal(
+    formatCompactClassLabel('Lớp Nền tảng (Foundation) 01 - Cơ sở 1 - Khu đô thị ĐHQG-HCM, TP. Thủ Đức'),
+    'Lớp Nền tảng 01'
+  );
+
+  const compact = formatCompactAlertBanner({
+    alertType: 'RED',
+    message:
+      'Cảnh báo học tập Mức 3: Học sinh chỉ đạt 0.1/10.0 giờ tự học (1% cam kết) trong 2 tuần liên tiếp. Đề nghị chuyển Quản lý cơ sở chủ trì họp 3 bên cùng Phụ huynh.'
+  });
+  assert.equal(
+    compact.detail,
+    'Học sinh chỉ đạt 0.1/10.0 giờ tự học (1% cam kết) trong 2 tuần liên tiếp'
+  );
+});
+
+test('parseParentAlertBreakdown splits raw alert text into categorized reasons and recommended action', () => {
+  const parsed = parseParentAlertBreakdown({
+    alertType: 'RED',
+    title: 'Cảnh báo học tập Cấp 3 (Cần họp 3 bên)',
+    message:
+      '[Cấp 3 – Nghiêm trọng] Học sinh chỉ đạt 0.1/10.0 giờ tự học (1% cam kết) trong 2 tuần liên tiếp · Điểm dự báo tụt 500 điểm so với mục tiêu 900. Đề nghị chuyển Quản lý cơ sở chủ trì họp 3 bên cùng Phụ huynh.'
+  });
+
+  assert.equal(parsed.isRed, true);
+  assert.equal(parsed.reasons.length, 2);
+  assert.equal(parsed.reasons[0].category, 'Tự học');
+  assert.match(parsed.reasons[0].text, /0\.1\/10\.0 giờ tự học/);
+  assert.equal(parsed.reasons[1].category, 'Điểm mục tiêu');
+  assert.match(parsed.reasons[1].text, /tụt 500 điểm/);
+  assert.equal(
+    parsed.recommendedAction,
+    'Đề nghị chuyển Quản lý cơ sở chủ trì họp 3 bên cùng Phụ huynh.'
+  );
 });
 
