@@ -1,0 +1,10 @@
+export { default as AccountSettingsPage } from './settings/TeacherAccountSettingsPage.jsx';
+export { default as TeacherDashboardView } from './dashboard/TeacherDashboardView.jsx';
+export { default as TeacherPortalView } from './dashboard/TeacherPortalView.jsx';
+export { default as TeacherScheduleView } from './dashboard/TeacherScheduleView.jsx';
+export { default as TeacherSubmissionHistoryView } from './dashboard/TeacherSubmissionHistoryView.jsx';
+export { default as RoadmapApprovalStudioView } from './dashboard/TeacherRoadmapApprovalStudioView.jsx';
+export { default as AiTutorModerationView } from './dashboard/TeacherAiTutorModerationView.jsx';
+export { default as TextbookStandardView } from './curriculum/TeacherTextbookStandardView.jsx';
+export { default as ExamBankView } from './curriculum/TeacherExamBankView.jsx';
+export { default as CurriculumExplorerView } from './curriculum/TeacherCurriculumExplorerView.jsx';
