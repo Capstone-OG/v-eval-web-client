@@ -275,6 +275,19 @@ textarea,
     align-items: center;
     gap: 0.45rem;
     line-height: 1.35;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  select:not([multiple]):not([size]) > selectedcontent {
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 
   select:not([multiple]):not([size])::picker-icon {

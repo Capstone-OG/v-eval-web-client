@@ -1,21 +1,3 @@
-import StudentSummaryCards from './StudentSummaryCards';
-
-export default function MetricsGrid({
-  studentDashboard,
-  currentUser = null,
-  onOpenRadar,
-  onOpenDAG,
-  onOpenZPD,
-  onOpenAnalytics
-}) {
-  return (
-    <StudentSummaryCards
-      data={studentDashboard || {}}
-      currentUser={currentUser}
-      onOpenRadar={onOpenRadar}
-      onOpenDAG={onOpenDAG}
-      onOpenZPD={onOpenZPD}
-      onOpenAnalytics={onOpenAnalytics}
-    />
-  );
-}
+// Compatibility import. Edit the implementation in src/pages/student/ instead.
+export { default } from '../../pages/student/dashboard/MetricsGrid.jsx';
+export * from '../../pages/student/dashboard/MetricsGrid.jsx';

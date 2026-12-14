@@ -1,6 +1,7 @@
-import AdminWorkspace from './components/admin/AdminWorkspace';
+import { resolvePortalTab } from './pages/portalNavigation';
+import { ROLE_PAGES } from './pages/rolePages';
 import { toast } from './context/ToastContext';
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -26,49 +27,12 @@ import {
 } from 'lucide-react';
 import Sidebar from './components/layout/Sidebar';
 import MobileSidebar from './components/layout/MobileSidebar';
-import { accountGreeting } from './utils/accountPresentation';
 import { reconcileStudentDashboardScore } from './utils/studentScore';
 import { outcomeService } from './services/outcomeService';
 import Navbar from './components/layout/Navbar';
-import HeroBanner from './components/dashboard/HeroBanner';
-import DiagnosticOnboardingCard from './components/dashboard/DiagnosticOnboardingCard';
-import MetricsGrid from './components/dashboard/MetricsGrid';
-import StudentParentLinkCard from './components/dashboard/StudentParentLinkCard';
-import ParentDashboardView from './components/dashboard/ParentDashboardView';
-import ParentChildResultsView from './components/dashboard/ParentChildResultsView';
-import ParentEarlyWarningsAndTeacherView from './components/dashboard/ParentEarlyWarningsAndTeacherView';
-import TeacherDashboardView from './components/dashboard/TeacherDashboardView';
-import TeacherPortalView from './components/dashboard/TeacherPortalView';
-import TeacherSubmissionHistoryView from './components/dashboard/TeacherSubmissionHistoryView';
-import CampusManagerDashboardView from './components/dashboard/CampusManagerDashboardView';
-import AcademicManagerDashboardView from './components/dashboard/AcademicManagerDashboardView';
-import PostExamOutcomeReportPanel from './components/dashboard/PostExamOutcomeReportPanel';
-import DirectorCurriculumDagView from './components/curriculum/DirectorCurriculumDagView';
-import AiTutorModerationView from './components/dashboard/AiTutorModerationView';
-import RoadmapApprovalStudioView from './components/dashboard/RoadmapApprovalStudioView';
-import LearningAnalyticsView from './components/dashboard/LearningAnalyticsView';
-import StudentScheduleView from './components/dashboard/StudentScheduleView';
-import TeacherScheduleView from './components/dashboard/TeacherScheduleView';
 import PublicLandingPage from './components/landing/PublicLandingPage';
 import WebLoginPage from './components/auth/WebLoginPage';
-import AccountProvisioningView from './components/admin/AccountProvisioningView';
-import DiagnosticAssessmentPage from './components/diagnostic/DiagnosticAssessmentPage';
-import SubmissionHistoryView from './components/diagnostic/SubmissionHistoryView';
-import StudentHistoryPage from './components/diagnostic/StudentHistoryPage';
-import AccountSettingsPage from './components/settings/AccountSettingsPage';
-import StudentExamOutcomeCard from './components/settings/StudentExamOutcomeCard';
-import CurriculumExplorerView from './components/curriculum/CurriculumExplorerView';
-import TextbookStandardView from './components/curriculum/TextbookStandardView';
-import TextbookIngestView from './components/curriculum/TextbookIngestView';
-import TextbookStudioView from './components/curriculum/TextbookStudioView';
-import ExamBankView from './components/curriculum/ExamBankView';
-import ExamIngestView from './components/curriculum/ExamIngestView';
-import ExamStudioView from './components/curriculum/ExamStudioView';
-import StudentRoadmapWorkspace from './components/roadmap/StudentRoadmapWorkspace';
-import StudentMockExamPage from './components/mock/StudentMockExamPage';
-import StudentFoundationKnowledgeView from './components/curriculum/StudentFoundationKnowledgeView';
 import StudentBookmarkDrawer from './components/common/StudentBookmarkDrawer';
-import TuitionPaymentView from './components/payment/TuitionPaymentView';
 import useStudentActivation from './hooks/useStudentActivation';
 import StudentActivationGuide, { ActivationChecklist } from './components/activation/StudentActivationGuide';
 import DiagnosticRequiredGateScreen from './components/activation/DiagnosticRequiredGateScreen';
@@ -78,10 +42,8 @@ import {
   RadarChartModal,
   AISocraticTutorModal
 } from './components/modals';
-import MockAssessmentPage from './components/diagnostic/MockAssessmentPage';
 import { authService } from './services/authService';
 import { Bot, CheckCircle2 } from 'lucide-react';
-import { ScorePredictionPanel, MistakeNotebookSM2View, StudentWorksheetsSection } from './components/dashboard';
 import { practiceService } from './services/practiceService';
 import { userService } from './services/userService';
 import { tokenStorage } from './services/apiClient';
@@ -135,6 +97,7 @@ const ROLE_PORTAL_DEFINITIONS = {
       { id: 'dashboard', label: 'Lớp học & Tiến độ', icon: LayoutGrid },
       { id: 'schedule', label: 'Thời khóa biểu & Điểm danh', icon: Calendar },
       { id: 'history', label: 'Lịch sử làm bài', icon: History },
+      { id: 'roadmap_approval', label: 'Duyệt lộ trình học sinh', icon: ClipboardCheck },
       { id: 'roadmap', label: 'Khung chương trình', icon: BookOpen },
       { id: 'textbook-standard', label: 'Sách giáo khoa (SGK)', icon: BookOpen },
       { id: 'exam-bank', label: 'Kho đề thi đã xuất bản', icon: FileSpreadsheet },
@@ -202,7 +165,6 @@ export default function App() {
   // Check existing token in localStorage to restore session
   const [mobileNavigation, setMobileNavigation] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const greetedUserRef = useRef(null);
   const closeNavigation = useCallback(() => setMobileNavigation(false), []);
   const [currentUser, setCurrentUser] = useState(() =>
     authService.isAuthenticated() ? authService.getCurrentUser() : null
@@ -222,14 +184,14 @@ export default function App() {
   });
 
   // Active Tab inside the current role's portal (persist in sessionStorage so F5 stays on current page)
-  const [activeTab, setActiveTab] = useState(() => {
+  const [requestedTab, setActiveTab] = useState(() => {
     const savedUser = authService.getCurrentUser();
     const initialRole = authService.resolveAppRole(savedUser);
     const uid = savedUser?.userId || savedUser?.id || savedUser?.studentId;
     const defaultTab = ROLE_PORTAL_DEFINITIONS[initialRole]?.defaultTab || 'dashboard';
     if (!uid) return defaultTab;
     try {
-      const savedTab = sessionStorage.getItem(`veval_active_tab_${uid}`);
+      const savedTab = sessionStorage.getItem(`veval_active_tab_${initialRole}_${uid}`);
       if (savedTab && savedTab !== 'login' && savedTab !== 'landing') {
         return savedTab;
       }
@@ -237,35 +199,7 @@ export default function App() {
     return defaultTab;
   });
 
-  useEffect(() => {
-    if (appView !== 'dashboard' || !currentUser) {
-      greetedUserRef.current = null;
-      return;
-    }
-    if (role === 'student' || role === 'parent' || role === 'manager' || role === 'admin') {
-      return;
-    }
-    const uid = currentUser.userId || currentUser.id || currentUser.email || role;
-    const key = `${role}:${uid}`;
-    if (greetedUserRef.current === key) return;
-    greetedUserRef.current = key;
-
-    toast.info(accountGreeting(role, currentUser), {
-      title: 'Chào mừng trở lại',
-      duration: 4000
-    });
-  }, [appView, role, currentUser]);
-
-  // Tự động thu gọn sidebar khi vào Phân Tích Đề / Studio để tối đa không gian làm việc
-  useEffect(() => {
-    if (
-      activeTab === 'exam-ingest' ||
-      activeTab === 'exam-studio' ||
-      activeTab === 'textbook-studio'
-    ) {
-      setIsSidebarCollapsed(true);
-    }
-  }, [activeTab]);
+  const activeTab = resolvePortalTab(role, requestedTab, ROLE_PORTAL_DEFINITIONS[role]?.tabs);
 
   // Latest diagnostic assessment result
   const [latestDiagnosticResult, setLatestDiagnosticResult] = useState(null);
@@ -351,14 +285,14 @@ export default function App() {
     const uid = currentUser?.userId || currentUser?.id || currentUser?.studentId;
     if (!uid || appView !== 'dashboard') return;
     try {
-      sessionStorage.setItem(`veval_active_tab_${uid}`, activeTab);
+      sessionStorage.setItem(`veval_active_tab_${role}_${uid}`, activeTab);
       if (selectedPlarNodeId) {
         sessionStorage.setItem(`veval_plar_node_${uid}`, selectedPlarNodeId);
       } else {
         sessionStorage.removeItem(`veval_plar_node_${uid}`);
       }
     } catch { /* ignore */ }
-  }, [currentUser, appView, activeTab, selectedPlarNodeId]);
+  }, [currentUser, appView, role, activeTab, selectedPlarNodeId]);
 
   // Real Backend Portal Metrics State
   const [studentDashboard, setStudentDashboard] = useState(null);
@@ -722,6 +656,49 @@ export default function App() {
   const activeChildId = activeChild?.studentId || null;
 
   const renderRolePortalContent = () => {
+    const {
+      AdminWorkspace,
+      HeroBanner,
+      DiagnosticOnboardingCard,
+      MetricsGrid,
+      StudentParentLinkCard,
+      ParentDashboardView,
+      ParentChildResultsView,
+      ParentEarlyWarningsAndTeacherView,
+      TeacherDashboardView,
+      TeacherPortalView,
+      TeacherSubmissionHistoryView,
+      CampusManagerDashboardView,
+      AcademicManagerDashboardView,
+      PostExamOutcomeReportPanel,
+      DirectorCurriculumDagView,
+      AiTutorModerationView,
+      RoadmapApprovalStudioView,
+      LearningAnalyticsView,
+      StudentScheduleView,
+      TeacherScheduleView,
+      AccountProvisioningView,
+      DiagnosticAssessmentPage,
+      SubmissionHistoryView,
+      StudentHistoryPage,
+      AccountSettingsPage,
+      StudentExamOutcomeCard,
+      CurriculumExplorerView,
+      TextbookStandardView,
+      TextbookIngestView,
+      TextbookStudioView,
+      ExamBankView,
+      ExamIngestView,
+      ExamStudioView,
+      StudentRoadmapWorkspace,
+      StudentMockExamPage,
+      StudentFoundationKnowledgeView,
+      TuitionPaymentView,
+      MockAssessmentPage,
+      ScorePredictionPanel,
+      MistakeNotebookSM2View,
+      StudentWorksheetsSection,
+    } = ROLE_PAGES[role] || ROLE_PAGES.student;
     if (role === 'admin' && activeTab !== 'settings') return <AdminWorkspace activeTab={activeTab} currentUser={currentUser} onNavigate={setActiveTab} />;
     if (role === 'student') {
       if (activation.step === 'loading' && PAID_STUDENT_TABS.has(activeTab)) {
@@ -796,7 +773,7 @@ export default function App() {
         );
       }
       if (activeTab === 'roadmap_approval') {
-        return <RoadmapApprovalStudioView mode="teacher" />;
+        return <RoadmapApprovalStudioView mode="teacher" currentUser={currentUser} />;
       }
       if (activeTab === 'ai_moderation') {
         return (
@@ -918,16 +895,6 @@ export default function App() {
           currentUser={currentUser}
           onOpenDiagnostic={() => setActiveTab('diagnostic')}
           onOpenAiTutorWithContext={handleOpenAiTutorWithQuestion}
-        />
-      );
-    }
-    if (activeTab === 'history' && role === 'director') {
-      return (
-        <TeacherSubmissionHistoryView
-          key={`${currentUser?.userId || currentUser?.id}:${role}:${activeTab}`}
-          currentUser={currentUser}
-          role="director"
-          onNavigate={setActiveTab}
         />
       );
     }
@@ -1429,7 +1396,9 @@ export default function App() {
 
                 {/* Main Workspace Container */}
                 <main className="min-w-0 flex-1 p-4 sm:p-6 w-full max-w-full">
-                  {renderRolePortalContent()}
+                  <Suspense key={role} fallback={<div role="status" className="p-6 text-sm text-slate-500">Đang tải trang…</div>}>
+                    {renderRolePortalContent()}
+                  </Suspense>
                 </main>
               </div>
             </div>

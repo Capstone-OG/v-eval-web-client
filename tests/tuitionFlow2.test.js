@@ -5,9 +5,12 @@ import paymentService from '../src/services/paymentService.js';
 import {
   clampTargetScore,
   computeCoursePriceBreakdown,
+  computeCoursePricePerSession,
   computeCourseTuitionTotal,
   formatPayableSessionsSummary,
-  mergeCourseWithQuote
+  mergeCourseWithQuote,
+  resolveConsistentPricePerSession,
+  resolveCoursePaymentLink
 } from '../src/utils/tuitionFlow2.js';
 
 test('clampTargetScore keeps target scores inside valid 400..1200 range', () => {
@@ -20,6 +23,22 @@ test('clampTargetScore keeps target scores inside valid 400..1200 range', () => 
 test('computeCourseTuitionTotal computes totalSessions * pricePerSession accurately', () => {
   assert.equal(computeCourseTuitionTotal(40, 10000), 400000);
   assert.equal(computeCourseTuitionTotal(32, 10000), 320000);
+  assert.equal(computeCoursePricePerSession(800000, 40), 20000);
+  assert.equal(computeCoursePricePerSession(500000, 30), 16667);
+});
+
+test('resolveConsistentPricePerSession and mergeCourseWithQuote auto-heal drifted tuitionFee vs pricePerSession', () => {
+  assert.equal(resolveConsistentPricePerSession(800000, 10000, 40), 20000);
+  assert.equal(resolveConsistentPricePerSession(400000, 10000, 40), 10000);
+  assert.equal(resolveConsistentPricePerSession(500000, 10000, 30), 16667);
+
+  const fallbackMerged = mergeCourseWithQuote(
+    { id: 'c-drift', courseId: 'c-drift', name: 'Dot 1', price: 800000, tuitionFee: 800000, totalSessions: 40, pricePerSession: 10000 },
+    null
+  );
+  assert.equal(fallbackMerged.unitPrice, 20000);
+  assert.equal(fallbackMerged.originalAmount, 800000);
+  assert.equal(fallbackMerged.finalAmount, 800000);
 });
 
 test('mergeCourseWithQuote charges full price for fresh courses and discounts only elapsed sessions', () => {
@@ -169,4 +188,71 @@ test('paymentService and practiceService Flow 2 endpoints hit exact backend rout
     apiClient.get = origGet;
     apiClient.post = origPost;
   }
+});
+
+test('resolveCoursePaymentLink links paid, pending, closed, and open courses to transactions accurately', () => {
+  const term1 = { id: 'c1', courseId: 'c1', name: 'Học phí Luyện thi ĐGNL Đợt 1 (Thủ Đức)', isEnrollmentClosed: false };
+  const term2 = { id: 'c2', courseId: 'c2', name: 'Học phí Luyện thi ĐGNL Đợt 2 (Thủ Đức)', isEnrollmentClosed: false };
+  const closedCourse = { id: 'c3', courseId: 'c3', name: 'Khóa Tháng 7', isEnrollmentClosed: true };
+
+  const paidByCourseName = [
+    { paymentId: 'p1', orderCode: '4760', courseName: 'Học phí Luyện thi ĐGNL Đợt 1 (Thủ Đức)', status: 'PAID', paidAt: '2026-12-14T03:56:13Z' },
+    { paymentId: 'p2', orderCode: '4761', courseId: 'c2', courseName: 'Học phí Luyện thi ĐGNL Đợt 2 (Thủ Đức)', status: 'PENDING', createdAt: '2026-12-14T04:00:00Z' }
+  ];
+
+  const link1 = resolveCoursePaymentLink({
+    pkg: term1,
+    transactionHistory: paidByCourseName,
+    tuitionStatus: { isPaid: true, courseName: term1.name },
+    isPaid: true
+  });
+  assert.equal(link1.state, 'paid');
+  assert.equal(link1.transaction?.orderCode, '4760');
+
+  const link2Locked = resolveCoursePaymentLink({
+    pkg: term2,
+    transactionHistory: paidByCourseName,
+    tuitionStatus: { isPaid: true, courseName: term1.name },
+    isPaid: true
+  });
+  assert.equal(link2Locked.state, 'locked_active');
+  assert.equal(link2Locked.transaction, null);
+
+  const link2PendingWhenUnpaid = resolveCoursePaymentLink({
+    pkg: term2,
+    transactionHistory: [paidByCourseName[1]],
+    tuitionStatus: null,
+    isPaid: false
+  });
+  assert.equal(link2PendingWhenUnpaid.state, 'pending');
+  assert.equal(link2PendingWhenUnpaid.transaction?.orderCode, '4761');
+
+  const link3 = resolveCoursePaymentLink({
+    pkg: closedCourse,
+    transactionHistory: paidByCourseName,
+    tuitionStatus: { isPaid: true, courseName: term1.name },
+    isPaid: true
+  });
+  assert.equal(link3.state, 'closed');
+  assert.equal(link3.transaction, null);
+
+  const link2Open = resolveCoursePaymentLink({
+    pkg: term2,
+    transactionHistory: [],
+    tuitionStatus: null,
+    isPaid: false
+  });
+  assert.equal(link2Open.state, 'open');
+  assert.equal(link2Open.transaction, null);
+
+  const stalePendingLink = resolveCoursePaymentLink({
+    pkg: { ...term1, finalAmount: 140000 },
+    transactionHistory: [
+      { paymentId: 'p-old', orderCode: '4837', courseId: 'c1', courseName: term1.name, amount: 280000, status: 'PENDING' }
+    ],
+    tuitionStatus: null,
+    isPaid: false
+  });
+  assert.equal(stalePendingLink.state, 'open');
+  assert.equal(stalePendingLink.transaction, null);
 });

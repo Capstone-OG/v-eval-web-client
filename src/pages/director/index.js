@@ -1,0 +1,16 @@
+export { default as AccountSettingsPage } from './settings/DirectorAccountSettingsPage.jsx';
+export { default as CampusManagerDashboardView } from './dashboard/DirectorCampusManagerDashboardView.jsx';
+export { default as PostExamOutcomeReportPanel } from './dashboard/DirectorPostExamOutcomeReportPanel.jsx';
+export { default as DirectorCurriculumDagView } from './curriculum/DirectorCurriculumDagView.jsx';
+export { default as CurriculumExplorerView } from './curriculum/DirectorCurriculumExplorerView.jsx';
+export { default as TextbookStandardView } from './curriculum/DirectorTextbookStandardView.jsx';
+export { default as TextbookIngestView } from './curriculum/TextbookIngestView.jsx';
+export { default as TextbookStudioView } from './curriculum/DirectorTextbookStudioView.jsx';
+export { default as ExamBankView } from './curriculum/DirectorExamBankView.jsx';
+export { default as ExamIngestView } from './curriculum/ExamIngestView.jsx';
+export { default as ExamStudioView } from './curriculum/ExamStudioView.jsx';
+export { default as AiTutorModerationView } from './dashboard/DirectorAiTutorModerationView.jsx';
+export { default as RoadmapApprovalStudioView } from './dashboard/DirectorRoadmapApprovalStudioView.jsx';
+export { default as TeacherDashboardView } from './dashboard/DirectorTeacherDashboardView.jsx';
+export { default as TeacherSubmissionHistoryView } from './dashboard/DirectorTeacherSubmissionHistoryView.jsx';
+export { default as AccountProvisioningView } from './admin/DirectorAccountProvisioningView.jsx';

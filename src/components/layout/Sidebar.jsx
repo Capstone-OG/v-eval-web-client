@@ -111,7 +111,7 @@ export default function Sidebar({
               {
                 id: 'roadmap_approval',
                 label: 'Duyệt lộ trình học sinh',
-                sublabel: 'Rà soát bản nháp & trình Giám đốc',
+                sublabel: 'Rà soát bản nháp & trình Quản lý cơ sở',
                 icon: ClipboardCheck,
                 active: activeTab === 'roadmap_approval',
                 onClick: () => setActiveTab('roadmap_approval'),
@@ -215,14 +215,6 @@ export default function Sidebar({
                   icon: TrendingUp,
                   active: activeTab === 'outcomes' || activeTab === 'training_reports',
                   onClick: () => setActiveTab('outcomes')
-                },
-                {
-                  id: 'history',
-                  label: 'Lịch sử làm bài HS',
-                  sublabel: 'Tra cứu bài làm & thời gian từng câu',
-                  icon: History,
-                  active: activeTab === 'history',
-                  onClick: () => setActiveTab('history')
                 },
                 {
                   id: 'roadmap_approval',
@@ -441,7 +433,7 @@ export default function Sidebar({
               {
                 id: 'roadmap_approval',
                 label: 'Duyệt lộ trình học sinh',
-                sublabel: 'Rà soát bản nháp & trình Giám đốc',
+                sublabel: 'Rà soát bản nháp & trình Quản lý cơ sở',
                 icon: ClipboardCheck,
                 active: activeTab === 'roadmap_approval',
                 onClick: () => setActiveTab('roadmap_approval'),
