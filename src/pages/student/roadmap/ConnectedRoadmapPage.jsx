@@ -16,15 +16,15 @@ import {
   Sparkles,
   Target
 } from 'lucide-react';
-import { practiceService } from '../../../services/practiceService.js';
-import { contentService } from '../../../services/contentService.js';
-import paymentService from '../../../services/paymentService.js';
-import { authService } from '../../../services/authService.js';
-import { tokenStorage } from '../../../services/apiClient.js';
+import { practiceService } from '../../../services/practiceService';
+import { contentService } from '../../../services/contentService';
+import paymentService from '../../../services/paymentService';
+import { authService } from '../../../services/authService';
+import { tokenStorage } from '../../../services/apiClient';
 import { setTuitionPaid } from '../../../components/curriculum/curriculumAccess.js';
-import PlarNodeStudioPanel from './PlarNodeStudioPanel.jsx';
-import RoadmapDagSkillTree from './RoadmapDagSkillTree.jsx';
-import { renderKatexHtml } from '../../../components/common/MathText.jsx';
+import PlarNodeStudioPanel from './PlarNodeStudioPanel';
+import RoadmapDagSkillTree from './RoadmapDagSkillTree';
+import { renderKatexHtml } from '../../../components/common/MathText';
 
 function InlineMathText({ text = '' }) {
   const str = String(text || '');
@@ -301,8 +301,10 @@ function RoadmapLessonRow({ node, isSelected, onSelect }) {
 export default function ConnectedRoadmapPage({
   viewMode = 'map', // 'map' (Core Flow 2: Lộ trình cá nhân hóa) | 'study' (Core Flow 3: Luyện tập P-L-A-R)
   initialNodeId = null,
+  initialQuickStudySkill = null,
   dagFocus = null,
   onOpenPlarNode,
+  onOpenQuickStudySkill,
   onBackToRoadmap,
   onNavigateDiagnostic,
   onNavigateTuition,
@@ -327,13 +329,16 @@ export default function ConnectedRoadmapPage({
   const [selectedGradeFilter, setSelectedGradeFilter] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedNodeId, setSelectedNodeId] = useState(initialNodeId);
-  const [quickStudySkill, setQuickStudySkill] = useState(null);
+  const [quickStudySkill, setQuickStudySkill] = useState(initialQuickStudySkill);
   const [showRegenerateForm, setShowRegenerateForm] = useState(false);
   const [expandedChapters, setExpandedChapters] = useState({});
   const [visibleChapterCount, setVisibleChapterCount] = useState(10);
 
   useEffect(() => {
     setWorkspaceMode(viewMode);
+    if (viewMode === 'map') {
+      setQuickStudySkill(null);
+    }
   }, [viewMode]);
 
   useEffect(() => {
@@ -341,6 +346,10 @@ export default function ConnectedRoadmapPage({
       setSelectedNodeId(initialNodeId);
     }
   }, [initialNodeId]);
+
+  useEffect(() => {
+    setQuickStudySkill(initialQuickStudySkill || null);
+  }, [initialQuickStudySkill]);
 
   useEffect(() => {
     if (dagFocus?.ts) {
@@ -574,8 +583,7 @@ export default function ConnectedRoadmapPage({
       const firstWeak = validated.nodes.find((n) => resolveAssessmentStatus(n) === 'WEAK');
       const firstActive = firstWeak || validated.nodes.find((n) => n.status === 'IN_PROGRESS') || validated.nodes[0];
       if (firstActive) {
-        setSelectedNodeId(firstActive.nodeId);
-        setWorkspaceMode('study');
+        handleOpenNodeStudio(firstActive.nodeId);
       }
     } catch (err) {
       setError(err?.data?.detail || err?.message || 'Không thể khởi tạo lộ trình. Vui lòng thử lại.');
@@ -885,22 +893,21 @@ export default function ConnectedRoadmapPage({
 
       {/* EMPTY STATE: NO DIAGNOSTIC YET */}
       {workspaceMode !== 'curriculum' && !loading && !roadmap && history.length === 0 && (
-        <section className="rounded-3xl border-2 border-dashed border-blue-200 bg-white p-8 text-center space-y-4">
-          <Target className="w-10 h-10 text-blue-600 mx-auto" />
+        <section className="student-sticky-note p-8 text-center space-y-4">
           <div className="space-y-1 max-w-md mx-auto">
-            <h2 className="text-lg font-black text-slate-900">Làm Bài Test Đầu Vào 30 Câu để bắt đầu</h2>
-            <p className="text-sm text-slate-500">
-              Hệ thống sẽ đo năng lực nhanh trên 9 môn và mở ngay bài học ưu tiên cho bạn.
+            <h2 className="font-handwriting-bold text-xl font-bold text-[#3A352F]">Làm bài đánh giá đầu vào để mở lộ trình</h2>
+            <p className="text-sm text-[#5C5449]">
+              Hệ thống sẽ đo năng lực nhanh trên các môn ĐGNL và mở ngay bài học ưu tiên cho bạn.
             </p>
           </div>
           {onNavigateDiagnostic && (
             <button
               type="button"
               onClick={onNavigateDiagnostic}
-              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 px-6 py-3 text-sm font-extrabold text-white shadow-sm cursor-pointer"
+              className="student-btn-primary inline-flex items-center gap-2 px-6 py-3 text-sm font-extrabold cursor-pointer"
             >
-              <Play className="w-4 h-4 fill-white" />
-              <span>Bắt Đầu Bài Test Đầu Vào</span>
+              <Play className="w-4 h-4 fill-current" />
+              <span>Bắt đầu đánh giá đầu vào</span>
             </button>
           )}
         </section>
@@ -908,14 +915,43 @@ export default function ConnectedRoadmapPage({
 
       {/* LOADING STATE */}
       {workspaceMode !== 'curriculum' && loading && (
-        <div className="rounded-3xl border border-slate-200 bg-white py-16 text-center space-y-2 text-slate-500">
-          <RefreshCw className="w-6 h-6 animate-spin mx-auto text-blue-600" />
-          <p className="text-sm font-semibold">Đang tải không gian học tập...</p>
+        <div role="status" className="student-paper py-14 text-center space-y-2 text-[#6E665B]">
+          <RefreshCw className="w-6 h-6 animate-spin mx-auto text-[#4F7562]" />
+          <p className="text-sm font-bold">Đang tải không gian học tập…</p>
         </div>
       )}
 
       {/* CORE FLOW 3: FULL-WIDTH DEDICATED P-L-A-R PRACTICE STUDIO */}
-      {workspaceMode === 'study' && !loading && roadmap && (selectedNode || activeFsmNode) && (() => {
+      {workspaceMode === 'study' && !loading && roadmap && quickStudySkill && (
+        <PlarNodeStudioPanel
+          node={{
+            nodeId: null,
+            skillId: quickStudySkill.skillId,
+            skillName: quickStudySkill.name,
+            subjectName: quickStudySkill.subjectName,
+            chapterName: quickStudySkill.chapterName,
+            lessonName: quickStudySkill.lessonName,
+            gradeLevel: quickStudySkill.gradeLevel || 0,
+            masteryPlt: Number(quickStudySkill.masteryPlt || 0),
+            status: quickStudySkill.status || 'IN_PROGRESS',
+            stepOrder: quickStudySkill.stepOrder || 0
+          }}
+          nextNode={null}
+          studentId={studentId}
+          isPaid={isPaid}
+          onBackToMap={() => {
+            setQuickStudySkill(null);
+            if (onBackToRoadmap) onBackToRoadmap();
+            else setWorkspaceMode('map');
+          }}
+          onNavigateTuition={onNavigateTuition}
+          onOpenAiTutorWithContext={onOpenAiTutorWithContext}
+          onNodeCompleted={() => load({ silent: true })}
+          onNodeEvaluated={() => load({ silent: true })}
+        />
+      )}
+
+      {workspaceMode === 'study' && !loading && roadmap && !quickStudySkill && (selectedNode || activeFsmNode) && (() => {
         const currentStudyNode = selectedNode || activeFsmNode;
         const currentIdx = allNodes.findIndex((n) => n.nodeId === currentStudyNode.nodeId);
         const nextSequentialNode =
@@ -970,18 +1006,18 @@ export default function ConnectedRoadmapPage({
       )}
 
       {workspaceMode === 'map' && !loading && roadmap && !quickStudySkill && (
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-3 sm:p-4 shadow-2xs space-y-2.5">
+        <div className="student-paper p-3.5 sm:p-4 space-y-3">
           {/* ONE Ultra-Slim Unified Top Bar (Tabs + Quick Study CTA + Progress + Filters) */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b-2 border-dashed border-[#E0D8C8]">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-1 rounded-xl bg-slate-100/90 p-0.5 border border-slate-200/70">
+              <div className="inline-flex items-center gap-1 rounded-xl bg-[#FAF6E8] p-1 border-[1.5px] border-[#8A8174]">
                 <button
                   type="button"
                   onClick={() => setMainTab('DAG')}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold cursor-pointer transition-all whitespace-nowrap ${
                     mainTab === 'DAG'
-                      ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#4F7562] text-[#FAF6EA] border-[1.5px] border-[#8A8174] shadow-[2px_2px_0_rgba(138,129,116,0.2)]'
+                      : 'border-2 border-transparent text-[#4F483F] hover:bg-[#FFFFFF]'
                   }`}
                 >
                   <GitBranch className="w-3.5 h-3.5 shrink-0" />
@@ -993,12 +1029,12 @@ export default function ConnectedRoadmapPage({
                   onClick={() => setMainTab('LIST')}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-extrabold cursor-pointer transition-all whitespace-nowrap ${
                     mainTab === 'LIST'
-                      ? 'bg-white text-rose-700 shadow-xs ring-1 ring-rose-200'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-[#FBF1B8] text-[#3A352F] border-[1.5px] border-[#8A8174] shadow-[2px_2px_0_rgba(138,129,116,0.2)]'
+                      : 'border-2 border-transparent text-[#4F483F] hover:bg-[#FFFFFF]'
                   }`}
                 >
                   <span>Ưu tiên</span>
-                  <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold leading-none ${mainTab === 'LIST' ? 'bg-rose-50 text-rose-700' : 'bg-slate-200/70 text-slate-600'}`}>
+                  <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums ${mainTab === 'LIST' ? 'bg-[#5A534A] text-[#FBF1B8]' : 'bg-[#FFFFFF] border border-[#C0B6A4] text-[#3A352F]'}`}>
                     {zoneCounts.weak}
                   </span>
                 </button>
@@ -1009,9 +1045,9 @@ export default function ConnectedRoadmapPage({
                   value={zoneFilter}
                   onChange={(e) => setZoneFilter(e.target.value)}
                   aria-label="Lọc trạng thái lộ trình"
-                  className="h-8 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-800 hover:border-slate-300 focus:border-blue-500 focus:outline-none cursor-pointer"
+                  className="h-9 rounded-xl border-[1.5px] border-[#8A8174] bg-[#FFFFFF] px-2.5 text-xs font-bold text-[#3A352F] focus:outline-none cursor-pointer"
                 >
-                  <option value="WEAK">Ưu tiên & Toa bù điểm ({zoneCounts.weak})</option>
+                  <option value="WEAK">Ưu tiên &amp; Bù điểm ({zoneCounts.weak})</option>
                   <option value="ALL">Toàn bộ ({zoneCounts.all})</option>
                   <option value="MASTERED">Đã nắm vững — qua bài thi ({zoneCounts.mastered})</option>
                   <option value="COMPLETED">Đã hoàn thành — xong 4 bước ({zoneCounts.completed})</option>
@@ -1023,26 +1059,26 @@ export default function ConnectedRoadmapPage({
                 <button
                   type="button"
                   onClick={() => handleOpenNodeStudio(activeFsmNode.nodeId)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs cursor-pointer transition-colors"
+                  className="student-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-extrabold cursor-pointer"
                 >
-                  <Play className="w-3 h-3 fill-white" />
+                  <Play className="w-3 h-3 fill-current" />
                   <span>Học tiếp #{activeFsmNode.stepOrder}</span>
                 </button>
               )}
             </div>
 
             {/* Right Compact Controls: Progress Pill + Grade + Search + Refresh */}
-            <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
               <span
                 title={roadmap.teacherKickoffNote ? `Định hướng GV: ${roadmap.teacherKickoffNote}` : 'Tiến độ lộ trình cá nhân'}
-                className="hidden lg:inline-flex items-center gap-1.5 rounded-xl bg-slate-50 border border-slate-200/80 px-2.5 h-8 text-[11px] font-bold text-slate-600"
+                className="hidden lg:inline-flex items-center gap-1.5 rounded-xl bg-[#FAF6E8] border-[1.5px] border-[#8A8174] px-2.5 h-9 text-[11px] font-bold text-[#4F483F] tabular-nums"
               >
-                {roadmap.isTeacherApproved && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />}
-                <span><strong className="text-emerald-600">{Math.round((zoneCounts.ok / Math.max(1, allNodes.length)) * 100)}%</strong> ({zoneCounts.ok}/{allNodes.length})</span>
+                {roadmap.isTeacherApproved && <CheckCircle2 className="w-3.5 h-3.5 text-[#4F7562] shrink-0" />}
+                <span><strong className="font-bold text-[#357A5A] tabular-nums">{Math.round((zoneCounts.ok / Math.max(1, allNodes.length)) * 100)}%</strong> ({zoneCounts.ok}/{allNodes.length})</span>
                 {Number(roadmap.targetScore) > 0 && (
                   <>
-                    <span className="text-slate-300">·</span>
-                    <span>Đích <strong className="text-slate-900">{roadmap.targetScore}</strong></span>
+                    <span className="text-[#8C8272]">·</span>
+                    <span>Đích <strong className="font-bold text-[#3A352F] tabular-nums">{roadmap.targetScore}</strong></span>
                   </>
                 )}
               </span>
@@ -1052,7 +1088,7 @@ export default function ConnectedRoadmapPage({
                   value={selectedSubjectFilter}
                   onChange={(e) => setSelectedSubjectFilter(e.target.value)}
                   aria-label="Lọc theo môn học"
-                  className="h-8 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-bold text-slate-700 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:outline-none cursor-pointer"
+                  className="h-9 rounded-xl border-[1.5px] border-[#8A8174] bg-[#FFFFFF] px-2.5 text-xs font-bold text-[#3A352F] focus:outline-none cursor-pointer"
                 >
                   <option value="ALL">Tất cả môn</option>
                   {availableSubjects.map((s) => (
@@ -1066,7 +1102,7 @@ export default function ConnectedRoadmapPage({
                   value={selectedGradeFilter}
                   onChange={(e) => setSelectedGradeFilter(Number(e.target.value))}
                   aria-label="Lọc theo khối lớp"
-                  className="h-8 rounded-xl border border-slate-200 bg-slate-50 px-2 text-xs font-bold text-slate-700 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:outline-none cursor-pointer"
+                  className="h-9 rounded-xl border-[1.5px] border-[#8A8174] bg-[#FFFFFF] px-2.5 text-xs font-bold text-[#3A352F] focus:outline-none cursor-pointer"
                 >
                   <option value={0}>Lớp 10–12</option>
                   {availableGrades.map((g) => (
@@ -1076,20 +1112,20 @@ export default function ConnectedRoadmapPage({
               )}
 
               <div className="relative w-40 sm:w-44">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3.5 h-3.5 text-[#6E665B] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Tìm nhanh..."
-                  className="h-8 w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-6 text-xs text-slate-800 placeholder:text-slate-400 hover:border-slate-300 focus:bg-white focus:border-blue-500 focus:outline-none"
+                  className="h-9 w-full rounded-xl border-[1.5px] border-[#8A8174] bg-[#FFFFFF] pl-8 pr-6 text-xs font-medium text-[#3A352F] placeholder:text-[#7A7060] focus:bg-[#FFFDF5] focus:outline-none"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Xóa từ khóa tìm kiếm"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[#6E665B] hover:text-[#3A352F] text-xs font-bold cursor-pointer"
                   >
                     ×
                   </button>
@@ -1100,7 +1136,7 @@ export default function ConnectedRoadmapPage({
                 <button
                   type="button"
                   onClick={onNavigateTuition}
-                  className="inline-flex items-center gap-1 rounded-xl bg-amber-500 hover:bg-amber-600 px-2.5 h-8 text-xs font-extrabold text-white cursor-pointer"
+                  className="student-btn-yellow inline-flex items-center gap-1 px-2.5 h-9 text-xs font-extrabold cursor-pointer"
                 >
                   <Award className="w-3.5 h-3.5" />
                   <span>Mở Khóa</span>
@@ -1112,9 +1148,9 @@ export default function ConnectedRoadmapPage({
                 onClick={load}
                 disabled={loading}
                 title="Làm mới dữ liệu"
-                className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-slate-50 w-8 h-8 text-slate-500 disabled:opacity-50 cursor-pointer"
+                className="student-btn-paper inline-flex items-center justify-center w-9 h-9 disabled:opacity-50 cursor-pointer"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 text-[#4F7562] ${loading ? 'animate-spin' : ''}`} />
               </button>
             </div>
           </div>
@@ -1128,7 +1164,11 @@ export default function ConnectedRoadmapPage({
               dagFocus={dagFocus}
               onSelectNode={handleOpenNodeStudio}
               onStudySkill={(sk) => {
-                setQuickStudySkill(sk);
+                if (onOpenQuickStudySkill) {
+                  onOpenQuickStudySkill(sk);
+                } else {
+                  setQuickStudySkill(sk);
+                }
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
               searchQuery={searchQuery}
@@ -1162,11 +1202,11 @@ export default function ConnectedRoadmapPage({
                 const accent = getSubjectAccent(group.subject, group.nodes[0]?.domainName);
 
                 return (
-                  <div key={group.key} className="rounded-2xl border border-slate-200/90 overflow-hidden bg-white shadow-2xs">
+                  <div key={group.key} className="student-paper-soft overflow-hidden">
                     <button
                       type="button"
                       onClick={() => toggleChapter(group.key, defaultOpen)}
-                      className="w-full flex items-center justify-between gap-3 px-4 py-3.5 bg-slate-50/60 hover:bg-slate-100/70 text-left transition-colors cursor-pointer relative"
+                      className="w-full flex items-center justify-between gap-3 px-4 py-3.5 bg-[#FAF6E8] hover:bg-[#FDF8DF]/70 text-left transition-colors cursor-pointer relative"
                     >
                       <span className={`absolute left-0 top-0 bottom-0 w-1 ${accent.bar}`} />
                       <div className="flex items-center gap-2.5 min-w-0 pl-1">

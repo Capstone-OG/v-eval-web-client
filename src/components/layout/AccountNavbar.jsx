@@ -47,11 +47,11 @@ const TAB_ICON_MAP = {
   history: { icon: History, color: 'from-amber-400 to-orange-500', label: 'Lịch sử làm bài' },
   roadmap: { icon: Network, color: 'from-blue-500 to-indigo-600', label: 'Dàn kiến thức & Lộ trình' },
   schedule: { icon: CalendarDays, color: 'from-blue-600 via-indigo-600 to-cyan-500', label: 'Thời khóa biểu' },
-  analytics: { icon: BarChart3, color: 'from-emerald-400 to-teal-600', label: 'Báo cáo học tập' },
+  analytics: { icon: BarChart3, color: 'from-emerald-400 to-teal-600', label: 'Học bạ & Dự báo' },
   outcomes: { icon: TrendingUp, color: 'from-emerald-400 to-teal-600', label: 'Kết quả thi thật ĐGNL' },
-  'adaptive-practice': { icon: Zap, color: 'from-yellow-400 to-amber-500', label: 'Luyện tập (P-L-A-R)' },
+  'adaptive-practice': { icon: Zap, color: 'from-yellow-400 to-amber-500', label: 'Luyện tập theo chặng' },
   'foundation-knowledge': { icon: BookOpen, color: 'from-emerald-500 to-teal-600', label: 'Kiến thức nền' },
-  'mistake-notebook': { icon: Brain, color: 'from-rose-500 to-amber-500', label: 'Sổ tay lỗi sai (SM-2)' },
+  'mistake-notebook': { icon: Brain, color: 'from-rose-500 to-amber-500', label: 'Sổ tay lỗi sai' },
   'quiz-practice': { icon: ClipboardCheck, color: 'from-indigo-500 to-blue-600', label: 'Luyện tập Quiz' },
   mock: { icon: FileCheck2, color: 'from-cyan-400 to-blue-500', label: 'Thi thử V-ACT' },
   tuition: { icon: CreditCard, color: 'from-indigo-400 to-blue-600', label: 'Học phí & Gói học' },
@@ -298,9 +298,17 @@ export default function AccountNavbar({
     if (event.key === 'Tab') setAccountMenuOpen(false);
   };
 
+  const isStudent = role === 'student';
+
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/95 backdrop-blur-md transition-all">
+      <header
+        className={`sticky top-0 z-40 backdrop-blur-md transition-all ${
+          isStudent
+            ? 'border-b-[1.5px] border-[#E2DDD4] bg-[#FFFFFF]/95'
+            : 'border-b border-slate-200/70 bg-white/95'
+        }`}
+      >
         <div className="flex h-14 items-center justify-between gap-3 px-4 sm:h-16 sm:gap-4 sm:px-6 lg:px-8">
           {/* 1. LEFT: Executive Breadcrumb & Styled Page Title */}
           <div className="flex items-center gap-3 shrink-0 min-w-0">
@@ -308,29 +316,51 @@ export default function AccountNavbar({
               type="button"
               onClick={onOpenNavigation}
               aria-label="Mở menu điều hướng"
-              className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-100 lg:hidden cursor-pointer"
+              className={`rounded-xl border p-2 lg:hidden cursor-pointer ${
+                isStudent
+                  ? 'border-[#DDD5C3] bg-[#FFFDF9] text-[#1C1917] hover:bg-[#F6F2E9]'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+              }`}
             >
               <Menu className="h-5 w-5" />
             </button>
 
-            {/* Plain minimalist Page Icon (no colored background) */}
-            <div className="hidden sm:flex h-8 w-8 shrink-0 items-center justify-center text-slate-600">
-              <TabIcon className="h-5 w-5" />
-            </div>
+            {/* Plain minimalist Page Icon (hidden for student desk minimalism) */}
+            {!isStudent && (
+              <div className="hidden sm:flex h-8 w-8 shrink-0 items-center justify-center text-slate-600">
+                <TabIcon className="h-5 w-5" />
+              </div>
+            )}
 
             <div className="min-w-0 flex flex-col justify-center">
               {/* Breadcrumb line */}
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 leading-none mb-1">
-                <span className="hover:text-slate-900 transition-colors">V-Eval</span>
-                <ChevronRight className="h-3 w-3 text-slate-400" />
-                <span className="text-slate-700 font-medium">{ROLE_BREADCRUMB_MAP[role] || 'Cổng thông tin'}</span>
+              <div
+                className={`flex items-center gap-1.5 text-xs font-semibold leading-none mb-1 ${
+                  isStudent ? 'text-[#5C5447]' : 'text-slate-600'
+                }`}
+              >
+                <span className={isStudent ? 'text-[#357A5A] font-bold' : 'hover:text-slate-900 transition-colors'}>
+                  V-Eval
+                </span>
+                <ChevronRight className={`h-3 w-3 ${isStudent ? 'text-[#8C8272]' : 'text-slate-400'}`} />
+                <span className={isStudent ? 'text-[#4A4338] font-medium' : 'text-slate-700 font-medium'}>
+                  {ROLE_BREADCRUMB_MAP[role] || 'Cổng thông tin'}
+                </span>
               </div>
 
               {/* Main Title */}
-              <h1 className="text-sm sm:text-base font-black tracking-tight text-slate-900 leading-tight truncate">
+              <h1
+                className={`text-sm sm:text-base font-bold tracking-tight leading-tight truncate ${
+                  isStudent ? 'text-[#3A352F]' : 'text-slate-900 font-black'
+                }`}
+              >
                 {pageTitle}
               </h1>
-              {pageSubtitle && <p className="mt-0.5 text-xs text-slate-600">{pageSubtitle}</p>}
+              {pageSubtitle && (
+                <p className={`mt-0.5 text-xs ${isStudent ? 'text-[#5C5447]' : 'text-slate-600'}`}>
+                  {pageSubtitle}
+                </p>
+              )}
             </div>
           </div>
 
@@ -341,11 +371,19 @@ export default function AccountNavbar({
               <button
                 type="button"
                 onClick={() => setExamModalOpen(true)}
-                className="hidden md:inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50/90 hover:bg-indigo-50/70 hover:border-indigo-200 px-3 py-1.5 text-xs text-slate-600 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className={`hidden md:inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  isStudent
+                    ? 'border-[1.5px] border-[#E4A796] bg-[#FFF4EE] shadow-[2px_2px_0_rgba(206,134,115,0.2)] hover:bg-[#FDEAE2] text-[#3A352F]'
+                    : 'rounded-full border border-slate-200/80 bg-slate-50/90 hover:bg-indigo-50/70 hover:border-indigo-200 text-slate-600'
+                }`}
                 title={`${upcomingExam.name} (${upcomingExam.formattedDate}) — Nhấn để xem lịch thi chi tiết`}
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 shrink-0" />
-                <span className="font-semibold text-slate-700 whitespace-nowrap">
+                <span
+                  className={`h-2 w-2 rounded-full shrink-0 ${
+                    isStudent ? 'bg-[#D47264]' : 'bg-indigo-500'
+                  }`}
+                />
+                <span className={`font-semibold whitespace-nowrap ${isStudent ? 'text-[#3A352F]' : 'text-slate-700'}`}>
                   {(() => {
                     const base = String(upcomingExam.name || '').replace(/\s*\(\d{4}\)/, '');
                     return role === 'director' || role === 'admin'
@@ -353,8 +391,8 @@ export default function AccountNavbar({
                       : base;
                   })()}
                 </span>
-                <span className="text-slate-300">·</span>
-                <span className="font-bold text-indigo-600 whitespace-nowrap">
+                <span className={isStudent ? 'text-[#E3B2A4]' : 'text-slate-300'}>·</span>
+                <span className={`font-extrabold whitespace-nowrap tabular-nums ${isStudent ? 'text-[#C45A4C]' : 'text-indigo-600'}`}>
                   {daysLeft > 0 ? `Còn ${daysLeft} ngày` : daysLeft === 0 ? 'Hôm nay thi!' : 'Đã diễn ra'}
                 </span>
               </button>
@@ -387,15 +425,14 @@ export default function AccountNavbar({
               </div>
             )}
 
-            {/* Student Role: Minimal Streak Badge */}
+            {/* Student Role: Highlighter Sticker Streak Badge */}
             {role === 'student' && streak > 0 && (
               <span
                 title={`Chuỗi học tập liên tục: ${streak} ngày`}
                 aria-label={`Chuỗi học tập ${streak} ngày`}
-                className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-1 text-xs font-bold text-orange-600 whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-lg border-[1.5px] border-[#8A8174] bg-[#F8EDA8] shadow-[2px_2px_0_rgba(138,129,116,0.2)] -rotate-1 px-2.5 py-1 text-xs font-extrabold text-[#3A352F] whitespace-nowrap tabular-nums"
               >
-                <Flame className="h-3.5 w-3.5 fill-orange-400 text-orange-500" />
-                <span>{streak}</span>
+                <span>{streak} ngày</span>
               </span>
             )}
 
@@ -422,7 +459,11 @@ export default function AccountNavbar({
               {/* Alerts Dropdown Drawer */}
               {alertsOpen && (
                 <div
-                  className="absolute right-0 top-full mt-2.5 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-3xl border border-slate-200/90 bg-white p-3 shadow-2xl shadow-slate-900/15 z-40 animate-in fade-in zoom-in-95 duration-150"
+                  className={`absolute right-0 top-full mt-2.5 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] p-3 z-40 animate-in fade-in zoom-in-95 duration-150 ${
+                    isStudent
+                      ? 'student-paper'
+                      : 'rounded-3xl border border-slate-200/90 bg-white shadow-2xl shadow-slate-900/15'
+                  }`}
                   role="dialog"
                   aria-label="Hộp thông báo & Cảnh báo học tập"
                 >
@@ -501,7 +542,7 @@ export default function AccountNavbar({
                   </div>
 
                   <div className="mt-2 border-t border-slate-100 pt-2 px-1 text-center">
-                    <p className="text-[10px] text-slate-400">Hệ thống Cảnh báo Sớm Sư phạm V-Eval BR-04</p>
+                    <p className="text-[11px] text-slate-500">Thông báo học tập V-Eval</p>
                   </div>
                 </div>
               )}
@@ -534,7 +575,11 @@ export default function AccountNavbar({
                     : 'hover:bg-slate-100/80'
                 }`}
               >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${
+                    isStudent ? 'bg-[#4F7562] border-[1.5px] border-[#8A8174]' : 'bg-indigo-600'
+                  }`}
+                >
                   {initials}
                 </span>
                 <span className="hidden md:block max-w-32 truncate text-sm font-semibold text-slate-800">
@@ -554,9 +599,13 @@ export default function AccountNavbar({
                   role="menu"
                   aria-label="Tài khoản"
                   onKeyDown={menuKeys}
-                  className="absolute right-0 top-full mt-3 w-72 max-w-[calc(100vw-2rem)] rounded-3xl border border-slate-200/80 bg-white p-2.5 shadow-2xl shadow-slate-900/15 z-40 animate-in fade-in zoom-in-95 duration-150"
+                  className={`absolute right-0 top-full mt-3 w-72 max-w-[calc(100vw-2rem)] p-2.5 z-40 animate-in fade-in zoom-in-95 duration-150 ${
+                    isStudent
+                      ? 'student-paper'
+                      : 'rounded-3xl border border-slate-200/80 bg-white shadow-2xl shadow-slate-900/15'
+                  }`}
                 >
-                  <div className="mb-2 rounded-2xl border border-blue-100/70 bg-gradient-to-br from-blue-50 to-indigo-50/50 p-4">
+                  <div className={`mb-2 rounded-2xl p-4 ${isStudent ? 'border border-dashed border-[#C7BFAF] bg-[#FAF7EE]' : 'border border-blue-100/70 bg-gradient-to-br from-blue-50 to-indigo-50/50'}`}>
                     <div className="flex items-center gap-3">
                       <div className="relative">
                         <span
