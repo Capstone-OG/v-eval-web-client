@@ -1,3 +1,4 @@
+import { avatarInitials } from '../../../utils/accountPresentation.js';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
@@ -66,11 +67,8 @@ const formatDateParts = (val) => {
   };
 };
 
-function getInitials(name = '') {
-  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'HS';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+function getInitials(name, fallback = 'HS') {
+  return avatarInitials(name, fallback);
 }
 
 function isApproverFeedbackNote(note = '') {
@@ -1410,7 +1408,7 @@ export default function ManagerRoadmapApprovalStudioView({ mode = 'teacher', cam
                       >
                         <td className="py-3.5 pl-4 pr-2 align-middle max-w-[260px]">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-8 h-8 rounded-xl bg-blue-700 border-2 border-blue-700 text-white font-mono text-[11px] font-black flex items-center justify-center shrink-0">
+                            <div className="w-8 h-8 rounded-xl bg-blue-600 border-2 border-blue-600 text-white font-mono text-[11px] font-black flex items-center justify-center shrink-0">
                               {getInitials(item.studentName)}
                             </div>
                             <div className="min-w-0 flex-1 space-y-0.5">

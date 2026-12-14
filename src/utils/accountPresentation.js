@@ -20,3 +20,17 @@ export function accountGreeting(role, user) {
   const label = accountRoleLabel(role, user).toLocaleLowerCase('vi');
   return name ? `Chào ${label} ${name}!` : `Chào ${label}!`;
 }
+
+export function accountInitials(name, role, user) {
+  const displayName = (typeof name === 'string' && name.trim())
+    || user?.fullName?.trim()
+    || accountRoleLabel(role, user);
+  return avatarInitials(displayName);
+}
+
+export function avatarInitials(name, fallback = 'VE') {
+  const words = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return fallback;
+  if (words.length === 1) return Array.from(words[0]).slice(0, 2).join('').toLocaleUpperCase('vi');
+  return (Array.from(words[0])[0] + Array.from(words[words.length - 1])[0]).toLocaleUpperCase('vi');
+}

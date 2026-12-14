@@ -1,3 +1,4 @@
+import { accountInitials } from '../../../utils/accountPresentation.js';
 import { ROLE_LABELS } from '../../../config/roles.js';
 import { validateContact, normalizePhone } from '../../../utils/formValidation.js';
 import DatePicker from '../../../components/common/DatePicker.jsx';
@@ -11,7 +12,6 @@ import {
   ShieldCheck,
   Bell,
   Sparkles,
-  Camera,
   Save,
   KeyRound,
   Eye,
@@ -47,16 +47,6 @@ import { practiceService } from '../../../services/practiceService.js';
 import { formatApiError } from '../../../utils/apiErrorHandler.js';
 import { linkedParentContact } from '../../../utils/parentContact.js';
 
-// Avatar preset options
-const AVATAR_PRESETS = [
-  { id: 'av-1', label: 'Học sinh 3D', url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=250' },
-  { id: 'av-2', label: 'Học giả Trẻ', url: 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=250' },
-  { id: 'av-3', label: 'Năng động', url: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&q=80&w=250' },
-  { id: 'av-4', label: 'Tập trung', url: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=250' },
-  { id: 'av-5', label: 'Khám phá', url: 'https://images.unsplash.com/photo-1524504388940-b1c1722653e1?auto=format&fit=crop&q=80&w=250' },
-  { id: 'av-6', label: 'Học bá AI', url: 'https://images.unsplash.com/photo-1501196354995-cbb51c65aaea?auto=format&fit=crop&q=80&w=250' }
-];
-
 export default function AdminAccountSettingsPage({
   currentUser,
   onUpdateUser,
@@ -79,7 +69,7 @@ export default function AdminAccountSettingsPage({
     ? joinedDate.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' })
     : 'Chưa có thông tin';
   const [avatarUrl, setAvatarUrl] = useState('');
-  const [showAvatarPicker, setShowAvatarPicker] = useState(false);
+  const initials = accountInitials(fullName, activeRole, currentUser);
   const [initialProfile, setInitialProfile] = useState({
     fullName: '',
     phone: '',
@@ -673,11 +663,13 @@ export default function AdminAccountSettingsPage({
         <div className="mt-6 pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="relative">
-              <img
-                src={avatarUrl || AVATAR_PRESETS[0].url}
-                alt={fullName || 'Avatar'}
-                className="w-12 h-12 rounded-2xl object-cover ring-2 ring-white/20 shadow-md"
-              />
+              <span
+                role="img"
+                aria-label={fullName || 'Avatar'}
+                className="flex w-12 h-12 items-center justify-center rounded-2xl bg-blue-600 text-white text-lg font-bold ring-2 ring-white/20 shadow-md"
+              >
+                {initials}
+              </span>
               <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-emerald-500 rounded-full ring-2 ring-slate-900" />
             </div>
             <div>
@@ -808,19 +800,13 @@ export default function AdminAccountSettingsPage({
           <div className="lg:col-span-4 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-xs space-y-6">
             <div className="text-center">
               <div className="relative inline-block mx-auto group">
-                <img
-                  src={avatarUrl || AVATAR_PRESETS[0].url}
-                  alt={fullName || 'Avatar'}
-                  className="w-28 h-28 rounded-3xl object-cover ring-4 ring-blue-500/20 shadow-xl transition-transform group-hover:scale-102"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowAvatarPicker(!showAvatarPicker)}
-                  className="absolute bottom-1 right-1 p-2 bg-blue-600 text-white rounded-xl shadow-lg hover:bg-blue-700 transition-colors cursor-pointer"
-                  title="Thay đổi ảnh đại diện"
+                <span
+                  role="img"
+                  aria-label={fullName || 'Avatar'}
+                  className="flex w-28 h-28 items-center justify-center rounded-3xl bg-blue-600 text-white text-4xl font-bold ring-4 ring-blue-500/20 shadow-xl"
                 >
-                  <Camera className="w-4 h-4" />
-                </button>
+                  {initials}
+                </span>
               </div>
 
               <h2 className="text-base font-extrabold text-slate-800 mt-3">{fullName || 'Chưa đặt tên'}</h2>
@@ -837,58 +823,6 @@ export default function AdminAccountSettingsPage({
                 </span>
               </div>
             </div>
-
-            {/* Quick Avatar Presets Drawer */}
-            {showAvatarPicker && (
-              <motion.div
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={{ opacity: 0, height: 0 }}
-                className="pt-4 border-t border-slate-100 space-y-3"
-              >
-                <div className="text-xs font-bold text-slate-700 flex items-center justify-between">
-                  <span>Chọn Avatar mẫu:</span>
-                  <button
-                    type="button"
-                    onClick={() => setShowAvatarPicker(false)}
-                    className="text-slate-400 hover:text-slate-600 text-[11px]"
-                  >
-                    Đóng
-                  </button>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {AVATAR_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => {
-                        setAvatarUrl(preset.url);
-                        setShowAvatarPicker(false);
-                      }}
-                      className={`relative rounded-xl overflow-hidden p-1 border-2 transition-all cursor-pointer ${
-                        avatarUrl === preset.url ? 'border-blue-600 shadow-md ring-2 ring-blue-500/20' : 'border-slate-200 hover:border-slate-300'
-                      }`}
-                    >
-                      <img src={preset.url} alt={preset.label} className="w-full h-12 rounded-lg object-cover" />
-                      <div className="text-[10px] font-bold text-slate-600 text-center mt-1 truncate">
-                        {preset.label}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-
-                <div className="pt-2">
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Hoặc nhập URL ảnh trực tiếp:</label>
-                  <input
-                    type="url"
-                    value={avatarUrl}
-                    onChange={(e) => setAvatarUrl(e.target.value)}
-                    placeholder="https://..."
-                    className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
-                  />
-                </div>
-              </motion.div>
-            )}
 
             {/* Account Details Specs */}
             <div className="space-y-3 pt-3 border-t border-slate-100 text-xs">

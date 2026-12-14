@@ -1,3 +1,4 @@
+import { avatarInitials } from '../../../utils/accountPresentation.js';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   Calendar,
@@ -1985,8 +1986,8 @@ export default function TeacherScheduleView({ currentUser }) {
                     className="p-3 rounded-2xl bg-slate-50/70 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                   >
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 font-black flex items-center justify-center shrink-0">
-                        {String(st.studentName || 'H').charAt(0)}
+                      <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-black flex items-center justify-center shrink-0">
+                        {avatarInitials(st.studentName, 'HS')}
                       </div>
                       <div>
                         <div className="font-extrabold text-slate-900">{st.studentName}</div>

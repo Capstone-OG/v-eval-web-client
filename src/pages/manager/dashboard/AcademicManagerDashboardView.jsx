@@ -1,3 +1,4 @@
+import { avatarInitials } from '../../../utils/accountPresentation.js';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -3069,14 +3070,7 @@ export default function AcademicManagerDashboardView({
                           const domMeta = getDomainMeta(cls.focusDomain);
                           const hasConflict = classConflictsMap[cls.classId]?.length > 0;
                           const isNoSchedule = /chưa xếp lịch/i.test(cls.scheduleSummary || '');
-                          const teacherInitials = String(cls.teacherName || 'GV')
-                            .trim()
-                            .split(/\s+/)
-                            .filter(Boolean)
-                            .slice(-2)
-                            .map((part) => part[0])
-                            .join('')
-                            .toUpperCase() || 'GV';
+                          const teacherInitials = avatarInitials(cls.teacherName, 'GV');
 
                           return (
                             <tr
@@ -3106,9 +3100,11 @@ export default function AcademicManagerDashboardView({
 
                               <td className="py-3.5 px-3 align-middle">
                                 <div className="flex items-center gap-2.5 min-w-0">
-                                  <span className="w-7 h-7 rounded-lg bg-slate-100 border border-slate-300 font-mono text-[10.5px] font-black text-slate-700 flex items-center justify-center shrink-0">
-                                    {teacherInitials}
-                                  </span>
+                                  {cls.teacherName?.trim() && cls.teacherName.trim() !== 'Chưa phân công' && (
+                                    <span className="w-7 h-7 rounded-lg bg-blue-600 border border-blue-600 font-mono text-[10.5px] font-black text-white flex items-center justify-center shrink-0">
+                                      {teacherInitials}
+                                    </span>
+                                  )}
                                   <span className="font-bold text-slate-900 truncate max-w-[170px]" title={cls.teacherName}>
                                     {cls.teacherName}
                                   </span>
@@ -5481,15 +5477,7 @@ export default function AcademicManagerDashboardView({
                     </div>
                   ) : (
                     pagedList.map((stu) => {
-                      const initials = String(stu.name || 'HS')
-                        .replace(/^Học viên\s*#/i, '')
-                        .trim()
-                        .split(/\s+/)
-                        .filter(Boolean)
-                        .slice(0, 2)
-                        .map((p) => p[0])
-                        .join('')
-                        .toUpperCase() || 'HS';
+                      const initials = avatarInitials(String(stu.name || '').replace(/^H?c vi?n\s*#/i, ''), 'HS');
 
                       return (
                         <div
@@ -5500,8 +5488,8 @@ export default function AcademicManagerDashboardView({
                             <span
                               className={`w-8 h-8 rounded-full text-xs font-semibold flex items-center justify-center shrink-0 ${
                                 stu.isNew
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/80'
-                                  : 'bg-zinc-100 text-zinc-700 border border-zinc-200/80'
+                                  ? 'bg-blue-600 text-white border border-blue-600'
+                                  : 'bg-blue-600 text-white border border-blue-600'
                               }`}
                             >
                               {initials}

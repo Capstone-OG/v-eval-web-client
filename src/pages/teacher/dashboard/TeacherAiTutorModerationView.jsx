@@ -1,3 +1,4 @@
+import { avatarInitials } from '../../../utils/accountPresentation.js';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import DirectorPageOverviewHeader from './TeacherDirectorPageOverviewHeader.jsx';
 import {
@@ -1740,14 +1741,14 @@ export default function TeacherAiTutorModerationView({ currentUser, onBackToDash
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-extrabold text-xs shrink-0 shadow-xs ${
                             itemProposal
-                              ? 'bg-amber-100 text-amber-800 border border-amber-300'
+                              ? 'bg-blue-600 text-white border border-blue-600'
                               : isPending
-                              ? 'bg-rose-100 text-rose-700 border border-rose-200'
+                              ? 'bg-blue-600 text-white border border-blue-600'
                               : isResolved
-                              ? 'bg-emerald-100 text-emerald-700 border border-emerald-200'
-                              : 'bg-indigo-100 text-indigo-700 border border-indigo-200'
+                              ? 'bg-blue-600 text-white border border-blue-600'
+                              : 'bg-blue-600 text-white border border-blue-600'
                           }`}>
-                            {item.student_name ? item.student_name.slice(-2).toUpperCase() : 'HS'}
+                            {avatarInitials(item.student_name, 'HS')}
                           </div>
                           <div className="min-w-0">
                             <h4 className="text-xs font-extrabold text-slate-900 truncate">{item.student_name}</h4>
