@@ -611,11 +611,11 @@ export default function ParentDashboardView({
   return (
     <div className="space-y-3 animate-fade">
       {/* ========================================================================= */}
-      {/* TẦNG 1 — HỒ SƠ ĐỒNG HÀNH SIÊU GỌN + HÀNH ĐỘNG PHÂN CẤP RÕ RÀNG            */}
+      {/* TẦNG 1 — THANH TIÊU ĐỀ MỞ SIÊU GỌN + HÀNH ĐỘNG PHÂN CẤP RÕ RÀNG            */}
       {/* ========================================================================= */}
-      <div className="bg-white rounded-2xl px-4 py-3 border border-slate-200/80 shadow-xs space-y-2.5">
+      <div className="pb-3 border-b border-slate-200/80 space-y-2.5">
         {children.length > 1 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-200/60">
             <span id="parent-child-selector-label" className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
               Con đang theo dõi ({children.length})
             </span>
@@ -629,7 +629,7 @@ export default function ParentDashboardView({
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                     child.studentId === currentChildId
                       ? 'border-blue-600 bg-blue-600 text-white shadow-xs'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50'
                   }`}
                 >
                   <Users className="h-3.5 w-3.5 shrink-0" />
@@ -641,54 +641,41 @@ export default function ParentDashboardView({
           </div>
         )}
 
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          {/* Bên Trái: Tên con + 1 hàng ngữ cảnh nối liền với dữ liệu bên dưới */}
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-cyan-600 text-white font-extrabold text-sm shadow-xs ring-2 ring-blue-500/15 shrink-0">
-              {currentChild.studentName
-                ? currentChild.studentName
-                    .trim()
-                    .split(/\s+/)
-                    .slice(-2)
-                    .map((w) => w[0])
-                    .join('')
-                    .toUpperCase()
-                : 'HS'}
-            </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {/* Bên Trái: Tên con + 2 pill lớp & mục tiêu gọn sạch (bỏ avatar lặp) */}
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight truncate">
+              {currentChild.studentName}
+            </h1>
 
-            <div className="min-w-0">
-              <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight truncate">
-                {currentChild.studentName}
-              </h1>
-
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 font-medium mt-0.5">
-                {hasAssignedGrade && (
-                  <span className="text-slate-700 font-semibold">{compactClassLabel}</span>
-                )}
-                {hasAssignedGrade && targetScore > 0 && <span className="text-slate-300">·</span>}
-                {targetScore > 0 && (
-                  <span>
-                    Mục tiêu: <strong className="text-blue-700 font-bold">{targetScore}đ</strong>
-                  </span>
-                )}
-              </div>
-            </div>
+            {hasAssignedGrade && (
+              <span className="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200/80 text-slate-700 text-[11px] font-bold">
+                {compactClassLabel}
+              </span>
+            )}
+            {targetScore > 0 && (
+              <span className="px-2.5 py-0.5 rounded-full bg-blue-50 border border-blue-200/80 text-blue-700 text-[11px] font-bold">
+                Mục tiêu {targetScore}đ
+              </span>
+            )}
           </div>
 
-          {/* Bên Phải: GV phụ trách + phân cấp nút Chính (Nhắn GV) / Phụ (+ Thêm con) */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-2.5 lg:pt-0 border-t lg:border-t-0 border-slate-100 shrink-0">
-            <div className="text-left lg:text-right mr-1 text-xs">
-              <span className="text-slate-400 font-semibold">GV: </span>
-              <strong className="font-extrabold text-slate-800">{teacherName}</strong>
-              {teacherPhone !== 'Chưa có' && (
-                <span className="text-slate-400 font-mono hidden sm:inline"> · {teacherPhone}</span>
-              )}
-            </div>
+          {/* Bên Phải: Chỉ hiện GV khi đã phân công + 2 nút gọn */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {teacherName !== 'Chưa phân công' && (
+              <div className="text-left sm:text-right mr-1 text-xs">
+                <span className="text-slate-400 font-semibold">GV: </span>
+                <strong className="font-extrabold text-slate-800">{teacherName}</strong>
+                {teacherPhone !== 'Chưa có' && (
+                  <span className="text-slate-400 font-mono hidden sm:inline"> · {teacherPhone}</span>
+                )}
+              </div>
+            )}
 
             <button
               type="button"
               onClick={onNavigateWarnings}
-              className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+              className="px-3 py-1.5 rounded-xl bg-blue-50/90 hover:bg-blue-100 text-blue-700 border border-blue-200/90 text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer"
               title="Nhắn tin hoặc trao đổi trực tiếp với Giáo viên"
             >
               <MessageSquare className="w-3.5 h-3.5" />
@@ -700,7 +687,7 @@ export default function ParentDashboardView({
               onClick={() => setShowLinkPanel((prev) => !prev)}
               aria-expanded={showLinkPanel}
               aria-controls="parent-child-linking"
-              className="px-2.5 py-2 rounded-xl text-slate-600 hover:text-blue-700 hover:bg-slate-100 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span>{showLinkPanel ? 'Ẩn thêm con' : 'Thêm con'}</span>
