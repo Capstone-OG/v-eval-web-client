@@ -893,16 +893,6 @@ export default function App() {
         />
       );
     }
-    if (activeTab === 'history' && role === 'director') {
-      return (
-        <TeacherSubmissionHistoryView
-          key={`${currentUser?.userId || currentUser?.id}:${role}:${activeTab}`}
-          currentUser={currentUser}
-          role="director"
-          onNavigate={setActiveTab}
-        />
-      );
-    }
     if (activeTab === 'history') {
       return (
         <SubmissionHistoryView
