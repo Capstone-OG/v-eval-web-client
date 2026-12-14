@@ -14,8 +14,6 @@ import {
   MessageSquare,
   RefreshCw,
   Send,
-  ShieldAlert,
-  Sparkles,
   Target,
   TrendingUp,
   UserMinus,
@@ -40,11 +38,8 @@ import paymentService from '../../services/paymentService';
 import { userService } from '../../services/userService';
 import { toast } from '../../context/ToastContext';
 import {
-  buildWeeklyCompanionTip,
   formatCompactAlertBanner,
   formatCompactClassLabel,
-  formatParentAlertSummary,
-  getPillarStatusBadge,
   getReadinessGaugeMetrics,
   resolveDomainRadarChartData,
   resolveParentForecastSummary,
@@ -349,19 +344,6 @@ export default function ParentDashboardView({
       toast.error(errMsg);
     } finally {
       setLinkingBusy(false);
-    }
-  };
-
-  // Xác nhận đã xem cảnh báo học tập
-  const handleMarkAlertRead = async (alertId) => {
-    try {
-      await practiceService.markAlertAsRead(alertId, currentChildId);
-      setChildAlerts((prev) =>
-        prev.map((a) => (a.alertId === alertId ? { ...a, isRead: true } : a))
-      );
-      toast.success('Đã xác nhận nắm thông tin cảnh báo.');
-    } catch {
-      toast.error('Không thể cập nhật trạng thái cảnh báo.');
     }
   };
 
@@ -1142,212 +1124,6 @@ export default function ParentDashboardView({
               </div>
             </div>
           )}
-        </div>
-      </div>
-
-      {/* ========================================================================= */}
-      {/* TẦNG 3 — CÂN ĐỐI 2 CỘT: CẢNH BÁO TINH GỌN | CẤU THÀNH SẴN SÀNG 3 MẶT     */}
-      {/* ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* CỘT TRÁI (7 PHẦN): CẢNH BÁO HỌC TẬP TINH GỌN */}
-        <div className="lg:col-span-7">
-          <div className="h-full bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3">
-            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
-              <div className="flex items-center gap-2">
-                <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
-                <h2 className="text-sm font-extrabold text-slate-900">
-                  Cảnh Báo Học Tập
-                </h2>
-                {childAlerts.length > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-black">
-                    {childAlerts.length}
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2.5 shrink-0">
-                {criticalAlert && (
-                  <button
-                    type="button"
-                    onClick={onNavigateWarnings}
-                    className="px-2.5 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold cursor-pointer transition-colors"
-                  >
-                    {criticalAlert.counselingDate ? 'Lịch Họp' : 'Họp 3 Bên'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onNavigateWarnings}
-                  className="text-xs font-extrabold text-blue-600 hover:underline cursor-pointer"
-                >
-                  Xem tất cả
-                </button>
-              </div>
-            </div>
-
-            {childAlerts.length === 0 ? (
-              <div className="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 text-emerald-950 flex items-center gap-2.5 text-xs">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>
-                  <strong className="font-extrabold">Tiến độ của con ổn định:</strong> Không ghi nhận dấu hiệu nghỉ học hay sa sút nghiêm trọng.
-                </span>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {childAlerts.slice(0, 3).map((alert) => {
-                  const isRed =
-                    String(alert.alertType).toUpperCase() === 'RED' ||
-                    String(alert.alertType).toUpperCase() === 'UNREALISTIC_GOAL';
-                  const cleaned = formatParentAlertSummary(alert);
-
-                  return (
-                    <div
-                      key={alert.alertId}
-                      className={`px-3.5 py-2.5 rounded-2xl border border-slate-200/80 border-l-4 ${
-                        isRed ? 'border-l-rose-500 bg-rose-50/25' : 'border-l-amber-500 bg-amber-50/25'
-                      } flex items-start justify-between gap-3`}
-                    >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
-                              isRed ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            {isRed ? 'Mức 3' : 'Lưu ý'}
-                          </span>
-                          {!alert.isRead && (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600">
-                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                              Mới
-                            </span>
-                          )}
-                          {alert.counselingDate && (
-                            <span className="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-bold">
-                              Họp: {new Date(alert.counselingDate).toLocaleDateString('vi-VN')}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs text-slate-700 leading-relaxed">
-                          {cleaned.detail}
-                        </p>
-                      </div>
-
-                      {!alert.isRead && (
-                        <button
-                          type="button"
-                          onClick={() => handleMarkAlertRead(alert.alertId)}
-                          className="px-2.5 py-1 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold shrink-0 cursor-pointer"
-                        >
-                          Đã xem
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-        </div>
-
-        {/* CỘT PHẢI (5 PHẦN): CẤU THÀNH SẴN SÀNG 3 MẶT + GỢI Ý HÀNH ĐỘNG */}
-        <div className="lg:col-span-5">
-          <div className="h-full bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between space-y-3.5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-500" />
-                <span>Cấu Thành Sẵn Sàng Thi</span>
-              </h3>
-              <span className={`px-2.5 py-0.5 rounded-full border text-[11px] font-black tabular-nums ${tierInfo.badgeCls}`}>
-                {readinessValue.toFixed(1)} / 100
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              {[
-                {
-                  key: 'theta',
-                  title: 'Giải đề',
-                  weightLabel: '50%',
-                  value: Number(readiness.normalizedThetaScore || 0),
-                  unit: 'đ',
-                  barCls: 'bg-blue-600',
-                  textCls: 'text-blue-700'
-                },
-                {
-                  key: 'coverage',
-                  title: 'Độ phủ 4 môn',
-                  weightLabel: '35%',
-                  value: Number(readiness.skillCoverageScore || 0),
-                  unit: '%',
-                  barCls: 'bg-teal-600',
-                  textCls: 'text-teal-700'
-                },
-                {
-                  key: 'consistency',
-                  title: 'Chuyên cần',
-                  weightLabel: '15%',
-                  value: Number(readiness.consistencyScore || 0),
-                  unit: '%',
-                  barCls: 'bg-emerald-600',
-                  textCls: 'text-emerald-700'
-                }
-              ].map((pillar) => {
-                const status = getPillarStatusBadge(pillar.value);
-                const pct = Math.min(100, Math.max(0, pillar.value));
-                return (
-                  <div key={pillar.key} className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-bold text-slate-800 truncate">{pillar.title}</span>
-                        <span className="text-[10px] font-semibold text-slate-400 shrink-0">({pillar.weightLabel})</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${status.badgeCls}`}>
-                          {status.label}
-                        </span>
-                        <span className={`font-black tabular-nums ${pillar.textCls}`}>
-                          {pillar.value.toFixed(1)}{pillar.unit}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="relative w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full ${pillar.barCls} rounded-full transition-all duration-500`}
-                        style={{ width: `${pct}%` }}
-                      />
-                      <span
-                        className="absolute top-0 bottom-0 w-0.5 bg-slate-600/45"
-                        style={{ left: '70%' }}
-                        title="Ngưỡng chuẩn 70"
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center justify-between text-[10px] text-slate-400 font-semibold pt-0.5">
-              <span>Chuẩn mỗi mặt: 70</span>
-              <span>Đạt chung: ≥ 65</span>
-            </div>
-
-            {/* Khung Gợi Ý Đồng Hành Tuần Này */}
-            <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-100 space-y-1">
-              <span className="text-[10px] font-black uppercase tracking-wider text-blue-700 block">
-                Gợi ý tuần này
-              </span>
-              <p className="text-xs text-slate-700 leading-relaxed font-medium">
-                {buildWeeklyCompanionTip({
-                  readiness,
-                  weakestDomain,
-                  studyHours: rawStudyHours,
-                  recommendedHours: Number(discipline.recommendedHours || 10)
-                })}
-              </p>
-            </div>
-          </div>
         </div>
       </div>
 
