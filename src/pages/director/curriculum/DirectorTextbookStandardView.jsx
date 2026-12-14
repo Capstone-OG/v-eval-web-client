@@ -3,10 +3,6 @@ import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
-  Lock,
-  Unlock,
-  Plus,
-  Trash2,
   Sparkles,
   Edit3,
   Check,
@@ -17,7 +13,6 @@ import {
   ChevronUp,
   FileText,
   Save,
-  Compass,
   HelpCircle,
   Lightbulb,
   RefreshCw,
@@ -60,7 +55,6 @@ import {
   isGenericPlaceholder,
   getSavedTextbookData,
   saveTextbookData,
-  clearSavedTextbookData,
   mergeSavedExercisesIntoChapters,
   resolvePersistedChapters,
   syncTextbookSkeletonToCurriculum,
@@ -1099,73 +1093,6 @@ export default function DirectorTextbookStandardView({ onBack, onNavigateTab, is
     toast.success('Đã cập nhật trạng thái kiểm duyệt Bài học!');
   };
 
-  const handleAddNewChapter = () => {
-    setSkeleton(prev => {
-      const nextNum = (prev.chapters || []).length + 1;
-      return {
-        ...prev,
-        chapters: [
-          ...(prev.chapters || []),
-          {
-            chapterNumber: nextNum,
-            title: `Chương ${nextNum}: Tiêu đề chương mới`,
-            status: 'ACCEPTED',
-            pageStart: 1,
-            pageEnd: 20,
-            lessons: [
-              {
-                lessonNumber: 1,
-                title: 'Bài 1: Bài học trọng tâm',
-                status: 'ACCEPTED',
-                pageStart: 1,
-                pageEnd: 15,
-                theory: '',
-                keyFormulas: [],
-                patterns: [
-                  {
-                    patternCode: 'P1',
-                    name: 'Dạng 1: Dạng bài cơ bản',
-                    bloomLevel: 2,
-                    status: 'ACCEPTED',
-                    description: 'Mô tả dạng bài',
-                    method: 'Phương pháp giải',
-                    exercises: []
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      };
-    });
-    toast.success('Đã thêm Chương mới vào cây thư mục!');
-  };
-
-  const handleAddNewLessonToChapter = (cIdx) => {
-    setSkeleton(prev => {
-      const chapters = [...prev.chapters];
-      const ch = { ...chapters[cIdx] };
-      const nextNum = (ch.lessons || []).length + 1;
-      ch.lessons = [
-        ...(ch.lessons || []),
-        {
-          lessonNumber: nextNum,
-          title: `Bài ${nextNum}: Tiêu đề bài học mới`,
-          status: 'ACCEPTED',
-          pageStart: ch.pageStart || 1,
-          pageEnd: (ch.pageStart || 1) + 10,
-          theory: '',
-          keyFormulas: [],
-          patterns: []
-        }
-      ];
-      chapters[cIdx] = ch;
-      return { ...prev, chapters };
-    });
-    setExpandedChapters(prev => ({ ...prev, [cIdx]: true }));
-    toast.success('Đã thêm Bài học mới vào chương!');
-  };
-
   const handleAddNewPatternToLesson = (cIdx, lIdx) => {
     setSkeleton(prev => {
       const chapters = [...prev.chapters];
@@ -1506,8 +1433,14 @@ export default function DirectorTextbookStandardView({ onBack, onNavigateTab, is
     toast.success('Đã lưu phương pháp giải dạng bài thành công!');
   };
 
-  const handleOpenStudio = (pat = activePattern) => {
-    saveToStorage(skeleton, selectedSourceId);
+  const handleOpenStudio = (pat = activePattern, selection = {}) => {
+    const chapterIdx = selection.chapterIdx ?? selectedChapterIdx;
+    const lessonIdx = selection.lessonIdx ?? selectedLessonIdx;
+    const patternIdx = selection.patternIdx ?? selectedPatternIdx;
+    const chapter = validChapters[chapterIdx];
+    const lesson = (chapter?.lessons || []).filter(les => les && !isNonPedagogical(les.title))[lessonIdx];
+    const isCurrentSelection = chapterIdx === selectedChapterIdx && lessonIdx === selectedLessonIdx && patternIdx === selectedPatternIdx;
+    saveTextbookData({ sourceId: selectedSourceId, fileName: skeleton.fileName, skeleton });
     saveStoredTextbookContext({
       selectedSourceId,
       fileName: skeleton.fileName,
@@ -1515,44 +1448,17 @@ export default function DirectorTextbookStandardView({ onBack, onNavigateTab, is
       subjectName: skeleton.subjectName,
       grade: skeleton.grade,
       bookEdition: skeleton.bookEdition,
-      selectedChapterIdx,
-      selectedLessonIdx,
-      selectedPatternIdx,
-      activeChapterTitle: activeChapter?.title || '',
-      activeLessonTitle: activeLesson?.title || '',
+      selectedChapterIdx: chapterIdx,
+      selectedLessonIdx: lessonIdx,
+      selectedPatternIdx: patternIdx,
+      activeChapterTitle: chapter?.title || '',
+      activeLessonTitle: lesson?.title || '',
       activePatternName: (pat || activePattern)?.name || '',
-      activeTheoryPreview: displayedTheoryContent || '',
-      activeMethodPreview: activePatternMethod || ''
+      activeTheoryPreview: isCurrentSelection ? (displayedTheoryContent || '') : (pat?.theoryRecap || lesson?.theory || ''),
+      activeMethodPreview: isCurrentSelection ? (activePatternMethod || '') : (pat?.solutionMethod || pat?.method || '')
     });
     if (onNavigateTab) {
       onNavigateTab('textbook-studio');
-    }
-  };
-
-  const handleDeleteBook = async () => {
-    if (!selectedSourceId) return;
-    const bookName = skeleton.fileName || `${skeleton.subjectName} Lớp ${skeleton.grade}`;
-    const confirmed = window.confirm(`Bạn có chắc chắn muốn xóa cuốn sách "${bookName}" và toàn bộ ${sourceChunks.length} chunks tri thức khỏi hệ thống? Hành động này không thể hoàn tác.`);
-    if (!confirmed) return;
-
-    try {
-      await aiService.deleteTextbookSource(selectedSourceId);
-      clearSavedTextbookData(selectedSourceId, skeleton.fileName || bookName);
-      toast.success(`Đã xóa thành công cuốn sách "${bookName}" và đồng bộ xóa cache Khung chương trình!`);
-
-      const updatedSources = ingestedSources.filter(s => s.sourceId !== selectedSourceId);
-      setIngestedSources(updatedSources);
-
-      if (updatedSources.length > 0) {
-        setSelectedSourceId(updatedSources[0].sourceId);
-        await handleSelectSource(updatedSources[0].sourceId, updatedSources);
-      } else {
-        setSelectedSourceId('');
-        setSourceChunks([]);
-        setSkeleton(prev => ({ ...prev, fileName: '', totalPages: 0, chapters: [] }));
-      }
-    } catch (err) {
-      toast.error('Lỗi khi xóa cuốn sách: ' + (err?.response?.data?.message || err.message));
     }
   };
 
@@ -1575,31 +1481,6 @@ export default function DirectorTextbookStandardView({ onBack, onNavigateTab, is
     } finally {
       setSyncingCurriculum(false);
     }
-  };
-
-  const handleResetToStandardGdpt = () => {
-    const preset = getGdptPreset(skeleton.subjectCode, skeleton.grade);
-    if (!preset || !preset.chapters) {
-      toast.error(`Chưa có preset chuẩn GDPT 2018 cho môn ${skeleton.subjectName} Lớp ${skeleton.grade}`);
-      return;
-    }
-    const sanitizedPresetChapters = filterPedagogicalChapters(preset.chapters).map(ch => ({
-      ...ch,
-      lessons: (ch.lessons || []).map(les => ({
-        ...les,
-        theory: les.theory || getDefaultLessonTheory(skeleton.subjectCode, skeleton.grade, les.title)
-      }))
-    }));
-
-    setSkeleton(prev => ({
-      ...prev,
-      bookEdition: preset.bookEdition || prev.bookEdition,
-      chapters: sanitizedPresetChapters
-    }));
-    setSelectedChapterIdx(0);
-    setSelectedLessonIdx(0);
-    setSelectedPatternIdx(0);
-    toast.success(`Đã chuẩn hóa cây cấu trúc ${preset.subjectName} Lớp ${preset.grade} theo GDPT 2018!`);
   };
 
   // Tổng số trang và phạm vi trang cho bộ phân trang SGK bóc tách
@@ -2625,47 +2506,6 @@ export default function DirectorTextbookStandardView({ onBack, onNavigateTab, is
                     <RefreshCw className={`w-3.5 h-3.5 ${syncingCurriculum ? 'animate-spin' : ''}`} />
                     <span>{syncingCurriculum ? 'Đang đồng bộ...' : 'Đồng bộ Khung CT'}</span>
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={handleResetToStandardGdpt}
-                    className="min-h-[34px] px-3 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Compass className="w-3.5 h-3.5 text-slate-500" />
-                    <span>Chuẩn hóa GDPT</span>
-                  </button>
-
-                  {onNavigateTab && (
-                    <button
-                      type="button"
-                      onClick={() => onNavigateTab('ingest')}
-                      className="min-h-[34px] px-3 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
-                    >
-                      Trang nạp SGK
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => handleOpenStudio()}
-                    className="min-h-[34px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 border-2 border-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    <span>Mở Studio Biên Soạn</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setSkeleton(prev => ({ ...prev, isVersionLocked: !prev.isVersionLocked }))}
-                    className={`min-h-[34px] px-3 rounded-xl border-2 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-all ${
-                      isLocked
-                        ? 'bg-slate-100 border-slate-300 text-slate-800'
-                        : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    {isLocked ? <Lock className="w-3.5 h-3.5 text-slate-600" /> : <Unlock className="w-3.5 h-3.5 text-slate-500" />}
-                    <span>{isLocked ? 'Đã khóa' : 'Mở khóa'}</span>
-                  </button>
                 </>
               )}
             </div>
@@ -2760,18 +2600,6 @@ export default function DirectorTextbookStandardView({ onBack, onNavigateTab, is
                   ))
                 )}
               </select>
-
-              {selectedSourceId && !isReadOnly && (
-                <button
-                  type="button"
-                  onClick={handleDeleteBook}
-                  title="Xóa cuốn sách này khỏi kho CSDL"
-                  className="min-h-[36px] px-3 rounded-xl bg-white hover:bg-rose-50 border-2 border-slate-200 hover:border-rose-200 text-rose-600 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Xóa sách</span>
-                </button>
-              )}
             </div>
           </div>
 
@@ -2808,36 +2636,6 @@ export default function DirectorTextbookStandardView({ onBack, onNavigateTab, is
               <span className="text-xs font-semibold text-slate-500 tabular-nums px-1">
                 {filteredIndexedChapters.length} chương
               </span>
-
-              {paginatedChapters.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const anyOpen = paginatedChapters.some(({ originalIdx }) => Boolean(expandedChapters[originalIdx]));
-                    if (anyOpen) {
-                      setExpandedChapters({});
-                    } else {
-                      const next = {};
-                      paginatedChapters.forEach(({ originalIdx }) => { next[originalIdx] = true; });
-                      setExpandedChapters(next);
-                    }
-                  }}
-                  className="min-h-[34px] px-3 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-slate-300 text-xs text-slate-700 font-semibold cursor-pointer transition-colors"
-                >
-                  {paginatedChapters.some(({ originalIdx }) => Boolean(expandedChapters[originalIdx])) ? 'Thu gọn tất cả' : 'Mở tất cả trang này'}
-                </button>
-              )}
-
-              {!isLocked && !isReadOnly && (
-                <button
-                  type="button"
-                  onClick={handleAddNewChapter}
-                  className="min-h-[34px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 border-2 border-emerald-600 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Thêm chương</span>
-                </button>
-              )}
             </div>
           </div>
 
@@ -2870,11 +2668,7 @@ export default function DirectorTextbookStandardView({ onBack, onNavigateTab, is
                       >
                         <div className="flex items-center gap-3.5 min-w-0 flex-1">
                           <span
-                            className={`w-9 h-9 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 tabular-nums transition-colors ${
-                              isChapExpanded
-                                ? 'bg-emerald-600 text-white'
-                                : 'bg-slate-100 text-slate-600 border-2 border-slate-200 group-hover/chap:border-slate-300 group-hover/chap:text-slate-900'
-                            }`}
+                            className="w-9 h-9 rounded-xl font-bold text-xs flex items-center justify-center shrink-0 tabular-nums transition-colors bg-emerald-600 text-white"
                           >
                             {chapNum}
                           </span>
@@ -2897,21 +2691,6 @@ export default function DirectorTextbookStandardView({ onBack, onNavigateTab, is
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
-                          {!isLocked && !isReadOnly && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleAddNewLessonToChapter(cIdx);
-                              }}
-                              title="Thêm bài học vào chương này"
-                              className="opacity-0 group-hover/chap:opacity-100 focus:opacity-100 px-2.5 py-1 rounded-lg bg-white hover:bg-emerald-50 border-2 border-slate-200 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer"
-                            >
-                              <Plus className="w-3 h-3" />
-                              <span>Bài</span>
-                            </button>
-                          )}
-
                           <span
                             className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
                               isChapExpanded
@@ -3054,7 +2833,7 @@ export default function DirectorTextbookStandardView({ onBack, onNavigateTab, is
                                                       if (isReadOnly) {
                                                         setTeacherStudioState({ open: true, initialSection: 'theory' });
                                                       } else {
-                                                        handleOpenStudio(pat);
+                                                        handleOpenStudio(pat, { chapterIdx: cIdx, lessonIdx: lIdx, patternIdx: pIdx });
                                                       }
                                                     }}
                                                     title="Chỉnh sửa dạng bài này trong Studio"

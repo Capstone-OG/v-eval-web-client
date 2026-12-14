@@ -3,7 +3,7 @@
   parent: ['history', 'roadmap', 'schedule'],
   teacher: ['teacher_heatmap', 'proctoring', 'analytics', 'textbook-ingest', 'textbook-studio', 'exam-ingest', 'exam-studio'],
   manager: ['training_reports'],
-  director: ['history', 'roadmap_approval', 'training_reports'],
+  director: ['roadmap_approval', 'training_reports'],
   admin: [],
 };
 

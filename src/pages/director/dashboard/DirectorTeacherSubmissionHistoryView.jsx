@@ -243,6 +243,7 @@ export default function DirectorTeacherSubmissionHistoryView({ currentUser, onNa
   const [students, setStudents] = useState([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
   const [searchStudent, setSearchStudent] = useState('');
+  const [readinessFilter, setReadinessFilter] = useState('ALL'); // 'ALL' | 'ON_TARGET' | 'NEAR' | 'AT_RISK'
   const [studentPage, setStudentPage] = useState(1);
 
   // 3. Screen 2 — Selected Student Submissions & Pagination
@@ -523,16 +524,72 @@ export default function DirectorTeacherSubmissionHistoryView({ currentUser, onNa
     [students, selectedStudentId]
   );
 
+  const rosterAnalytics = useMemo(() => {
+    let onTarget = 0;
+    let near = 0;
+    let atRisk = 0;
+    let predSum = 0;
+    let predCount = 0;
+    let targetSum = 0;
+    let targetCount = 0;
+
+    students.forEach((s) => {
+      const hasPred = s.predictedScore != null && Number.isFinite(Number(s.predictedScore));
+      const hasTgt = s.targetScore != null && Number.isFinite(Number(s.targetScore)) && Number(s.targetScore) > 0;
+      if (hasPred) {
+        predSum += Number(s.predictedScore);
+        predCount += 1;
+      }
+      if (hasTgt) {
+        targetSum += Number(s.targetScore);
+        targetCount += 1;
+      }
+      if (hasPred && hasTgt) {
+        const delta = Number(s.predictedScore) - Number(s.targetScore);
+        if (delta >= 0) onTarget += 1;
+        else if (delta >= -100) near += 1;
+        else atRisk += 1;
+      } else {
+        atRisk += 1;
+      }
+    });
+
+    const total = students.length;
+    return {
+      total,
+      onTarget,
+      near,
+      atRisk,
+      avgPredicted: predCount > 0 ? Math.round(predSum / predCount) : null,
+      avgTarget: targetCount > 0 ? Math.round(targetSum / targetCount) : null,
+      onTargetPct: total > 0 ? Math.round((onTarget / total) * 100) : 0,
+      nearPct: total > 0 ? Math.round((near / total) * 100) : 0,
+      atRiskPct: total > 0 ? Math.round((atRisk / total) * 100) : 0
+    };
+  }, [students]);
+
   // Screen 1: Filtered & Paginated Students
   const filteredStudents = useMemo(() => {
-    if (!searchStudent.trim()) return students;
     const q = searchStudent.trim().toLowerCase();
-    return students.filter(
-      (s) =>
+    return students.filter((s) => {
+      if (readinessFilter !== 'ALL') {
+        const hasPred = s.predictedScore != null && Number.isFinite(Number(s.predictedScore));
+        const hasTgt = s.targetScore != null && Number.isFinite(Number(s.targetScore)) && Number(s.targetScore) > 0;
+        let bucket = 'AT_RISK';
+        if (hasPred && hasTgt) {
+          const delta = Number(s.predictedScore) - Number(s.targetScore);
+          if (delta >= 0) bucket = 'ON_TARGET';
+          else if (delta >= -100) bucket = 'NEAR';
+        }
+        if (bucket !== readinessFilter) return false;
+      }
+      if (!q) return true;
+      return (
         String(s.studentName || '').toLowerCase().includes(q) ||
         String(s.studentId || '').toLowerCase().includes(q)
-    );
-  }, [students, searchStudent]);
+      );
+    });
+  }, [students, searchStudent, readinessFilter]);
 
   const totalStudentPages = Math.max(1, Math.ceil(filteredStudents.length / STUDENTS_PER_PAGE));
   const safeStudentPage = Math.min(studentPage, totalStudentPages);
@@ -681,7 +738,7 @@ export default function DirectorTeacherSubmissionHistoryView({ currentUser, onNa
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border-2 border-slate-200 shadow-[0_10px_28px_-6px_rgba(71,85,105,0.20),0_4px_10px_-3px_rgba(71,85,105,0.12)]">
+        <div className="bg-white rounded-2xl border-2 border-slate-200 overflow-hidden shadow-[0_10px_28px_-6px_rgba(71,85,105,0.20),0_4px_10px_-3px_rgba(71,85,105,0.12)]">
           {loadingDetail ? (
             <div className="p-5 space-y-3" aria-label="Đang nạp chi tiết câu hỏi">
               {[1, 2, 3, 4].map((i) => (
@@ -691,7 +748,7 @@ export default function DirectorTeacherSubmissionHistoryView({ currentUser, onNa
           ) : (
             <>
               {inspectingSubmission.category === 'mock' && (
-                <div className="p-5 rounded-t-[14px] border-b-2 border-slate-200 bg-slate-50/40">
+                <div className="p-5 border-b-2 border-slate-200 bg-slate-50/40">
                   <ProctoringSnapshotsGallery
                     snapshots={inspectingDetail?.visualAuditTrail || inspectingDetail?.snapshots || []}
                     detail={inspectingDetail || inspectingSubmission}
@@ -1033,32 +1090,240 @@ export default function DirectorTeacherSubmissionHistoryView({ currentUser, onNa
   }
 
   // =========================================================================
-  // SCREEN 1: CLEAN FULL-WIDTH STUDENT LIST
+  // SCREEN 1: UNIFIED 2-ZONE ARCHITECTURAL MASTHEAD + FULL-WIDTH STUDENT LIST
   // =========================================================================
   return (
-    <div className="bg-white rounded-2xl border-2 border-slate-200 shadow-[0_10px_28px_-6px_rgba(71,85,105,0.20),0_4px_10px_-3px_rgba(71,85,105,0.12)]">
-      {/* Unified Toolbar: Class Selector & Count on Left, Search & Refresh on Right */}
-      <div className="sticky top-14 sm:top-16 z-30 px-5 py-4 border-b-2 border-slate-200 rounded-t-[14px] bg-white shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          <ClassDropdown
-            value={selectedClassId}
-            options={classOptions}
-            onChange={(nextId) => {
-              setSelectedClassId(nextId);
-              setSearchStudent('');
-              setStudentPage(1);
-            }}
-            loading={loadingClasses}
-          />
+    <div className="space-y-6 w-full pb-12 [overflow-anchor:none]">
+      {/* 1. Unified 2-Zone Masthead + Target-Gap Distribution Bar */}
+      <section className="rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_22px_48px_-14px_rgba(15,23,42,0.18),0_8px_20px_-6px_rgba(15,23,42,0.09)]">
+        <div className="flex flex-col xl:flex-row">
+          {/* Left Zone: Open 3-KPI Strip + Class Selector & Refresh */}
+          <div className="flex-1 bg-gradient-to-br from-white via-white to-slate-50/70 px-6 py-5 lg:px-7 flex flex-col justify-between gap-4 min-w-0 border-b-2 xl:border-b-0 xl:border-r-2 border-slate-200/90">
+            <div className="space-y-3.5">
+              <div className="grid grid-cols-3 divide-x-2 divide-slate-200/85">
+                <div className="pr-4 sm:pr-5">
+                  <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-slate-500">
+                    <span className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0" />
+                    <span>Học sinh lớp</span>
+                  </div>
+                  <div className="mt-1.5 font-mono text-[32px] sm:text-[34px] font-black tracking-tight text-slate-950 tabular-nums leading-none">
+                    {rosterAnalytics.total}
+                  </div>
+                  <div className="mt-2 font-mono text-[11px] font-bold text-slate-500 tabular-nums">
+                    {classesList.length} lớp toàn hệ thống
+                  </div>
+                </div>
 
-          <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-medium tabular-nums">
-            {filteredStudents.length} học sinh
-          </span>
+                <div className="px-4 sm:px-5">
+                  <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-blue-800">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8] shrink-0" />
+                    <span>Dự kiến TB</span>
+                  </div>
+                  <div className="mt-1.5 flex items-baseline gap-0.5 font-mono tabular-nums leading-none">
+                    <span className="text-[32px] sm:text-[34px] font-black tracking-tight text-blue-700">
+                      {rosterAnalytics.avgPredicted ?? '—'}
+                    </span>
+                    {rosterAnalytics.avgPredicted != null && (
+                      <span className="text-sm font-extrabold text-slate-400">/1200</span>
+                    )}
+                  </div>
+                  <div className="mt-2 font-mono text-[11px] font-bold text-slate-500 tabular-nums">
+                    Mục tiêu TB: {rosterAnalytics.avgTarget ?? '—'}đ
+                  </div>
+                </div>
+
+                <div className="pl-4 sm:pl-5">
+                  <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-[#0E5138]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#137A55] shrink-0" />
+                    <span>Đạt mục tiêu</span>
+                  </div>
+                  <div className="mt-1.5 font-mono text-[32px] sm:text-[34px] font-black tracking-tight text-[#0E5138] tabular-nums leading-none">
+                    {rosterAnalytics.onTargetPct}%
+                  </div>
+                  <div className="mt-2 font-mono text-[11px] font-bold text-slate-500 tabular-nums">
+                    {rosterAnalytics.onTarget}/{rosterAnalytics.total} học sinh
+                  </div>
+                </div>
+              </div>
+
+              <p className="pt-3 border-t border-slate-200/80 text-xs text-slate-600 leading-relaxed">
+                Tra cứu lịch sử bài làm, thời gian từng câu và đối chiếu điểm dự kiến với mục tiêu cá nhân của từng học sinh theo lớp.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <ClassDropdown
+                value={selectedClassId}
+                options={classOptions}
+                onChange={(nextId) => {
+                  setSelectedClassId(nextId);
+                  setSearchStudent('');
+                  setReadinessFilter('ALL');
+                  setStudentPage(1);
+                }}
+                loading={loadingClasses}
+              />
+
+              <button
+                type="button"
+                onClick={loadClassRoster}
+                disabled={loadingStudents || !selectedClassId}
+                className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-white hover:bg-blue-50/80 border-2 border-slate-300/95 hover:border-blue-600 text-slate-800 hover:text-blue-800 font-bold text-xs shadow-[0_6px_14px_-5px_rgba(15,23,42,0.10)] transition-all cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-slate-700 ${loadingStudents ? 'animate-spin' : ''}`} aria-hidden="true" />
+                <span>Làm Mới</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Right Zone: Target-Gap Distribution Proportion Bar + 3 Clickable Readiness Buckets */}
+          <div className="xl:w-[510px] shrink-0 bg-white px-6 py-5 lg:px-7 flex flex-col justify-between gap-4 rounded-b-2xl xl:rounded-b-none xl:rounded-r-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  Phân bổ khoảng cách Điểm Dự Kiến vs Mục Tiêu
+                </div>
+                <div className="text-xs font-bold text-slate-600 mt-0.5 truncate max-w-[330px]">
+                  {currentClass?.name || currentClass?.className || 'Chọn lớp để xem phân bổ'}
+                </div>
+              </div>
+              {readinessFilter !== 'ALL' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReadinessFilter('ALL');
+                    setStudentPage(1);
+                  }}
+                  className="px-2.5 py-1 rounded-xl border-2 border-blue-200 bg-blue-50 hover:bg-blue-700 hover:border-blue-700 text-blue-800 hover:text-white text-[11px] font-extrabold transition-all cursor-pointer shrink-0"
+                >
+                  Hiện tất cả
+                </button>
+              )}
+            </div>
+
+            {/* 3-Segment Stacked Readiness Bar */}
+            <div className="space-y-1.5">
+              <div className="h-3.5 w-full rounded-full bg-slate-200 overflow-hidden flex border border-slate-300/80">
+                {rosterAnalytics.onTargetPct > 0 && (
+                  <div
+                    title={`Đạt / vượt mục tiêu: ${rosterAnalytics.onTarget} HS`}
+                    className="h-full bg-[#137A55] transition-all duration-500"
+                    style={{ width: `${rosterAnalytics.onTargetPct}%` }}
+                  />
+                )}
+                {rosterAnalytics.nearPct > 0 && (
+                  <div
+                    title={`Sát mục tiêu (thiếu ≤100đ): ${rosterAnalytics.near} HS`}
+                    className="h-full bg-[#D49A2A] transition-all duration-500"
+                    style={{ width: `${rosterAnalytics.nearPct}%` }}
+                  />
+                )}
+                {rosterAnalytics.atRiskPct > 0 && (
+                  <div
+                    title={`Thiếu >100đ / Chưa dự báo: ${rosterAnalytics.atRisk} HS`}
+                    className="h-full bg-[#C83E3B] transition-all duration-500"
+                    style={{ width: `${rosterAnalytics.atRiskPct}%` }}
+                  />
+                )}
+              </div>
+              <div className="flex items-center justify-between font-mono text-[10.5px] font-bold text-slate-500 tabular-nums">
+                <span>Đạt ({rosterAnalytics.onTargetPct}%)</span>
+                <span>Thiếu ≤100đ ({rosterAnalytics.nearPct}%)</span>
+                <span>Cần bám sát ({rosterAnalytics.atRiskPct}%)</span>
+              </div>
+            </div>
+
+            {/* 3 Interactive Filter Cards */}
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setReadinessFilter((prev) => (prev === 'ON_TARGET' ? 'ALL' : 'ON_TARGET'));
+                  setStudentPage(1);
+                }}
+                className={`p-2.5 rounded-xl border-2 text-left transition-all cursor-pointer space-y-1 ${
+                  readinessFilter === 'ON_TARGET'
+                    ? 'bg-[#E2F3EC] border-[#137A55] ring-2 ring-[#137A55]/20'
+                    : 'bg-[#E2F3EC]/60 hover:bg-[#E2F3EC] border-[#B4DFCE]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-black text-[#0E5138]">≥ 0đ</span>
+                  <span className="w-2 h-2 rounded-full bg-[#137A55]" />
+                </div>
+                <div className="font-mono text-lg font-black text-[#0E5138] tabular-nums leading-none">
+                  {rosterAnalytics.onTarget}
+                </div>
+                <div className="text-[11px] font-bold text-slate-800 truncate">Đạt mục tiêu</div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setReadinessFilter((prev) => (prev === 'NEAR' ? 'ALL' : 'NEAR'));
+                  setStudentPage(1);
+                }}
+                className={`p-2.5 rounded-xl border-2 text-left transition-all cursor-pointer space-y-1 ${
+                  readinessFilter === 'NEAR'
+                    ? 'bg-[#FBF3DA] border-[#D49A2A] ring-2 ring-[#D49A2A]/25'
+                    : 'bg-[#FBF3DA]/65 hover:bg-[#FBF3DA] border-[#EAD494]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-black text-[#73420A]">≤100đ</span>
+                  <span className="w-2 h-2 rounded-full bg-[#D49A2A]" />
+                </div>
+                <div className="font-mono text-lg font-black text-[#73420A] tabular-nums leading-none">
+                  {rosterAnalytics.near}
+                </div>
+                <div className="text-[11px] font-bold text-slate-800 truncate">Sát mục tiêu</div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setReadinessFilter((prev) => (prev === 'AT_RISK' ? 'ALL' : 'AT_RISK'));
+                  setStudentPage(1);
+                }}
+                className={`p-2.5 rounded-xl border-2 text-left transition-all cursor-pointer space-y-1 ${
+                  readinessFilter === 'AT_RISK'
+                    ? 'bg-[#FCE3E1] border-[#C83E3B] ring-2 ring-[#C83E3B]/20'
+                    : 'bg-[#FCE3E1]/55 hover:bg-[#FCE3E1] border-[#EEACA8]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-black text-[#8C1922]">&gt;100đ</span>
+                  <span className="w-2 h-2 rounded-full bg-[#C83E3B]" />
+                </div>
+                <div className="font-mono text-lg font-black text-[#8C1922] tabular-nums leading-none">
+                  {rosterAnalytics.atRisk}
+                </div>
+                <div className="text-[11px] font-bold text-slate-800 truncate">Cần bám sát</div>
+              </button>
+            </div>
+          </div>
         </div>
+      </section>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <div className="relative flex-1 sm:w-72">
-            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" aria-hidden="true" />
+      {/* 2. Unified 2px-Bordered Student Roster Table Card */}
+      <section className="overflow-hidden bg-white rounded-2xl border-2 border-slate-300/95 shadow-[0_20px_44px_-14px_rgba(15,23,42,0.16),0_8px_20px_-6px_rgba(15,23,42,0.08)]">
+        <div className="px-5 py-4 border-b-2 border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-extrabold text-slate-950">
+                Danh sách học sinh &amp; lịch sử bài làm
+              </h2>
+              <span className="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 font-mono text-[11px] font-extrabold text-slate-800 tabular-nums">
+                {filteredStudents.length}/{students.length} HS
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 mt-0.5">
+              Chọn một học sinh để xem chi tiết từng bài thi đầu vào, luyện tập ZPD và thi thử 120 câu.
+            </p>
+          </div>
+
+          <div className="relative w-full sm:w-72">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none" aria-hidden="true" />
             <input
               type="text"
               value={searchStudent}
@@ -1068,7 +1333,7 @@ export default function DirectorTeacherSubmissionHistoryView({ currentUser, onNa
               }}
               placeholder="Tìm theo tên học sinh..."
               aria-label="Tìm theo tên học sinh"
-              className="w-full pl-8 pr-8 min-h-[38px] text-xs text-slate-800 placeholder:text-slate-400 rounded-xl border-2 border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 shadow-[0_2px_8px_-3px_rgba(71,85,105,0.12)] transition-all"
+              className="w-full h-10 pl-8.5 pr-8 text-xs font-semibold text-slate-900 placeholder:text-slate-400 rounded-xl border-2 border-slate-300/90 bg-white focus:outline-none focus:border-blue-600 shadow-[0_4px_10px_-4px_rgba(15,23,42,0.08)] transition-all"
             />
             {searchStudent && (
               <button
@@ -1078,157 +1343,150 @@ export default function DirectorTeacherSubmissionHistoryView({ currentUser, onNa
                   setStudentPage(1);
                 }}
                 aria-label="Xóa từ khóa tìm kiếm"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-slate-400 hover:text-slate-800 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
-
-          <button
-            type="button"
-            onClick={loadClassRoster}
-            disabled={loadingStudents || !selectedClassId}
-            className="inline-flex items-center gap-1.5 px-3.5 min-h-[38px] rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-200 hover:border-slate-300 shadow-[0_3px_10px_-3px_rgba(71,85,105,0.18)] text-slate-700 font-semibold text-xs transition-all cursor-pointer disabled:opacity-50 shrink-0"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${loadingStudents ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span>Làm mới</span>
-          </button>
         </div>
-      </div>
 
-      {/* Student List Table */}
-      {loadingStudents ? (
-        <div className="min-h-[604px] p-5 space-y-2.5" aria-label="Đang tải danh sách học sinh">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="h-[60px] rounded-xl bg-slate-100 animate-pulse" />
-          ))}
-        </div>
-      ) : paginatedStudents.length === 0 ? (
-        <div className="min-h-[604px] py-16 px-5 text-center">
-          <Users className="w-8 h-8 text-slate-300 mx-auto mb-2.5" aria-hidden="true" />
-          <p className="text-sm font-semibold text-slate-700">
-            {searchStudent.trim()
-              ? 'Không tìm thấy học sinh phù hợp'
-              : 'Lớp này chưa có học sinh'}
-          </p>
-          <p className="text-xs text-slate-500 mt-1">
-            {searchStudent.trim()
-              ? 'Thử nhập từ khóa khác hoặc xóa bộ lọc tìm kiếm.'
-              : 'Chọn một lớp khác ở thanh công cụ phía trên để xem danh sách học sinh.'}
-          </p>
-        </div>
-      ) : (
-        <>
-          <div className="min-h-[604px] overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b-2 border-slate-200 bg-slate-100/80 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                  <th className="py-3.5 pl-4 pr-2 w-14 text-center">#</th>
-                  <th className="py-3.5 px-3 text-left">Học sinh</th>
-                  <th className="py-3.5 px-4 w-52 text-center">Điểm dự kiến</th>
-                  <th className="py-3.5 px-4 w-40 text-center">Mục tiêu</th>
-                  <th className="py-3.5 pl-3 pr-5 w-44 text-center">Lịch sử</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y-2 divide-slate-200">
-                {paginatedStudents.map((st, idx) => {
-                  const rowNumber = studentStartOffset + idx + 1;
-                  const hasTarget = st.targetScore != null && Number.isFinite(Number(st.targetScore)) && Number(st.targetScore) > 0;
-                  const target = hasTarget ? Number(st.targetScore) : null;
-                  const hasPredicted = st.predictedScore != null && Number.isFinite(Number(st.predictedScore));
-                  const predicted = hasPredicted ? Number(st.predictedScore) : null;
-                  const canCompare = hasPredicted && hasTarget;
-                  const delta = canCompare ? Math.round(predicted - target) : null;
-                  const isOnTarget = canCompare && delta >= 0;
-
-                  return (
-                    <tr
-                      key={st.studentId}
-                      onClick={() => handleOpenStudent(st.studentId)}
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          handleOpenStudent(st.studentId);
-                        }
-                      }}
-                      className="group odd:bg-white even:bg-slate-50/35 hover:bg-blue-50/50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:bg-blue-50/60"
-                    >
-                      <td className="py-4 pl-4 pr-2 text-center text-xs font-semibold text-slate-400 tabular-nums">
-                        {rowNumber}
-                      </td>
-                      <td className="py-4 px-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-9 h-9 rounded-full bg-blue-600 group-hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center shrink-0 ring-2 ring-blue-100 group-hover:ring-blue-200 shadow-[0_3px_8px_-2px_rgba(37,99,235,0.35)] transition-all">
-                            {getStudentInitial(st.studentName)}
-                          </div>
-                          <span className="text-sm font-semibold text-slate-900 group-hover:text-blue-700 transition-colors truncate">
-                            {st.studentName}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-4 px-4 text-center tabular-nums">
-                        {hasPredicted ? (
-                          <div className="inline-flex items-center justify-center gap-2 whitespace-nowrap">
-                            <span className="text-[15px] font-bold tracking-tight text-slate-900">
-                              {predicted}
-                              <span className="text-xs font-medium text-slate-400 ml-0.5">đ</span>
-                            </span>
-                            {canCompare && (
-                              <span
-                                className={`px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${
-                                  isOnTarget
-                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                                    : 'bg-rose-50 border-rose-200 text-rose-700'
-                                }`}
-                              >
-                                {delta > 0
-                                  ? `Dư ${delta}đ`
-                                  : delta === 0
-                                    ? 'Đạt mục tiêu'
-                                    : `Thiếu ${Math.abs(delta)}đ`}
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-slate-400">Chưa có dự báo</span>
-                        )}
-                      </td>
-                      <td className="py-4 px-4 text-center tabular-nums">
-                        {hasTarget ? (
-                          <span className="text-sm font-bold text-slate-700">
-                            {target}
-                            <span className="text-xs font-medium text-slate-400 ml-0.5">đ</span>
-                          </span>
-                        ) : (
-                          <span className="text-xs text-slate-400">Chưa đặt</span>
-                        )}
-                      </td>
-                      <td className="py-4 pl-3 pr-5 text-center">
-                        <span className="inline-flex items-center justify-center gap-1 px-3.5 py-1.5 rounded-xl bg-blue-50 group-hover:bg-blue-600 text-blue-700 group-hover:text-white border-2 border-blue-200/90 group-hover:border-blue-600 text-xs font-semibold transition-all whitespace-nowrap shadow-[0_2px_6px_-2px_rgba(71,85,105,0.16)] group-hover:shadow-[0_4px_12px_-3px_rgba(37,99,235,0.4)]">
-                          <span>Xem bài làm</span>
-                          <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+        {/* Student List Table */}
+        {loadingStudents ? (
+          <div className="min-h-[540px] p-5 space-y-2.5" aria-label="Đang tải danh sách học sinh">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="h-[60px] rounded-xl bg-slate-100 animate-pulse" />
+            ))}
           </div>
+        ) : paginatedStudents.length === 0 ? (
+          <div className="min-h-[420px] py-16 px-5 text-center flex flex-col items-center justify-center">
+            <Users className="w-8 h-8 text-slate-300 mb-2.5" aria-hidden="true" />
+            <p className="text-sm font-extrabold text-slate-800">
+              {searchStudent.trim() || readinessFilter !== 'ALL'
+                ? 'Không tìm thấy học sinh phù hợp'
+                : 'Lớp này chưa có học sinh'}
+            </p>
+            <p className="text-xs text-slate-500 mt-1">
+              {searchStudent.trim() || readinessFilter !== 'ALL'
+                ? 'Thử nhập từ khóa khác hoặc bấm "Hiện tất cả" để xem toàn bộ lớp.'
+                : 'Chọn một lớp khác ở thanh công cụ phía trên để xem danh sách học sinh.'}
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="min-h-[540px] overflow-x-auto [overflow-anchor:none]">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b-2 border-slate-300/90 bg-blue-50/75 text-[11px] font-extrabold uppercase tracking-wider text-slate-700">
+                    <th className="py-3.5 pl-4 pr-2 w-14 text-center">#</th>
+                    <th className="py-3.5 px-3 text-left">Học sinh</th>
+                    <th className="py-3.5 px-4 w-56 text-center">Điểm dự kiến</th>
+                    <th className="py-3.5 px-4 w-36 text-center">Mục tiêu</th>
+                    <th className="py-3.5 pl-3 pr-5 w-44 text-center">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y-2 divide-slate-200/75 border-b-2 border-slate-200/75">
+                  {paginatedStudents.map((st, idx) => {
+                    const rowNumber = studentStartOffset + idx + 1;
+                    const hasTarget = st.targetScore != null && Number.isFinite(Number(st.targetScore)) && Number(st.targetScore) > 0;
+                    const target = hasTarget ? Number(st.targetScore) : null;
+                    const hasPredicted = st.predictedScore != null && Number.isFinite(Number(st.predictedScore));
+                    const predicted = hasPredicted ? Number(st.predictedScore) : null;
+                    const canCompare = hasPredicted && hasTarget;
+                    const delta = canCompare ? Math.round(predicted - target) : null;
+                    const isOnTarget = canCompare && delta >= 0;
+                    const isNear = canCompare && delta < 0 && delta >= -100;
 
-          <PaginationBar
-            page={safeStudentPage}
-            totalPages={totalStudentPages}
-            totalItems={filteredStudents.length}
-            startIdx={studentStartIdx}
-            endIdx={studentEndIdx}
-            itemLabel="học sinh"
-            onPageChange={setStudentPage}
-          />
-        </>
-      )}
+                    return (
+                      <tr
+                        key={st.studentId}
+                        onClick={() => handleOpenStudent(st.studentId)}
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleOpenStudent(st.studentId);
+                          }
+                        }}
+                        className="group h-[72px] bg-white hover:bg-blue-50/35 transition-colors cursor-pointer focus-visible:outline-none focus-visible:bg-blue-50/60"
+                      >
+                        <td className="py-3.5 pl-4 pr-2 text-center font-mono text-xs font-bold text-slate-500 tabular-nums">
+                          {rowNumber}
+                        </td>
+                        <td className="py-3.5 px-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-xl bg-blue-700 border-2 border-blue-700 text-white font-mono font-black text-xs flex items-center justify-center shrink-0">
+                              {getStudentInitial(st.studentName)}
+                            </div>
+                            <span className="text-sm font-extrabold text-slate-950 group-hover:text-blue-700 transition-colors truncate">
+                              {st.studentName}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 text-center font-mono tabular-nums">
+                          {hasPredicted ? (
+                            <div className="inline-flex items-center justify-center gap-2 whitespace-nowrap">
+                              <span className="text-[15px] font-black tracking-tight text-slate-950">
+                                {predicted}
+                                <span className="text-xs font-bold text-slate-400 ml-0.5">đ</span>
+                              </span>
+                              {canCompare && (
+                                <span
+                                  className={`px-2 py-0.5 rounded-lg text-[11px] font-extrabold border-2 ${
+                                    isOnTarget
+                                      ? 'bg-[#E2F3EC] border-[#B4DFCE] text-[#0E5138]'
+                                      : isNear
+                                        ? 'bg-[#FBF3DA] border-[#EAD494] text-[#73420A]'
+                                        : 'bg-[#FCE3E1] border-[#EEACA8] text-[#8C1922]'
+                                  }`}
+                                >
+                                  {delta > 0
+                                    ? `+${delta}đ`
+                                    : delta === 0
+                                      ? 'Đạt mốc'
+                                      : `${delta}đ`}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="font-sans text-xs text-slate-400">Chưa có dự báo</span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4 text-center font-mono tabular-nums">
+                          {hasTarget ? (
+                            <span className="text-sm font-black text-blue-700">
+                              {target}
+                              <span className="text-xs font-bold text-slate-400 ml-0.5">đ</span>
+                            </span>
+                          ) : (
+                            <span className="font-sans text-xs text-slate-400">Chưa đặt</span>
+                          )}
+                        </td>
+                        <td className="py-3.5 pl-3 pr-5 text-center">
+                          <span className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 rounded-xl bg-white group-hover:bg-blue-700 text-slate-800 group-hover:text-white border-2 border-slate-300 group-hover:border-blue-700 text-xs font-extrabold transition-all whitespace-nowrap shadow-[0_3px_8px_-3px_rgba(15,23,42,0.08)]">
+                            <span>Xem bài làm</span>
+                            <ChevronRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <PaginationBar
+              page={safeStudentPage}
+              totalPages={totalStudentPages}
+              totalItems={filteredStudents.length}
+              startIdx={studentStartIdx}
+              endIdx={studentEndIdx}
+              itemLabel="học sinh"
+              onPageChange={setStudentPage}
+            />
+          </>
+        )}
+      </section>
     </div>
   );
 }

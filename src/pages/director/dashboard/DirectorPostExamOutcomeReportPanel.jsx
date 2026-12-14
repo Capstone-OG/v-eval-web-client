@@ -1,18 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import DirectorPageOverviewHeader from './DirectorPageOverviewHeader.jsx';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  TrendingUp,
-  Award,
-  Building2,
   RefreshCw,
   Users,
-  CheckCircle2,
-  BarChart3,
   Star,
-  Filter,
   Lock,
+  ArrowLeft,
   ArrowRight,
-  FileCheck2,
   Search,
   Eye,
   ExternalLink,
@@ -36,6 +29,54 @@ import { userService } from '../../../services/userService.js';
 import { formatCourseDisplayName } from '../../../utils/outcomeValidation.js';
 import { formatApiError } from '../../../utils/apiErrorHandler.js';
 import { toast } from '../../../context/ToastContext.jsx';
+
+const OUTCOME_CACHE_TTL_MS = 60_000;
+const OUTCOME_STUDENT_PAGE_SIZE = 5;
+
+const SCORE_BANDS = [
+  { key: 'lt600', label: '< 600', min: 0, max: 599, color: '#C83E3B' },
+  { key: '600_749', label: '600–749', min: 600, max: 749, color: '#D49A2A' },
+  { key: '750_899', label: '750–899', min: 750, max: 899, color: '#475569' },
+  { key: '900_1049', label: '900–1049', min: 900, max: 1049, color: '#1D4ED8' },
+  { key: 'gte1050', label: '≥ 1050', min: 1050, max: 1200, color: '#137A55' }
+];
+
+const getOutcomeCacheKey = (userId, mode, campusId) =>
+  `veval_outcome_report_v1_${mode}_${campusId || 'all'}_${userId || 'anon'}`;
+
+const readOutcomeCache = (key) => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeOutcomeCache = (key, updater) => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const prev = readOutcomeCache(key) || {};
+    const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
+    window.sessionStorage.setItem(key, JSON.stringify(next));
+    return next;
+  } catch {
+    return null;
+  }
+};
+
+const isOutcomeCacheFresh = (fetchedAt) =>
+  typeof fetchedAt === 'number' && Date.now() - fetchedAt < OUTCOME_CACHE_TTL_MS;
+
+
+
+const formatShortCampusLabel = (title = '', idx = 0) => {
+  const s = String(title || '').trim();
+  const csMatch = s.match(/Cơ sở\s*(\d+)/i);
+  if (csMatch) return `Cơ sở ${csMatch[1]}`;
+  return s ? (s.length > 18 ? `${s.slice(0, 17)}…` : s) : `Cơ sở ${idx + 1}`;
+};
 
 const formatSignedScore = (val) => {
   if (val === null || val === undefined) return '—';
@@ -72,12 +113,33 @@ export default function DirectorPostExamOutcomeReportPanel({
 }) {
   const isDirector = mode === 'director';
   const effectiveManagerCampusId = campusId || currentUser?.campusId || null;
+  const cacheKey = getOutcomeCacheKey(
+    currentUser?.userId || currentUser?.id || currentUser?.email,
+    mode,
+    effectiveManagerCampusId
+  );
+  const [initialCache] = useState(() => readOutcomeCache(cacheKey));
+  const initYear = initialCache?.cohortYear || 'ALL';
+  const initCampus = isDirector ? initialCache?.selectedCampusFilter || 'ALL' : effectiveManagerCampusId || 'ALL';
+  const initScopeKey = `${initYear}__${initCampus}`;
+  const initReportEntry = initialCache?.reportsByScope?.[initScopeKey];
+  const initReportFresh = isOutcomeCacheFresh(initReportEntry?.fetchedAt) && Boolean(initReportEntry?.report);
+  const initCampusesFresh = isOutcomeCacheFresh(initialCache?.campusesMeta?.fetchedAt);
 
-  const [cohortYear, setCohortYear] = useState('ALL');
-  const [selectedCampusFilter, setSelectedCampusFilter] = useState('ALL');
-  const [campuses, setCampuses] = useState([]);
-  const [report, setReport] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const initAllEntry = initialCache?.reportsByScope?.[`${initYear}__ALL`];
+  const initAllReport = initAllEntry?.report || (initCampus === 'ALL' && initReportFresh ? initReportEntry.report : null);
+
+  const [cohortYear, setCohortYear] = useState(initYear);
+  const [selectedCampusFilter, setSelectedCampusFilter] = useState(isDirector ? initCampus : 'ALL');
+  const [campuses, setCampuses] = useState(() =>
+    initCampusesFresh ? initialCache?.campusesMeta?.list || [] : []
+  );
+  const [report, setReport] = useState(() => (initReportFresh ? initReportEntry.report : null));
+  const [allScopeReport, setAllScopeReport] = useState(() => initAllReport);
+  const [loading, setLoading] = useState(() => !initReportFresh);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState(() =>
+    initReportFresh ? initReportEntry.fetchedAt : null
+  );
   const [errorMsg, setErrorMsg] = useState('');
 
   // Student-level filters & detail modal
@@ -85,77 +147,145 @@ export default function DirectorPostExamOutcomeReportPanel({
   const [courseFilter, setCourseFilter] = useState('ALL');
   const [phaseFilter, setPhaseFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [scoreBandFilter, setScoreBandFilter] = useState('ALL');
   const [studentPage, setStudentPage] = useState(1);
+  const [chartGroupBy, setChartGroupBy] = useState('campus');
+  const [isStudentViewOpen, setIsStudentViewOpen] = useState(false);
   const [selectedStudentItem, setSelectedStudentItem] = useState(null);
   const [verifyingId, setVerifyingId] = useState(null);
 
-  const studentSectionRef = useRef(null);
-
-  const preserveScrollOnStudentPage = useCallback((updater) => {
-    const scrollY = typeof window !== 'undefined' ? window.scrollY : 0;
-    const scrollEl =
-      typeof document !== 'undefined'
-        ? document.querySelector('[data-scroll-container]') || document.scrollingElement
-        : null;
-    const prevTop = scrollEl ? scrollEl.scrollTop : scrollY;
-    updater();
-    if (typeof window !== 'undefined') {
-      window.requestAnimationFrame(() => {
-        if (scrollEl) {
-          scrollEl.scrollTop = prevTop;
-        } else {
-          window.scrollTo({ top: scrollY, behavior: 'instant' });
-        }
-      });
-    }
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    userService
-      .getCampuses()
-      .then((list) => {
-        if (active && Array.isArray(list)) setCampuses(list);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const loadReport = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
-    try {
-      const yearParam = cohortYear === 'ALL' ? null : Number(cohortYear);
-      if (isDirector) {
-        const data = await outcomeService.getSystemOutcomeReport({
-          cohortYear: yearParam,
-          campusId: selectedCampusFilter === 'ALL' ? null : selectedCampusFilter
-        });
-        setReport(data);
-      } else {
-        const data = await outcomeService.getCampusOutcomeReport({
-          campusId: effectiveManagerCampusId,
-          cohortYear: yearParam
-        });
-        setReport(data);
+  const loadCampuses = useCallback(
+    async ({ force = false } = {}) => {
+      const cached = readOutcomeCache(cacheKey)?.campusesMeta;
+      if (!force && isOutcomeCacheFresh(cached?.fetchedAt) && Array.isArray(cached?.list)) {
+        setCampuses(cached.list);
+        return;
       }
-    } catch (err) {
-      setErrorMsg(
-        formatApiError(err, 'Không thể tải báo cáo hiệu quả đào tạo sau kỳ thi.')
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [isDirector, cohortYear, selectedCampusFilter, effectiveManagerCampusId]);
+      try {
+        const list = await userService.getCampuses();
+        if (Array.isArray(list)) {
+          setCampuses(list);
+          writeOutcomeCache(cacheKey, {
+            campusesMeta: { fetchedAt: Date.now(), list }
+          });
+        }
+      } catch {
+        // Ignore non-blocking campus fetch failure
+      }
+    },
+    [cacheKey]
+  );
 
   useEffect(() => {
-    loadReport();
+    void loadCampuses();
+  }, [loadCampuses]);
+
+  const activeScopeKey = `${cohortYear}__${isDirector ? selectedCampusFilter : effectiveManagerCampusId || 'ALL'}`;
+
+  const loadReport = useCallback(
+    async ({ force = false, silent = false } = {}) => {
+      const fullCache = readOutcomeCache(cacheKey);
+      const cachedEntry = fullCache?.reportsByScope?.[activeScopeKey];
+      const cachedAll = fullCache?.reportsByScope?.[`${cohortYear}__ALL`]?.report;
+      if (cachedAll) setAllScopeReport(cachedAll);
+
+      if (!force && isOutcomeCacheFresh(cachedEntry?.fetchedAt) && cachedEntry?.report) {
+        setReport(cachedEntry.report);
+        if (selectedCampusFilter === 'ALL') setAllScopeReport(cachedEntry.report);
+        setLastUpdatedAt(cachedEntry.fetchedAt);
+        setErrorMsg('');
+        setLoading(false);
+        writeOutcomeCache(cacheKey, { cohortYear, selectedCampusFilter });
+        return;
+      }
+
+      if (!silent) setLoading(true);
+      setErrorMsg('');
+      try {
+        const yearParam = cohortYear === 'ALL' ? null : Number(cohortYear);
+        const data = isDirector
+          ? await outcomeService.getSystemOutcomeReport({
+              cohortYear: yearParam,
+              campusId: selectedCampusFilter === 'ALL' ? null : selectedCampusFilter
+            })
+          : await outcomeService.getCampusOutcomeReport({
+              campusId: effectiveManagerCampusId,
+              cohortYear: yearParam
+            });
+        const now = Date.now();
+        setReport(data);
+        if (!isDirector || selectedCampusFilter === 'ALL') {
+          setAllScopeReport(data);
+        }
+        setLastUpdatedAt(now);
+        writeOutcomeCache(cacheKey, (prev) => ({
+          ...prev,
+          cohortYear,
+          selectedCampusFilter,
+          reportsByScope: {
+            ...(prev.reportsByScope || {}),
+            [activeScopeKey]: { fetchedAt: now, report: data }
+          }
+        }));
+      } catch (err) {
+        setErrorMsg(
+          formatApiError(err, 'Không thể tải báo cáo hiệu quả đào tạo sau kỳ thi.')
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [cacheKey, activeScopeKey, isDirector, cohortYear, selectedCampusFilter, effectiveManagerCampusId]
+  );
+
+  useEffect(() => {
+    void loadReport();
   }, [loadReport]);
 
+  // Auto-refresh every 1 minute (60s) when tab stays active
+  useEffect(() => {
+    if (!lastUpdatedAt) return;
+    const remaining = Math.max(1000, OUTCOME_CACHE_TTL_MS - (Date.now() - lastUpdatedAt));
+    const timer = setTimeout(() => {
+      void loadCampuses({ force: true });
+      void loadReport({ force: true, silent: true });
+    }, remaining);
+    return () => clearTimeout(timer);
+  }, [lastUpdatedAt, loadCampuses, loadReport]);
+
+  const handleForceRefresh = useCallback(() => {
+    void loadCampuses({ force: true });
+    void loadReport({ force: true, silent: false });
+  }, [loadCampuses, loadReport]);
+
+  const handleSelectCampusFilter = useCallback(
+    (nextCampus) => {
+      setSelectedCampusFilter(nextCampus);
+      setCourseFilter('ALL');
+      setScoreBandFilter('ALL');
+      setStudentPage(1);
+      const nextKey = `${cohortYear}__${nextCampus}`;
+      const entry = readOutcomeCache(cacheKey)?.reportsByScope?.[nextKey];
+      if (isOutcomeCacheFresh(entry?.fetchedAt) && entry?.report) {
+        setReport(entry.report);
+        setLastUpdatedAt(entry.fetchedAt);
+        setLoading(false);
+      }
+      writeOutcomeCache(cacheKey, { selectedCampusFilter: nextCampus });
+    },
+    [cacheKey, cohortYear]
+  );
+
   const overview = isDirector ? report?.systemOverview : report?.overview;
-  const byCampus = isDirector ? report?.byCampus || [] : [];
+  const byCampus = useMemo(() => (isDirector ? report?.byCampus || [] : []), [isDirector, report]);
+  const campusTabSummaries = useMemo(
+    () => (isDirector ? allScopeReport?.byCampus || report?.byCampus || [] : []),
+    [isDirector, allScopeReport, report]
+  );
+  const allScopeOverview = useMemo(
+    () => (isDirector ? allScopeReport?.systemOverview || report?.systemOverview || null : null),
+    [isDirector, allScopeReport, report]
+  );
   const byCourse = useMemo(() => report?.byCourse || [], [report]);
   const studentResults = useMemo(() => report?.studentResults || [], [report]);
 
@@ -203,6 +333,8 @@ export default function DirectorPostExamOutcomeReportPanel({
 
   const filteredStudents = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
+    const activeBand =
+      scoreBandFilter !== 'ALL' ? SCORE_BANDS.find((b) => b.key === scoreBandFilter) : null;
     return studentResults.filter((item) => {
       if (courseFilter !== 'ALL' && String(item.courseId) !== String(courseFilter)) {
         return false;
@@ -214,6 +346,11 @@ export default function DirectorPostExamOutcomeReportPanel({
       if (statusFilter === 'GOAL_NOT_MET' && item.isGoalMet !== false) return false;
       if (statusFilter === 'WITH_PROOF' && !item.hasProofAttachment) return false;
       if (statusFilter === 'VERIFIED' && !item.isVerified) return false;
+
+      if (activeBand) {
+        const sc = Number(item.officialScore);
+        if (!Number.isFinite(sc) || sc < activeBand.min || sc > activeBand.max) return false;
+      }
 
       if (q) {
         const haystack = [
@@ -230,13 +367,66 @@ export default function DirectorPostExamOutcomeReportPanel({
       }
       return true;
     });
-  }, [studentResults, courseFilter, phaseFilter, statusFilter, searchTerm]);
+  }, [studentResults, courseFilter, phaseFilter, statusFilter, scoreBandFilter, searchTerm]);
 
-  const handleDrillDownCourse = (targetCourseId) => {
-    if (!targetCourseId) return;
-    setCourseFilter(String(targetCourseId));
-    studentSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  const scrollPanelToTop = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    window.requestAnimationFrame(() => {
+      const el = document.querySelector('[data-scroll-container]');
+      if (el) {
+        el.scrollTop = 0;
+      } else {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+    });
+  }, []);
+
+  const openCourseStudentView = useCallback(
+    (targetCourseId) => {
+      if (!targetCourseId) return;
+      setCourseFilter(String(targetCourseId));
+      setPhaseFilter('ALL');
+      setStatusFilter('ALL');
+      setScoreBandFilter('ALL');
+      setSearchTerm('');
+      setStudentPage(1);
+      setIsStudentViewOpen(true);
+      scrollPanelToTop();
+    },
+    [scrollPanelToTop]
+  );
+
+  const openFilteredStudentView = useCallback(
+    ({ status = 'ALL', band = 'ALL' } = {}) => {
+      setCourseFilter('ALL');
+      setPhaseFilter('ALL');
+      setStatusFilter(status);
+      setScoreBandFilter(band);
+      setSearchTerm('');
+      setStudentPage(1);
+      setIsStudentViewOpen(true);
+      scrollPanelToTop();
+    },
+    [scrollPanelToTop]
+  );
+
+  const closeStudentView = useCallback(() => {
+    setIsStudentViewOpen(false);
+    setStatusFilter('ALL');
+    setScoreBandFilter('ALL');
+    scrollPanelToTop();
+  }, [scrollPanelToTop]);
+
+  useEffect(() => {
+    if (!selectedStudentItem) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setSelectedStudentItem(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedStudentItem]);
 
   // Real data for Grouped Bar Chart: Baseline vs Official ĐGNL score per course
   const courseComparisonData = useMemo(() => {
@@ -339,20 +529,50 @@ export default function DirectorPostExamOutcomeReportPanel({
     return [];
   }, [byCourse, studentResults, overview]);
 
+  const campusComparisonData = useMemo(() => {
+    if (!isDirector || byCampus.length === 0) return [];
+    const valid = byCampus.filter((c) => !c.isSuppressedByPrivacy && c.avgOfficialScore != null);
+    if (valid.length === 0) return [];
+    return valid.map((c, idx) => {
+      const fullName = resolveCampusTitle(c.campusId, c.campusName);
+      const csMatch = fullName.match(/Cơ sở\s*(\d+)/i);
+      const shortLabel = csMatch ? `Cơ sở ${csMatch[1]}` : fullName.length > 18 ? `${fullName.slice(0, 17)}…` : fullName || `Cơ sở ${idx + 1}`;
+      const official = Math.round(Number(c.avgOfficialScore));
+      const gain = c.avgScoreGain != null ? Number(Number(c.avgScoreGain).toFixed(1)) : null;
+      const baseline =
+        c.avgBaselineScore != null
+          ? Math.round(Number(c.avgBaselineScore))
+          : gain != null
+            ? Math.max(0, Math.round(official - gain))
+            : null;
+      return {
+        campusId: c.campusId,
+        courseId: null,
+        label: shortLabel,
+        fullName,
+        baseline: baseline ?? 0,
+        hasBaseline: baseline != null,
+        official,
+        gain,
+        sampleSize: Number(c.sampleSize || 0),
+        goalRate: c.goalAchievementRate != null ? Number(c.goalAchievementRate) : null
+      };
+    });
+  }, [isDirector, byCampus, resolveCampusTitle]);
+
+  const canToggleCampusChart =
+    isDirector && selectedCampusFilter === 'ALL' && campusComparisonData.length > 0;
+  const activeComparisonMode = canToggleCampusChart ? chartGroupBy : 'course';
+  const activeComparisonData =
+    activeComparisonMode === 'campus' ? campusComparisonData : courseComparisonData;
+
   // Real data for Score Distribution Histogram (5 ĐGNL tiers on 0–1200 scale)
   const scoreDistributionData = useMemo(() => {
-    const tiers = [
-      { key: 'lt600', label: '< 600', min: 0, max: 599, color: '#C83E3B' },
-      { key: '600_749', label: '600–749', min: 600, max: 749, color: '#D49A2A' },
-      { key: '750_899', label: '750–899', min: 750, max: 899, color: '#475569' },
-      { key: '900_1049', label: '900–1049', min: 900, max: 1049, color: '#1D4ED8' },
-      { key: 'gte1050', label: '≥ 1050', min: 1050, max: 1200, color: '#137A55' }
-    ];
     const scored = studentResults.filter(
       (s) => s.officialScore !== null && s.officialScore !== undefined && Number.isFinite(Number(s.officialScore))
     );
     const total = scored.length;
-    return tiers.map((t) => {
+    return SCORE_BANDS.map((t) => {
       const count = scored.filter((s) => {
         const sc = Number(s.officialScore);
         return sc >= t.min && sc <= t.max;
@@ -383,7 +603,19 @@ export default function DirectorPostExamOutcomeReportPanel({
             ? { ...r, isVerified: updated.isVerified, dataSourceLabel: updated.dataSourceLabel }
             : r
         );
-        return { ...prev, studentResults: nextList };
+        const nextReport = { ...prev, studentResults: nextList };
+        writeOutcomeCache(cacheKey, (oldCache) => {
+          const scopePrev = oldCache?.reportsByScope?.[activeScopeKey];
+          if (!scopePrev) return oldCache;
+          return {
+            ...oldCache,
+            reportsByScope: {
+              ...(oldCache.reportsByScope || {}),
+              [activeScopeKey]: { ...scopePrev, report: nextReport }
+            }
+          };
+        });
+        return nextReport;
       });
       setSelectedStudentItem((prev) =>
         prev && prev.examResultId === item.examResultId
@@ -404,8 +636,10 @@ export default function DirectorPostExamOutcomeReportPanel({
 
   return (
     <div className="space-y-6 w-full pb-12 [overflow-anchor:none]">
-      {/* Header: Unified 2-Zone Architectural Masthead + 0–1200 Progression Ruler for Manager; keep Director header untouched */}
-      {!isDirector ? (() => {
+      {!isStudentViewOpen && (
+        <>
+          {/* Unified 2-Zone Architectural Masthead + 0–1200 Progression Ruler */}
+      {(() => {
         const hasValidOverview = Boolean(overview && !overview.isSuppressedByPrivacy);
         const goalSample = hasValidOverview ? Number(overview.goalSampleSize || 0) : 0;
         const goalMet = hasValidOverview ? Number(overview.goalMetCount || 0) : 0;
@@ -428,60 +662,80 @@ export default function DirectorPostExamOutcomeReportPanel({
         return (
           <section className="overflow-hidden rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_22px_48px_-14px_rgba(15,23,42,0.18),0_8px_20px_-6px_rgba(15,23,42,0.09)]">
             <div className="flex flex-col xl:flex-row">
-              {/* Left Zone: Compact Outcome KPIs + Year Filter & Refresh (Zero duplicate page header / campus pill) */}
+              {/* Left Zone: Open 4-KPI Editorial Strip + Single-Row Controls Toolbar */}
               <div className="flex-1 bg-gradient-to-br from-white via-white to-slate-50/70 px-6 py-5 lg:px-7 flex flex-col justify-between gap-4 min-w-0 border-b-2 xl:border-b-0 xl:border-r-2 border-slate-200/90">
                 <div className="space-y-3.5">
-                  <div className="grid grid-cols-3 divide-x-2 divide-slate-200/85">
-                    <div className="pr-4 sm:pr-5">
-                      <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-slate-500">
-                        <span className="w-1.5 h-1.5 rounded-full bg-slate-900 shrink-0" />
-                        <span>Kết quả ĐGNL</span>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-y-3 sm:gap-y-0 sm:divide-x-2 divide-slate-200/85">
+                    <div className="pr-3 sm:pr-4">
+                      <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-slate-500">
+                        <span className="w-1.5 h-1.5 rounded-full bg-blue-600 shrink-0" />
+                        <span className="truncate">Kết quả ĐGNL</span>
                       </div>
-                      <div className="mt-1.5 font-mono text-[32px] sm:text-[34px] font-black tracking-tight text-slate-950 tabular-nums leading-none">
+                      <div className="mt-1.5 font-mono text-[28px] sm:text-[30px] font-black tracking-tight text-slate-950 tabular-nums leading-none">
                         {hasValidOverview ? overview.sampleSize : 0}
                       </div>
-                      <div className="mt-2 text-[11px] font-bold text-slate-500">
+                      <div className="mt-2 text-[11px] font-bold text-slate-500 truncate">
                         Học viên nộp điểm
                       </div>
                     </div>
 
-                    <div className="px-4 sm:px-5">
-                      <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-blue-800">
+                    <div className="pl-3 sm:px-4">
+                      <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-blue-800">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8] shrink-0" />
-                        <span>Điểm thi TB</span>
+                        <span className="truncate">Điểm thi TB</span>
                       </div>
                       <div className="mt-1.5 flex items-baseline gap-0.5 font-mono tabular-nums leading-none">
-                        <span className="text-[32px] sm:text-[34px] font-black tracking-tight text-blue-700">
+                        <span className="text-[28px] sm:text-[30px] font-black tracking-tight text-blue-700">
                           {hasValidOverview && overview.avgOfficialScore != null ? overview.avgOfficialScore : '—'}
                         </span>
                         {hasValidOverview && overview.avgOfficialScore != null && (
-                          <span className="text-sm font-extrabold text-slate-400">/1200</span>
+                          <span className="text-xs font-extrabold text-slate-400">/1200</span>
                         )}
                       </div>
-                      <div className="mt-2 text-[11px] font-bold text-slate-500">
+                      <div className="mt-2 text-[11px] font-bold text-slate-500 truncate">
                         Điểm chính thức
                       </div>
                     </div>
 
-                    <div className="pl-4 sm:pl-5">
-                      <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-[#0E5138]">
+                    <div className="pr-3 sm:px-4">
+                      <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#0E5138]">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#137A55] shrink-0" />
-                        <span>Khớp dự báo</span>
+                        <span className="truncate">Khớp dự báo</span>
                       </div>
-                      <div className="mt-1.5 font-mono text-[32px] sm:text-[34px] font-black tracking-tight text-[#0E5138] tabular-nums leading-none">
+                      <div className="mt-1.5 font-mono text-[28px] sm:text-[30px] font-black tracking-tight text-[#0E5138] tabular-nums leading-none">
                         {hasValidOverview ? formatPct(overview.semAccuracyRate) : '—'}
                       </div>
-                      <div className="mt-2 font-mono text-[11px] font-bold text-slate-500 tabular-nums">
+                      <div className="mt-2 font-mono text-[11px] font-bold text-slate-500 tabular-nums truncate">
                         {hasValidOverview && overview.meanAbsoluteError != null
                           ? `Sai số ±${overview.meanAbsoluteError.toFixed(1)}đ`
                           : 'Vùng ước lượng'}
                       </div>
                     </div>
+
+                    <div className="pl-3 sm:pl-4">
+                      <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#73420A]">
+                        <Star className="w-3 h-3 fill-[#D49A2A] text-[#D49A2A] shrink-0" />
+                        <span className="truncate">Đánh giá</span>
+                      </div>
+                      <div className="mt-1.5 flex items-baseline gap-0.5 font-mono tabular-nums leading-none">
+                        <span className="text-[28px] sm:text-[30px] font-black tracking-tight text-[#73420A]">
+                          {hasValidOverview && overview.avgCourseRating != null ? overview.avgCourseRating : '—'}
+                        </span>
+                        {hasValidOverview && overview.avgCourseRating != null && (
+                          <span className="text-xs font-extrabold text-slate-400">/5</span>
+                        )}
+                      </div>
+                      <div className="mt-2 text-[11px] font-bold text-slate-500 truncate">
+                        Hài lòng khóa học
+                      </div>
+                    </div>
                   </div>
 
-                  <p className="pt-3 border-t border-slate-200/80 text-xs text-slate-600 leading-relaxed">
-                    Thống kê mức tiến bộ điểm số thực tế, tỷ lệ đạt mục tiêu cá nhân và đối sánh với vùng điểm dự báo đầu ra.
-                  </p>
+                  <div className="pt-3 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Thống kê tiến bộ điểm thực tế, mục tiêu cá nhân và đối sánh kết quả ĐGNL.
+                    </p>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -492,34 +746,47 @@ export default function DirectorPostExamOutcomeReportPanel({
                       setStudentPage(1);
                     }}
                     aria-label="Chọn năm thi"
-                    className="h-10 px-3.5 rounded-xl bg-white border-2 border-slate-300/95 hover:border-slate-900 text-xs font-extrabold text-slate-900 shadow-[0_6px_14px_-5px_rgba(15,23,42,0.10)] focus:outline-none focus:border-blue-600 cursor-pointer"
+                    className="h-10 px-3.5 rounded-xl bg-white border-2 border-slate-300/95 hover:border-blue-600 text-xs font-extrabold text-slate-900 shadow-[0_6px_14px_-5px_rgba(15,23,42,0.10)] focus:outline-none focus:border-blue-600 cursor-pointer"
                   >
                     <option value="ALL">Tất cả năm thi</option>
                     <option value="2026">Kỳ thi 2026</option>
                     <option value="2027">Kỳ thi 2027</option>
                   </select>
 
+                  {isDirector && (
+                    <select
+                      value={selectedCampusFilter}
+                      onChange={(e) => handleSelectCampusFilter(e.target.value)}
+                      aria-label="Lọc theo cơ sở"
+                      className="h-10 px-3.5 rounded-xl bg-white border-2 border-slate-300/95 hover:border-blue-600 text-xs font-extrabold text-slate-900 shadow-[0_6px_14px_-5px_rgba(15,23,42,0.10)] focus:outline-none focus:border-blue-600 cursor-pointer max-w-[210px]"
+                    >
+                      <option value="ALL">Toàn bộ cơ sở</option>
+                      {campuses.map((c) => {
+                        const id = c.id || c.campusId;
+                        return (
+                          <option key={id} value={id}>
+                            {c.name}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  )}
+
                   <button
                     type="button"
-                    onClick={loadReport}
+                    onClick={handleForceRefresh}
                     disabled={loading}
-                    className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white hover:bg-slate-50 border-2 border-slate-300/95 hover:border-slate-900 text-slate-800 font-bold text-xs shadow-[0_6px_14px_-5px_rgba(15,23,42,0.10)] transition-all cursor-pointer disabled:opacity-50"
+                    title="Tự động làm mới sau mỗi 1 phút hoặc bấm để tải lại ngay"
+                    className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-white hover:bg-blue-50/80 border-2 border-slate-300/95 hover:border-blue-600 text-slate-800 hover:text-blue-800 font-bold text-xs shadow-[0_6px_14px_-5px_rgba(15,23,42,0.10)] transition-all cursor-pointer disabled:opacity-50"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 text-slate-700 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+                    <RefreshCw className={`w-3.5 h-3.5 text-blue-700 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
                     <span>{loading ? 'Đang tải...' : 'Làm Mới'}</span>
                   </button>
-
-                  {hasValidOverview && overview.avgCourseRating != null && (
-                    <span className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-xl border-2 border-[#EAD494] bg-[#FBF3DA]/65 font-mono text-xs font-extrabold text-[#73420A] tabular-nums">
-                      <Star className="w-3.5 h-3.5 fill-[#D49A2A] text-[#D49A2A]" />
-                      <span>Đánh giá: {overview.avgCourseRating}/5</span>
-                    </span>
-                  )}
                 </div>
               </div>
 
               {/* Right Zone: Precision 0–1200 Score Progression Ruler (Baseline -> Official ĐGNL) + Quick Filter Chips */}
-              <div className="xl:w-[510px] shrink-0 bg-white px-6 py-5 lg:px-7 flex flex-col justify-between gap-4">
+              <div className="xl:w-[485px] shrink-0 bg-white px-6 py-5 lg:px-7 flex flex-col justify-between gap-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
@@ -595,15 +862,8 @@ export default function DirectorPostExamOutcomeReportPanel({
                 <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setStatusFilter((prev) => (prev === 'GOAL_MET' ? 'ALL' : 'GOAL_MET'));
-                      setStudentPage(1);
-                    }}
-                    className={`px-2.5 py-1.5 rounded-xl border text-left transition-all cursor-pointer ${
-                      statusFilter === 'GOAL_MET'
-                        ? 'bg-[#E2F3EC] border-[#137A55] ring-2 ring-[#137A55]/20'
-                        : 'bg-[#E2F3EC]/65 hover:bg-[#E2F3EC] border-[#B4DFCE]'
-                    }`}
+                    onClick={() => openFilteredStudentView({ status: 'GOAL_MET' })}
+                    className="px-2.5 py-1.5 rounded-xl border text-left transition-all cursor-pointer bg-[#E2F3EC]/65 hover:bg-[#E2F3EC] border-[#B4DFCE]"
                   >
                     <div className="text-[10.5px] font-bold text-slate-700 truncate">Đạt mục tiêu</div>
                     <div className="font-mono text-xs font-black text-[#0E5138] tabular-nums">{goalMet} HV</div>
@@ -611,15 +871,8 @@ export default function DirectorPostExamOutcomeReportPanel({
 
                   <button
                     type="button"
-                    onClick={() => {
-                      setStatusFilter((prev) => (prev === 'VERIFIED' ? 'ALL' : 'VERIFIED'));
-                      setStudentPage(1);
-                    }}
-                    className={`px-2.5 py-1.5 rounded-xl border text-left transition-all cursor-pointer ${
-                      statusFilter === 'VERIFIED'
-                        ? 'bg-blue-50 border-blue-600 ring-2 ring-blue-600/20'
-                        : 'bg-blue-50/65 hover:bg-blue-50 border-blue-200'
-                    }`}
+                    onClick={() => openFilteredStudentView({ status: 'VERIFIED' })}
+                    className="px-2.5 py-1.5 rounded-xl border text-left transition-all cursor-pointer bg-blue-50/65 hover:bg-blue-50 border-blue-200"
                   >
                     <div className="text-[10.5px] font-bold text-slate-700 truncate">Đã xác thực</div>
                     <div className="font-mono text-xs font-black text-blue-800 tabular-nums">
@@ -629,15 +882,8 @@ export default function DirectorPostExamOutcomeReportPanel({
 
                   <button
                     type="button"
-                    onClick={() => {
-                      setStatusFilter((prev) => (prev === 'GOAL_NOT_MET' ? 'ALL' : 'GOAL_NOT_MET'));
-                      setStudentPage(1);
-                    }}
-                    className={`px-2.5 py-1.5 rounded-xl border text-left transition-all cursor-pointer ${
-                      statusFilter === 'GOAL_NOT_MET'
-                        ? 'bg-[#FBF3DA] border-[#D49A2A] ring-2 ring-[#D49A2A]/25'
-                        : 'bg-[#FBF3DA]/65 hover:bg-[#FBF3DA] border-[#EAD494]'
-                    }`}
+                    onClick={() => openFilteredStudentView({ status: 'GOAL_NOT_MET' })}
+                    className="px-2.5 py-1.5 rounded-xl border text-left transition-all cursor-pointer bg-[#FBF3DA]/65 hover:bg-[#FBF3DA] border-[#EAD494]"
                   >
                     <div className="text-[10.5px] font-bold text-slate-700 truncate">Chưa đạt</div>
                     <div className="font-mono text-xs font-black text-[#73420A] tabular-nums">{goalNotMet} HV</div>
@@ -647,71 +893,7 @@ export default function DirectorPostExamOutcomeReportPanel({
             </div>
           </section>
         );
-      })() : (
-        <DirectorPageOverviewHeader
-          icon={TrendingUp}
-          accent="emerald"
-          title="Kết quả thi ĐGNL chính thức & Đối sánh liên cơ sở"
-          subtitle="Thống kê mức tiến bộ điểm số thực tế, tỷ lệ đạt mục tiêu cá nhân và danh sách chi tiết kết quả thi ĐGNL ĐHQG-HCM."
-          statusTag={
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-              Toàn hệ thống
-            </span>
-          }
-          aside={
-            <>
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                <span className="flex items-center gap-1.5">
-                  <Filter className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
-                  <span>Bộ lọc báo cáo</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={loadReport}
-                  disabled={loading}
-                  className="inline-flex items-center gap-1 text-blue-700 hover:text-blue-900 font-semibold cursor-pointer disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-                  <span>Làm mới</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
-                <select
-                  value={cohortYear}
-                  onChange={(e) => setCohortYear(e.target.value)}
-                  aria-label="Chọn năm thi"
-                  className="w-full min-h-[40px] px-3 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 cursor-pointer"
-                >
-                  <option value="ALL">Tất cả năm thi</option>
-                  <option value="2026">Kỳ thi 2026</option>
-                  <option value="2027">Kỳ thi 2027</option>
-                </select>
-
-                <select
-                  value={selectedCampusFilter}
-                  onChange={(e) => {
-                    setSelectedCampusFilter(e.target.value);
-                    setCourseFilter('ALL');
-                  }}
-                  aria-label="Lọc theo cơ sở"
-                  className="w-full min-h-[40px] px-3 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 cursor-pointer"
-                >
-                  <option value="ALL">Toàn bộ cơ sở</option>
-                  {campuses.map((c) => {
-                    const id = c.id || c.campusId;
-                    return (
-                      <option key={id} value={id}>
-                        {c.name}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-            </>
-          }
-        />
-      )}
+      })()}
 
       {/* Loading / Error / Report Content */}
       {loading ? (
@@ -740,49 +922,84 @@ export default function DirectorPostExamOutcomeReportPanel({
             <span>Đã ghi nhận: {overview?.sampleSize ?? 0} / {overview?.minimumRequiredSample ?? 5} học viên</span>
           </div>
         </div>
-      ) : !isDirector ? (
-        /* Manager Analytics Deck: Grouped Bar (Baseline vs Official by Course) + Score Distribution Histogram */
+      ) : (
+        /* Unified Analytics Deck: Grouped Bar (By Campus / Course) + Score Distribution Histogram */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          {/* Left 7 Cols: Grouped Bar Chart — Đầu vào vs Thi thật ĐGNL theo từng khóa */}
+          {/* Left 7 Cols: Grouped Bar Chart — Đầu vào vs Thi thật ĐGNL theo Cơ sở hoặc Khóa học */}
           <section className="lg:col-span-7 rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_20px_44px_-14px_rgba(15,23,42,0.16),0_8px_20px_-6px_rgba(15,23,42,0.08)] overflow-hidden flex flex-col">
             <div className="px-5 py-4 border-b-2 border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-extrabold text-slate-950">
-                  So sánh Điểm Đầu vào vs Thi thật ĐGNL
+                  {activeComparisonMode === 'campus'
+                    ? 'Đối sánh Đầu vào vs Thi thật theo Cơ sở'
+                    : 'So sánh Điểm Đầu vào vs Thi thật ĐGNL'}
                 </h2>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  Đối sánh mức tăng điểm trước và sau khóa học (thang 0 – 1200) · Bấm cột để lọc học viên.
+                  {activeComparisonMode === 'campus'
+                    ? 'Đối sánh điểm trung bình trước và sau đào tạo giữa các cơ sở · Bấm cột để lọc cơ sở.'
+                    : 'Đối sánh mức tăng điểm trước và sau khóa học (thang 0 – 1200) · Bấm cột để xem danh sách học viên.'}
                 </p>
               </div>
-              <div className="flex items-center gap-3 text-[11px] font-bold text-slate-700">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-slate-400" />
-                  <span>Đầu vào</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-xs bg-[#1D4ED8]" />
-                  <span>Thi thật ĐGNL</span>
-                </span>
+
+              <div className="flex flex-wrap items-center gap-3">
+                {canToggleCampusChart && (
+                  <div className="inline-flex items-center gap-1 p-1 rounded-xl border-2 border-slate-300/90 bg-slate-100 text-[11px] font-extrabold">
+                    <button
+                      type="button"
+                      onClick={() => setChartGroupBy('campus')}
+                      className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                        activeComparisonMode === 'campus'
+                          ? 'bg-blue-700 text-white shadow-xs'
+                          : 'text-slate-700 hover:text-blue-800'
+                      }`}
+                    >
+                      Theo Cơ sở
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChartGroupBy('course')}
+                      className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                        activeComparisonMode === 'course'
+                          ? 'bg-blue-700 text-white shadow-xs'
+                          : 'text-slate-700 hover:text-blue-800'
+                      }`}
+                    >
+                      Theo Khóa học
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex items-center gap-3 text-[11px] font-bold text-slate-700">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-slate-400" />
+                    <span>Đầu vào</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-[#1D4ED8]" />
+                    <span>Thi thật ĐGNL</span>
+                  </span>
+                </div>
               </div>
             </div>
 
             <div className="p-5 flex-1 flex flex-col justify-center">
-              {courseComparisonData.length === 0 ? (
+              {activeComparisonData.length === 0 ? (
                 <div className="h-[260px] flex items-center justify-center text-xs font-semibold text-slate-500">
-                  Chưa có dữ liệu điểm đối sánh theo khóa học.
+                  Chưa có dữ liệu điểm đối sánh.
                 </div>
               ) : (
                 <div className="w-full h-[270px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
-                      data={courseComparisonData}
+                      data={activeComparisonData}
                       margin={{ top: 10, right: 12, left: -12, bottom: 4 }}
                       barGap={6}
                       onClick={(state) => {
                         const clicked = state?.activePayload?.[0]?.payload;
-                        if (clicked?.courseId) {
-                          handleDrillDownCourse(clicked.courseId);
-                          setStudentPage(1);
+                        if (clicked?.campusId) {
+                          handleSelectCampusFilter(String(clicked.campusId));
+                        } else if (clicked?.courseId) {
+                          openCourseStudentView(clicked.courseId);
                         }
                       }}
                     >
@@ -859,7 +1076,7 @@ export default function DirectorPostExamOutcomeReportPanel({
             </div>
           </section>
 
-          {/* Right 5 Cols: Score Distribution Histogram — Phổ phân bố điểm thi ĐGNL */}
+          {/* Right 5 Cols: Score Distribution Histogram — Phổ phân bố điểm thi ĐGNL (clickable bars filter Student table) */}
           <section className="lg:col-span-5 rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_20px_44px_-14px_rgba(15,23,42,0.16),0_8px_20px_-6px_rgba(15,23,42,0.08)] overflow-hidden flex flex-col">
             <div className="px-5 py-4 border-b-2 border-slate-200 flex items-start justify-between gap-2">
               <div>
@@ -867,14 +1084,30 @@ export default function DirectorPostExamOutcomeReportPanel({
                   Phổ điểm thi thật ĐGNL
                 </h2>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  Phân bố số lượng học viên theo 5 ngưỡng điểm đầu ra.
+                  Phân bố theo 5 ngưỡng điểm · Bấm cột để xem danh sách học viên.
                 </p>
               </div>
-              {peakScoreBand && (
-                <span className="px-2.5 py-1 rounded-xl border-2 border-blue-200 bg-blue-50 font-mono text-[11px] font-extrabold text-blue-800 shrink-0 tabular-nums">
-                  Đỉnh: {peakScoreBand.label}
-                </span>
-              )}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {scoreBandFilter !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScoreBandFilter('ALL');
+                      setStudentPage(1);
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border-2 border-blue-600 bg-blue-700 text-white font-mono text-[11px] font-extrabold cursor-pointer transition-colors"
+                    title="Bỏ lọc theo ngưỡng điểm"
+                  >
+                    <span>{SCORE_BANDS.find((b) => b.key === scoreBandFilter)?.label}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+                {peakScoreBand && scoreBandFilter === 'ALL' && (
+                  <span className="px-2.5 py-1 rounded-xl border-2 border-blue-200 bg-blue-50 font-mono text-[11px] font-extrabold text-blue-800 shrink-0 tabular-nums">
+                    Đỉnh: {peakScoreBand.label}
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="p-5 flex-1 flex flex-col justify-center">
@@ -888,6 +1121,12 @@ export default function DirectorPostExamOutcomeReportPanel({
                     <BarChart
                       data={scoreDistributionData}
                       margin={{ top: 10, right: 8, left: -20, bottom: 4 }}
+                      onClick={(state) => {
+                        const clicked = state?.activePayload?.[0]?.payload;
+                        if (clicked?.key && clicked.count > 0) {
+                          openFilteredStudentView({ band: clicked.key });
+                        }
+                      }}
                     >
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
                       <XAxis
@@ -920,9 +1159,13 @@ export default function DirectorPostExamOutcomeReportPanel({
                           );
                         }}
                       />
-                      <Bar dataKey="count" name="Số học viên" radius={[8, 8, 0, 0]} maxBarSize={44}>
+                      <Bar dataKey="count" name="Số học viên" radius={[8, 8, 0, 0]} maxBarSize={44} className="cursor-pointer">
                         {scoreDistributionData.map((entry) => (
-                          <Cell key={entry.key} fill={entry.color} />
+                          <Cell
+                            key={entry.key}
+                            fill={entry.color}
+                            fillOpacity={scoreBandFilter === 'ALL' || scoreBandFilter === entry.key ? 1 : 0.3}
+                          />
                         ))}
                       </Bar>
                     </BarChart>
@@ -932,250 +1175,118 @@ export default function DirectorPostExamOutcomeReportPanel({
             </div>
           </section>
         </div>
-      ) : (
-        /* 4 Executive KPI Cards (Director) */
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          {/* KPI 1: Avg Score Gain */}
-          <div className="relative overflow-hidden bg-white rounded-3xl border border-slate-200/90 p-5 space-y-3 shadow-xs">
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500" />
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500">Mức tăng điểm TB</span>
-              <div className="w-9 h-9 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
-                <TrendingUp className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl font-black text-emerald-700 tabular-nums tracking-tight">
-                {formatSignedScore(overview.avgScoreGain)}
-              </span>
-              <span className="text-xs font-bold text-slate-400">điểm</span>
-            </div>
-            <div className="pt-1 border-t border-slate-100 text-[11px] text-slate-600 space-y-1">
-              <div className="flex items-center gap-1.5 font-semibold">
-                <span>Đầu vào: <strong className="text-slate-900">{overview.avgBaselineScore ?? '—'}</strong></span>
-                <ArrowRight className="w-3 h-3 text-slate-400" />
-                <span>Thi thật: <strong className="text-blue-700">{overview.avgOfficialScore ?? '—'}</strong></span>
-              </div>
-              <div className="text-slate-400">
-                Tính trên {overview.scoreGainSampleSize} học viên có điểm đầu vào
-              </div>
-            </div>
-          </div>
-
-          {/* KPI 2: Goal Achievement Rate */}
-          <div className="relative overflow-hidden bg-white rounded-3xl border border-slate-200/90 p-5 space-y-3 shadow-xs">
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-600" />
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500">Tỷ lệ đạt mục tiêu</span>
-              <div className="w-9 h-9 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-                <CheckCircle2 className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="text-3xl font-black text-blue-700 tabular-nums tracking-tight">
-              {formatPct(overview.goalAchievementRate)}
-            </div>
-            <div className="space-y-1.5 pt-1 border-t border-slate-100 text-[11px]">
-              <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-600"
-                  style={{ width: `${Math.min(100, Math.max(0, overview.goalAchievementRate || 0))}%` }}
-                />
-              </div>
-              <div className="text-slate-600 font-semibold">
-                Hoàn thành mục tiêu: <strong className="text-slate-900">{overview.goalMetCount}</strong> / {overview.goalSampleSize} học viên
-              </div>
-            </div>
-          </div>
-
-          {/* KPI 3: Forecast Alignment */}
-          <div className="relative overflow-hidden bg-white rounded-3xl border border-slate-200/90 p-5 space-y-3 shadow-xs">
-            <div className="absolute inset-x-0 top-0 h-1 bg-blue-700" />
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500">Độ khớp vùng dự báo</span>
-              <div className="w-9 h-9 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
-                <BarChart3 className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl font-black text-slate-950 tabular-nums tracking-tight">
-                {formatPct(overview.semAccuracyRate)}
-              </span>
-              <span className="text-xs font-semibold text-slate-400">nằm trong vùng ước lượng</span>
-            </div>
-            <div className="pt-1 border-t border-slate-100 text-[11px] text-slate-600 space-y-1">
-              <div>
-                Sai số tuyệt đối TB:{' '}
-                <strong className="text-slate-900">
-                  {overview.meanAbsoluteError != null ? `${overview.meanAbsoluteError.toFixed(1)} điểm` : '—'}
-                </strong>
-              </div>
-              <div className="text-slate-400">
-                Đối sánh trên {overview.forecastSampleSize} học viên hoàn tất khóa học
-              </div>
-            </div>
-          </div>
-
-          {/* KPI 4: Sample & Course Rating */}
-          <div className="relative overflow-hidden bg-white rounded-3xl border border-slate-200/90 p-5 space-y-3 shadow-xs">
-            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-orange-500" />
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-500">Phản hồi &amp; Hài lòng</span>
-              <div className="w-9 h-9 rounded-2xl bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
-                <Users className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-3xl font-black text-slate-950 tabular-nums tracking-tight">
-                {overview.sampleSize}
-              </span>
-              <span className="text-xs font-semibold text-slate-400">kết quả ghi nhận</span>
-            </div>
-            <div className="pt-1 border-t border-slate-100 text-[11px] text-slate-600 space-y-1">
-              <div className="flex items-center gap-1.5">
-                <FileCheck2 className="w-3.5 h-3.5 text-emerald-600" />
-                <span>
-                  Có giấy báo điểm: <strong className="text-slate-900">{overview.withProofCount}</strong> ({overview.verifiedCount} đã xác thực)
-                </span>
-              </div>
-              <div className="flex items-center gap-1 text-slate-600 font-semibold">
-                <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
-                <span>
-                  Đánh giá khóa học:{' '}
-                  <strong className="text-slate-900">
-                    {overview.avgCourseRating != null
-                      ? `${overview.avgCourseRating} / 5.0`
-                      : 'Chưa có'}
-                  </strong>
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
       )}
 
-      {/* Director Only: Cross-Campus Comparison Table */}
-      {!loading && !errorMsg && isDirector && byCampus.length > 0 && (
-        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-                <Building2 className="w-4 h-4" />
+      {/* UNIFIED COURSE BREAKDOWN WITH SMART CAMPUS FILTER PILLS (Single cohesive card: eliminates duplicate Campus table) */}
+      {!loading && !errorMsg && (byCourse.length > 0 || (isDirector && campusTabSummaries.length > 0)) && (
+        <section className="rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_20px_44px_-14px_rgba(15,23,42,0.16),0_8px_20px_-6px_rgba(15,23,42,0.08)] overflow-hidden">
+          <div className="px-5 py-4 border-b-2 border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-extrabold text-slate-950">
+                  Tổng hợp theo từng khóa ôn luyện
+                </h2>
+                <span className="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 font-mono text-[11px] font-extrabold text-slate-800 tabular-nums">
+                  {byCourse.length} khóa
+                </span>
               </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900">
-                  Đối sánh kết quả đào tạo giữa các Cơ sở
-                </h3>
-                <p className="text-[11px] text-slate-500">
-                  So sánh mức tiến bộ điểm số và tỷ lệ hoàn thành mục tiêu của học viên theo từng cơ sở
-                </p>
-              </div>
+              <p className="text-xs text-slate-600 mt-0.5">
+                {isDirector && campusTabSummaries.length > 0
+                  ? 'Chọn cơ sở bên phải để lọc toàn trang hoặc bấm "Xem HV" ở từng khóa để mở danh sách học viên.'
+                  : 'Bấm "Xem HV" ở từng khóa học để mở danh sách kết quả thi của học viên thuộc khóa đó.'}
+              </p>
             </div>
-          </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50/90 text-slate-500 font-extrabold uppercase tracking-wider text-[11px]">
-                <tr>
-                  <th className="px-6 py-3.5">Cơ sở đào tạo</th>
-                  <th className="px-4 py-3.5 text-center">Học viên</th>
-                  <th className="px-4 py-3.5 text-center">Điểm thi TB</th>
-                  <th className="px-4 py-3.5 text-center">Mức tăng TB</th>
-                  <th className="px-4 py-3.5">Đạt mục tiêu</th>
-                  <th className="px-4 py-3.5 text-center">Khớp dự báo</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {byCampus.map((row, idx) => (
-                  <tr key={row.campusId || idx} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="px-6 py-4 font-extrabold text-slate-900">
-                      {resolveCampusTitle(row.campusId, row.campusName)}
-                    </td>
-                    <td className="px-4 py-4 text-center">
-                      <span className="inline-flex items-center justify-center min-w-8 px-2.5 py-1 rounded-full bg-slate-100 font-bold text-slate-700">
-                        {row.sampleSize}
-                      </span>
-                    </td>
-                    {row.isSuppressedByPrivacy ? (
-                      <td
-                        colSpan={4}
-                        className="px-4 py-4 text-center text-slate-500 font-medium bg-slate-50/50"
+            {isDirector && campusTabSummaries.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSelectCampusFilter('ALL')}
+                  className={`px-3 py-1.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                    selectedCampusFilter === 'ALL'
+                      ? 'bg-blue-700 border-blue-700 text-white shadow-[0_6px_14px_-4px_rgba(29,78,216,0.45)]'
+                      : 'bg-slate-50/90 hover:bg-blue-50/70 border-slate-300/90 hover:border-blue-500 text-slate-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold">
+                    <span>Toàn bộ cơ sở</span>
+                    {allScopeOverview?.avgOfficialScore != null && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md font-mono text-[10px] font-black tabular-nums ${
+                          selectedCampusFilter === 'ALL'
+                            ? 'bg-white/20 text-white'
+                            : 'bg-white border border-slate-200 text-blue-700'
+                        }`}
                       >
-                        Chưa đủ {row.minimumRequiredSample} học viên nộp điểm để hiển thị thống kê ({row.sampleSize}/{row.minimumRequiredSample})
-                      </td>
-                    ) : (
-                      <>
-                        <td className="px-4 py-4 text-center font-black text-slate-900 tabular-nums">
-                          {row.avgOfficialScore ?? '—'} <span className="text-[11px] font-normal text-slate-400">/ 1200</span>
-                        </td>
-                        <td className="px-4 py-4 text-center">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-extrabold tabular-nums">
-                            {formatSignedScore(row.avgScoreGain)} điểm
-                          </span>
-                        </td>
-                        <td className="px-4 py-4 min-w-[160px]">
-                          <div className="flex items-center gap-2.5">
-                            <div className="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden">
-                              <div
-                                className="h-full rounded-full bg-blue-600"
-                                style={{ width: `${Math.min(100, Math.max(0, row.goalAchievementRate || 0))}%` }}
-                              />
-                            </div>
-                            <span className="font-black text-blue-700 tabular-nums w-12 text-right">
-                              {formatPct(row.goalAchievementRate)}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-4 text-center font-bold text-slate-700 tabular-nums">
-                          {formatPct(row.semAccuracyRate)}
-                        </td>
-                      </>
+                        {Math.round(Number(allScopeOverview.avgOfficialScore))}đ
+                      </span>
                     )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+                  </div>
+                  <div
+                    className={`font-mono text-[10px] mt-0.5 tabular-nums ${
+                      selectedCampusFilter === 'ALL' ? 'text-blue-100' : 'text-slate-500'
+                    }`}
+                  >
+                    {allScopeOverview?.sampleSize ?? studentResults.length} HV ·{' '}
+                    {allScopeOverview?.goalAchievementRate != null
+                      ? `${Math.round(Number(allScopeOverview.goalAchievementRate))}% MT`
+                      : 'Hệ thống'}
+                  </div>
+                </button>
 
-      {/* Breakdown By Course Table */}
-      {!loading && !errorMsg && byCourse.length > 0 && (
-        <section className={!isDirector ? 'rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_20px_44px_-14px_rgba(15,23,42,0.16),0_8px_20px_-6px_rgba(15,23,42,0.08)] overflow-hidden' : 'bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden'}>
-          <div className={!isDirector ? 'px-5 py-4 border-b-2 border-slate-200 flex items-center justify-between gap-3' : 'px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2'}>
-            {!isDirector ? (
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-extrabold text-slate-950">
-                    Tổng hợp theo từng khóa ôn luyện
-                  </h2>
-                  <span className="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 font-mono text-[11px] font-extrabold text-slate-800 tabular-nums">
-                    {byCourse.length} khóa
-                  </span>
-                </div>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  Chọn một khóa học để lọc nhanh danh sách học viên tương ứng ở bảng bên dưới.
-                </p>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
-                  <Award className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900">
-                    Tổng hợp theo từng Khóa ôn luyện
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Bấm vào từng khóa học để lọc nhanh danh sách học viên tương ứng ở bảng bên dưới
-                  </p>
-                </div>
+                {campusTabSummaries.map((cs, idx) => {
+                  const cid = String(cs.campusId || '');
+                  const active = String(selectedCampusFilter) === cid;
+                  const fullTitle = resolveCampusTitle(cs.campusId, cs.campusName);
+                  const shortTitle = formatShortCampusLabel(fullTitle, idx);
+                  const scoreLabel =
+                    !cs.isSuppressedByPrivacy && cs.avgOfficialScore != null
+                      ? `${Math.round(Number(cs.avgOfficialScore))}đ`
+                      : `${cs.sampleSize} HV`;
+                  const metaLine = !cs.isSuppressedByPrivacy
+                    ? `${cs.sampleSize} HV · ${formatSignedScore(cs.avgScoreGain)}đ · ${Math.round(Number(cs.goalAchievementRate || 0))}% MT`
+                    : `${cs.sampleSize} HV · Đang gom mẫu`;
+                  return (
+                    <button
+                      key={cid || idx}
+                      type="button"
+                      onClick={() => handleSelectCampusFilter(cid)}
+                      title={fullTitle}
+                      className={`px-3 py-1.5 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                        active
+                          ? 'bg-blue-700 border-blue-700 text-white shadow-[0_6px_14px_-4px_rgba(29,78,216,0.45)]'
+                          : 'bg-slate-50/90 hover:bg-blue-50/70 border-slate-300/90 hover:border-blue-500 text-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 text-xs font-extrabold">
+                        <span>{shortTitle}</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded-md font-mono text-[10px] font-black tabular-nums ${
+                            active
+                              ? 'bg-white/20 text-white'
+                              : 'bg-white border border-slate-200 text-blue-700'
+                          }`}
+                        >
+                          {scoreLabel}
+                        </span>
+                      </div>
+                      <div
+                        className={`font-mono text-[10px] mt-0.5 tabular-nums ${
+                          active ? 'text-blue-100' : 'text-slate-500'
+                        }`}
+                      >
+                        {metaLine}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
-              <thead className={!isDirector ? 'bg-blue-50/75 border-b-2 border-slate-300/90 text-[11px] uppercase tracking-wider font-extrabold text-slate-700' : 'bg-slate-50/90 text-slate-500 font-extrabold uppercase tracking-wider text-[11px]'}>
+              <thead className="bg-blue-50/75 border-b-2 border-slate-300/90 text-[11px] uppercase tracking-wider font-extrabold text-slate-700">
                 <tr>
                   <th className="px-5 py-3.5">Khóa đào tạo</th>
                   {isDirector && <th className="px-4 py-3.5">Cơ sở</th>}
@@ -1183,175 +1294,249 @@ export default function DirectorPostExamOutcomeReportPanel({
                   <th className="px-4 py-3.5 text-center">Điểm thi TB</th>
                   <th className="px-4 py-3.5 text-center">Mức tăng TB</th>
                   <th className="px-4 py-3.5">Đạt mục tiêu</th>
-                  <th className="px-5 py-3.5 text-right">Danh sách</th>
+                  <th className="px-5 py-3.5 text-center">Danh sách</th>
                 </tr>
               </thead>
-              <tbody className={!isDirector ? 'divide-y-2 divide-slate-200/75' : 'divide-y divide-slate-100'}>
-                {byCourse.map((row, idx) => {
-                  const isActiveCourse =
-                    row.courseId && String(courseFilter) === String(row.courseId);
-                  const goalPct = Number(row.goalAchievementRate || 0);
-                  const barCls =
-                    goalPct >= 75
-                      ? 'bg-[#137A55]'
-                      : goalPct >= 50
-                        ? 'bg-[#D49A2A]'
-                        : 'bg-[#C83E3B]';
-                  const pctTextCls =
-                    goalPct >= 75
-                      ? 'text-[#0E5138]'
-                      : goalPct >= 50
-                        ? 'text-[#73420A]'
-                        : 'text-[#8C1922]';
-                  return (
-                    <tr
-                      key={`${row.courseId || 'none'}-${idx}`}
-                      onClick={() => {
-                        if (row.courseId) {
-                          handleDrillDownCourse(row.courseId);
-                          setStudentPage(1);
-                        }
-                      }}
-                      className={`transition-colors cursor-pointer ${
-                        isActiveCourse ? 'bg-blue-50/70' : 'hover:bg-blue-50/30'
-                      }`}
+              <tbody className="divide-y-2 divide-slate-200/75">
+                {byCourse.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={isDirector ? 7 : 6}
+                      className="px-5 py-8 text-center text-xs font-semibold text-slate-500"
                     >
-                      <td className="px-5 py-3.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-extrabold text-slate-950">
-                            {formatCourseDisplayName(row.courseName) || 'Khóa luyện thi ĐGNL'}
-                          </span>
-                          {row.courseCode && (
-                            <span className="px-1.5 py-0.5 rounded-md border border-slate-300 bg-slate-100 text-[10.5px] font-bold text-slate-700 font-mono">
-                              {row.courseCode}
+                      Chưa có dữ liệu khóa ôn luyện cho phạm vi đã chọn.
+                    </td>
+                  </tr>
+                ) : (
+                  byCourse.map((row, idx) => {
+                    const goalPct = Number(row.goalAchievementRate || 0);
+                    const barCls =
+                      goalPct >= 75
+                        ? 'bg-[#137A55]'
+                        : goalPct >= 50
+                          ? 'bg-[#D49A2A]'
+                          : 'bg-[#C83E3B]';
+                    const pctTextCls =
+                      goalPct >= 75
+                        ? 'text-[#0E5138]'
+                        : goalPct >= 50
+                          ? 'text-[#73420A]'
+                          : 'text-[#8C1922]';
+                    return (
+                      <tr
+                        key={`${row.courseId || 'none'}-${idx}`}
+                        onClick={() => {
+                          if (row.courseId) {
+                            openCourseStudentView(row.courseId);
+                          }
+                        }}
+                        className="transition-colors cursor-pointer hover:bg-blue-50/35"
+                      >
+                        <td className="px-5 py-3.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-extrabold text-slate-950">
+                              {formatCourseDisplayName(row.courseName) || 'Khóa luyện thi ĐGNL'}
                             </span>
-                          )}
-                        </div>
-                      </td>
-                      {isDirector && (
-                        <td className="px-4 py-3.5 text-slate-600 font-semibold">
-                          {resolveCampusTitle(row.campusId, row.campusName)}
-                        </td>
-                      )}
-                      <td className="px-4 py-3.5 text-center tabular-nums">
-                        <span className="inline-flex items-center justify-center min-w-8 px-2 py-0.5 rounded-lg border border-slate-300 bg-slate-50 font-mono text-xs font-extrabold text-slate-900">
-                          {row.sampleSize}
-                        </span>
-                      </td>
-                      {row.isSuppressedByPrivacy ? (
-                        <td
-                          colSpan={3}
-                          className="px-4 py-3.5 text-center text-slate-600 bg-slate-50/60"
-                        >
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-                            <Lock className="w-3.5 h-3.5 text-slate-500" />
-                            <span>Ẩn trung bình khóa do dưới {row.minimumRequiredSample} học viên ({row.sampleSize}/{row.minimumRequiredSample})</span>
-                          </span>
-                        </td>
-                      ) : (
-                        <>
-                          <td className="px-4 py-3.5 text-center tabular-nums">
-                            <span className="font-mono text-sm font-black text-slate-950">{row.avgOfficialScore ?? '—'}</span>
-                            <span className="font-mono text-xs text-slate-500"> / 1200</span>
-                          </td>
-                          <td className="px-4 py-3.5 text-center tabular-nums">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-[#E2F3EC] border border-[#B4DFCE] font-mono text-xs font-extrabold text-[#0E5138]">
-                              {formatSignedScore(row.avgScoreGain)} đ
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5 min-w-[180px]">
-                            <div className="flex items-center gap-2.5">
-                              <div className="flex-1 h-2 rounded-full bg-slate-200 overflow-hidden">
-                                <div
-                                  className={`h-full rounded-full ${barCls}`}
-                                  style={{ width: `${Math.min(100, Math.max(0, goalPct))}%` }}
-                                />
-                              </div>
-                              <span className={`font-mono text-xs font-extrabold tabular-nums whitespace-nowrap ${pctTextCls}`}>
-                                {formatPct(row.goalAchievementRate)} ({row.goalMetCount}/{row.goalSampleSize})
+                            {row.courseCode && (
+                              <span className="px-1.5 py-0.5 rounded-md border border-slate-300 bg-slate-100 text-[10.5px] font-bold text-slate-700 font-mono">
+                                {row.courseCode}
                               </span>
-                            </div>
+                            )}
+                          </div>
+                        </td>
+                        {isDirector && (
+                          <td className="px-4 py-3.5 text-slate-600 font-semibold">
+                            {resolveCampusTitle(row.campusId, row.campusName)}
                           </td>
-                        </>
-                      )}
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (row.courseId) {
-                              handleDrillDownCourse(row.courseId);
-                              setStudentPage(1);
-                            }
-                          }}
-                          className="h-9 px-3 inline-flex items-center gap-1.5 rounded-xl bg-white border-2 border-slate-300 hover:border-slate-900 hover:bg-slate-900 hover:text-white text-slate-800 font-extrabold text-xs shadow-[0_3px_8px_-3px_rgba(15,23,42,0.08)] transition-all cursor-pointer"
-                        >
-                          <Users className="w-3.5 h-3.5" />
-                          <span>Xem {row.sampleSize} HV</span>
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                        )}
+                        <td className="px-4 py-3.5 text-center tabular-nums">
+                          <span className="inline-flex items-center justify-center min-w-8 px-2 py-0.5 rounded-lg border border-slate-300 bg-slate-50 font-mono text-xs font-extrabold text-slate-900">
+                            {row.sampleSize}
+                          </span>
+                        </td>
+                        {row.isSuppressedByPrivacy ? (
+                          <td
+                            colSpan={3}
+                            className="px-4 py-3.5 text-center text-slate-600 bg-slate-50/60"
+                          >
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                              <Lock className="w-3.5 h-3.5 text-slate-500" />
+                              <span>Ẩn trung bình khóa do dưới {row.minimumRequiredSample} học viên ({row.sampleSize}/{row.minimumRequiredSample})</span>
+                            </span>
+                          </td>
+                        ) : (
+                          <>
+                            <td className="px-4 py-3.5 text-center tabular-nums">
+                              <span className="font-mono text-sm font-black text-slate-950">{row.avgOfficialScore ?? '—'}</span>
+                              <span className="font-mono text-xs text-slate-500"> / 1200</span>
+                            </td>
+                            <td className="px-4 py-3.5 text-center tabular-nums">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-[#E2F3EC] border border-[#B4DFCE] font-mono text-xs font-extrabold text-[#0E5138]">
+                                {formatSignedScore(row.avgScoreGain)} đ
+                              </span>
+                            </td>
+                            <td className="px-4 py-3.5 min-w-[180px]">
+                              <div className="flex items-center gap-2.5">
+                                <div className="flex-1 h-2 rounded-full bg-slate-200 overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-full ${barCls}`}
+                                    style={{ width: `${Math.min(100, Math.max(0, goalPct))}%` }}
+                                  />
+                                </div>
+                                <span className={`font-mono text-xs font-extrabold tabular-nums whitespace-nowrap ${pctTextCls}`}>
+                                  {formatPct(row.goalAchievementRate)} ({row.goalMetCount}/{row.goalSampleSize})
+                                </span>
+                              </div>
+                            </td>
+                          </>
+                        )}
+                        <td className="px-5 py-3.5 text-center whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (row.courseId) {
+                                openCourseStudentView(row.courseId);
+                              }
+                            }}
+                            className="h-9 px-3 inline-flex items-center gap-1.5 rounded-xl bg-white border-2 border-slate-300 hover:border-blue-700 hover:bg-blue-700 hover:text-white text-slate-800 font-extrabold text-xs shadow-[0_3px_8px_-3px_rgba(15,23,42,0.08)] transition-all cursor-pointer"
+                          >
+                            <Users className="w-3.5 h-3.5" />
+                            <span>Xem {row.sampleSize} HV</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
         </section>
       )}
+        </>
+      )}
 
       {/* ===================================================================== */}
-      {/* INDIVIDUAL STUDENT OUTCOME BREAKDOWN TABLE                            */}
+      {/* FULL-WIDTH DRILL-DOWN STUDENT VIEW (Sub-page inside same tab)         */}
       {/* ===================================================================== */}
-      {!loading && !errorMsg && (() => {
-        const pageSize = 6;
+      {isStudentViewOpen && !loading && !errorMsg && (() => {
+        const pageSize = OUTCOME_STUDENT_PAGE_SIZE;
         const totalPages = Math.max(1, Math.ceil(filteredStudents.length / pageSize));
         const safePage = Math.min(studentPage, totalPages);
         const startIdx = (safePage - 1) * pageSize;
         const endIdx = Math.min(startIdx + pageSize, filteredStudents.length);
-        const pagedStudents = !isDirector
-          ? filteredStudents.slice(startIdx, endIdx)
-          : filteredStudents;
+        const pagedStudents = filteredStudents.slice(startIdx, endIdx);
+        const activeCourseInfo =
+          courseFilter !== 'ALL'
+            ? byCourse.find((c) => String(c.courseId) === String(courseFilter)) || null
+            : null;
+        const viewTitle = activeCourseInfo
+          ? formatCourseDisplayName(activeCourseInfo.courseName) || 'Danh sách học viên'
+          : 'Danh sách chi tiết kết quả thi học viên';
+        const viewSubtitle = activeCourseInfo
+          ? [
+              activeCourseInfo.courseCode,
+              isDirector && activeCourseInfo.campusId
+                ? resolveCampusTitle(activeCourseInfo.campusId, activeCourseInfo.campusName)
+                : ''
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : 'Chọn học viên để xem hồ sơ đối sánh điểm chi tiết, phản hồi khóa học và xác thực giấy báo điểm.';
 
         return (
-        <section
-          ref={studentSectionRef}
-          className={!isDirector ? 'rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_20px_44px_-14px_rgba(15,23,42,0.16),0_8px_20px_-6px_rgba(15,23,42,0.08)] overflow-hidden' : 'bg-white rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden'}
-        >
-          {/* Section Header & Search/Filters */}
-          <div className={!isDirector ? 'px-5 py-4 border-b-2 border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3' : 'p-6 border-b border-slate-100 space-y-4'}>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className={!isDirector ? 'text-base font-extrabold text-slate-950' : 'text-sm sm:text-base font-extrabold text-slate-900'}>
-                  Danh sách chi tiết kết quả thi học viên
-                </h2>
-                <span className="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 font-mono text-[11px] font-extrabold text-slate-800 tabular-nums">
-                  {filteredStudents.length}/{studentResults.length}
-                </span>
-              </div>
-              <p className={!isDirector ? 'text-xs text-slate-600 mt-0.5' : 'text-[11px] text-slate-500'}>
-                Chọn học viên để xem hồ sơ đối sánh điểm chi tiết, phản hồi khóa học và xác thực giấy báo điểm.
-              </p>
-            </div>
+          <div className="space-y-5">
+            {/* Top Context Banner with Back Navigation + Course KPI Summary */}
+            <section className="rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_20px_44px_-14px_rgba(15,23,42,0.16),0_8px_20px_-6px_rgba(15,23,42,0.08)] px-6 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-3.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={closeStudentView}
+                  className="h-10 px-3.5 inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-300 bg-white hover:bg-blue-700 hover:border-blue-700 hover:text-white text-slate-800 text-xs font-extrabold shadow-[0_4px_10px_-4px_rgba(15,23,42,0.10)] transition-all cursor-pointer shrink-0"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Quay lại Tổng quan</span>
+                </button>
 
-            {(courseFilter !== 'ALL' || phaseFilter !== 'ALL' || statusFilter !== 'ALL' || searchTerm) && (
-              <button
-                type="button"
-                onClick={() => {
-                  setCourseFilter('ALL');
-                  setPhaseFilter('ALL');
-                  setStatusFilter('ALL');
-                  setSearchTerm('');
-                  setStudentPage(1);
-                }}
-                className="self-start sm:self-auto h-9 px-3.5 rounded-xl border-2 border-slate-300 bg-white hover:border-slate-900 text-slate-800 text-xs font-extrabold transition-colors cursor-pointer"
-              >
-                Xóa bộ lọc
-              </button>
-            )}
-          </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base sm:text-lg font-black text-slate-950 truncate">
+                      {viewTitle}
+                    </h2>
+                    <span className="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 font-mono text-[11px] font-extrabold text-slate-800 tabular-nums shrink-0">
+                      {filteredStudents.length}/{studentResults.length} HV
+                    </span>
+                    {scoreBandFilter !== 'ALL' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScoreBandFilter('ALL');
+                          setStudentPage(1);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-blue-700 text-white font-mono text-[11px] font-extrabold cursor-pointer shrink-0"
+                      >
+                        <span>Mức {SCORE_BANDS.find((b) => b.key === scoreBandFilter)?.label}</span>
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                  {viewSubtitle && (
+                    <p className="text-xs font-medium text-slate-600 mt-0.5 truncate">
+                      {viewSubtitle}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {activeCourseInfo && !activeCourseInfo.isSuppressedByPrivacy && (
+                  <>
+                    <div className="px-3 py-1.5 rounded-xl border-2 border-slate-200 bg-slate-50 font-mono text-xs tabular-nums">
+                      <span className="text-slate-500 font-bold">Điểm TB: </span>
+                      <strong className="text-slate-950 font-black">
+                        {activeCourseInfo.avgOfficialScore ?? '—'}
+                      </strong>
+                      <span className="text-slate-400 font-bold">/1200</span>
+                    </div>
+                    <div className="px-3 py-1.5 rounded-xl border-2 border-[#B4DFCE] bg-[#E2F3EC] font-mono text-xs font-extrabold text-[#0E5138] tabular-nums">
+                      Mức tăng TB: {formatSignedScore(activeCourseInfo.avgScoreGain)} đ
+                    </div>
+                    <div className="px-3 py-1.5 rounded-xl border-2 border-blue-200 bg-blue-50 font-mono text-xs font-extrabold text-blue-800 tabular-nums">
+                      Đạt MT: {formatPct(activeCourseInfo.goalAchievementRate)} ({activeCourseInfo.goalMetCount}/{activeCourseInfo.goalSampleSize})
+                    </div>
+                  </>
+                )}
+                {activeCourseInfo?.isSuppressedByPrivacy && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
+                    <Lock className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Ẩn chỉ số TB khóa dưới {activeCourseInfo.minimumRequiredSample} HV</span>
+                  </span>
+                )}
+                {(courseFilter !== 'ALL' || phaseFilter !== 'ALL' || statusFilter !== 'ALL' || scoreBandFilter !== 'ALL' || searchTerm) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCourseFilter('ALL');
+                      setPhaseFilter('ALL');
+                      setStatusFilter('ALL');
+                      setScoreBandFilter('ALL');
+                      setSearchTerm('');
+                      setStudentPage(1);
+                    }}
+                    className="h-9 px-3.5 rounded-xl border-2 border-slate-300 bg-white hover:bg-blue-50/80 hover:border-blue-600 text-slate-800 hover:text-blue-800 text-xs font-extrabold transition-colors cursor-pointer"
+                  >
+                    Xem tất cả / Xóa lọc
+                  </button>
+                )}
+              </div>
+            </section>
+
+            {/* Full-Width Student Table Card */}
+            <section className="rounded-2xl border-2 border-slate-300/95 bg-white shadow-[0_20px_44px_-14px_rgba(15,23,42,0.16),0_8px_20px_-6px_rgba(15,23,42,0.08)] overflow-hidden">
 
           {/* Filter Controls Row */}
-          <div className={!isDirector ? 'px-5 py-3 border-b-2 border-slate-200 bg-slate-50/75 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 text-xs' : 'px-6 pb-4 pt-3 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 text-xs'}>
+          <div className="px-5 py-3 border-b-2 border-slate-200 bg-slate-50/75 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 text-xs">
             <div className="lg:col-span-5 relative">
               <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -1449,7 +1634,7 @@ export default function DirectorPostExamOutcomeReportPanel({
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto min-h-[490px] [overflow-anchor:none]">
+              <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead className="bg-blue-50/75 border-b-2 border-slate-300/90 text-[11px] uppercase tracking-wider font-extrabold text-slate-700">
                     <tr>
@@ -1460,12 +1645,12 @@ export default function DirectorPostExamOutcomeReportPanel({
                       <th className="px-4 py-3.5 text-center whitespace-nowrap">Tiến bộ</th>
                       <th className="px-4 py-3.5 text-center whitespace-nowrap">Mục tiêu</th>
                       <th className="px-4 py-3.5 text-center whitespace-nowrap">Minh chứng</th>
-                      <th className="px-5 py-3.5 text-right whitespace-nowrap">Thao tác</th>
+                      <th className="px-5 py-3.5 text-center whitespace-nowrap">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y-2 divide-slate-200/75 border-b-2 border-slate-200/75">
                     {pagedStudents.length === 0 ? (
-                      <tr className="h-[430px]">
+                      <tr className="h-[365px]">
                         <td colSpan={8} className="p-10 text-center align-middle text-sm font-semibold text-slate-500">
                           Không tìm thấy học viên nào khớp với bộ lọc hiện tại.
                         </td>
@@ -1514,7 +1699,7 @@ export default function DirectorPostExamOutcomeReportPanel({
                                   <>
                                     <span className="text-slate-300">·</span>
                                     <span>
-                                      {String(item.campusId).toLowerCase().endsWith('afa6') ? 'CS1 Thủ Đức' : 'CS2 Quận 10'}
+                                      {resolveCampusTitle(item.campusId, item.campusName).replace(/\s*-\s*.*/, '')}
                                     </span>
                                   </>
                                 )}
@@ -1582,7 +1767,7 @@ export default function DirectorPostExamOutcomeReportPanel({
                                 ) : item.hasProofAttachment ? (
                                   <span className="text-xs font-extrabold text-blue-800">Có báo điểm</span>
                                 ) : (
-                                  <span className="text-xs font-semibold text-slate-500">Tự khai</span>
+                                  <span className="text-xs font-semibold text-slate-500">Chưa kiểm chứng</span>
                                 )}
                                 {item.courseRating != null && (
                                   <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-bold text-[#73420A] tabular-nums">
@@ -1594,7 +1779,7 @@ export default function DirectorPostExamOutcomeReportPanel({
                             </td>
 
                             {/* Action */}
-                            <td className="px-5 py-3 text-right align-middle whitespace-nowrap">
+                            <td className="px-5 py-3 text-center align-middle whitespace-nowrap">
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -1615,56 +1800,51 @@ export default function DirectorPostExamOutcomeReportPanel({
                 </table>
               </div>
 
-              {!isDirector && (
-                <div className="px-5 py-3 border-t-2 border-slate-200 bg-slate-50/85 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <span className="font-mono text-[11px] font-bold text-slate-600 tabular-nums">
-                    Hiển thị {filteredStudents.length === 0 ? 0 : startIdx + 1}–{endIdx} / {filteredStudents.length} học viên
-                  </span>
-                  {totalPages > 1 && (
-                    <div className="inline-flex items-center gap-1.5">
+              <div className="px-6 py-3.5 border-t-2 border-slate-200 bg-slate-50/90 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span className="font-mono text-[11px] font-bold text-slate-600 tabular-nums">
+                  Hiển thị {filteredStudents.length === 0 ? 0 : startIdx + 1}–{endIdx} / {filteredStudents.length} học viên
+                </span>
+                {totalPages > 1 && (
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={safePage <= 1}
+                      onClick={() => setStudentPage((p) => Math.max(1, p - 1))}
+                      aria-label="Trang trước"
+                      className="p-1.5 rounded-xl border-2 border-slate-300/90 bg-white hover:bg-blue-50 hover:border-blue-500 text-slate-700 shadow-[0_3px_8px_-3px_rgba(15,23,42,0.10)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
                       <button
+                        key={pageNum}
                         type="button"
-                        disabled={safePage <= 1}
-                        onClick={() =>
-                          preserveScrollOnStudentPage(() => setStudentPage((p) => Math.max(1, p - 1)))
-                        }
-                        aria-label="Trang trước"
-                        className="p-1.5 rounded-xl border-2 border-slate-300/90 bg-white hover:border-slate-900 text-slate-700 shadow-[0_3px_8px_-3px_rgba(15,23,42,0.10)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                        onClick={() => setStudentPage(pageNum)}
+                        className={`min-w-[32px] h-8 px-2 rounded-xl border-2 text-xs font-extrabold font-mono tabular-nums transition-all cursor-pointer ${
+                          pageNum === safePage
+                            ? 'bg-blue-700 border-blue-700 text-white shadow-[0_6px_14px_-4px_rgba(29,78,216,0.45)]'
+                            : 'bg-white border-slate-300/90 text-slate-700 hover:border-blue-500 hover:text-blue-700'
+                        }`}
                       >
-                        <ChevronLeft className="w-4 h-4" />
+                        {pageNum}
                       </button>
-                      {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
-                        <button
-                          key={pageNum}
-                          type="button"
-                          onClick={() => preserveScrollOnStudentPage(() => setStudentPage(pageNum))}
-                          className={`min-w-[32px] h-8 px-2 rounded-xl border-2 text-xs font-extrabold font-mono tabular-nums transition-all cursor-pointer ${
-                            pageNum === safePage
-                              ? 'bg-blue-700 border-blue-700 text-white shadow-[0_6px_14px_-4px_rgba(29,78,216,0.45)]'
-                              : 'bg-white border-slate-300/90 text-slate-700 hover:border-slate-900'
-                          }`}
-                        >
-                          {pageNum}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        disabled={safePage >= totalPages}
-                        onClick={() =>
-                          preserveScrollOnStudentPage(() => setStudentPage((p) => Math.min(totalPages, p + 1)))
-                        }
-                        aria-label="Trang sau"
-                        className="p-1.5 rounded-xl border-2 border-slate-300/90 bg-white hover:border-slate-900 text-slate-700 shadow-[0_3px_8px_-3px_rgba(15,23,42,0.10)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
+                    ))}
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setStudentPage((p) => Math.min(totalPages, p + 1))}
+                      aria-label="Trang sau"
+                      className="p-1.5 rounded-xl border-2 border-slate-300/90 bg-white hover:bg-blue-50 hover:border-blue-500 text-slate-700 shadow-[0_3px_8px_-3px_rgba(15,23,42,0.10)] disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
             </>
           )}
-        </section>
+            </section>
+          </div>
         );
       })()}
 
@@ -1686,7 +1866,7 @@ export default function DirectorPostExamOutcomeReportPanel({
             {/* Clean Light Header */}
             <div className="px-6 py-4 bg-slate-50/90 border-b-2 border-slate-200 flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-slate-900 border-2 border-slate-900 flex items-center justify-center font-mono text-xs font-black text-white shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-blue-700 border-2 border-blue-700 flex items-center justify-center font-mono text-xs font-black text-white shrink-0">
                   {getInitials(selectedStudentItem.studentName)}
                 </div>
                 <div className="min-w-0">
@@ -1711,7 +1891,7 @@ export default function DirectorPostExamOutcomeReportPanel({
                 type="button"
                 onClick={() => setSelectedStudentItem(null)}
                 aria-label="Đóng chi tiết"
-                className="w-9 h-9 rounded-xl border-2 border-slate-300 bg-white hover:border-slate-900 text-slate-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                className="w-9 h-9 rounded-xl border-2 border-slate-300 bg-white hover:bg-blue-700 hover:border-blue-700 hover:text-white text-slate-700 flex items-center justify-center transition-all cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1816,7 +1996,7 @@ export default function DirectorPostExamOutcomeReportPanel({
                       href={selectedStudentItem.proofImageUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-300 bg-white hover:border-slate-900 text-slate-800 text-xs font-extrabold transition-colors"
+                      className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-xl border-2 border-slate-300 bg-white hover:bg-blue-50/80 hover:border-blue-600 text-slate-800 hover:text-blue-800 text-xs font-extrabold transition-colors"
                     >
                       <span>Xem giấy báo điểm</span>
                       <ExternalLink className="w-3.5 h-3.5 text-slate-600" />
@@ -1829,7 +2009,7 @@ export default function DirectorPostExamOutcomeReportPanel({
                     onClick={() => handleToggleVerify(selectedStudentItem)}
                     className={`h-9 px-3.5 inline-flex items-center gap-1.5 rounded-xl border-2 text-xs font-extrabold transition-all cursor-pointer disabled:opacity-60 ${
                       selectedStudentItem.isVerified
-                        ? 'border-slate-300 bg-white hover:border-slate-900 text-slate-800'
+                        ? 'border-slate-300 bg-white hover:bg-blue-50/80 hover:border-blue-600 text-slate-800 hover:text-blue-800'
                         : 'border-blue-700 bg-blue-700 hover:bg-blue-800 hover:border-blue-800 text-white shadow-[0_8px_18px_-5px_rgba(29,78,216,0.45)]'
                     }`}
                   >
@@ -1881,7 +2061,7 @@ export default function DirectorPostExamOutcomeReportPanel({
               <button
                 type="button"
                 onClick={() => setSelectedStudentItem(null)}
-                className="h-9 px-4 rounded-xl border-2 border-slate-300 bg-white hover:border-slate-900 text-slate-800 text-xs font-extrabold transition-colors cursor-pointer"
+                className="h-9 px-4 rounded-xl border-2 border-slate-300 bg-white hover:bg-blue-700 hover:border-blue-700 hover:text-white text-slate-800 text-xs font-extrabold transition-all cursor-pointer"
               >
                 Đóng
               </button>
