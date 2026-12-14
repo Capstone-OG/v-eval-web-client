@@ -7,7 +7,8 @@ import {
   computeCoursePriceBreakdown,
   computeCourseTuitionTotal,
   formatPayableSessionsSummary,
-  mergeCourseWithQuote
+  mergeCourseWithQuote,
+  resolveCoursePaymentLink
 } from '../src/utils/tuitionFlow2.js';
 
 test('clampTargetScore keeps target scores inside valid 400..1200 range', () => {
@@ -169,4 +170,51 @@ test('paymentService and practiceService Flow 2 endpoints hit exact backend rout
     apiClient.get = origGet;
     apiClient.post = origPost;
   }
+});
+
+test('resolveCoursePaymentLink links paid, pending, closed, and open courses to transactions accurately', () => {
+  const term1 = { id: 'c1', courseId: 'c1', name: 'Học phí Luyện thi ĐGNL Đợt 1 (Thủ Đức)', isEnrollmentClosed: false };
+  const term2 = { id: 'c2', courseId: 'c2', name: 'Học phí Luyện thi ĐGNL Đợt 2 (Thủ Đức)', isEnrollmentClosed: false };
+  const closedCourse = { id: 'c3', courseId: 'c3', name: 'Khóa Tháng 7', isEnrollmentClosed: true };
+
+  const paidByCourseName = [
+    { paymentId: 'p1', orderCode: '4760', courseName: 'Học phí Luyện thi ĐGNL Đợt 1 (Thủ Đức)', status: 'PAID', paidAt: '2026-12-14T03:56:13Z' },
+    { paymentId: 'p2', orderCode: '4761', courseId: 'c2', courseName: 'Học phí Luyện thi ĐGNL Đợt 2 (Thủ Đức)', status: 'PENDING', createdAt: '2026-12-14T04:00:00Z' }
+  ];
+
+  const link1 = resolveCoursePaymentLink({
+    pkg: term1,
+    transactionHistory: paidByCourseName,
+    tuitionStatus: { isPaid: true, courseName: term1.name },
+    isPaid: true
+  });
+  assert.equal(link1.state, 'paid');
+  assert.equal(link1.transaction?.orderCode, '4760');
+
+  const link2 = resolveCoursePaymentLink({
+    pkg: term2,
+    transactionHistory: paidByCourseName,
+    tuitionStatus: { isPaid: true, courseName: term1.name },
+    isPaid: true
+  });
+  assert.equal(link2.state, 'pending');
+  assert.equal(link2.transaction?.orderCode, '4761');
+
+  const link3 = resolveCoursePaymentLink({
+    pkg: closedCourse,
+    transactionHistory: paidByCourseName,
+    tuitionStatus: { isPaid: true, courseName: term1.name },
+    isPaid: true
+  });
+  assert.equal(link3.state, 'closed');
+  assert.equal(link3.transaction, null);
+
+  const link2Open = resolveCoursePaymentLink({
+    pkg: term2,
+    transactionHistory: [],
+    tuitionStatus: null,
+    isPaid: false
+  });
+  assert.equal(link2Open.state, 'open');
+  assert.equal(link2Open.transaction, null);
 });
