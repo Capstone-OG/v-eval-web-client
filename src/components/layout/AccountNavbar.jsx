@@ -461,7 +461,7 @@ export default function AccountNavbar({
                 <div
                   className={`absolute right-0 top-full mt-2.5 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] p-3 z-40 animate-in fade-in zoom-in-95 duration-150 ${
                     isStudent
-                      ? 'student-paper'
+                      ? 'student-paper student-navbar-dropdown'
                       : 'rounded-3xl border border-slate-200/90 bg-white shadow-2xl shadow-slate-900/15'
                   }`}
                   role="dialog"
@@ -601,7 +601,7 @@ export default function AccountNavbar({
                   onKeyDown={menuKeys}
                   className={`absolute right-0 top-full mt-3 w-72 max-w-[calc(100vw-2rem)] p-2.5 z-40 animate-in fade-in zoom-in-95 duration-150 ${
                     isStudent
-                      ? 'student-paper'
+                      ? 'student-paper student-navbar-dropdown'
                       : 'rounded-3xl border border-slate-200/80 bg-white shadow-2xl shadow-slate-900/15'
                   }`}
                 >

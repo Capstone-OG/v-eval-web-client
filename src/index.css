@@ -507,6 +507,11 @@ textarea,
   box-shadow: 3px 3px 0px rgba(138, 129, 116, 0.22);
 }
 
+/* Navbar overlays must stay out of the header's flex layout. */
+.student-paper.student-navbar-dropdown {
+  position: absolute;
+}
+
 .student-paper-soft {
   position: relative;
   background-color: #FFFFFF;
