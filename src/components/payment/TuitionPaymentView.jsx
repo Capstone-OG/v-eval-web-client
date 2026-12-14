@@ -489,19 +489,24 @@ export default function TuitionPaymentView({
   ];
 
   return (
-    <div className="space-y-8 animate-fade-in w-full pb-16">
+    <div className={`space-y-6 w-full pb-16 ${!isParent ? 'max-w-[1380px] mx-auto pt-1' : 'animate-fade-in space-y-8'}`}>
       
-      {/* Top Banner */}
-      <div className="bg-gradient-to-r from-blue-900 via-indigo-950 to-slate-900 rounded-3xl p-6 lg:p-8 text-white border border-blue-800/60 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      {/* Top Banner: Notebook page for Student, executive dark banner for Parent */}
+      <div className={!isParent
+        ? 'student-notebook-page p-6 sm:pl-16 sm:pr-7 flex flex-col md:flex-row items-start md:items-center justify-between gap-5'
+        : 'bg-gradient-to-r from-blue-900 via-indigo-950 to-slate-900 rounded-3xl p-6 lg:p-8 text-white border border-blue-800/60 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6'
+      }>
         <div>
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-cyan-300 text-xs font-bold uppercase tracking-wider mb-2.5">
-            <CreditCard className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Học Phí &amp; Đăng Ký Đợt Học</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+          {isParent && (
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-cyan-300 text-xs font-bold uppercase tracking-wider mb-2.5">
+              <CreditCard className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Học Phí &amp; Đăng Ký Đợt Học</span>
+            </div>
+          )}
+          <h1 className={!isParent ? 'font-handwriting-bold text-2xl sm:text-[1.75rem] font-bold text-[#3A352F] tracking-tight' : 'text-2xl sm:text-3xl font-extrabold text-white tracking-tight'}>
             Nộp Học Phí &amp; Kích Hoạt Lộ Trình
           </h1>
-          <p className="text-xs sm:text-sm text-blue-200/80 mt-1.5 max-w-2xl leading-relaxed">
+          <p className={!isParent ? 'text-xs sm:text-sm text-[#5C5449] mt-1.5 max-w-2xl leading-relaxed' : 'text-xs sm:text-sm text-blue-200/80 mt-1.5 max-w-2xl leading-relaxed'}>
             Quét mã QR ngân hàng để thanh toán trực tuyến. Khóa học được kích hoạt tự động ngay sau khi giao dịch thành công.
           </p>
           {isParent && childrenList.length > 1 && (
@@ -540,30 +545,39 @@ export default function TuitionPaymentView({
               loadCampusTermsAndCourses();
             }}
             disabled={isSyncing || coursesLoading}
-            className="bg-white/10 hover:bg-white/15 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/20 text-xs text-white font-bold flex items-center justify-center gap-2 transition-all cursor-pointer"
+            className={!isParent
+              ? 'student-btn-paper px-4 py-2.5 text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer'
+              : 'bg-white/10 hover:bg-white/15 backdrop-blur-md px-4 py-3 rounded-2xl border border-white/20 text-xs text-white font-bold flex items-center justify-center gap-2 transition-all cursor-pointer'
+            }
           >
-            <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin text-cyan-300' : 'text-slate-300'}`} />
+            <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''} ${!isParent ? 'text-[#4F7562]' : 'text-slate-300'}`} />
             <span>{isSyncing ? 'Đang làm mới...' : 'Làm mới'}</span>
           </button>
 
-          <div className="bg-white/10 backdrop-blur-md px-5 py-3 rounded-2xl border border-white/20 text-xs text-white space-y-1 shrink-0">
-            <div className="flex items-center gap-2 text-cyan-300 font-bold">
+          <div className={!isParent
+            ? 'px-4 py-2.5 rounded-xl border-[1.5px] border-dashed border-[#B5AA98] bg-[#FAF6E8] text-xs text-[#3A352F] shrink-0'
+            : 'bg-white/10 backdrop-blur-md px-5 py-3 rounded-2xl border border-white/20 text-xs text-white space-y-1 shrink-0'
+          }>
+            <div className={`flex items-center gap-1.5 font-extrabold ${!isParent ? 'text-[#4F7562]' : 'text-cyan-300'}`}>
               <ShieldCheck className="w-4 h-4" />
-              <span>Thanh toán chuyển khoản QR</span>
+              <span>Thanh toán QR tự động</span>
             </div>
-            <div className="text-blue-100/90 text-[11px]">
-              Tự động kích hoạt ngay khi hoàn tất
+            <div className={!isParent ? 'text-[#6E665B] text-[11px] font-medium' : 'text-blue-100/90 text-[11px]'}>
+              Kích hoạt ngay khi hoàn tất
             </div>
           </div>
         </div>
       </div>
 
       {/* Tuition Active Status Card & Quick Navigation */}
-      <div className={`p-5 rounded-3xl border shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${
-        isPaid 
-          ? 'bg-linear-to-r from-emerald-50 via-teal-50 to-white border-emerald-200 text-emerald-950' 
-          : 'bg-linear-to-r from-amber-50 via-orange-50 to-white border-amber-200 text-amber-950'
-      }`}>
+      <div className={!isParent
+        ? `${isPaid ? 'student-sticky-mint' : 'student-sticky-note'} p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4`
+        : `p-5 rounded-3xl border shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4 ${
+            isPaid 
+              ? 'bg-linear-to-r from-emerald-50 via-teal-50 to-white border-emerald-200 text-emerald-950' 
+              : 'bg-linear-to-r from-amber-50 via-orange-50 to-white border-amber-200 text-amber-950'
+          }`
+      }>
         <div className="flex items-start gap-3.5">
           <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 shadow-sm ${
             isPaid ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'
@@ -609,7 +623,7 @@ export default function TuitionPaymentView({
       {(
         <div className="space-y-6">
           {/* Active Course Card */}
-          {isPaid && <div className="bg-gradient-to-r from-blue-50/70 via-white to-white text-slate-900 rounded-2xl p-6 border border-blue-200/80 border-l-4 border-l-blue-600 shadow-sm space-y-5">
+          {isPaid && <div className={!isParent ? 'student-paper p-6 space-y-5' : 'bg-gradient-to-r from-blue-50/70 via-white to-white text-slate-900 rounded-2xl p-6 border border-blue-200/80 border-l-4 border-l-blue-600 shadow-sm space-y-5'}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-2 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -660,7 +674,7 @@ export default function TuitionPaymentView({
 
           }
           {/* Membership benefits remain visible before payment. */}
-          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-5">
+          <div className={!isParent ? 'student-paper p-6 space-y-5' : 'bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-5'}>
             <div className="flex items-center justify-between flex-wrap gap-3">
               <h3 className="text-base sm:text-lg font-bold text-slate-900">
                 Quyền lợi trong đợt học
@@ -756,13 +770,22 @@ export default function TuitionPaymentView({
               <div 
                 key={pkg.id}
                 onClick={() => setSelectedPlan(pkg.id)}
-                className={`rounded-2xl p-5 transition-all flex flex-col relative cursor-pointer ${
-                  pkg.isEnrollmentClosed
-                    ? 'bg-slate-50/70 border border-rose-200'
-                    : isSelected
-                      ? 'bg-white border-2 border-blue-600 shadow-md shadow-blue-500/10'
-                      : 'bg-white border border-slate-200 hover:border-slate-300'
-                }`}
+                className={!isParent
+                  ? `p-5 transition-all flex flex-col relative cursor-pointer ${
+                      pkg.isEnrollmentClosed
+                        ? 'student-paper-soft bg-[#FAF6E8]/70 opacity-85'
+                        : isSelected
+                          ? 'student-paper ring-2 ring-[#4F7562] bg-[#FFFFFF]'
+                          : 'student-paper-soft hover:-translate-y-0.5'
+                    }`
+                  : `rounded-2xl p-5 transition-all flex flex-col relative cursor-pointer ${
+                      pkg.isEnrollmentClosed
+                        ? 'bg-slate-50/70 border border-rose-200'
+                        : isSelected
+                          ? 'bg-white border-2 border-blue-600 shadow-md shadow-blue-500/10'
+                          : 'bg-white border border-slate-200 hover:border-slate-300'
+                    }`
+                }
               >
                 {/* Clean Single-Line Badge */}
                 {pkg.badge && (
