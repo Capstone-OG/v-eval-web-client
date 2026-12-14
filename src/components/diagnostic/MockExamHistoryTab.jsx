@@ -297,14 +297,14 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
 
   return (
     <div className="space-y-5 pb-16 min-w-0">
-      {/* Summary Header Card */}
-      <div className="rounded-3xl border-[3px] border-slate-300/90 bg-white p-5 sm:p-6 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-5">
+      {/* Summary Header Sheet */}
+      <div className="student-paper p-5 sm:p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
-              Lịch sử Thi thử V-ACT
+            <h2 className="font-handwriting-bold text-xl font-bold text-[#3A352F] tracking-tight">
+              Lịch sử thi thử ĐGNL
             </h2>
-            <p className="mt-1 text-xs sm:text-sm text-slate-500">
+            <p className="mt-1 text-xs sm:text-sm text-[#6E665B]">
               Theo dõi kết quả, trạng thái giám sát và xem lại chi tiết đáp án các đợt thi thử 120 câu.
             </p>
           </div>
@@ -312,40 +312,40 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
             type="button"
             onClick={() => setReloadTick((v) => v + 1)}
             disabled={loadingList}
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
+            className="student-btn-paper inline-flex shrink-0 items-center gap-2 px-3.5 py-2 text-xs font-extrabold cursor-pointer disabled:opacity-50"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loadingList ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-3.5 w-3.5 text-[#4F7562] ${loadingList ? 'animate-spin' : ''}`} />
             <span>Làm mới</span>
           </button>
         </div>
 
         {/* 4 Summary Metrics */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-2xl border-[3px] border-slate-300/90 bg-slate-50/75 p-3.5 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.11),0_3px_8px_-2px_rgba(0,0,0,0.06)]">
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Số bài đã thi</div>
-            <div className="mt-1 text-xl font-black text-slate-900 tabular-nums">{summaryStats.count}</div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="student-paper-soft bg-[#FCF9EE] p-3.5">
+            <div className="text-xs font-semibold text-[#6E665B]">Số bài đã thi</div>
+            <div className="mt-1 text-2xl font-bold text-[#3A352F] tabular-nums">{summaryStats.count}</div>
           </div>
-          <div className="rounded-2xl border-[3px] border-indigo-300/85 bg-indigo-50/60 p-3.5 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.11),0_3px_8px_-2px_rgba(0,0,0,0.06)]">
-            <div className="text-[11px] font-bold text-indigo-700 uppercase tracking-wider">Điểm cao nhất</div>
-            <div className="mt-1 text-xl font-black text-indigo-700 tabular-nums">
-              {summaryStats.bestScore} <span className="text-xs font-semibold text-indigo-500">/ 1200</span>
+          <div className="student-paper-sky p-3.5">
+            <div className="text-xs font-semibold text-[#2F6FA8]">Điểm cao nhất</div>
+            <div className="mt-1 text-2xl font-bold text-[#255C8C] tabular-nums">
+              {summaryStats.bestScore} <span className="text-xs font-semibold text-[#5A7A99]">/ 1.200</span>
             </div>
           </div>
-          <div className="rounded-2xl border-[3px] border-emerald-300/85 bg-emerald-50/60 p-3.5 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.11),0_3px_8px_-2px_rgba(0,0,0,0.06)]">
-            <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Điểm trung bình</div>
-            <div className="mt-1 text-xl font-black text-emerald-700 tabular-nums">
-              {summaryStats.avgScore} <span className="text-xs font-semibold text-emerald-500">/ 1200</span>
+          <div className="student-paper-mint p-3.5">
+            <div className="text-xs font-semibold text-[#2D6E4F]">Điểm trung bình</div>
+            <div className="mt-1 text-2xl font-bold text-[#2B684B] tabular-nums">
+              {summaryStats.avgScore} <span className="text-xs font-semibold text-[#3C5C4C]">/ 1.200</span>
             </div>
           </div>
-          <div className="rounded-2xl border-[3px] border-amber-300/85 bg-amber-50/60 p-3.5 shadow-[0_8px_20px_-6px_rgba(0,0,0,0.11),0_3px_8px_-2px_rgba(0,0,0,0.06)]">
-            <div className="text-[11px] font-bold text-amber-800 uppercase tracking-wider">Chờ thẩm định</div>
-            <div className="mt-1 text-xl font-black text-amber-800 tabular-nums">{summaryStats.reviewCount}</div>
+          <div className="student-sticky-note p-3.5">
+            <div className="text-xs font-semibold text-[#8A6117]">Chờ thẩm định</div>
+            <div className="mt-1 text-2xl font-bold text-[#7A5416] tabular-nums">{summaryStats.reviewCount}</div>
           </div>
         </div>
 
         {/* Filter Pills */}
         {attempts.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          <div className="flex flex-wrap items-center gap-2 pt-2 border-t-2 border-dashed border-[#E0D8C8]">
             {[
               { id: 'ALL', label: `Tất cả (${attempts.length})` },
               { id: 'COMPLETED', label: `Đã công nhận (${attempts.length - summaryStats.reviewCount})` },
@@ -360,10 +360,10 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
                     setStatusFilter(tab.id);
                     setAttemptPage(1);
                   }}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold border transition-colors cursor-pointer ${
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-extrabold border-2 transition-all cursor-pointer ${
                     active
-                      ? 'bg-violet-600 text-white border-violet-600 shadow-2xs'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      ? 'bg-[#4F7562] text-[#FAF6EA] border-[#9A9081] shadow-[2px_2px_0_rgba(138,129,116,0.2)]'
+                      : 'bg-[#FFFFFF] text-[#4F483F] border-[#C9C0AE] hover:border-[#9A9081] hover:bg-[#FAF6E8]'
                   }`}
                 >
                   {tab.label}
@@ -376,9 +376,9 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
 
       {/* Attempts List */}
       {loadingList && attempts.length === 0 ? (
-        <div className="rounded-3xl border-[3px] border-slate-300/90 bg-white p-10 flex items-center justify-center gap-2 text-sm text-slate-500 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.12)]">
-          <LoaderCircle className="h-5 w-5 animate-spin text-violet-600" />
-          <span>Đang tải lịch sử thi thử V-ACT...</span>
+        <div role="status" className="student-paper p-10 flex items-center justify-center gap-2 text-sm font-bold text-[#6E665B]">
+          <LoaderCircle className="h-5 w-5 animate-spin text-[#4F7562]" />
+          <span>Đang tải lịch sử thi thử…</span>
         </div>
       ) : filteredAttempts.length > 0 ? (() => {
         const totalAttemptPages = Math.max(1, Math.ceil(filteredAttempts.length / ATTEMPTS_PER_PAGE));
@@ -389,7 +389,7 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
 
         return (
           <div className="space-y-4">
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               {pagedAttempts.map((item) => {
                 const totalQ = item.totalQuestions || item.reviewedQuestions?.length || 0;
                 const correct = item.totalCorrect ?? 0;
@@ -401,20 +401,20 @@ export default function MockExamHistoryTab({ currentUser, onOpenAiTutorWithConte
                 return (
                   <div
                     key={item.id}
-                    className="group rounded-2xl border-[3px] border-slate-300/90 bg-white p-4 sm:p-5 shadow-[0_12px_28px_-6px_rgba(0,0,0,0.13),0_4px_10px_-2px_rgba(0,0,0,0.06)] hover:border-slate-400 hover:shadow-[0_16px_34px_-6px_rgba(0,0,0,0.18)] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    className="student-paper-soft p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:-translate-y-0.5 transition-transform"
                   >
                     <div className="flex items-start sm:items-center gap-4 min-w-0">
-                      <div className="flex h-14 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-violet-50 to-indigo-50 border border-violet-200/80">
-                        <span className="text-lg font-black text-violet-700 leading-none tabular-nums">{score}</span>
-                        <span className="text-[10px] font-bold text-slate-500 mt-0.5">/ 1200</span>
+                      <div className="flex h-14 w-16 shrink-0 flex-col items-center justify-center rounded-xl bg-[#FAF6E8] border-[1.5px] border-[#8A8174]">
+                        <span className="text-lg font-bold text-[#2F6FA8] leading-none tabular-nums">{score}</span>
+                        <span className="text-[10px] font-bold text-[#6E665B] mt-0.5">/ 1.200</span>
                       </div>
 
                       <div className="min-w-0 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
-                            {item.title || 'Đề thi thử V-ACT'}
+                          <h3 className="text-sm sm:text-base font-extrabold text-[#3A352F] leading-snug">
+                            {item.title || 'Đề thi thử ĐGNL'}
                           </h3>
-                          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-bold ${badge.tone}`}>
+                          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border text-[11px] font-bold ${badge.tone}`}>
                             <BadgeIcon className="w-3 h-3" />
                             <span>{badge.label}</span>
                           </span>
