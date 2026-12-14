@@ -32,6 +32,14 @@ import MathText from '../common/MathText';
 import MathScratchpadButton from '../common/MathScratchpadButton';
 import FlagQuestionModal from '../common/FlagQuestionModal';
 import ExamRichContent from '../curriculum/ExamRichContent';
+import {
+  AnswerLetterCircle,
+  NotebookBinderHoles,
+  PaperclipDoodle,
+  Pencil2BDoodle,
+  PencilSquiggle,
+  WashiTape
+} from '../student/StationeryDoodles';
 import { practiceService } from '../../services/practiceService';
 import contentService from '../../services/contentService';
 import { toast } from '../../context/ToastContext';
@@ -50,57 +58,87 @@ const NOTEBOOK_DOMAIN_THEMES = {
   DOM_LANG: {
     icon: BookOpen,
     shortName: 'Ngôn ngữ',
-    borderLeft: 'border-l-blue-600',
-    badge: 'bg-blue-600 text-white',
-    dot: 'bg-blue-500',
-    tabActive: 'bg-blue-50 text-blue-700 border-blue-400 font-bold shadow-[0_4px_12px_-4px_rgba(37,99,235,0.28)]',
-    tabCountActive: 'bg-blue-100 text-blue-700',
-    nestBorder: 'border-blue-300/70',
-    btnSoft: 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-600 hover:text-white hover:border-blue-600',
+    washi: 'blue',
+    folderCard: 'border-[#BDD8F1] bg-white shadow-[3px_3px_0_rgba(47,111,168,0.14)]',
+    folderHeader: 'bg-[#F3F9FF] hover:bg-[#EAF4FD]',
+    folderBody: 'bg-[#FAFCFF]',
+    borderLeft: 'border-l-[#3B7CB8]',
+    iconBox: 'bg-white border-[#B9D8F4] text-[#2F6FA8]',
+    badge: 'bg-[#EEF6FD] text-[#225684] border border-[#B9D8F4]',
+    countAccent: 'text-[#225684]',
+    dot: 'bg-[#3B7CB8]',
+    tabActive: 'bg-[#EEF6FD] text-[#1F517D] border-[1.5px] border-[#86B8E5] font-bold shadow-[2px_2px_0_rgba(47,111,168,0.16)]',
+    tabCountActive: 'bg-[#2F6FA8] text-white',
+    nestBorder: 'border-[#C2DBF0]',
+    btnSoft: 'bg-[#EEF6FD] text-[#225684] border-[#B9D8F4] hover:bg-[#2F6FA8] hover:text-white hover:border-[#2F6FA8]',
   },
   DOM_MATH: {
     icon: Calculator,
     shortName: 'Toán & Logic',
-    borderLeft: 'border-l-violet-600',
-    badge: 'bg-violet-600 text-white',
-    dot: 'bg-violet-500',
-    tabActive: 'bg-violet-50 text-violet-700 border-violet-400 font-bold shadow-[0_4px_12px_-4px_rgba(124,58,237,0.28)]',
-    tabCountActive: 'bg-violet-100 text-violet-700',
-    nestBorder: 'border-violet-300/70',
-    btnSoft: 'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-600 hover:text-white hover:border-violet-600',
+    washi: 'peach',
+    folderCard: 'border-[#ECC0B3] bg-white shadow-[3px_3px_0_rgba(196,90,76,0.14)]',
+    folderHeader: 'bg-[#FFF7F4] hover:bg-[#FFEEE8]',
+    folderBody: 'bg-[#FFFCFB]',
+    borderLeft: 'border-l-[#D47264]',
+    iconBox: 'bg-white border-[#F0C8BA] text-[#C45A4C]',
+    badge: 'bg-[#FFF1EB] text-[#9A3F34] border border-[#F0C8BA]',
+    countAccent: 'text-[#B0493D]',
+    dot: 'bg-[#D47264]',
+    tabActive: 'bg-[#FFF1EB] text-[#963F34] border-[1.5px] border-[#E4A495] font-bold shadow-[2px_2px_0_rgba(196,90,76,0.16)]',
+    tabCountActive: 'bg-[#C45A4C] text-white',
+    nestBorder: 'border-[#F0C8BA]',
+    btnSoft: 'bg-[#FFF1EB] text-[#9A3F34] border-[#F0C8BA] hover:bg-[#C45A4C] hover:text-white hover:border-[#C45A4C]',
   },
   DOM_NAT_SCI: {
     icon: Atom,
     shortName: 'KHTN',
-    borderLeft: 'border-l-emerald-600',
-    badge: 'bg-emerald-600 text-white',
-    dot: 'bg-emerald-500',
-    tabActive: 'bg-emerald-50 text-emerald-700 border-emerald-400 font-bold shadow-[0_4px_12px_-4px_rgba(5,150,105,0.28)]',
-    tabCountActive: 'bg-emerald-100 text-emerald-700',
-    nestBorder: 'border-emerald-300/70',
-    btnSoft: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-600 hover:text-white hover:border-emerald-600',
+    washi: 'mint',
+    folderCard: 'border-[#B2DAC3] bg-white shadow-[3px_3px_0_rgba(53,122,90,0.14)]',
+    folderHeader: 'bg-[#F2FAF5] hover:bg-[#E7F5ED]',
+    folderBody: 'bg-[#FAFDFB]',
+    borderLeft: 'border-l-[#357A5A]',
+    iconBox: 'bg-white border-[#A7D4BC] text-[#357A5A]',
+    badge: 'bg-[#ECF6F0] text-[#225C41] border border-[#A7D4BC]',
+    countAccent: 'text-[#225C41]',
+    dot: 'bg-[#357A5A]',
+    tabActive: 'bg-[#ECF6F0] text-[#1D523A] border-[1.5px] border-[#8EC2A5] font-bold shadow-[2px_2px_0_rgba(53,122,90,0.16)]',
+    tabCountActive: 'bg-[#357A5A] text-white',
+    nestBorder: 'border-[#B2DEC3]',
+    btnSoft: 'bg-[#ECF6F0] text-[#225C41] border-[#A7D4BC] hover:bg-[#357A5A] hover:text-white hover:border-[#357A5A]',
   },
   DOM_SOC_SCI: {
     icon: Globe,
     shortName: 'KHXH',
-    borderLeft: 'border-l-amber-500',
-    badge: 'bg-amber-500 text-white',
-    dot: 'bg-amber-500',
-    tabActive: 'bg-amber-50 text-amber-800 border-amber-400 font-bold shadow-[0_4px_12px_-4px_rgba(217,119,6,0.28)]',
-    tabCountActive: 'bg-amber-100 text-amber-800',
-    nestBorder: 'border-amber-300/70',
-    btnSoft: 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-500 hover:text-white hover:border-amber-500',
+    washi: 'cream',
+    folderCard: 'border-[#E6D18C] bg-white shadow-[3px_3px_0_rgba(181,134,34,0.14)]',
+    folderHeader: 'bg-[#FFFBF0] hover:bg-[#FFF6DA]',
+    folderBody: 'bg-[#FFFDF7]',
+    borderLeft: 'border-l-[#C9962B]',
+    iconBox: 'bg-white border-[#E4CB7E] text-[#9F6F1F]',
+    badge: 'bg-[#FFF6CC] text-[#7A5316] border border-[#E4CB7E]',
+    countAccent: 'text-[#8F6116]',
+    dot: 'bg-[#C9962B]',
+    tabActive: 'bg-[#FFF6CC] text-[#7A5316] border-[1.5px] border-[#DEC16B] font-bold shadow-[2px_2px_0_rgba(181,134,34,0.16)]',
+    tabCountActive: 'bg-[#B98520] text-white',
+    nestBorder: 'border-[#E6D292]',
+    btnSoft: 'bg-[#FFF6CC] text-[#7A5316] border-[#E4CB7E] hover:bg-[#B98520] hover:text-white hover:border-[#B98520]',
   },
   UNKNOWN: {
     icon: Layers,
     shortName: 'Khác',
-    borderLeft: 'border-l-slate-500',
-    badge: 'bg-slate-600 text-white',
-    dot: 'bg-slate-400',
-    tabActive: 'bg-slate-100 text-slate-900 border-slate-400 font-bold shadow-xs',
-    tabCountActive: 'bg-slate-200 text-slate-700',
-    nestBorder: 'border-slate-300/80',
-    btnSoft: 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-800 hover:text-white hover:border-slate-800',
+    washi: 'cream',
+    folderCard: 'border-[#DDD4C2] bg-white shadow-[3px_3px_0_rgba(148,136,114,0.14)]',
+    folderHeader: 'bg-[#FAF7F0] hover:bg-[#F4EFE4]',
+    folderBody: 'bg-[#FFFEFA]',
+    borderLeft: 'border-l-[#8A8174]',
+    iconBox: 'bg-white border-[#D6CEBE] text-[#6B6356]',
+    badge: 'bg-[#F5F0E4] text-[#5E564B] border border-[#D8CEBC]',
+    countAccent: 'text-[#5E564B]',
+    dot: 'bg-[#8A8174]',
+    tabActive: 'bg-[#F5F0E4] text-[#3A352F] border-[1.5px] border-[#B8AE9B] font-bold shadow-[2px_2px_0_rgba(148,136,114,0.16)]',
+    tabCountActive: 'bg-[#6B6356] text-white',
+    nestBorder: 'border-[#DDD4C2]',
+    btnSoft: 'bg-[#FAF7F0] text-[#4E473E] border-[#DDD4C2] hover:bg-[#5E564B] hover:text-white hover:border-[#5E564B]',
   },
 };
 
@@ -144,7 +182,7 @@ const COGNITIVE_TAG_META = {
   MISREAD_QUESTION: {
     label: 'Đọc sót dữ kiện / Nhầm yêu cầu',
     shortLabel: 'Đọc sót đề',
-    cls: 'bg-purple-50 text-purple-800 border-purple-200'
+    cls: 'bg-[#FDF8DF] text-[#78350F] border-[#9A9081]'
   },
   MISSING_CONCEPT: {
     label: 'Chưa vững công thức / Lý thuyết',
@@ -902,51 +940,54 @@ export default function MistakeNotebookSM2View({
     return (
       <div
         ref={rootRef}
-        className={isBookFullscreen ? 'fixed inset-0 z-50 bg-slate-100/95 p-4 sm:p-6 overflow-y-auto flex flex-col gap-3' : 'space-y-4 animate-fade'}
+        className={isBookFullscreen ? 'fixed inset-0 z-50 bg-[#F4EFE2]/95 p-4 sm:p-6 overflow-y-auto flex flex-col gap-3.5' : 'space-y-4 animate-fade pt-1'}
       >
-        {/* Book Top Navigation Strip (Nút Lưu trang sổ & Phóng to đặt gọn ở thanh ngoài) */}
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-slate-200 px-4 py-3 shadow-2xs shrink-0">
-          <div className="flex items-center gap-2.5">
+        {/* Book Top Navigation Strip — Clean Pastel Stationery Desk Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border-[1.5px] border-[#D8CEBC] px-4 py-2.5 shadow-[3px_3px_0_rgba(148,136,114,0.14)] shrink-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <button
               type="button"
               onClick={handleCloseMistake}
-              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-extrabold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+              className="student-btn-paper px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 text-[#357A5A]" />
               <span>Danh sách câu sai ({enrichedItems.length})</span>
             </button>
-            <span className="text-xs font-bold text-slate-400">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FFF6CC] border border-[#E4CB7E] text-xs font-bold text-[#7A5316] tabular-nums">
               Trang {openIndex + 1} / {enrichedItems.length}
             </span>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              disabled={openIndex <= 0}
-              onClick={() => setOpenMistakeId(enrichedItems[openIndex - 1].id)}
-              className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-              <span>Trước</span>
-            </button>
-            <button
-              type="button"
-              disabled={openIndex >= enrichedItems.length - 1}
-              onClick={() => setOpenMistakeId(enrichedItems[openIndex + 1].id)}
-              className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 inline-flex items-center gap-1 cursor-pointer disabled:opacity-40"
-            >
-              <span>Sau</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
+            <div className="inline-flex items-center rounded-xl border border-[#DDD4C2] bg-[#FAF7F0] p-0.5">
+              <button
+                type="button"
+                disabled={openIndex <= 0}
+                onClick={() => setOpenMistakeId(enrichedItems[openIndex - 1].id)}
+                className="px-2.5 py-1 rounded-lg hover:bg-white text-xs font-bold text-[#4E473E] inline-flex items-center gap-1 cursor-pointer disabled:opacity-35 transition-colors"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Trước</span>
+              </button>
+              <span className="w-px h-4 bg-[#DDD4C2]" />
+              <button
+                type="button"
+                disabled={openIndex >= enrichedItems.length - 1}
+                onClick={() => setOpenMistakeId(enrichedItems[openIndex + 1].id)}
+                className="px-2.5 py-1 rounded-lg hover:bg-white text-xs font-bold text-[#4E473E] inline-flex items-center gap-1 cursor-pointer disabled:opacity-35 transition-colors"
+              >
+                <span>Sau</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
 
             <button
               type="button"
               onClick={() => setIsBookFullscreen((v) => !v)}
               title={isBookFullscreen ? 'Thu nhỏ cuốn sổ' : 'Phóng to cuốn sổ toàn màn hình'}
-              className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+              className="student-btn-paper px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
             >
-              {isBookFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+              {isBookFullscreen ? <Minimize2 className="w-3.5 h-3.5 text-[#2F6FA8]" /> : <Maximize2 className="w-3.5 h-3.5 text-[#2F6FA8]" />}
               <span>{isBookFullscreen ? 'Thu nhỏ sổ' : 'Phóng to sổ'}</span>
             </button>
 
@@ -966,9 +1007,9 @@ export default function MistakeNotebookSM2View({
                     questionContent: activeBookItem._content
                   })
                 }
-                className="px-3 py-1.5 rounded-xl border border-violet-200 bg-violet-50 hover:bg-violet-100 text-violet-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#EEF6FD] hover:bg-[#DCECFB] border-[1.5px] border-[#9EC5E8] px-3 py-1.5 text-xs font-bold text-[#225684] shadow-[2px_2px_0_rgba(47,111,168,0.14)] cursor-pointer transition-colors"
               >
-                <Bot className="w-3.5 h-3.5" />
+                <Bot className="w-3.5 h-3.5 text-[#2F6FA8]" />
                 <span>Hỏi Gia sư AI</span>
               </button>
             )}
@@ -983,7 +1024,7 @@ export default function MistakeNotebookSM2View({
                   options: (activeBookItem._options || []).map((o) => `${o.key}. ${o.content || ''}`)
                 })
               }
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:border-rose-300 hover:text-rose-700 text-slate-600 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-xl border border-[#DDD4C2] bg-white hover:border-[#E4A495] hover:bg-[#FFF2EE] hover:text-[#963F34] text-[#6B6356] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Flag className="w-3.5 h-3.5" />
               <span>Báo lỗi</span>
@@ -993,7 +1034,7 @@ export default function MistakeNotebookSM2View({
               type="button"
               disabled={savingBookPage}
               onClick={handleSaveBookPage}
-              className="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+              className="student-btn-primary px-4 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{savingBookPage ? 'Đang lưu...' : 'Lưu trang sổ'}</span>
@@ -1001,316 +1042,382 @@ export default function MistakeNotebookSM2View({
           </div>
         </div>
 
-        {/* CLEAN RULED 2-PAGE NOTEBOOK SPREAD (THIN 7PX SAGE GREEN #7B9268 BOOK RIM + PALE YELLOW RULED PAPER) */}
-        <div className={`rounded-xl bg-[#7B9268] p-[7px] border border-[#5E724E] shadow-md ${isBookFullscreen ? 'flex-1 min-h-0 flex flex-col' : ''}`}>
-          <div className={`rounded-lg border border-[#D7C7A3] overflow-hidden grid grid-cols-1 lg:grid-cols-2 bg-[#FEFAE8] ${isBookFullscreen ? 'flex-1 min-h-0' : 'min-h-[600px]'}`}>
-            {/* ==================== MẶT TRÁI (TRANG ĐỀ BÀI - GIẤY KẺ NGANG SẠCH) ==================== */}
-            <div
-              {...makeQuestionDragProps({
-                questionId: activeBookItem.questionId,
-                skillId: activeBookItem.skillId,
-                skill: activeBookItem._skillName,
-                question: activeBookItem._content || '',
-                options: (activeBookItem._options || []).map((o) => `${o.key}. ${o.text || o.content || ''}`),
-                selectedWrong: activeBookItem._wrongOption || undefined,
-                correctOption: activeBookItem._correctOption || undefined,
-              })}
-              className="notebook-paper-ruled p-5 sm:p-6 border-b lg:border-b-0 lg:border-r border-[#DFD1B0] flex flex-col overflow-y-auto cursor-grab active:cursor-grabbing"
-            >
-              {/* ĐẦU TRANG */}
-              <div className="pb-4 mb-4 border-b border-slate-200 space-y-1.5">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    {activeBookItem._stepOrder && (
-                      <span className="px-2 py-0.5 rounded-sm bg-blue-600 text-white text-[10.5px] font-black">
-                        Chặng #{activeBookItem._stepOrder}
+        {/* PHYSICAL OPEN DOUBLE-PAGE SPIRAL NOTEBOOK SPREAD */}
+        <div className={`relative pt-2 ${isBookFullscreen ? 'flex-1 min-h-0 flex flex-col' : ''}`}>
+          {/* Resting 2B Pencil & Washi Tape on Open Book Cover */}
+          <WashiTape
+            tone="mint"
+            className="w-20 h-5 pointer-events-none select-none hidden sm:block absolute -top-0.5 left-12 -rotate-2 z-30 opacity-90"
+          />
+          <Pencil2BDoodle className="w-28 sm:w-32 h-8 pointer-events-none select-none hidden sm:block absolute -top-2 right-12 -rotate-2 z-30" />
+
+          {/* Botanical Sage Cloth Hardcover Rim + Layered Page Edges */}
+          <div className={`relative rounded-[26px] bg-[#6E8F7A] p-2 sm:p-2.5 border-[1.5px] border-[#516E5C] shadow-[0_14px_30px_-12px_rgba(68,58,44,0.28)] ${isBookFullscreen ? 'flex-1 min-h-0 flex flex-col' : ''}`}>
+            <div className={`relative rounded-[18px] border-[1.5px] border-[#D8CEBC] overflow-hidden grid grid-cols-1 lg:grid-cols-2 bg-[#FFFEF9] shadow-[inset_0_0_0_2px_rgba(242,235,218,0.75)] ${isBookFullscreen ? 'flex-1 min-h-0' : 'min-h-[640px]'}`}>
+              {/* Center Spiral Binding Spine + Subtle Page Fold Shadow (Desktop lg+) */}
+              <div
+                aria-hidden="true"
+                className="hidden lg:flex flex-col justify-evenly items-center pointer-events-none select-none absolute left-1/2 top-4 bottom-4 -translate-x-1/2 z-20 w-9"
+              >
+                {Array.from({ length: 9 }).map((_, ringIdx) => (
+                  <div key={ringIdx} className="relative w-9 h-4 flex items-center justify-between">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#E6DFD0] border border-[#9E9484] shadow-[inset_1px_1px_1px_rgba(0,0,0,0.18)]" />
+                    <span className="absolute left-1.5 right-1.5 top-1/2 -translate-y-1/2 h-[4px] rounded-full bg-gradient-to-b from-[#A6A096] via-[#E8E4DC] to-[#746D63] shadow-[0_1px_2px_rgba(0,0,0,0.28)]" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#E6DFD0] border border-[#9E9484] shadow-[inset_1px_1px_1px_rgba(0,0,0,0.18)]" />
+                  </div>
+                ))}
+              </div>
+              <div
+                aria-hidden="true"
+                className="hidden lg:block pointer-events-none absolute left-1/2 top-0 bottom-0 -translate-x-1/2 w-10 z-10"
+                style={{
+                  background:
+                    'linear-gradient(90deg, transparent 0%, rgba(140,126,102,0.10) 44%, rgba(105,94,76,0.18) 50%, rgba(140,126,102,0.10) 56%, transparent 100%)'
+                }}
+              />
+
+              {/* ==================== MẶT TRÁI (TRANG ĐỀ BÀI & CHẤM BÚT ĐỎ) ==================== */}
+              <div
+                {...makeQuestionDragProps({
+                  questionId: activeBookItem.questionId,
+                  skillId: activeBookItem.skillId,
+                  skill: activeBookItem._skillName,
+                  question: activeBookItem._content || '',
+                  options: (activeBookItem._options || []).map((o) => `${o.key}. ${o.text || o.content || ''}`),
+                  selectedWrong: activeBookItem._wrongOption || undefined,
+                  correctOption: activeBookItem._correctOption || undefined,
+                })}
+                className="relative p-5 sm:p-6 sm:pl-9 lg:pr-9 border-b lg:border-b-0 border-[#DFD5C2] flex flex-col overflow-y-auto cursor-grab active:cursor-grabbing bg-[#FFFEF9]"
+                style={{
+                  backgroundImage:
+                    'repeating-linear-gradient(180deg, transparent 0px, transparent 29px, rgba(203, 215, 228, 0.30) 29px, rgba(203, 215, 228, 0.30) 30px)'
+                }}
+              >
+                {/* Left Vertical Red Margin Line */}
+                <span
+                  aria-hidden="true"
+                  className="hidden sm:block absolute left-6 top-0 bottom-0 w-px bg-[#E8B3A7]/75 pointer-events-none"
+                />
+
+                {/* ĐẦU TRANG TRÁI */}
+                <div className="pb-4 mb-4 border-b border-dashed border-[#D8CEBC] space-y-2">
+                  <div className="flex items-start justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {activeBookItem._stepOrder && (
+                        <span className="px-2.5 py-0.5 rounded-lg bg-[#EEF6FD] border border-[#BFD9F2] text-[#225684] text-[11px] font-bold tabular-nums">
+                          Chặng #{activeBookItem._stepOrder}
+                        </span>
+                      )}
+                      <span className="px-2.5 py-0.5 rounded-lg bg-[#ECF6F0] border border-[#A7D4BC] text-[#225C41] text-[11px] font-bold">
+                        {activeBookItem._subjectName}
                       </span>
-                    )}
-                    <span className="px-2 py-0.5 rounded-sm bg-slate-100 text-slate-700 text-[10.5px] font-bold">
-                      {activeBookItem._subjectName}
+                      <span className="px-2 py-0.5 rounded-lg bg-[#FFF8DD] border border-[#E6D292] text-[#7A5316] text-[11px] font-semibold tabular-nums">
+                        {activeBookItem.nextReviewDate
+                          ? `Nhắc ôn: ${new Date(activeBookItem.nextReviewDate).toLocaleDateString('vi-VN')}`
+                          : 'Ôn định kỳ'}
+                      </span>
+                    </div>
+
+                    <span
+                      className={`student-stamp text-[10.5px] shrink-0 ${
+                        activeBookItem.isMastered ? 'text-[#357A5A]' : 'text-[#C45A4C]'
+                      }`}
+                    >
+                      {activeBookItem.isMastered ? 'ĐÃ THUỘC ✓' : 'CẦN ÔN LẠI'}
                     </span>
                   </div>
-                  <span className="text-[11px] font-extrabold text-slate-900">
-                    {activeBookItem.nextReviewDate
-                      ? `Nhắc ôn: ${new Date(activeBookItem.nextReviewDate).toLocaleDateString('vi-VN')}`
-                      : 'Sổ tay SM-2'}
-                  </span>
-                </div>
 
-                {activeBookItem._chapterName && (
-                  <div className="text-xs font-bold text-slate-900">
-                    <span className="text-slate-900 font-black uppercase text-[10px] mr-1.5">Chương:</span>
-                    {activeBookItem._chapterName}
-                  </div>
-                )}
-                {activeBookItem._lessonName && (
-                  <div className="text-xs font-bold text-slate-900">
-                    <span className="text-slate-900 font-black uppercase text-[10px] mr-1.5">Bài:</span>
-                    {activeBookItem._lessonName}
-                  </div>
-                )}
-                <h2 className="text-base sm:text-lg font-black text-slate-900 leading-snug pt-0.5">
-                  {activeBookItem._skillName}
-                </h2>
-              </div>
+                  {(activeBookItem._chapterName || activeBookItem._lessonName) && (
+                    <div className="text-xs text-[#6B6356] font-medium leading-relaxed">
+                      {activeBookItem._chapterName}
+                      {activeBookItem._lessonName ? ` › ${activeBookItem._lessonName}` : ''}
+                    </div>
+                  )}
 
-              {/* NỘI DUNG CÂU HỎI & ĐÁP ÁN SAI / ĐÚNG */}
-              <div className="flex-1 space-y-5">
-                {(activeBookItem._passageContent || activeBookItem._passageImageUrl) && (
-                  <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
-                    <button
-                      type="button"
-                      onClick={() => setIsBookPassageOpen((v) => !v)}
-                      className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 bg-slate-50/80 hover:bg-slate-100/70 text-left cursor-pointer transition-colors"
-                    >
-                      <span className="text-[11px] font-black uppercase tracking-wider text-slate-900 truncate">
-                        {activeBookItem._passageTitle || 'Ngữ liệu / Bảng số liệu'}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 shrink-0">
-                        <span>{isBookPassageOpen ? 'Thu gọn' : 'Xem ngữ liệu'}</span>
-                        {isBookPassageOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                      </span>
-                    </button>
-                    {isBookPassageOpen && (
-                      <div className="p-3.5 border-t border-slate-200 bg-white text-xs sm:text-sm text-slate-800 leading-relaxed max-h-60 overflow-y-auto space-y-2">
-                        {activeBookItem._passageContent && (
-                          <ExamRichContent text={activeBookItem._passageContent} />
-                        )}
-                        {activeBookItem._passageImageUrl && (
-                          <img
-                            src={activeBookItem._passageImageUrl}
-                            alt="Hình minh họa ngữ liệu"
-                            className="max-h-48 rounded-md border border-slate-200 object-contain bg-white"
-                          />
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="space-y-2">
-                  <div className="text-[11px] font-black uppercase tracking-wider text-slate-900">
-                    Nội dung câu hỏi
-                  </div>
-                  <div className="p-3.5 rounded-lg bg-white border border-slate-200 text-sm sm:text-[15px] font-semibold text-slate-900 leading-relaxed">
-                    {activeBookItem._content ? (
-                      <ExamRichContent text={activeBookItem._content} />
-                    ) : (
-                      <span className="text-slate-400 italic">Đang tải nội dung câu hỏi từ ngân hàng đề...</span>
-                    )}
+                  <div className="space-y-1">
+                    <h2 className="font-handwriting-bold text-lg sm:text-[22px] font-bold text-[#2F2B25] leading-snug">
+                      {activeBookItem._skillName}
+                    </h2>
+                    <PencilSquiggle color="#D47264" className="w-32 h-2" />
                   </div>
                 </div>
 
-                {/* Danh sách đáp án A, B, C, D hiện rõ Đúng / Sai */}
-                {activeBookItem._options.length > 0 && (
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-[11px] font-black uppercase tracking-wider text-slate-900">
-                        Các phương án trả lời
-                      </span>
-                      <span
-                        className={`text-[11px] font-bold ${
-                          activeBookItem._wrongOption ? 'text-rose-600' : 'text-amber-700'
-                        }`}
-                      >
-                        {activeBookItem._wrongOption
-                          ? `Bạn đã chọn: ${activeBookItem._wrongOption}`
-                          : 'Bạn chưa chọn đáp án (bỏ trống)'}
-                      </span>
-                    </div>
-                    {activeBookItem._options.map((opt) => {
-                      const isRight = opt.key === activeBookItem._correctOption;
-                      const isWrongPick = opt.key === activeBookItem._wrongOption && !isRight;
-                      return (
-                        <div
-                          key={opt.key}
-                          className={`p-3 rounded-lg border text-xs sm:text-sm flex items-start gap-2.5 ${
-                            isRight
-                              ? 'bg-emerald-50 border-emerald-400 text-emerald-950 font-bold'
-                              : isWrongPick
-                                ? 'bg-rose-50 border-rose-400 text-rose-950 font-semibold'
-                                : 'bg-white border-slate-200 text-slate-700'
-                          }`}
-                        >
-                          <span
-                            className={`w-6 h-6 rounded-md flex items-center justify-center text-xs font-black shrink-0 ${
-                              isRight
-                                ? 'bg-emerald-600 text-white'
-                                : isWrongPick
-                                  ? 'bg-rose-600 text-white'
-                                  : 'bg-slate-100 text-slate-600'
-                            }`}
-                          >
-                            {opt.key}
-                          </span>
-                          <div className="flex-1 min-w-0 break-words pt-0.5">
-                            <ExamRichContent text={opt.content} />
-                          </div>
-                          {isRight && (
-                            <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-black text-emerald-700">
-                              <CheckCircle2 className="w-4 h-4" /> Đúng
-                            </span>
-                          )}
-                          {isWrongPick && (
-                            <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-black text-rose-600">
-                              <XCircle className="w-4 h-4" /> Bạn đã chọn
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {activeBookItem._explanation ? (
-                  <div className="pt-4 border-t border-slate-200 space-y-1.5">
-                    <div className="text-[11px] font-black uppercase tracking-wider text-slate-900">
-                      Lời giải tham khảo
-                    </div>
-                    <div className="p-3.5 rounded-lg bg-white border border-slate-200 text-xs sm:text-sm text-slate-700 leading-relaxed">
-                      <ExamRichContent text={activeBookItem._explanation} />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-xs text-slate-500">Câu hỏi này chưa có lời giải chi tiết.</span>
-                    {onOpenAiTutorWithContext && (
+                {/* NỘI DUNG CÂU HỎI & ĐÁP ÁN SAI / ĐÚNG */}
+                <div className="flex-1 space-y-4">
+                  {(activeBookItem._passageContent || activeBookItem._passageImageUrl) && (
+                    <div className="rounded-2xl border border-[#C2DBF0] bg-[#F7FBFF] overflow-hidden">
                       <button
                         type="button"
-                        onClick={() =>
-                          onOpenAiTutorWithContext({
-                            questionId: activeBookItem.questionId,
-                            question: activeBookItem._content,
-                            skill: activeBookItem.skillName,
-                            options: activeBookItem._options.map((o) => `${o.key}. ${o.content}`),
-                            selectedWrong: activeBookItem._wrongOption || undefined,
-                            correctOption: activeBookItem._correctOption || undefined
-                          })
-                        }
-                        className="text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                        onClick={() => setIsBookPassageOpen((v) => !v)}
+                        className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 bg-[#EEF6FD] hover:bg-[#E2EFFC] text-left cursor-pointer transition-colors"
                       >
-                        Hỏi Gia sư AI giải thích →
+                        <span className="text-xs font-bold text-[#1F517D] truncate">
+                          {activeBookItem._passageTitle || 'Ngữ liệu / Bảng số liệu'}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#2F6FA8] shrink-0">
+                          <span>{isBookPassageOpen ? 'Thu gọn' : 'Xem ngữ liệu'}</span>
+                          {isBookPassageOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                        </span>
                       </button>
-                    )}
+                      {isBookPassageOpen && (
+                        <div className="p-3.5 border-t border-[#CDE1F4] bg-white text-xs sm:text-sm text-[#35302A] leading-relaxed max-h-60 overflow-y-auto space-y-2 font-sans">
+                          {activeBookItem._passageContent && (
+                            <ExamRichContent text={activeBookItem._passageContent} />
+                          )}
+                          {activeBookItem._passageImageUrl && (
+                            <img
+                              src={activeBookItem._passageImageUrl}
+                              alt="Hình minh họa ngữ liệu"
+                              className="max-h-48 rounded-xl border border-[#DDD4C2] object-contain bg-white p-1"
+                            />
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Question Stem */}
+                  <div className="space-y-1.5">
+                    <div className="text-xs font-bold text-[#5E564B]">
+                      Nội dung câu hỏi
+                    </div>
+                    <div className="p-4 rounded-2xl bg-white border-[1.5px] border-[#DDD4C2] border-l-[3.5px] border-l-[#3B7CB8] text-sm sm:text-[15px] font-semibold text-[#2E2924] leading-relaxed shadow-[2px_2px_0_rgba(148,136,114,0.12)] font-sans">
+                      {activeBookItem._content ? (
+                        <ExamRichContent text={activeBookItem._content} />
+                      ) : (
+                        <span className="text-[#8A8174] italic">Đang tải nội dung câu hỏi từ ngân hàng đề...</span>
+                      )}
+                    </div>
                   </div>
-                )}
-              </div>
-            </div>
 
-            {/* ==================== MẶT PHẢI (TRANG KIẾN THỨC & GHI CHÉP CHỮ VIẾT TAY) ==================== */}
-            <div className="notebook-paper-ruled p-5 sm:p-6 flex flex-col gap-4 overflow-y-auto">
-              {/* 1. SAI CHỖ NÀO? */}
-              <div className="pb-3.5 border-b border-slate-200 space-y-2 shrink-0">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-xs font-black uppercase tracking-wider text-rose-600">
-                    1. Sai chỗ nào?
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => cycleTag(-1)}
-                      title="Nguyên nhân trước"
-                      className="p-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" />
-                    </button>
-                    <select
-                      value={editTag}
-                      onChange={(e) => setEditTag(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-md border border-rose-200 bg-rose-50/70 text-xs font-bold text-rose-900 outline-none cursor-pointer"
-                    >
-                      {Object.entries(COGNITIVE_TAG_META).map(([key, meta]) => (
-                        <option key={key} value={key}>
-                          {key === 'CARELESS' && carelessLabel(activeBookItem._subjectName) === 'Bất cẩn' ? 'Bất cẩn / Sơ suất khi làm bài' : meta.label}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => cycleTag(1)}
-                      title="Nguyên nhân tiếp theo"
-                      className="p-1.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer"
-                    >
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
+                  {/* Danh sách đáp án A, B, C, D với vòng bút đỏ / xanh */}
+                  {activeBookItem._options.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-xs font-bold text-[#5E564B]">
+                          Các phương án trả lời
+                        </span>
+                        <span
+                          className={`text-xs font-bold ${
+                            activeBookItem._wrongOption ? 'text-[#C45A4C]' : 'text-[#9F6F1F]'
+                          }`}
+                        >
+                          {activeBookItem._wrongOption
+                            ? `Lần trước chọn: ${activeBookItem._wrongOption}`
+                            : 'Lần trước bỏ trống'}
+                        </span>
+                      </div>
+                      {activeBookItem._options.map((opt) => {
+                        const isRight = opt.key === activeBookItem._correctOption;
+                        const isWrongPick = opt.key === activeBookItem._wrongOption && !isRight;
+                        const circleState = isRight
+                          ? 'correct'
+                          : isWrongPick
+                            ? 'wrong'
+                            : 'idle';
 
-                <input
-                  type="text"
-                  value={editWrongDetail}
-                  onChange={(e) => setEditWrongDetail(e.target.value)}
-                  placeholder="Ghi ngắn gọn bước bị sai (vd: quên đổi đơn vị, nhầm dấu âm...)"
-                  className="font-handwriting w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-[16px] text-slate-900 placeholder:font-sans placeholder:text-xs placeholder:text-slate-400 outline-none focus:border-rose-400"
-                />
-              </div>
+                        return (
+                          <div
+                            key={opt.key}
+                            className={`p-3 rounded-xl border-[1.5px] text-xs sm:text-sm flex items-start gap-3 font-sans ${
+                              isRight
+                                ? 'bg-[#ECF6F0] border-[#69B18B] text-[#1C4532] font-semibold'
+                                : isWrongPick
+                                  ? 'bg-[#FFF2EE] border-[#E49C8B] text-[#8E372D] font-semibold'
+                                  : 'bg-white/95 border-[#DDD4C2] text-[#4A433A]'
+                            }`}
+                          >
+                            <AnswerLetterCircle
+                              letter={opt.key}
+                              state={circleState}
+                              size="sm"
+                              className="mt-0.5"
+                            />
+                            <div className="flex-1 min-w-0 break-words pt-0.5 leading-relaxed">
+                              <ExamRichContent text={opt.content} />
+                            </div>
+                            {isRight && (
+                              <span className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-[#286348] pt-0.5">
+                                <CheckCircle2 className="w-4 h-4" /> Đúng
+                              </span>
+                            )}
+                            {isWrongPick && (
+                              <span className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-[#C45A4C] pt-0.5">
+                                <XCircle className="w-4 h-4" /> Đã chọn
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
 
-              {/* 2. CÔNG THỨC & KIẾN THỨC ÁP DỤNG */}
-              <div className="flex-1 flex flex-col min-h-0 space-y-2">
-                <div className="flex items-center justify-between gap-2 shrink-0">
-                  <div className="text-xs font-black uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>2. Gợi ý kiến thức &amp; Phương pháp ôn tập</span>
-                  </div>
-                </div>
-
-                <div
-                  className={`flex-1 p-4 rounded-lg border border-slate-200 bg-white text-sm text-slate-800 leading-relaxed overflow-y-auto transition-all ${
-                    isBookFullscreen
-                      ? 'min-h-0'
-                      : isBookPassageOpen
-                        ? 'min-h-[360px] max-h-[640px]'
-                        : 'min-h-[250px] max-h-[380px]'
-                  }`}
-                >
-                  {editFormula ? <MathText text={editFormula} /> : (
-                    <span className="text-slate-400 italic">Chưa có gợi ý kiến thức cho dạng bài này.</span>
+                  {activeBookItem._explanation ? (
+                    <div className="pt-3 border-t border-dashed border-[#D8CEBC] space-y-1.5">
+                      <div className="text-xs font-bold text-[#225684]">
+                        Lời giải tham khảo
+                      </div>
+                      <div className="p-3.5 rounded-2xl bg-[#F7FBFF] border border-[#C2DBF0] text-xs sm:text-[13.5px] text-[#35302A] leading-relaxed font-sans">
+                        <ExamRichContent text={activeBookItem._explanation} />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="pt-3 border-t border-dashed border-[#D8CEBC] flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-xs text-[#6B6356]">Câu hỏi này chưa có lời giải chi tiết.</span>
+                      {onOpenAiTutorWithContext && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onOpenAiTutorWithContext({
+                              questionId: activeBookItem.questionId,
+                              question: activeBookItem._content,
+                              skill: activeBookItem.skillName,
+                              options: activeBookItem._options.map((o) => `${o.key}. ${o.content}`),
+                              selectedWrong: activeBookItem._wrongOption || undefined,
+                              correctOption: activeBookItem._correctOption || undefined
+                            })
+                          }
+                          className="text-xs font-bold text-[#2F6FA8] hover:underline cursor-pointer"
+                        >
+                          Hỏi Gia sư AI giải thích →
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
 
-              {/* 3. GHI CHÚ CÁ NHÂN (PHONG CÁCH CHỮ VIẾT TAY TRÊN GIẤY KẺ DÒNG) */}
-              <div className="pt-3 border-t border-slate-200 space-y-2 shrink-0">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-900 inline-flex items-center gap-1.5">
-                    <PenLine className="w-3.5 h-3.5 text-slate-900" />
-                    <span>3. Ghi chú cá nhân</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setIsNotesOpen((v) => !v)}
-                    className="px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-bold text-slate-900 inline-flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    <span>{isNotesOpen ? 'Xem dạng chữ viết tay' : (editNotes.trim() ? 'Sửa ghi chú' : 'Viết ghi chú')}</span>
-                    {isNotesOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                  </button>
+              {/* ==================== MẶT PHẢI (STICKY NOTES + PHIẾU ÔN TẬP CÀI GHIM) ==================== */}
+              <div
+                className="relative p-5 sm:p-6 lg:pl-9 flex flex-col gap-5 overflow-y-auto bg-[#FFFEF8]"
+                style={{
+                  backgroundImage:
+                    'repeating-linear-gradient(180deg, transparent 0px, transparent 29px, rgba(203, 215, 228, 0.30) 29px, rgba(203, 215, 228, 0.30) 30px)'
+                }}
+              >
+                {/* 1. SAI CHỖ NÀO? — Pastel Peach Sticky Note pinned with Washi Tape */}
+                <div className="relative rounded-2xl border-[1.5px] border-[#EAB9AB] bg-[#FFF4EE] p-4 shadow-[3px_3px_0_rgba(196,90,76,0.14)] -rotate-[0.35deg] hover:rotate-0 transition-transform space-y-2.5 shrink-0">
+                  <WashiTape
+                    tone="peach"
+                    className="w-16 h-4 pointer-events-none select-none absolute -top-2 left-1/2 -translate-x-1/2 rotate-1 opacity-90"
+                  />
+                  <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#9A3F34]">
+                      1. Sai chỗ nào?
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => cycleTag(-1)}
+                        title="Nguyên nhân trước"
+                        className="p-1.5 rounded-lg border border-[#EAB9AB] bg-white hover:bg-[#FFF9F6] text-[#9A3F34] cursor-pointer"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <select
+                        value={editTag}
+                        onChange={(e) => setEditTag(e.target.value)}
+                        className="px-2.5 py-1.5 rounded-lg border border-[#EAB9AB] bg-white text-xs font-bold text-[#9A3F34] outline-none cursor-pointer"
+                      >
+                        {Object.entries(COGNITIVE_TAG_META).map(([key, meta]) => (
+                          <option key={key} value={key}>
+                            {key === 'CARELESS' && carelessLabel(activeBookItem._subjectName) === 'Bất cẩn' ? 'Bất cẩn / Sơ suất khi làm bài' : meta.label}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => cycleTag(1)}
+                        title="Nguyên nhân tiếp theo"
+                        className="p-1.5 rounded-lg border border-[#EAB9AB] bg-white hover:bg-[#FFF9F6] text-[#9A3F34] cursor-pointer"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <input
+                    type="text"
+                    value={editWrongDetail}
+                    onChange={(e) => setEditWrongDetail(e.target.value)}
+                    placeholder="Ghi ngắn gọn bước bị sai (vd: quên đổi đơn vị, nhầm dấu âm...)"
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#F0C8BA] bg-white text-sm text-[#2F2B25] placeholder:text-xs placeholder:text-[#9A857C] outline-none focus:border-[#D47264]"
+                  />
                 </div>
 
-                {isNotesOpen ? (
-                  <textarea
-                    rows={4}
-                    value={editNotes}
-                    onChange={(e) => setEditNotes(e.target.value)}
-                    placeholder="Viết mẹo làm bài nhanh, dấu hiệu nhận biết hoặc bẫy cần nhớ của riêng bạn..."
-                    className="font-handwriting notebook-lined-note w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-[18px] text-slate-900 placeholder:font-sans placeholder:text-xs placeholder:text-slate-400 outline-none focus:border-blue-500"
-                  />
-                ) : editNotes.trim() ? (
-                  <div
-                    onClick={() => setIsNotesOpen(true)}
-                    title="Nhấn để chỉnh sửa ghi chú"
-                    className="font-handwriting notebook-lined-note w-full px-4 py-2.5 rounded-lg border border-slate-200 text-[18px] text-slate-900 whitespace-pre-wrap break-words cursor-text"
-                  >
-                    {editNotes}
+                {/* 2. CÔNG THỨC & KIẾN THỨC ÁP DỤNG — Paperclipped Pastel Mint Revision Slip */}
+                <div className="relative flex-1 flex flex-col min-h-0 rounded-2xl border-[1.5px] border-[#A7D4BC] bg-white shadow-[3px_3px_0_rgba(53,122,90,0.14)] overflow-visible">
+                  <PaperclipDoodle className="w-5 h-10 pointer-events-none select-none hidden sm:block absolute -top-3.5 right-5 z-10 rotate-6" />
+
+                  <div className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-t-[14px] bg-[#ECF6F0] border-b border-[#CBE7D7] shrink-0">
+                    <div className="text-xs font-extrabold uppercase tracking-wider text-[#1D523A] flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 text-[#357A5A]" />
+                      <span>2. Gợi ý kiến thức &amp; Phương pháp ôn tập</span>
+                    </div>
                   </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setIsNotesOpen(true)}
-                    className="w-full px-3.5 py-2.5 rounded-lg border border-dashed border-slate-300 bg-white hover:bg-slate-50 text-left text-xs text-slate-500 italic cursor-pointer transition-colors"
+
+                  <div
+                    className={`flex-1 p-4 text-sm text-[#35302A] leading-relaxed overflow-y-auto transition-all font-sans ${
+                      isBookFullscreen
+                        ? 'min-h-0'
+                        : isBookPassageOpen
+                          ? 'min-h-[340px] max-h-[600px]'
+                          : 'min-h-[240px] max-h-[360px]'
+                    }`}
                   >
-                    Nhấn để viết ghi chú cá nhân bằng nét chữ viết tay...
-                  </button>
-                )}
+                    {editFormula ? <MathText text={editFormula} /> : (
+                      <span className="text-[#8A8174] italic">Chưa có gợi ý kiến thức cho dạng bài này.</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* 3. GHI CHÚ CÁ NHÂN — Warm Butter Sticky Memo Pad */}
+                <div className="relative rounded-2xl border-[1.5px] border-[#E6D18C] bg-[#FFFBEB] p-4 shadow-[3px_3px_0_rgba(181,134,34,0.14)] rotate-[0.3deg] hover:rotate-0 transition-transform space-y-2.5 shrink-0">
+                  <WashiTape
+                    tone="cream"
+                    className="w-16 h-4 pointer-events-none select-none absolute -top-2 right-8 -rotate-2 opacity-90"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#7A5316] inline-flex items-center gap-1.5">
+                      <PenLine className="w-3.5 h-3.5 text-[#9F6F1F]" />
+                      <span>3. Ghi chú cá nhân</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsNotesOpen((v) => !v)}
+                      className="px-2.5 py-1 rounded-lg border border-[#E4CB7E] bg-white hover:bg-[#FFF6CC] text-xs font-bold text-[#7A5316] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <span>{isNotesOpen ? 'Xong' : (editNotes.trim() ? 'Sửa ghi chú' : 'Viết ghi chú')}</span>
+                      {isNotesOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+
+                  {isNotesOpen ? (
+                    <textarea
+                      rows={4}
+                      value={editNotes}
+                      onChange={(e) => setEditNotes(e.target.value)}
+                      placeholder="Viết mẹo làm bài nhanh, dấu hiệu nhận biết hoặc bẫy cần nhớ của riêng bạn..."
+                      className="notebook-lined-note w-full px-3.5 py-2.5 rounded-xl border border-[#E4CB7E] bg-white text-sm text-[#2F2B25] placeholder:text-xs placeholder:text-[#9A8C6C] outline-none focus:border-[#C59528]"
+                    />
+                  ) : editNotes.trim() ? (
+                    <div
+                      onClick={() => setIsNotesOpen(true)}
+                      title="Nhấn để chỉnh sửa ghi chú"
+                      className="notebook-lined-note w-full px-4 py-2.5 rounded-xl border border-[#EDE0B5] bg-white/90 text-sm text-[#2F2B25] whitespace-pre-wrap break-words cursor-text"
+                    >
+                      {editNotes}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsNotesOpen(true)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-dashed border-[#DEC16B] bg-white/80 hover:bg-white text-left text-xs text-[#7A6A46] italic cursor-pointer transition-colors"
+                    >
+                      Nhấn để viết mẹo nhớ nhanh hoặc bẫy cần tránh của riêng bạn...
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -1684,19 +1791,19 @@ export default function MistakeNotebookSM2View({
             return (
               <div
                 key={pattern.key}
-                className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200/85 bg-white hover:border-blue-300/90 hover:bg-slate-50/50 px-4 py-3.5 transition-all"
+                className="group flex items-center justify-between gap-3 rounded-2xl border-[1.5px] border-[#DDD4C2] bg-white hover:border-[#C2B7A3] hover:bg-[#FFFDF9] px-4 py-3.5 shadow-[2px_2px_0_rgba(148,136,114,0.12)] transition-all"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="text-[13.5px] font-semibold text-slate-900 leading-snug line-clamp-2">
+                  <div className="text-[13.5px] font-bold text-[#2F2B25] leading-snug line-clamp-2">
                     <MathText text={pattern.skillName} />
                   </div>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
-                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${pTheme.dot}`} />
-                    <span className="truncate max-w-[160px] text-slate-500">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-[#8A8174]">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${pTheme.dot}`} />
+                    <span className="truncate max-w-[160px] text-[#5E564B] font-medium">
                       {pattern.subjectName}
                     </span>
                     <span>·</span>
-                    <span className="font-semibold text-blue-600 tabular-nums">
+                    <span className={`font-bold tabular-nums ${pTheme.countAccent}`}>
                       {pattern.dueItems.length} câu đến hạn
                     </span>
                   </div>
@@ -1704,9 +1811,9 @@ export default function MistakeNotebookSM2View({
                 <button
                   type="button"
                   onClick={() => handleStartReviewSession(pattern)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${pTheme.btnSoft}`}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border-[1.5px] px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${pTheme.btnSoft}`}
                 >
-                  <Play className="h-3 w-3" />
+                  <Play className="h-3 w-3 fill-current" />
                   <span>Luyện</span>
                 </button>
               </div>
@@ -1733,243 +1840,277 @@ export default function MistakeNotebookSM2View({
   };
 
   return (
-    <div ref={rootRef} className="space-y-4 animate-fade">
-      {/* 1. CLEAN 2-TAB HEADER, SEARCH & CONTEXTUAL FILTERS */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white px-4 sm:px-5 py-3.5 shadow-[0_8px_22px_-12px_rgba(15,23,42,0.08)] space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {/* Primary 2-Section Tab Switcher */}
+    <div ref={rootRef} className="space-y-5 max-w-[1380px] mx-auto pt-1">
+      {/* 1. RING-BOUND NOTEBOOK COVER HEADER, TABS & PASTEL DOMAIN FILTER */}
+      <div className="relative">
+        <WashiTape
+          tone="peach"
+          className="w-20 h-5 pointer-events-none select-none hidden sm:block absolute -top-2 left-14 -rotate-2 z-20 opacity-90"
+        />
+        <Pencil2BDoodle className="w-28 sm:w-32 h-8 pointer-events-none select-none hidden sm:block absolute -top-3.5 right-10 -rotate-2 z-20" />
+
+        <div className="relative rounded-[24px] bg-white border-[1.5px] border-[#C9C0AE] shadow-[4px_4px_0_rgba(148,136,114,0.2)] overflow-hidden sm:pl-10">
+          <NotebookBinderHoles
+            count={3}
+            className="absolute left-3 top-8 bottom-8 z-10"
+          />
+          <span
+            aria-hidden="true"
+            className="hidden sm:block absolute left-10 top-0 bottom-0 w-px bg-[#E8B3A7]/80 pointer-events-none z-10"
+          />
+
           <div
-            role="tablist"
-            aria-label="Phân khu Sổ tay lỗi sai"
-            className="inline-flex items-center gap-1 rounded-xl border border-blue-200/80 bg-blue-50/70 p-1"
+            className="px-5 sm:px-6 pt-4 pb-4 space-y-3.5 bg-[#FFFEFA]"
+            style={{
+              backgroundImage:
+                'repeating-linear-gradient(180deg, transparent 0px, transparent 27px, rgba(203, 215, 228, 0.28) 27px, rgba(203, 215, 228, 0.28) 28px)'
+            }}
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={isDueTab}
-              onClick={() => setActiveSectionTab('due')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs transition-all cursor-pointer ${
-                isDueTab
-                  ? 'bg-blue-600 text-white font-bold shadow-sm shadow-blue-600/25'
-                  : 'text-blue-900/70 font-semibold hover:bg-white/70 hover:text-blue-700'
-              }`}
-            >
-              <CalendarClock className={`w-3.5 h-3.5 ${isDueTab ? 'text-white' : 'text-blue-500'}`} />
-              <span>Ôn tập đến hạn</span>
-              <span
-                className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-bold tabular-nums ${
-                  isDueTab ? 'bg-white/20 text-white' : 'bg-white text-blue-700 border border-blue-200/70'
-                }`}
-              >
-                {totalDuePatternCount}
-              </span>
-            </button>
+            {/* Title Row + Primary Action */}
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="space-y-0.5">
+                <h1 className="font-handwriting-bold text-xl sm:text-[26px] font-bold text-[#2F2B25] leading-snug">
+                  Sổ tay lỗi sai &amp; Lịch ôn tập
+                </h1>
+                <PencilSquiggle color="#D47264" className="w-40 h-2.5" />
+              </div>
 
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!isDueTab}
-              onClick={() => setActiveSectionTab('notebook')}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs transition-all cursor-pointer ${
-                !isDueTab
-                  ? 'bg-blue-600 text-white font-bold shadow-sm shadow-blue-600/25'
-                  : 'text-blue-900/70 font-semibold hover:bg-white/70 hover:text-blue-700'
-              }`}
-            >
-              <BookOpen className={`w-3.5 h-3.5 ${!isDueTab ? 'text-white' : 'text-blue-500'}`} />
-              <span>Sổ tay lỗi sai</span>
-              <span
-                className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-bold tabular-nums ${
-                  !isDueTab ? 'bg-white/20 text-white' : 'bg-white text-blue-700 border border-blue-200/70'
-                }`}
-              >
-                {allItems.length}
-              </span>
-            </button>
-          </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="relative w-52 sm:w-60">
+                  <Search className="w-3.5 h-3.5 text-[#357A5A] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setDuePageByDomain({});
+                      setPatternPageByDomain({});
+                      setItemPageByPattern({});
+                    }}
+                    placeholder={isDueTab ? 'Tìm dạng bài đến hạn...' : 'Tìm dạng bài hoặc câu sai...'}
+                    className="w-full pl-8 pr-7 py-2 rounded-xl border-[1.5px] border-[#D8CEBC] bg-white focus:border-[#357A5A] text-xs font-medium text-[#3A352F] placeholder:text-[#8A8174] outline-none transition-colors"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      title="Xóa tìm kiếm"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-[#6E665B] hover:text-[#3A352F] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
 
-          <div className="flex items-center gap-2 flex-wrap flex-1 sm:flex-initial justify-end">
-            <div className="relative flex-1 sm:w-60 sm:flex-initial min-w-[180px]">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setDuePageByDomain({});
-                  setPatternPageByDomain({});
-                  setItemPageByPattern({});
-                }}
-                placeholder={isDueTab ? 'Tìm dạng bài đến hạn...' : 'Tìm dạng bài hoặc câu sai...'}
-                className="w-full pl-8 pr-7 py-2 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-slate-400 text-xs font-medium outline-none transition-colors"
-              />
-              {searchQuery && (
                 <button
                   type="button"
-                  onClick={() => setSearchQuery('')}
-                  title="Xóa tìm kiếm"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  disabled={loadingDueReview && dueQuestions.length === 0}
+                  onClick={() => handleStartReviewSession(null)}
+                  className="student-btn-primary px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  {loadingDueReview && dueQuestions.length === 0 ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                  )}
+                  <span>
+                    {loadingDueReview && dueQuestions.length === 0
+                      ? 'Đang tải lịch ôn...'
+                      : `Ôn ${dueQuestions.length} câu đến hạn`}
+                  </span>
                 </button>
-              )}
+
+                <button
+                  type="button"
+                  onClick={() => loadNotebookAndDue(false)}
+                  className="student-btn-paper p-2 cursor-pointer"
+                  title="Làm mới"
+                >
+                  <RefreshCw className={`w-4 h-4 text-[#357A5A] ${loading ? 'animate-spin' : ''}`} />
+                </button>
+              </div>
             </div>
 
-            <button
-              type="button"
-              disabled={loadingDueReview && dueQuestions.length === 0}
-              onClick={() => handleStartReviewSession(null)}
-              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm shadow-blue-600/20 cursor-pointer disabled:opacity-60 transition-colors"
-            >
-              {loadingDueReview && dueQuestions.length === 0 ? (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Play className="w-3.5 h-3.5 fill-white" />
-              )}
-              <span>
-                {loadingDueReview && dueQuestions.length === 0
-                  ? 'Đang tải lịch ôn...'
-                  : `Ôn ${dueQuestions.length} câu đến hạn`}
-              </span>
-            </button>
+            {/* 2-Tab Notebook Switcher + 4 Pastel Domain Pills */}
+            <div className="pt-2.5 border-t border-dashed border-[#DDD4C2] flex flex-wrap items-center justify-between gap-3">
+              <div
+                role="tablist"
+                aria-label="Phân khu Sổ tay lỗi sai"
+                className="inline-flex items-center gap-1.5 rounded-xl border-[1.5px] border-[#D8CEBC] bg-[#FAF6EC] p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isDueTab}
+                  onClick={() => setActiveSectionTab('due')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs transition-all cursor-pointer ${
+                    isDueTab
+                      ? 'bg-[#357A5A] text-[#FFFDF8] border border-[#2A6348] font-bold shadow-[2px_2px_0_rgba(42,99,72,0.22)]'
+                      : 'border border-transparent text-[#4F483F] font-semibold hover:bg-white'
+                  }`}
+                >
+                  <CalendarClock className={`w-3.5 h-3.5 ${isDueTab ? 'text-[#FCE79C]' : 'text-[#357A5A]'}`} />
+                  <span>Ôn tập đến hạn</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
+                      isDueTab ? 'bg-white/20 text-[#FFFDF8]' : 'bg-white text-[#3A352F] border border-[#DDD4C2]'
+                    }`}
+                  >
+                    {totalDuePatternCount}
+                  </span>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => loadNotebookAndDue(false)}
-              className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 cursor-pointer transition-colors"
-              title="Làm mới"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!isDueTab}
+                  onClick={() => setActiveSectionTab('notebook')}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs transition-all cursor-pointer ${
+                    !isDueTab
+                      ? 'bg-[#357A5A] text-[#FFFDF8] border border-[#2A6348] font-bold shadow-[2px_2px_0_rgba(42,99,72,0.22)]'
+                      : 'border border-transparent text-[#4F483F] font-semibold hover:bg-white'
+                  }`}
+                >
+                  <BookOpen className={`w-3.5 h-3.5 ${!isDueTab ? 'text-[#FCE79C]' : 'text-[#357A5A]'}`} />
+                  <span>Kho câu sai</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
+                      !isDueTab ? 'bg-white/20 text-[#FFFDF8]' : 'bg-white text-[#3A352F] border border-[#DDD4C2]'
+                    }`}
+                  >
+                    {allItems.length}
+                  </span>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveDomainFilter('ALL')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-[1.5px] text-xs transition-all cursor-pointer ${
+                    activeDomainFilter === 'ALL'
+                      ? 'bg-[#357A5A] text-[#FFFDF8] border-[#2A6348] font-bold shadow-[2px_2px_0_rgba(42,99,72,0.22)]'
+                      : 'bg-white text-[#4F483F] border-[#D8CEBC] font-semibold hover:border-[#B8AE9B] hover:bg-[#FAF6EC]'
+                  }`}
+                >
+                  <span>Tất cả 4 phần</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
+                      activeDomainFilter === 'ALL' ? 'bg-white/20 text-[#FFFDF8]' : 'bg-[#FAF6EC] text-[#3A352F]'
+                    }`}
+                  >
+                    {activeDomainAllCount}
+                  </span>
+                </button>
+
+                {activeDomainTabGroups.map((dom) => {
+                  const theme = NOTEBOOK_DOMAIN_THEMES[dom.code] || NOTEBOOK_DOMAIN_THEMES.UNKNOWN;
+                  const isActive = activeDomainFilter === dom.code;
+                  const label = dom.partNumber
+                    ? `Phần ${dom.partNumber}: ${theme.shortName}`
+                    : dom.name;
+                  const countValue = isDueTab ? dom.dueItems.length : dom.totalCount;
+
+                  return (
+                    <button
+                      key={dom.code}
+                      type="button"
+                      onClick={() => setActiveDomainFilter(dom.code)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-[1.5px] text-xs transition-all cursor-pointer ${
+                        isActive
+                          ? theme.tabActive
+                          : 'bg-white text-[#5E564B] border-[#DDD4C2] font-semibold hover:border-[#BFB5A3] hover:bg-[#FAF7F0] hover:text-[#2F2B25]'
+                      }`}
+                    >
+                      <span className={`w-2 h-2 rounded-full ${theme.dot}`} />
+                      <span>{label}</span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
+                          isActive ? theme.tabCountActive : 'bg-[#F5F0E4] text-[#5E564B]'
+                        }`}
+                      >
+                        {countValue}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 3. CALM INLINE FILTER STRIP — ONLY SHOWN ON NOTEBOOK TAB */}
+            {!isDueTab && (
+              <div className="pt-2.5 border-t border-dashed border-[#E2D9C8] flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                <div className="inline-flex items-center gap-1 bg-[#FAF6EC] border border-[#E2D9C8] p-1 rounded-xl font-semibold">
+                  {[
+                    { id: 'ALL', label: `Tất cả (${allItems.length})` },
+                    { id: 'UNMASTERED', label: `Chưa thuộc (${unmasteredCount})` },
+                    { id: 'MASTERED', label: `Đã thuộc (${masteredCount})` },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => changeFilter(setMasteryFilter, f.id)}
+                      className={`px-3 py-1 rounded-lg cursor-pointer transition-all ${
+                        masteryFilter === f.id
+                          ? 'bg-white text-[#2F2B25] font-bold shadow-2xs border border-[#DDD4C2]'
+                          : 'text-[#6B6356] hover:text-[#2F2B25]'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {[
+                    { id: 'ALL', label: 'Mọi nguyên nhân' },
+                    { id: 'MISSING_CONCEPT', label: 'Chưa vững lý thuyết' },
+                    { id: 'MISREAD_QUESTION', label: 'Đọc sót đề' },
+                    { id: 'CARELESS_GENERAL', label: 'Bất cẩn' },
+                    { id: 'CARELESS_CALCULATION', label: 'Tính ẩu' },
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => changeFilter(setTagFilter, t.id)}
+                      className={`px-2.5 py-1 rounded-xl border text-[11.5px] transition-colors cursor-pointer ${
+                        tagFilter === t.id
+                          ? 'bg-[#FFF6CC] text-[#7A5316] border-[#DEC16B] font-bold'
+                          : 'bg-white text-[#5E564B] border-[#DDD4C2] font-medium hover:bg-[#FAF7F0] hover:text-[#2F2B25]'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
-
-        {/* 2. 4-PART DOMAIN NAVIGATION PILLS (CONTEXTUAL COUNTS PER TAB) */}
-        <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveDomainFilter('ALL')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs transition-all cursor-pointer ${
-              activeDomainFilter === 'ALL'
-                ? 'bg-slate-900 text-white border-slate-900 font-bold shadow-2xs'
-                : 'bg-white text-slate-600 border-slate-200 font-semibold hover:border-slate-300 hover:text-slate-900'
-            }`}
-          >
-            <span>Tất cả 4 phần</span>
-            <span
-              className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-bold tabular-nums ${
-                activeDomainFilter === 'ALL' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
-              }`}
-            >
-              {activeDomainAllCount}
-            </span>
-          </button>
-
-          {activeDomainTabGroups.map((dom) => {
-            const theme = NOTEBOOK_DOMAIN_THEMES[dom.code] || NOTEBOOK_DOMAIN_THEMES.UNKNOWN;
-            const isActive = activeDomainFilter === dom.code;
-            const label = dom.partNumber
-              ? `Phần ${dom.partNumber}: ${theme.shortName}`
-              : dom.name;
-            const countValue = isDueTab ? dom.dueItems.length : dom.totalCount;
-
-            return (
-              <button
-                key={dom.code}
-                type="button"
-                onClick={() => setActiveDomainFilter(dom.code)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs transition-all cursor-pointer ${
-                  isActive
-                    ? theme.tabActive
-                    : 'bg-white text-slate-600 border-slate-200 font-semibold hover:border-slate-300 hover:text-slate-900'
-                }`}
-              >
-                <span className={`w-2 h-2 rounded-full ${theme.dot}`} />
-                <span>{label}</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-md text-[10.5px] font-bold tabular-nums ${
-                    isActive ? theme.tabCountActive : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  {countValue}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* 3. CALM INLINE FILTER STRIP — ONLY SHOWN ON NOTEBOOK TAB */}
-        {!isDueTab && (
-          <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-            <div className="inline-flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl font-semibold">
-              {[
-                { id: 'ALL', label: `Tất cả (${allItems.length})` },
-                { id: 'UNMASTERED', label: `Chưa thuộc (${unmasteredCount})` },
-                { id: 'MASTERED', label: `Đã thuộc (${masteredCount})` },
-              ].map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => changeFilter(setMasteryFilter, f.id)}
-                  className={`px-3 py-1 rounded-lg cursor-pointer transition-all ${
-                    masteryFilter === f.id
-                      ? 'bg-white text-slate-900 font-bold shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-800'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {[
-                { id: 'ALL', label: 'Mọi nguyên nhân' },
-                { id: 'MISSING_CONCEPT', label: 'Chưa vững lý thuyết' },
-                { id: 'MISREAD_QUESTION', label: 'Đọc sót đề' },
-                { id: 'CARELESS_GENERAL', label: 'Bất cẩn' },
-                { id: 'CARELESS_CALCULATION', label: 'Tính ẩu' },
-              ].map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => changeFilter(setTagFilter, t.id)}
-                  className={`px-2.5 py-1 rounded-lg border text-[11.5px] transition-colors cursor-pointer ${
-                    tagFilter === t.id
-                      ? 'bg-slate-900 text-white border-slate-900 font-bold'
-                      : 'bg-white text-slate-600 border-slate-200 font-medium hover:bg-slate-50 hover:text-slate-900'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* TAB 1: DUE PRACTICE GROUPED BY 4 ĐGNL PARTS */}
+      {/* TAB 1: DUE PRACTICE GROUPED BY 4 PASTEL BINDER FOLDERS */}
       {isDueTab ? (
-        <div className="space-y-3" aria-label="Luyện tập các câu đến hạn">
+        <div className="space-y-3.5" aria-label="Luyện tập các câu đến hạn">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <p className="text-xs text-slate-500">
-              Các dạng bài đã tới lịch ôn SM-2 được chia theo 4 phần ĐGNL, xếp dạng nhiều câu đến hạn lên trước.
+            <p className="text-xs font-medium text-[#6B6356]">
+              Các dạng bài đã tới lịch ôn được xếp theo 4 ngăn bìa ĐGNL — ưu tiên dạng có nhiều câu đến hạn lên trước.
             </p>
-            <div className="text-xs text-slate-500 tabular-nums shrink-0">
-              <strong className="font-semibold text-slate-800">{duePracticePatterns.length}</strong> dạng ·{' '}
-              <strong className="font-semibold text-blue-600">{filteredDueQuestionCount}</strong> câu đến hạn
+            <div className="text-xs text-[#6B6356] tabular-nums shrink-0">
+              <strong className="font-bold text-[#2F2B25]">{duePracticePatterns.length}</strong> dạng ·{' '}
+              <strong className="font-bold text-[#2F6FA8]">{filteredDueQuestionCount}</strong> câu đến hạn
             </div>
           </div>
 
           {loadingDueReview ? (
-            <div className="rounded-2xl border border-slate-200/90 bg-white py-14 text-center text-xs text-slate-500">
-              <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
+            <div className="rounded-2xl border border-[#DDD4C2] bg-white py-14 text-center text-xs text-[#6B6356]">
+              <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[#357A5A]" />
               Đang tải các câu đến hạn luyện tập...
             </div>
           ) : duePracticePatterns.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200/90 bg-white py-12 px-5 text-center space-y-2.5">
-              <CheckCircle2 className="w-8 h-8 text-emerald-500/80 mx-auto" />
-              <p className="text-sm font-semibold text-slate-700">
+            <div className="rounded-2xl border-[1.5px] border-[#B2DAC3] bg-[#F5FCF8] py-12 px-5 text-center space-y-2.5">
+              <CheckCircle2 className="w-8 h-8 text-[#357A5A] mx-auto" />
+              <p className="text-sm font-bold text-[#1D523A]">
                 {dueQuestions.length === 0
                   ? 'Tuyệt vời! Bạn đã hoàn thành các câu đến hạn hôm nay.'
                   : 'Chưa có dạng bài đến hạn nào khớp bộ lọc hiện tại.'}
@@ -1977,9 +2118,9 @@ export default function MistakeNotebookSM2View({
               <button
                 type="button"
                 onClick={() => setActiveSectionTab('notebook')}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2F6FA8] hover:underline cursor-pointer"
               >
-                <span>Mở Sổ tay lỗi sai ({allItems.length} câu)</span>
+                <span>Mở Kho câu sai ({allItems.length} câu)</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -1988,7 +2129,7 @@ export default function MistakeNotebookSM2View({
               const dom = selectedDueDomainGroups[0];
               if (!dom || dom.patterns.length === 0) {
                 return (
-                  <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center text-xs text-slate-500">
+                  <div className="rounded-2xl border-2 border-dashed border-[#DDD4C2] bg-white p-10 text-center text-xs text-[#6B6356]">
                     Chưa có dạng bài đến hạn nào thuộc phần này.
                   </div>
                 );
@@ -1998,48 +2139,48 @@ export default function MistakeNotebookSM2View({
               return (
                 <section
                   aria-label={dom.name}
-                  className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_6px_20px_-10px_rgba(15,23,42,0.1)] overflow-hidden"
+                  className={`rounded-2xl border-[1.5px] overflow-hidden ${theme.folderCard}`}
                 >
                   <div
-                    className={`px-4 sm:px-5 py-3.5 bg-white border-l-[6px] border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 ${theme.borderLeft}`}
+                    className={`px-4 sm:px-5 py-3.5 border-l-[5px] border-b border-dashed border-[#DDD4C2] flex flex-wrap items-center justify-between gap-3 ${theme.borderLeft} ${theme.folderHeader}`}
                   >
                     <div className="flex items-center gap-3 min-w-0 flex-1">
                       <span
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${theme.badge}`}
+                        className={`w-9 h-9 rounded-xl border-[1.5px] flex items-center justify-center shrink-0 ${theme.iconBox}`}
                       >
                         <Icon className="w-[18px] h-[18px]" />
                       </span>
                       <div className="flex flex-wrap items-center gap-2 min-w-0">
                         {dom.partNumber && (
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider shrink-0 ${theme.badge}`}
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-bold uppercase tracking-wider shrink-0 ${theme.badge}`}
                           >
                             Phần {dom.partNumber}
                           </span>
                         )}
-                        <h3 className="text-[15px] sm:text-base font-black text-slate-900 truncate">
+                        <h3 className="text-[15px] sm:text-base font-extrabold text-[#2F2B25] truncate">
                           {dom.name}
                         </h3>
                       </div>
                     </div>
 
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-50 border border-slate-200/90 text-xs font-bold text-slate-700 tabular-nums shrink-0">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-[#DDD4C2] text-xs font-bold text-[#4E473E] tabular-nums shrink-0">
                       <span>{dom.patterns.length} dạng</span>
-                      <span className="text-slate-300">·</span>
-                      <span className={dom.dueItems.length > 0 ? 'text-blue-600' : 'text-emerald-600'}>
+                      <span className="text-[#C9C0AE]">·</span>
+                      <span className={dom.dueItems.length > 0 ? theme.countAccent : 'text-[#357A5A]'}>
                         {dom.dueItems.length} câu đến hạn
                       </span>
                     </div>
                   </div>
 
-                  <div className="p-3.5 sm:p-4 bg-slate-50/50">
+                  <div className={`p-4 ${theme.folderBody}`}>
                     {renderDuePatternList(dom.patterns, dom.code)}
                   </div>
                 </section>
               );
             })()
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               {selectedDueDomainGroups.map((dom) => {
                 const theme = NOTEBOOK_DOMAIN_THEMES[dom.code] || NOTEBOOK_DOMAIN_THEMES.UNKNOWN;
                 const Icon = theme.icon;
@@ -2051,7 +2192,7 @@ export default function MistakeNotebookSM2View({
                   <section
                     key={dom.code}
                     aria-label={dom.name}
-                    className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_6px_20px_-10px_rgba(15,23,42,0.1)] overflow-hidden"
+                    className={`rounded-2xl border-[1.5px] overflow-hidden transition-shadow ${theme.folderCard}`}
                   >
                     <button
                       type="button"
@@ -2059,39 +2200,39 @@ export default function MistakeNotebookSM2View({
                       onClick={() =>
                         setExpandedDueDomains((prev) => ({ ...prev, [dom.code]: !isDomainOpen }))
                       }
-                      className={`w-full px-4 sm:px-5 py-3.5 bg-white hover:bg-slate-50/70 border-l-[6px] flex flex-wrap items-center justify-between gap-3 text-left transition-colors cursor-pointer ${theme.borderLeft} ${
-                        isDomainOpen ? 'border-b border-slate-200/80' : ''
+                      className={`w-full px-4 sm:px-5 py-3.5 border-l-[5px] flex flex-wrap items-center justify-between gap-3 text-left transition-colors cursor-pointer ${theme.borderLeft} ${theme.folderHeader} ${
+                        isDomainOpen ? 'border-b border-dashed border-[#DDD4C2]' : ''
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <span
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${theme.badge}`}
+                          className={`w-9 h-9 rounded-xl border-[1.5px] flex items-center justify-center shrink-0 ${theme.iconBox}`}
                         >
                           <Icon className="w-[18px] h-[18px]" />
                         </span>
                         <div className="flex flex-wrap items-center gap-2 min-w-0">
                           {dom.partNumber && (
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider shrink-0 ${theme.badge}`}
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-bold uppercase tracking-wider shrink-0 ${theme.badge}`}
                             >
                               Phần {dom.partNumber}
                             </span>
                           )}
-                          <h3 className="text-[15px] sm:text-base font-black text-slate-900 truncate">
+                          <h3 className="text-[15px] sm:text-base font-extrabold text-[#2F2B25] truncate">
                             {dom.name}
                           </h3>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-2.5 shrink-0">
-                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-50 border border-slate-200/90 text-xs font-bold text-slate-700 tabular-nums">
+                        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-[#DDD4C2] text-xs font-bold text-[#4E473E] tabular-nums">
                           <span>{dom.patterns.length} dạng</span>
-                          <span className="text-slate-300">·</span>
-                          <span className={dom.dueItems.length > 0 ? 'text-blue-600' : 'text-emerald-600'}>
+                          <span className="text-[#C9C0AE]">·</span>
+                          <span className={dom.dueItems.length > 0 ? theme.countAccent : 'text-[#357A5A]'}>
                             {dom.dueItems.length} câu đến hạn
                           </span>
                         </div>
-                        <span className="w-8 h-8 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-500">
+                        <span className="w-8 h-8 rounded-xl border border-[#DDD4C2] bg-white flex items-center justify-center text-[#6B6356]">
                           {isDomainOpen ? (
                             <ChevronDown className="w-4 h-4" />
                           ) : (
@@ -2102,7 +2243,7 @@ export default function MistakeNotebookSM2View({
                     </button>
 
                     {isDomainOpen && (
-                      <div className="p-3.5 sm:p-4 bg-slate-50/50">
+                      <div className={`p-4 ${theme.folderBody}`}>
                         {renderDuePatternList(dom.patterns, dom.code)}
                       </div>
                     )}
@@ -2113,51 +2254,50 @@ export default function MistakeNotebookSM2View({
           )}
         </div>
       ) : (
-        /* TAB 2: COMPLETE MISTAKE NOTEBOOK (4-DOMAIN TREE) */
-        <div className="space-y-3">
+        /* TAB 2: COMPLETE MISTAKE NOTEBOOK (4 PASTEL BINDER FOLDERS) */
+        <div className="space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <p className="text-xs text-slate-500">
+            <p className="text-xs font-medium text-[#6B6356]">
               Lưu đầy đủ câu sai và ghi chú theo 4 phần ĐGNL — kết quả sau khi ôn được cập nhật tự động.
             </p>
-            <div className="flex items-center gap-3 text-xs text-slate-500 tabular-nums shrink-0">
+            <div className="flex items-center gap-3 text-xs text-[#6B6356] tabular-nums shrink-0">
               <span>
-                Chưa thuộc <strong className="font-semibold text-rose-600">{unmasteredCount}</strong>
+                Chưa thuộc <strong className="font-bold text-[#C45A4C]">{unmasteredCount}</strong>
               </span>
               <span>
-                Đã thuộc <strong className="font-semibold text-emerald-600">{masteredCount}</strong>
+                Đã thuộc <strong className="font-bold text-[#357A5A]">{masteredCount}</strong>
               </span>
               <span>
-                <strong className="font-semibold text-slate-700">{totalPatternCount}</strong> dạng bài
+                <strong className="font-bold text-[#2F2B25]">{totalPatternCount}</strong> dạng bài
               </span>
             </div>
           </div>
 
           {loading ? (
-        <div className="rounded-3xl border border-slate-200 bg-white py-16 text-center text-xs text-slate-500">
-          <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
+        <div className="rounded-2xl border border-[#DDD4C2] bg-white py-16 text-center text-xs text-[#6B6356]">
+          <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-[#357A5A]" />
           Đang tải danh sách câu sai và đồng bộ nội dung đề bài...
         </div>
       ) : enrichedItems.length === 0 ? (
-        <div className="rounded-3xl border-2 border-dashed border-slate-200 bg-white p-12 text-center space-y-2">
-          <BookOpen className="w-9 h-9 text-slate-300 mx-auto" />
-          <h3 className="text-base font-bold text-slate-800">
+        <div className="rounded-2xl border-2 border-dashed border-[#DDD4C2] bg-white p-12 text-center space-y-2">
+          <BookOpen className="w-9 h-9 text-[#C9C0AE] mx-auto" />
+          <h3 className="text-base font-bold text-[#2F2B25]">
             {allItems.length
               ? 'Không có câu sai phù hợp bộ lọc'
               : 'Chưa có câu làm sai nào trong sổ tay'}
           </h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
+          <p className="text-xs text-[#6B6356] max-w-md mx-auto">
             {allItems.length
               ? 'Hãy thử đổi bộ lọc hoặc từ khóa tìm kiếm để xem các câu khác trong sổ tay.'
-              : 'Các câu bạn làm sai trong quá trình học P-L-A-R sẽ tự động được lưu tại đây kèm thứ tự Chặng, Chương, Bài và Dạng bài.'}
+              : 'Các câu bạn làm sai trong quá trình học và làm bài sẽ tự động được lưu tại đây kèm thứ tự Chặng, Chương, Bài và Dạng bài.'}
           </p>
         </div>
       ) : activeDomainFilter !== 'ALL' ? (
-        // Single Domain selected: directly list its Pattern accordion rows
         (() => {
           const dom = displayedDomainGroups[0];
           if (!dom || dom.patterns.length === 0) {
             return (
-              <div className="rounded-3xl border-2 border-dashed border-slate-200 bg-white p-10 text-center text-xs text-slate-500">
+              <div className="rounded-2xl border-2 border-dashed border-[#DDD4C2] bg-white p-10 text-center text-xs text-[#6B6356]">
                 Chưa có câu sai nào thuộc phần này trong bộ lọc hiện tại.
               </div>
             );
@@ -2167,49 +2307,48 @@ export default function MistakeNotebookSM2View({
           return (
             <section
               aria-label={dom.name}
-              className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_6px_20px_-10px_rgba(15,23,42,0.1)] overflow-hidden"
+              className={`rounded-2xl border-[1.5px] overflow-hidden ${theme.folderCard}`}
             >
               <div
-                className={`px-4 sm:px-5 py-3.5 bg-white border-l-[6px] border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 ${theme.borderLeft}`}
+                className={`px-4 sm:px-5 py-3.5 border-l-[5px] border-b border-dashed border-[#DDD4C2] flex flex-wrap items-center justify-between gap-3 ${theme.borderLeft} ${theme.folderHeader}`}
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <span
-                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${theme.badge}`}
+                    className={`w-9 h-9 rounded-xl border-[1.5px] flex items-center justify-center shrink-0 ${theme.iconBox}`}
                   >
                     <Icon className="w-[18px] h-[18px]" />
                   </span>
                   <div className="flex flex-wrap items-center gap-2 min-w-0">
                     {dom.partNumber && (
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider shrink-0 ${theme.badge}`}
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-bold uppercase tracking-wider shrink-0 ${theme.badge}`}
                       >
                         Phần {dom.partNumber}
                       </span>
                     )}
-                    <h3 className="text-[15px] sm:text-base font-black text-slate-900 truncate">
+                    <h3 className="text-[15px] sm:text-base font-extrabold text-[#2F2B25] truncate">
                       {dom.name}
                     </h3>
                   </div>
                 </div>
 
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-50 border border-slate-200/90 text-xs font-bold text-slate-700 tabular-nums shrink-0">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-[#DDD4C2] text-xs font-bold text-[#4E473E] tabular-nums shrink-0">
                   <span>{dom.patterns.length} dạng bài</span>
-                  <span className="text-slate-300">·</span>
-                  <span className={dom.unmasteredCount > 0 ? 'text-rose-600' : 'text-emerald-600'}>
+                  <span className="text-[#C9C0AE]">·</span>
+                  <span className={dom.unmasteredCount > 0 ? 'text-[#C45A4C]' : 'text-[#357A5A]'}>
                     {dom.unmasteredCount} chưa thuộc
                   </span>
                 </div>
               </div>
 
-              <div className="p-3.5 sm:p-4 bg-slate-50/50">
+              <div className={`p-4 ${theme.folderBody}`}>
                 {renderNotebookPatternList(dom.patterns, dom.code)}
               </div>
             </section>
           );
         })()
       ) : (
-        // 'ALL' mode: 4 Clean White Collapsible Domain Cards (collapsed by default)
-        <div className="space-y-3">
+        <div className="space-y-3.5">
           {displayedDomainGroups.map((dom) => {
             const theme = NOTEBOOK_DOMAIN_THEMES[dom.code] || NOTEBOOK_DOMAIN_THEMES.UNKNOWN;
             const Icon = theme.icon;
@@ -2221,7 +2360,7 @@ export default function MistakeNotebookSM2View({
               <section
                 key={dom.code}
                 aria-label={dom.name}
-                className="rounded-2xl border border-slate-200/90 bg-white shadow-[0_6px_20px_-10px_rgba(15,23,42,0.1)] overflow-hidden"
+                className={`rounded-2xl border-[1.5px] overflow-hidden transition-shadow ${theme.folderCard}`}
               >
                 <button
                   type="button"
@@ -2229,39 +2368,39 @@ export default function MistakeNotebookSM2View({
                   onClick={() =>
                     setExpandedDomains((prev) => ({ ...prev, [dom.code]: !isDomainOpen }))
                   }
-                  className={`w-full px-4 sm:px-5 py-3.5 bg-white hover:bg-slate-50/70 border-l-[6px] flex flex-wrap items-center justify-between gap-3 text-left transition-colors cursor-pointer ${theme.borderLeft} ${
-                    isDomainOpen ? 'border-b border-slate-200/80' : ''
+                  className={`w-full px-4 sm:px-5 py-3.5 border-l-[5px] flex flex-wrap items-center justify-between gap-3 text-left transition-colors cursor-pointer ${theme.borderLeft} ${theme.folderHeader} ${
+                    isDomainOpen ? 'border-b border-dashed border-[#DDD4C2]' : ''
                   }`}
                 >
                   <div className="flex items-center gap-3 min-w-0 flex-1">
                     <span
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${theme.badge}`}
+                      className={`w-9 h-9 rounded-xl border-[1.5px] flex items-center justify-center shrink-0 ${theme.iconBox}`}
                     >
                       <Icon className="w-[18px] h-[18px]" />
                     </span>
                     <div className="flex flex-wrap items-center gap-2 min-w-0">
                       {dom.partNumber && (
                         <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-black uppercase tracking-wider shrink-0 ${theme.badge}`}
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-[11px] font-bold uppercase tracking-wider shrink-0 ${theme.badge}`}
                         >
                           Phần {dom.partNumber}
                         </span>
                       )}
-                      <h3 className="text-[15px] sm:text-base font-black text-slate-900 truncate">
+                      <h3 className="text-[15px] sm:text-base font-extrabold text-[#2F2B25] truncate">
                         {dom.name}
                       </h3>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-2.5 shrink-0">
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-50 border border-slate-200/90 text-xs font-bold text-slate-700 tabular-nums">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-[#DDD4C2] text-xs font-bold text-[#4E473E] tabular-nums">
                       <span>{dom.patterns.length} dạng bài</span>
-                      <span className="text-slate-300">·</span>
-                      <span className={dom.unmasteredCount > 0 ? 'text-rose-600' : 'text-emerald-600'}>
+                      <span className="text-[#C9C0AE]">·</span>
+                      <span className={dom.unmasteredCount > 0 ? 'text-[#C45A4C]' : 'text-[#357A5A]'}>
                         {dom.unmasteredCount} chưa thuộc
                       </span>
                     </div>
-                    <span className="w-8 h-8 rounded-xl border border-slate-200 bg-white flex items-center justify-center text-slate-500">
+                    <span className="w-8 h-8 rounded-xl border border-[#DDD4C2] bg-white flex items-center justify-center text-[#6B6356]">
                       {isDomainOpen ? (
                         <ChevronDown className="w-4 h-4" />
                       ) : (
@@ -2272,7 +2411,7 @@ export default function MistakeNotebookSM2View({
                 </button>
 
                 {isDomainOpen && (
-                  <div className="p-3.5 sm:p-4 bg-slate-50/50">
+                  <div className={`p-4 ${theme.folderBody}`}>
                     {renderNotebookPatternList(dom.patterns, dom.code)}
                   </div>
                 )}
@@ -2400,7 +2539,7 @@ export default function MistakeNotebookSM2View({
                     </div>
                   )}
 
-                  <div className="p-4 sm:p-5 rounded-lg bg-slate-50/80 border border-slate-200 text-sm sm:text-[15px] font-semibold text-slate-900 leading-relaxed">
+                  <div className="p-4 sm:p-5 rounded-xl bg-[#FFFDF8] border border-[#DDD4C2] border-l-[3.5px] border-l-[#3B7CB8] text-sm sm:text-[15px] font-semibold text-[#2E2924] leading-relaxed font-sans">
                     <ExamRichContent text={activeReviewQ.content} />
                   </div>
 
@@ -2411,34 +2550,42 @@ export default function MistakeNotebookSM2View({
                       const isCorr = showRes && reviewFeedback.correctOption === opt.key;
                       const isWrong = showRes && chosen && !reviewFeedback.isCorrect;
 
+                      const circleState = showRes
+                        ? isCorr
+                          ? chosen
+                            ? 'correct'
+                            : 'missed'
+                          : isWrong
+                            ? 'wrong'
+                            : 'idle'
+                        : chosen
+                          ? 'selected'
+                          : 'idle';
+
                       return (
                         <button
                           key={opt.key}
                           type="button"
+                          aria-pressed={chosen}
                           disabled={showRes}
                           onClick={() => setSelectedOption(opt.key)}
-                          className={`p-3.5 rounded-lg border text-left text-xs sm:text-sm flex items-start gap-2.5 cursor-pointer transition-all ${
+                          className={`group p-3.5 rounded-xl border-[1.5px] text-left text-xs sm:text-sm flex items-start gap-3.5 cursor-pointer disabled:cursor-default transition-all font-sans ${
                             isCorr
-                              ? 'bg-emerald-50 border-emerald-500 font-bold text-emerald-950'
+                              ? 'bg-[#ECF6F0] border-[#5EAD83] font-semibold text-[#1C4332]'
                               : isWrong
-                                ? 'bg-rose-50 border-rose-400 text-rose-950'
+                                ? 'bg-[#FDF1ED] border-[#E49C8B] text-[#863B31]'
                                 : chosen
-                                  ? 'bg-blue-50 border-blue-500 font-bold text-blue-950'
-                                  : 'bg-white border-slate-200 hover:border-blue-300'
+                                  ? 'bg-[#FFF9F7] border-[#E4A495] font-semibold text-[#2F2420] shadow-[2px_2px_0_rgba(209,52,42,0.12)]'
+                                  : 'bg-white border-[#DDD4C2] hover:border-[#CBBFA8] hover:bg-[#FFFDF8] text-[#332E28]'
                           }`}
                         >
-                          <span className={`w-6 h-6 rounded-md text-xs font-black flex items-center justify-center shrink-0 ${
-                            isCorr
-                              ? 'bg-emerald-600 text-white'
-                              : isWrong
-                                ? 'bg-rose-600 text-white'
-                                : chosen
-                                  ? 'bg-blue-600 text-white'
-                                  : 'bg-slate-100 text-slate-700'
-                          }`}>
-                            {opt.key}
-                          </span>
-                          <div className="flex-1 min-w-0 break-words pt-0.5">
+                          <AnswerLetterCircle
+                            letter={opt.key}
+                            state={circleState}
+                            size="sm"
+                            className="mt-0.5"
+                          />
+                          <div className="flex-1 min-w-0 break-words pt-0.5 leading-relaxed">
                             <ExamRichContent text={opt.text || opt.content || ''} />
                           </div>
                         </button>
@@ -2567,7 +2714,7 @@ export default function MistakeNotebookSM2View({
                         <PenLine className="w-3 h-3" />
                         <span>Ghi chú sổ tay của bạn</span>
                       </div>
-                      <p className="font-handwriting text-[16px] leading-snug text-slate-900 whitespace-pre-wrap break-words">
+                      <p className="text-sm leading-relaxed text-slate-900 whitespace-pre-wrap break-words">
                         {activeReviewQ.studentNotes}
                       </p>
                     </div>
