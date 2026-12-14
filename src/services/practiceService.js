@@ -110,8 +110,14 @@ const dashboardReadCache = new Map(); // studentId -> { data, expiresAt, promise
 
 const invalidatePracticeReadCaches = (studentId = null) => {
   if (studentId) {
-    roadmapReadCache.delete(String(studentId));
-    dashboardReadCache.delete(String(studentId));
+    const sid = String(studentId);
+    roadmapReadCache.delete(sid);
+    for (const key of Array.from(roadmapReadCache.keys())) {
+      if (key.startsWith(`dag::${sid}::`) || key.startsWith('dag::self::')) {
+        roadmapReadCache.delete(key);
+      }
+    }
+    dashboardReadCache.delete(sid);
   } else {
     roadmapReadCache.clear();
     dashboardReadCache.clear();
@@ -1034,7 +1040,7 @@ export const practiceService = {
   },
 
   async reflectCompleteStage(stageProgressId, { studentId, confidenceRating = 4, learnedSummary = '', mistakeNotes = '' }) {
-    return (
+    const res = (
       await apiClient.post(`/api/practice/stages/${stageProgressId}/reflect-complete`, {
         studentId,
         confidenceRating: Math.min(5, Math.max(1, Math.round(Number(confidenceRating || 4)))),
@@ -1042,6 +1048,22 @@ export const practiceService = {
         mistakeNotes
       })
     ).data;
+    invalidatePracticeReadCaches(studentId);
+    return res;
+  },
+
+  async completeSkillMastery(skillId, { studentId, masteryPlt = 0.85, confidenceRating = 4, learnedSummary = '', mistakeNotes = '' }) {
+    const res = (
+      await apiClient.post(`/api/practice/stages/skill/${encodeURIComponent(skillId)}/complete-mastery`, {
+        studentId,
+        masteryPlt: Math.min(0.99, Math.max(0.85, Number(masteryPlt || 0.85))),
+        confidenceRating: Math.min(5, Math.max(1, Math.round(Number(confidenceRating || 4)))),
+        learnedSummary,
+        mistakeNotes
+      })
+    ).data;
+    invalidatePracticeReadCaches(studentId);
+    return res;
   },
 
   // =========================================================================

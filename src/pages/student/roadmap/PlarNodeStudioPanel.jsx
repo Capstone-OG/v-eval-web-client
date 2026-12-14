@@ -514,11 +514,16 @@ export default function PlarNodeStudioPanel({
       if (isCurriculumSkillMode) {
         const pool = localPoolRef.current || [];
         const answered = localAnsweredIdsRef.current;
-        const nextLocal = pool.find((item) => !answered.has(String(item.questionId)));
+        let nextLocal = pool.find((item) => !answered.has(String(item.questionId)));
+        if (!nextLocal && pool.length > 0 && Number(stage?.bktMasteryPlt || 0) < 0.85) {
+          // Chưa đạt ngưỡng 85%: cho phép luyện lại từ đầu vòng câu hỏi thay vì tự động hoàn thành
+          localAnsweredIdsRef.current = new Set();
+          nextLocal = pool[0];
+        }
         if (!nextLocal) {
           setCurrentQuestion(null);
           setStage((prev) => (prev ? { ...prev, currentStep: 'REFLECT' } : prev));
-          setApplyFinishedMsg('Bạn đã hoàn thành toàn bộ câu hỏi luyện tập của kỹ năng này. Chuyển sang bước Tổng kết để ghi nhớ!');
+          setApplyFinishedMsg('Bạn đã đạt mục tiêu nắm vững kỹ năng này. Chuyển sang bước Tổng kết để ghi nhớ!');
         } else {
           setCurrentQuestion(nextLocal);
           questionStartRef.current = Date.now();
@@ -612,7 +617,10 @@ export default function PlarNodeStudioPanel({
             };
           });
 
-          localPoolRef.current = normalizedPool.length > 3 ? normalizedPool.slice(3) : normalizedPool;
+          localPoolRef.current =
+            normalizedPool.length > 3
+              ? [...normalizedPool.slice(3), ...normalizedPool.slice(0, 3)]
+              : normalizedPool;
           localAnsweredIdsRef.current = new Set();
 
           const firstVideo = matList.find((m) => m.videoUrl)?.videoUrl || null;
@@ -883,21 +891,25 @@ export default function PlarNodeStudioPanel({
             localAnsweredIdsRef.current.add(String(currentQuestion.questionId));
             const curPlt = Number(stage.bktMasteryPlt || 0);
             const nextPlt = isCorrect
-              ? Math.min(0.98, Number((curPlt + (1 - curPlt) * 0.35).toFixed(4)))
-              : Math.max(0.1, Number((curPlt * 0.85).toFixed(4)));
+              ? Math.min(0.98, Number((curPlt + (1 - curPlt) * 0.28).toFixed(4)))
+              : Math.max(0.1, Number((curPlt * 0.80).toFixed(4)));
             const nextAdv = isCorrect ? (stage.consecutiveAdvancedCorrect || 0) + 1 : 0;
-            const remaining = (localPoolRef.current || []).filter((q) => !localAnsweredIdsRef.current.has(String(q.questionId))).length;
-            const achieved = nextPlt >= 0.85 || remaining === 0;
+            const nextWrong = isCorrect ? 0 : (stage.consecutiveIncorrect || 0) + 1;
+            const achieved = isCorrect && nextPlt >= 0.85 && nextAdv >= 2;
             return {
               isCorrect,
               correctOption: cor,
               explanation: currentQuestion._explanation || '',
-              feedbackMessage: isCorrect ? 'Chính xác!' : `Đáp án đúng là ${cor}.`,
+              feedbackMessage: isCorrect
+                ? achieved
+                  ? `Chính xác! Bạn đã đạt ngưỡng nắm vững ${Math.round(nextPlt * 100)}% — sẵn sàng chuyển sang bước Tổng kết.`
+                  : `Chính xác! Độ nắm vững hiện tại: ${Math.round(nextPlt * 100)}% (cần >= 85% và đúng ít nhất 2 câu liên tiếp).`
+                : `Chưa chính xác. Đáp án đúng là ${cor}. Độ nắm vững hiện tại: ${Math.round(nextPlt * 100)}%.`,
               updatedBktMasteryPlt: nextPlt,
               newBktMasteryPlt: nextPlt,
               posteriorPlt: nextPlt,
               consecutiveAdvancedCorrect: nextAdv,
-              consecutiveIncorrect: isCorrect ? 0 : (stage.consecutiveIncorrect || 0) + 1,
+              consecutiveIncorrect: nextWrong,
               isMasteryAchieved: achieved,
               currentStep: achieved ? 'REFLECT' : 'APPLY',
               status: 'IN_PROGRESS'
@@ -1014,10 +1026,13 @@ export default function PlarNodeStudioPanel({
     setError('');
     try {
       const res = isCurriculumSkillMode
-        ? {
-            status: 'COMPLETED',
-            message: 'Đã hoàn thành ghi nhớ & tổng kết kỹ năng.'
-          }
+        ? await practiceService.completeSkillMastery(node.skillId, {
+            studentId,
+            masteryPlt: Math.max(0.85, Number(stage?.bktMasteryPlt || 0.85)),
+            confidenceRating,
+            learnedSummary: learnedSummary.trim() || `Đã hoàn thành chuyên đề ${detail?.skillName || node.skillName}`,
+            mistakeNotes: mistakeNotes.trim()
+          })
         : await practiceService.reflectCompleteStage(stage.stageProgressId, {
             studentId,
             confidenceRating,
@@ -1236,7 +1251,7 @@ export default function PlarNodeStudioPanel({
             {stage && (
               <div
                 className="w-full lg:w-[310px] shrink-0 rounded-2xl bg-[#FFFDF5] border-[1.5px] border-[#D7CEBC] px-3.5 py-2.5 shadow-[2.5px_2.5px_0_rgba(148,136,114,0.16)] space-y-2"
-                title={`Độ thành thạo ${masteryPct}% / Mục tiêu 85% · Câu vận dụng đúng liên tiếp: ${stage.consecutiveAdvancedCorrect || 0}/2`}
+                title={`Độ thành thạo ${masteryPct}% / Mục tiêu 85% · Câu vận dụng đúng liên tiếp: ${Math.min(2, stage.consecutiveAdvancedCorrect || 0)}/2`}
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-[#5E564B]">Thước thành thạo</span>
@@ -1246,7 +1261,7 @@ export default function PlarNodeStudioPanel({
                     </span>
                     <span className="text-[11px] font-medium text-[#7A7164]">/ 85%</span>
                     <span className="px-1.5 py-0.5 rounded-md bg-[#F6F1E4] border border-[#DDD4C2] text-[11px] font-bold text-[#5A5247]">
-                      {stage.consecutiveAdvancedCorrect || 0}/2 VD
+                      {Math.min(2, stage.consecutiveAdvancedCorrect || 0)}/2 VD
                     </span>
                   </div>
                 </div>
