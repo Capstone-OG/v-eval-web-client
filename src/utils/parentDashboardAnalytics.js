@@ -365,3 +365,80 @@ export function formatCompactAlertBanner(alert = null) {
   };
 }
 
+function classifyAlertReasonCategory(text = '') {
+  const lower = String(text || '').toLowerCase();
+  if (/tự học|giờ|cam kết|thời lượng/.test(lower)) {
+    return { category: 'Tự học', badgeCls: 'bg-amber-50 text-amber-800 border-amber-200' };
+  }
+  if (/điểm dự báo|mục tiêu|tụt|điểm/.test(lower)) {
+    return { category: 'Điểm mục tiêu', badgeCls: 'bg-rose-50 text-rose-700 border-rose-200' };
+  }
+  if (/vắng|nghỉ|chuyên cần|buổi/.test(lower)) {
+    return { category: 'Chuyên cần', badgeCls: 'bg-orange-50 text-orange-800 border-orange-200' };
+  }
+  if (/kỹ năng|môn|kiến thức|lộ trình/.test(lower)) {
+    return { category: 'Kỹ năng', badgeCls: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
+  }
+  return { category: 'Dấu hiệu', badgeCls: 'bg-slate-100 text-slate-700 border-slate-200' };
+}
+
+/**
+ * Parse a raw study alert into structured analytical parts (causes & recommended action)
+ * so parents can scan each reason and next step separately instead of reading one raw paragraph.
+ */
+export function parseParentAlertBreakdown(alert = null) {
+  if (!alert) {
+    return {
+      isRed: false,
+      severityLabel: 'Mức 2 · Cần lưu ý',
+      headline: '',
+      reasons: [],
+      recommendedAction: null
+    };
+  }
+
+  const type = String(alert.alertType || '').toUpperCase();
+  const isRed = type === 'RED' || type === 'UNREALISTIC_GOAL';
+  const summary = formatParentAlertSummary(alert);
+  const fullText = String(summary.detail || '').trim();
+
+  let reasonsRaw = fullText;
+  let recommendedAction = null;
+
+  const actionMatch = fullText.match(
+    /(?:^|[.;·•]\s*)((?:Đề nghị|Khuyến nghị|Cần can thiệp|Vui lòng)[\s\S]+)$/i
+  );
+  if (actionMatch && actionMatch[1]) {
+    recommendedAction = actionMatch[1].trim();
+    reasonsRaw = fullText
+      .slice(0, actionMatch.index)
+      .replace(/[.;·•\s]+$/, '')
+      .trim();
+  }
+
+  const rawParts = reasonsRaw
+    .split(/\s*[·•;]\s*/)
+    .map((part) => part.replace(/^[.\s-]+|[.\s]+$/g, '').trim())
+    .filter(Boolean);
+
+  const reasons = (rawParts.length > 0 ? rawParts : (reasonsRaw ? [reasonsRaw] : [])).map((part) => {
+    const normalized = part.charAt(0).toUpperCase() + part.slice(1);
+    const meta = classifyAlertReasonCategory(normalized);
+    return {
+      category: meta.category,
+      badgeCls: meta.badgeCls,
+      text: normalized
+    };
+  });
+
+  return {
+    isRed,
+    severityLabel: isRed ? 'Mức 3 · Nghiêm trọng' : 'Mức 2 · Cần lưu ý',
+    headline:
+      alert.title ||
+      (isRed ? 'Cảnh báo học tập Cấp 3 (Cần họp 3 bên)' : 'Cảnh báo nhắc nhở học tập'),
+    reasons,
+    recommendedAction
+  };
+}
+
