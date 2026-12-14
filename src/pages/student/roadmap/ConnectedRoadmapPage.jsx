@@ -266,14 +266,14 @@ function RoadmapLessonRow({ node, isSelected, onSelect }) {
               <span className={`tabular-nums font-black ${
                 isUnassessed ? 'text-slate-400' : mastery >= 85 ? 'text-emerald-700' : mastery >= 70 ? 'text-teal-700' : 'text-rose-600'
               }`}>
-                {isUnassessed && !isCompleted ? '—' : `${mastery}%`}
+                {(isLocked || (isUnassessed && !isCompleted)) ? '—' : `${mastery}%`}
               </span>
             </div>
             <div className="relative h-1.5 rounded-full bg-slate-200 overflow-hidden">
               <div
                 className="h-full rounded-full"
                 style={{
-                  width: `${isCompleted ? Math.max(mastery, 85) : mastery}%`,
+                  width: `${isLocked ? 0 : isCompleted ? Math.max(mastery, 85) : mastery}%`,
                   backgroundColor: isCompleted || mastery >= 85 ? '#059669' : mastery >= 70 ? '#0D9488' : mastery > 0 ? '#E11D48' : '#94A3B8'
                 }}
               />

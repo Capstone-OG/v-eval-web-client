@@ -1255,9 +1255,11 @@ export default function RoadmapDagSkillTree({
                 const isLocked = !isDone && !isOpen;
                 const isInspected = inspectedId === item.id;
                 const masteryPct = graph.kind === 'chapter' ? (d.avgMasteryPct || 0) : Math.round(Number(d.masteryPlt || 0) * 100);
-                const progressWidth = graph.kind === 'chapter'
-                  ? (d.totalSkills > 0 ? Math.round((d.completedSkills * 100) / d.totalSkills) : 0)
-                  : masteryPct;
+                const progressWidth = isLocked
+                  ? 0
+                  : graph.kind === 'chapter'
+                    ? (d.totalSkills > 0 ? Math.round((d.completedSkills * 100) / d.totalSkills) : 0)
+                    : masteryPct;
 
                 return (
                   <button
@@ -1783,11 +1785,11 @@ export default function RoadmapDagSkillTree({
                     <div className="flex items-center justify-between text-[10.5px]">
                       <span className="text-slate-500">Độ thành thạo</span>
                       <span className="font-bold tabular-nums text-slate-800">
-                        {mastery}% <span className="text-slate-400 font-medium">/ 85%</span>
+                        {isLocked ? 'Chưa mở' : <>{mastery}% <span className="text-slate-400 font-medium">/ 85%</span></>}
                       </span>
                     </div>
                     <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden relative">
-                      <div className="h-full rounded-full" style={{ width: `${mastery}%`, backgroundColor: barColor }} />
+                      <div className="h-full rounded-full" style={{ width: `${isLocked ? 0 : mastery}%`, backgroundColor: barColor }} />
                       <div className="absolute top-0 bottom-0 w-px bg-slate-700/60" style={{ left: '85%' }} />
                     </div>
                   </div>

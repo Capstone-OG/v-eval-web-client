@@ -501,7 +501,7 @@ export default function AcademicManagerDashboardView({
       const [campusesData, usersRes, studentsRes] = await Promise.all([
         userService.getCampuses().catch(() => []),
         userService.getUsers({ role: 'TEACHER', page: 1, pageSize: 100 }).catch(() => ({ items: [] })),
-        userService.getUsers({ role: 'STUDENT', page: 1, pageSize: 100 }).catch(() => ({ items: [] }))
+        userService.getUsers({ role: 'STUDENT', page: 1, pageSize: 200 }).catch(() => ({ items: [] }))
       ]);
 
       const mappedCampuses = (Array.isArray(campusesData) ? campusesData : []).map((c) => ({
@@ -551,6 +551,36 @@ export default function AcademicManagerDashboardView({
   useEffect(() => {
     loadInitialCampusesAndTeachers();
   }, [loadInitialCampusesAndTeachers]);
+
+  // Auto-refresh student directory when roster modal contains a newly registered student ID not yet in cache
+  useEffect(() => {
+    const ids = Array.isArray(clusterRosterModal?.studentIds) ? clusterRosterModal.studentIds : [];
+    if (ids.length === 0) return;
+    const known = new Set(campusStudentsList.map((s) => String(s.id).toLowerCase()));
+    const hasMissing = ids.some((sid) => sid && !known.has(String(sid).toLowerCase()));
+    if (!hasMissing) return;
+
+    let cancelled = false;
+    userService
+      .getUsers({ role: 'STUDENT', page: 1, pageSize: 200 })
+      .then((res) => {
+        if (cancelled) return;
+        const items = Array.isArray(res?.items) ? res.items : [];
+        if (items.length === 0) return;
+        setCampusStudentsList(
+          items.map((s) => ({
+            id: s.userId || s.id,
+            name: s.fullName || s.email,
+            email: s.email,
+            campusId: s.campusId || null
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [clusterRosterModal]);
 
   // 2. Load Campus-Specific Terms, Courses, Classes, and Heatmap from real Backend APIs
   const loadCampusOperationalData = useCallback(async () => {
