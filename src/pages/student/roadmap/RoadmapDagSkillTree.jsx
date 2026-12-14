@@ -375,6 +375,12 @@ export default function RoadmapDagSkillTree({
   const [activeDomain, setActiveDomain] = useState(() => mapDomainCodeToDagKey(dagFocus?.domainCode) || 'MATH');
   const [activeChapterKey, setActiveChapterKey] = useState(null);
   const [dagReloadTick, setDagReloadTick] = useState(0);
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onUpdated = () => setDagReloadTick((t) => t + 1);
+    window.addEventListener('veval:flow6-updated', onUpdated);
+    return () => window.removeEventListener('veval:flow6-updated', onUpdated);
+  }, []);
   const [dagData, setDagData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [backendFallback, setBackendFallback] = useState(false);
