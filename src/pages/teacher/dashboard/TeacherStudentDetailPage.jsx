@@ -20,6 +20,12 @@ import apiClient from '../../../services/apiClient.js';
 import { practiceService } from '../../../services/practiceService.js';
 import { toast } from '../../../context/ToastContext.jsx';
 import { DIAGNOSTIC_DOMAINS, resolveDiagnosticDomain } from '../../../utils/diagnosticDomains.js';
+import {
+  TEACHER_DOMAIN_LABELS,
+  computeScopedRoadmapProgress,
+  resolveTeacherClassDomain,
+  scopeStudentSkillsByClassDomain
+} from '../../../utils/teacherStudentScope.js';
 import MathText from '../../../components/common/MathText.jsx';
 
 const SKILLS_PER_PAGE = 9;
@@ -105,8 +111,14 @@ export default function TeacherStudentDetailPage({
 }) {
   const pageTopRef = useRef(null);
 
+  const lockedDomainCode = useMemo(
+    () => resolveTeacherClassDomain(classDomainCode, className),
+    [classDomainCode, className]
+  );
+  const lockedDomainLabel = lockedDomainCode ? TEACHER_DOMAIN_LABELS[lockedDomainCode] || '' : '';
+
   const [activeDetailTab, setActiveDetailTab] = useState('skills'); // 'skills' | 'guidance'
-  const [selectedDomain, setSelectedDomain] = useState('ALL');
+  const [selectedDomain, setSelectedDomain] = useState(lockedDomainCode || 'ALL');
   const [statusFilter, setStatusFilter] = useState(initialStatusFilter || 'all');
   const [skillSearch, setSkillSearch] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -218,11 +230,12 @@ export default function TeacherStudentDetailPage({
       return 'UNKNOWN';
     };
 
-    const upsertSkill = (rawId, payload) => {
+    const upsertSkill = (rawId, payload, { enrichOnly = false } = {}) => {
       if (!rawId) return;
       const key = String(rawId).toLowerCase();
       const existing = skillMap.get(key);
       if (!existing) {
+        if (enrichOnly) return;
         const domainCode = resolveDomainCode(payload);
         skillMap.set(key, {
           skillId: payload.skillId || rawId,
@@ -238,7 +251,7 @@ export default function TeacherStudentDetailPage({
         return;
       }
 
-      // Enrich missing metadata and prefer real measured scores over empty slots
+      // Enrich missing metadata; when enrichOnly (single-domain class with heatmap), keep Class Heatmap scores untouched so counts match outside 1:1
       const mergedCandidate = {
         domainCode: existing.domainCode !== 'UNKNOWN' ? existing.domainCode : payload.domainCode,
         domainName: payload.domainName,
@@ -247,12 +260,14 @@ export default function TeacherStudentDetailPage({
         skillName: existing.skillName || payload.skillName
       };
 
-      const nextHasData = existing.hasData || Boolean(payload.hasData);
-      const nextPct = existing.hasData
+      const nextHasData = enrichOnly ? existing.hasData : (existing.hasData || Boolean(payload.hasData));
+      const nextPct = enrichOnly
         ? existing.pct
-        : payload.hasData && Number.isFinite(payload.pct)
-          ? payload.pct
-          : null;
+        : existing.hasData
+          ? existing.pct
+          : payload.hasData && Number.isFinite(payload.pct)
+            ? payload.pct
+            : null;
 
       skillMap.set(key, {
         ...existing,
@@ -304,7 +319,9 @@ export default function TeacherStudentDetailPage({
       }
     });
 
-    // 2. Roadmap nodes across all 4 domains
+    const enrichOnlyExtraSources = Boolean(lockedDomainCode && skillMap.size > 0);
+
+    // 2. Roadmap nodes (only enrich metadata when class heatmap already supplies the authoritative class skill set)
     const roadmapNodes = [
       ...(Array.isArray(studentRoadmap?.nodes) ? studentRoadmap.nodes : []),
       ...(Array.isArray(studentRoadmap?.stages)
@@ -324,21 +341,25 @@ export default function TeacherStudentDetailPage({
       const isAssessed =
         String(node.assessmentStatus || '').toUpperCase() !== 'UNASSESSED' &&
         (node.assessmentStatus ? true : plt > 0);
-      upsertSkill(node.skillId, {
-        skillId: node.skillId,
-        skillName: node.skillName,
-        domainCode: node.domainCode,
-        domainName: node.domainName,
-        domainId: node.domainId,
-        subjectName: node.subjectName,
-        chapterName: node.chapterName,
-        hasData: isAssessed,
-        pct: isAssessed ? Math.round(plt * 100) : null,
-        source: 'roadmap'
-      });
+      upsertSkill(
+        node.skillId,
+        {
+          skillId: node.skillId,
+          skillName: node.skillName,
+          domainCode: node.domainCode,
+          domainName: node.domainName,
+          domainId: node.domainId,
+          subjectName: node.subjectName,
+          chapterName: node.chapterName,
+          hasData: isAssessed,
+          pct: isAssessed ? Math.round(plt * 100) : null,
+          source: 'roadmap'
+        },
+        { enrichOnly: enrichOnlyExtraSources }
+      );
     });
 
-    // 3. Latest diagnostic submission (4 domains)
+    // 3. Latest diagnostic submission (only enrich metadata when class heatmap already supplies the authoritative class skill set)
     const latestDiag = (historyData || []).find(
       (item) =>
         (Array.isArray(item?.skillBreakdowns) && item.skillBreakdowns.length > 0) ||
@@ -356,36 +377,44 @@ export default function TeacherStudentDetailPage({
                   : (Number(sk.correctCount ?? 0) / totalQ) * 100
               )
             : null;
-        upsertSkill(sk.skillId, {
-          skillId: sk.skillId,
-          skillName: sk.skillName,
-          domainCode: sk.domainCode,
-          domainName: sk.domainName,
-          domainId: sk.domainId,
-          subjectName: sk.subjectName,
-          hasData: pct !== null,
-          pct,
-          lastUpdated: latestDiag.completedAt || null,
-          source: 'diagnostic'
-        });
+        upsertSkill(
+          sk.skillId,
+          {
+            skillId: sk.skillId,
+            skillName: sk.skillName,
+            domainCode: sk.domainCode,
+            domainName: sk.domainName,
+            domainId: sk.domainId,
+            subjectName: sk.subjectName,
+            hasData: pct !== null,
+            pct,
+            lastUpdated: latestDiag.completedAt || null,
+            source: 'diagnostic'
+          },
+          { enrichOnly: enrichOnlyExtraSources }
+        );
       });
 
       (latestDiag.skillPriors || []).forEach((pr) => {
         if (pr.source !== 'measured') return;
         const pL0 = Number(pr.pL0);
         const hasValid = Number.isFinite(pL0) && pL0 >= 0 && pL0 <= 1;
-        upsertSkill(pr.skillId, {
-          skillId: pr.skillId,
-          skillName: pr.skillName,
-          domainCode: pr.domainCode,
-          domainName: pr.domainName,
-          domainId: pr.domainId,
-          subjectName: pr.subjectName,
-          hasData: hasValid,
-          pct: hasValid ? Math.round(pL0 * 100) : null,
-          lastUpdated: latestDiag.completedAt || null,
-          source: 'diagnostic'
-        });
+        upsertSkill(
+          pr.skillId,
+          {
+            skillId: pr.skillId,
+            skillName: pr.skillName,
+            domainCode: pr.domainCode,
+            domainName: pr.domainName,
+            domainId: pr.domainId,
+            subjectName: pr.subjectName,
+            hasData: hasValid,
+            pct: hasValid ? Math.round(pL0 * 100) : null,
+            lastUpdated: latestDiag.completedAt || null,
+            source: 'diagnostic'
+          },
+          { enrichOnly: enrichOnlyExtraSources }
+        );
       });
     }
 
@@ -404,21 +433,29 @@ export default function TeacherStudentDetailPage({
         }
         return String(a.skillName || '').localeCompare(String(b.skillName || ''), 'vi');
       });
-  }, [columns, student?.skillCells, studentRoadmap, historyData, classDomainCode]);
+  }, [columns, student?.skillCells, studentRoadmap, historyData, classDomainCode, lockedDomainCode]);
+
+  // Scope skills strictly to the Teacher's assigned class domain (unless class is multi-domain Foundation)
+  const classScopedSkills = useMemo(
+    () => scopeStudentSkillsByClassDomain(unifiedSkills, lockedDomainCode),
+    [unifiedSkills, lockedDomainCode]
+  );
 
   // Dynamic counts per domain & per status (zero hardcoded numbers)
   const domainCounts = useMemo(() => {
-    const counts = { ALL: unifiedSkills.length, DOM_LANG: 0, DOM_MATH: 0, DOM_NAT_SCI: 0, DOM_SOC_SCI: 0 };
-    unifiedSkills.forEach((sk) => {
+    const counts = { ALL: classScopedSkills.length, DOM_LANG: 0, DOM_MATH: 0, DOM_NAT_SCI: 0, DOM_SOC_SCI: 0 };
+    classScopedSkills.forEach((sk) => {
       if (counts[sk.domainCode] !== undefined) counts[sk.domainCode] += 1;
     });
     return counts;
-  }, [unifiedSkills]);
+  }, [classScopedSkills]);
+
+  const effectiveDomain = lockedDomainCode || selectedDomain;
 
   const domainScopedSkills = useMemo(() => {
-    if (selectedDomain === 'ALL') return unifiedSkills;
-    return unifiedSkills.filter((sk) => sk.domainCode === selectedDomain);
-  }, [unifiedSkills, selectedDomain]);
+    if (effectiveDomain === 'ALL') return classScopedSkills;
+    return classScopedSkills.filter((sk) => sk.domainCode === effectiveDomain);
+  }, [classScopedSkills, effectiveDomain]);
 
   const statusCounts = useMemo(() => {
     const counts = { all: domainScopedSkills.length, weak: 0, progressing: 0, mastered: 0, no_data: 0 };
@@ -429,12 +466,12 @@ export default function TeacherStudentDetailPage({
   }, [domainScopedSkills]);
 
   const overallCounts = useMemo(() => {
-    const counts = { total: unifiedSkills.length, weak: 0, progressing: 0, mastered: 0, no_data: 0 };
-    unifiedSkills.forEach((sk) => {
+    const counts = { total: classScopedSkills.length, weak: 0, progressing: 0, mastered: 0, no_data: 0 };
+    classScopedSkills.forEach((sk) => {
       counts[sk.status] += 1;
     });
     return counts;
-  }, [unifiedSkills]);
+  }, [classScopedSkills]);
 
   const filteredSkills = useMemo(() => {
     const q = normalizeSearch(skillSearch);
@@ -456,8 +493,8 @@ export default function TeacherStudentDetailPage({
   }, [filteredSkills, safePage]);
 
   const weakSkillsList = useMemo(
-    () => unifiedSkills.filter((sk) => sk.status === 'weak'),
-    [unifiedSkills]
+    () => classScopedSkills.filter((sk) => sk.status === 'weak'),
+    [classScopedSkills]
   );
 
   const handleSendNote = async (e) => {
@@ -587,6 +624,12 @@ export default function TeacherStudentDetailPage({
                 Học lực: <strong className="text-indigo-700">{getProficiencyLabel(student.thetaScore)}</strong>
                 {' · '}
                 Lớp: <strong className="text-slate-700">{className || 'Lớp phụ trách'}</strong>
+                {lockedDomainLabel && (
+                  <>
+                    {' · '}
+                    Miền phụ trách: <strong className="text-indigo-700">{lockedDomainLabel}</strong>
+                  </>
+                )}
                 {' · '}
                 Tổng cộng <strong className="text-slate-700">{overallCounts.total}</strong> chuyên đề theo dõi
               </p>
@@ -600,7 +643,7 @@ export default function TeacherStudentDetailPage({
             type="button"
             onClick={() => {
               setActiveDetailTab('skills');
-              setSelectedDomain('ALL');
+              setSelectedDomain(lockedDomainCode || 'ALL');
               setStatusFilter('weak');
               setCurrentPage(1);
             }}
@@ -617,7 +660,7 @@ export default function TeacherStudentDetailPage({
             type="button"
             onClick={() => {
               setActiveDetailTab('skills');
-              setSelectedDomain('ALL');
+              setSelectedDomain(lockedDomainCode || 'ALL');
               setStatusFilter('progressing');
               setCurrentPage(1);
             }}
@@ -634,7 +677,7 @@ export default function TeacherStudentDetailPage({
             type="button"
             onClick={() => {
               setActiveDetailTab('skills');
-              setSelectedDomain('ALL');
+              setSelectedDomain(lockedDomainCode || 'ALL');
               setStatusFilter('mastered');
               setCurrentPage(1);
             }}
@@ -715,27 +758,39 @@ export default function TeacherStudentDetailPage({
       <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-slate-300/90 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.16),0_6px_16px_-4px_rgba(0,0,0,0.08)] space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div>
-            <h3 className="text-base font-extrabold text-slate-900">
-              Chi tiết kỹ năng theo 4 miền năng lực
-            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-base font-extrabold text-slate-900">
+                {lockedDomainLabel
+                  ? `Chi tiết kỹ năng — ${lockedDomainLabel}`
+                  : 'Chi tiết kỹ năng theo 4 miền năng lực'}
+              </h3>
+              {lockedDomainLabel && className && (
+                <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-700">
+                  {className}
+                </span>
+              )}
+            </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Tổng hợp từ tiến độ lớp học, lộ trình cá nhân và bài đánh giá chẩn đoán của học sinh.
+              {lockedDomainLabel
+                ? `Chỉ hiển thị các chuyên đề thuộc miền ${lockedDomainLabel} theo đúng lớp bạn phụ trách.`
+                : 'Tổng hợp từ tiến độ lớp học, lộ trình cá nhân và bài đánh giá chẩn đoán của học sinh.'}
             </p>
           </div>
 
           {isLoadingExtra && (
             <span className="inline-flex items-center gap-1.5 text-xs text-indigo-600 font-semibold">
               <RotateCw className="w-3.5 h-3.5 animate-spin" />
-              <span>Đang đồng bộ đủ 4 miền...</span>
+              <span>{lockedDomainLabel ? `Đang đồng bộ chuyên đề ${lockedDomainLabel}...` : 'Đang đồng bộ đủ 4 miền...'}</span>
             </span>
           )}
         </div>
 
-        {/* 4-Domain Tabs */}
+        {/* 4-Domain Tabs (chỉ hiển thị với lớp nền tảng tổng hợp không khóa 1 miền đơn lẻ) */}
+        {!lockedDomainCode && (
         <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-indigo-50/55 rounded-2xl border-2 border-indigo-200/80">
           {DOMAIN_TAB_META.map((tab) => {
             const Icon = tab.icon;
-            const isActive = selectedDomain === tab.code;
+            const isActive = effectiveDomain === tab.code;
             const count = domainCounts[tab.code] ?? 0;
             return (
               <button
@@ -764,6 +819,7 @@ export default function TeacherStudentDetailPage({
             );
           })}
         </div>
+        )}
 
         {/* Status Filter Pills + Search */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
@@ -1011,10 +1067,10 @@ export default function TeacherStudentDetailPage({
 
       {/* TAB 2: Roadmap Approval + Diagnostic History & Pedagogical Notes */}
       {activeDetailTab === 'guidance' && (() => {
-        const totalMilestones = Number(studentRoadmap?.totalMilestones ?? 0);
-        const completedMilestones = Number(studentRoadmap?.completedMilestones ?? 0);
-        const roadmapProgressPct =
-          totalMilestones > 0 ? Math.min(100, Math.round((completedMilestones / totalMilestones) * 100)) : 0;
+        const roadmapProgress = computeScopedRoadmapProgress(studentRoadmap, lockedDomainCode);
+        const totalMilestones = roadmapProgress.total;
+        const completedMilestones = roadmapProgress.completed;
+        const roadmapProgressPct = roadmapProgress.pct;
         const bestAccuracy = historyData.reduce((best, item) => {
           const total = Number(item.totalQuestions ?? 0);
           if (total <= 0) return best;
@@ -1101,7 +1157,11 @@ export default function TeacherStudentDetailPage({
 
                       <div className="grid grid-cols-2 gap-3 pt-1">
                         <div className="p-3 rounded-xl bg-white border-2 border-slate-200/90 shadow-xs">
-                          <div className="text-[11px] font-semibold text-slate-500">Số chặng học</div>
+                          <div className="text-[11px] font-semibold text-slate-500">
+                            {roadmapProgress.isDomainScoped && lockedDomainLabel
+                              ? `Số chặng (${lockedDomainLabel})`
+                              : 'Số chặng học'}
+                          </div>
                           <div className="text-lg font-black text-slate-900 mt-0.5 tabular-nums">
                             {completedMilestones}
                             <span className="text-xs font-bold text-slate-400"> / {totalMilestones}</span>

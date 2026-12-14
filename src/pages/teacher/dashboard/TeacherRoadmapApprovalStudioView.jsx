@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { practiceService } from '../../../services/practiceService.js';
 import { contentService } from '../../../services/contentService.js';
+import { tokenStorage } from '../../../services/apiClient.js';
 import MathText from '../../../components/common/MathText.jsx';
 
 const STATUS_META = {
@@ -91,7 +92,7 @@ function findScrollContainer(element) {
   return null;
 }
 
-export default function TeacherRoadmapApprovalStudioView({ mode = 'teacher', campusId = null }) {
+export default function TeacherRoadmapApprovalStudioView({ mode = 'teacher', campusId = null, currentUser = null }) {
   const rootRef = useRef(null);
   const savedQueueScrollRef = useRef(0);
   const shouldRestoreScrollRef = useRef(false);
@@ -99,6 +100,11 @@ export default function TeacherRoadmapApprovalStudioView({ mode = 'teacher', cam
   const isDirector = mode === 'director';
   const isManager = mode === 'manager';
   const isApprover = isDirector || isManager;
+  const resolvedTeacherId = useMemo(() => {
+    if (isApprover) return null;
+    const stored = tokenStorage.getUser();
+    return currentUser?.userId || currentUser?.id || stored?.userId || stored?.id || null;
+  }, [isApprover, currentUser?.userId, currentUser?.id]);
 
   const [statusTab, setStatusTab] = useState(
     isDirector ? 'PENDING_DIRECTOR_APPROVAL' : isManager ? 'PENDING_MANAGER_APPROVAL' : 'DRAFT_PENDING_TEACHER'
@@ -155,8 +161,13 @@ export default function TeacherRoadmapApprovalStudioView({ mode = 'teacher', cam
     setQueueLoading(true);
     setQueueError('');
     try {
+      if (!isApprover && !resolvedTeacherId) {
+        setQueue([]);
+        return;
+      }
       const data = await practiceService.getRoadmapReviewQueue('ALL', {
         campusId: isManager ? campusId : null,
+        teacherId: !isApprover ? resolvedTeacherId : null,
       });
       const list = Array.isArray(data) ? data : [];
       setQueue(list);
@@ -165,7 +176,7 @@ export default function TeacherRoadmapApprovalStudioView({ mode = 'teacher', cam
     } finally {
       setQueueLoading(false);
     }
-  }, [isManager, campusId]);
+  }, [isApprover, isManager, campusId, resolvedTeacherId]);
 
   useEffect(() => {
     loadQueue();
@@ -299,7 +310,7 @@ export default function TeacherRoadmapApprovalStudioView({ mode = 'teacher', cam
       if (!roleAllowedStatuses.has(item.status)) return false;
       if (statusTab !== 'ALL' && item.status !== statusTab) return false;
       if (q) {
-        const hay = `${item.studentName || ''} ${item.placementClass || ''} ${item.reviewNote || ''}`.toLowerCase();
+        const hay = `${item.studentName || ''} ${item.className || ''} ${item.placementClass || ''} ${item.reviewNote || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -941,7 +952,7 @@ export default function TeacherRoadmapApprovalStudioView({ mode = 'teacher', cam
                     {counts.all}
                   </div>
                   <div className="mt-2 text-[11px] font-bold text-slate-500">
-                    Trong phạm vi
+                    {isApprover ? 'Trong phạm vi' : 'Lớp bạn phụ trách'}
                   </div>
                 </div>
 
@@ -977,7 +988,7 @@ export default function TeacherRoadmapApprovalStudioView({ mode = 'teacher', cam
                   ? 'Xem xét các ca ngoại lệ được Quản lý cơ sở chuyển lên và hậu kiểm những lộ trình đã kích hoạt.'
                   : isManager
                     ? 'Phê duyệt lộ trình cá nhân hóa của học sinh tại cơ sở để kích hoạt hoặc chuyển ngoại lệ lên Giám đốc.'
-                    : 'Rà soát bản nháp lộ trình sau bài đầu vào 30 câu, sắp xếp lại thứ tự chặng rồi trình Quản lý cơ sở duyệt.'}
+                    : 'Chỉ hiển thị lộ trình của học sinh thuộc lớp bạn phụ trách để rà soát sau bài đầu vào 30 câu rồi trình Quản lý cơ sở duyệt.'}
               </p>
             </div>
 
@@ -1300,8 +1311,18 @@ export default function TeacherRoadmapApprovalStudioView({ mode = 'teacher', cam
                               {getInitials(item.studentName)}
                             </div>
                             <div className="min-w-0 flex-1 space-y-0.5">
-                              <div className="text-[13.5px] font-extrabold text-slate-950 group-hover:text-blue-700 transition-colors truncate">
-                                {item.studentName}
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-[13.5px] font-extrabold text-slate-950 group-hover:text-blue-700 transition-colors truncate">
+                                  {item.studentName}
+                                </span>
+                                {item.className && (
+                                  <span
+                                    title={item.className}
+                                    className="px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-600 truncate max-w-[140px]"
+                                  >
+                                    {item.className}
+                                  </span>
+                                )}
                               </div>
                               {item.reviewNote && (
                                 <p

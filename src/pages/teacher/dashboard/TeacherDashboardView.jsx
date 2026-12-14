@@ -1025,10 +1025,14 @@ export default function TeacherDashboardView({
         {/* VIEW 1: HEATMAP & MICRO-GROUPS (hoặc Trang chi tiết học sinh) */}
         {activeView === 'heatmap' && studentDetailState ? (
           <TeacherStudentDetailPage
-            key={`${studentDetailState.student?.studentId}-${studentDetailState.initialFilter}`}
+            key={`${studentDetailState.student?.studentId}-${selectedClassId}-${studentDetailState.initialFilter}`}
             student={studentDetailState.student}
             className={currentClassName}
-            classDomainCode={domainFilter}
+            classDomainCode={
+              classesList.find((c) => (c.classId || c.id) === selectedClassId)?.focusDomain ||
+              classesList.find((c) => (c.classId || c.id) === selectedClassId)?.domainCode ||
+              domainFilter
+            }
             columns={columns}
             initialStatusFilter={studentDetailState.initialFilter}
             onBack={closeStudentDetail}
@@ -1512,7 +1516,7 @@ export default function TeacherDashboardView({
                               const cellMap = new Map((row.skillCells || []).map((c) => [c.skillId, c]));
                               const riskInfo = RISK_BADGE_MAP[row.riskStatus] || RISK_BADGE_MAP.SAFE;
                               const studentWeakCount = (row.skillCells || []).filter(
-                                (c) => c && c.plt !== undefined && c.plt !== null && Number(c.plt) < 0.5
+                                (c) => c && c.plt !== undefined && c.plt !== null && Math.round(Number(c.plt) * 100) < 50
                               ).length;
 
                               return (
